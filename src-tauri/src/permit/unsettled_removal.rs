@@ -92,6 +92,17 @@ pub(crate) async fn unsettled_removal(db: &impl ConnectionTrait, permit_id: i64)
     Ok(Some(lock_name(&row)?))
 }
 
+/// SQL condition (columns of `permit_isolations pi`) of a lock this PC records as on although a received
+/// removal of it is not settled ([`unsettled_removal`]): it is shown and counted apart, never as
+/// simply fitted.
+pub(crate) fn unsettled_lock_sql() -> String {
+    format!(
+        "(pi.removed_at IS NULL AND pi.removal_verified_at IS NULL \
+          AND EXISTS (SELECT 1 FROM {RECEIVED_SQL} r WHERE r.sid = pi.entity_sync_id AND {removal}))",
+        removal = records_removal("r.payload"),
+    )
+}
+
 /// Refuses while a received removal of one of the permit's locks is not settled here.
 pub(crate) async fn ensure_removals_settled(
     db: &impl ConnectionTrait,

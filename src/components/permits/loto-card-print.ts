@@ -54,6 +54,10 @@ export function buildLotoCardHtml(
     ],
     [t("card.expiry"), fmtDateTime(card.expires_at, locale, none)],
   ];
+  // Recorded as taken off by another device, not settled here: never printed as simply fitted.
+  if (card.removal_unsettled) {
+    rows.push([t("card.state"), t("isolation.removalReported")]);
+  }
   // A lock taken off by a forced removal (applier absent): who authorised it, when and why.
   if (card.forced_removal) {
     rows.push(
@@ -140,7 +144,10 @@ export function buildPermitLotoSheetHtml(
       const forced = card.forced_removal
         ? `<div class="forced">${esc(t("card.forcedRemoval"))} — ${esc(card.forced_authorized_by ?? none)}, ${esc(fmtDateTime(card.forced_removed_at, locale, none))} : ${esc(card.forced_reason ?? none)}</div>`
         : "";
-      return `<tr><td>${i + 1}</td><td>${esc(card.isolation_point)}${forced}</td><td>${esc(card.energy_type)}</td><td>${esc(card.lock_number ?? none)}</td><td>${esc(card.verifier_signature ?? none)}</td><td>${esc(zero)}</td><td class="sig"></td></tr>`;
+      const reported = card.removal_unsettled
+        ? `<div class="forced">${esc(t("isolation.removalReported"))}</div>`
+        : "";
+      return `<tr><td>${i + 1}</td><td>${esc(card.isolation_point)}${reported}${forced}</td><td>${esc(card.energy_type)}</td><td>${esc(card.lock_number ?? none)}</td><td>${esc(card.verifier_signature ?? none)}</td><td>${esc(zero)}</td><td class="sig"></td></tr>`;
     })
     .join("");
   const code = first?.permit_code ?? "";

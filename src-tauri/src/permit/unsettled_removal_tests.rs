@@ -586,3 +586,31 @@ async fn running_work_is_told_once_that_a_lock_may_be_off() {
     apply_inbox(&db).await;
     assert_eq!(removal_notices_to(&db, here).await, 2);
 }
+
+/// The permit screen, the LOTO card and the planning readiness say that the lock is to be checked, and
+/// count it as verified again once it was found fitted.
+#[tokio::test]
+async fn a_lock_that_may_be_off_is_never_shown_as_simply_fitted() {
+    let db = setup().await;
+    let (wo_id, _, wp, lock) = protected_work(&db, "EQ-UNS-14").await;
+    let shown = || async {
+        let locks = super::queries::list_permit_isolations(&db, wp.id).await.expect("locks");
+        let card = super::queries::get_loto_card_view(&db, wp.id, lock.id)
+            .await
+            .expect("card");
+        let findings: Vec<&str> = crate::planning::readiness::permit_findings(&db, "work_order", wo_id, None)
+            .await
+            .expect("findings")
+            .iter()
+            .map(|f| f.reason_code)
+            .collect();
+        (locks[0].removal_unsettled, card.removal_unsettled, findings)
+    };
+    assert_eq!(shown().await, (false, false, vec![]));
+
+    let card = refused_removal(&db, &lock).await;
+    assert_eq!(shown().await, (true, true, vec![CODE_LOCK_REMOVAL_UNSETTLED]));
+
+    choose(&db, card, "accept_local", true).await.expect("kept");
+    assert_eq!(shown().await, (false, false, vec![]));
+}

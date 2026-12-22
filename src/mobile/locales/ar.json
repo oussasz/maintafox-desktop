@@ -637,6 +637,7 @@
     "PERMIT_SUSPENDED": "التصريح {{permit}} معلّق. توقف وراجع الشخص الذي يمنح التصاريح.",
     "PERMIT_NOT_ACTIVE": "التصريح {{permit}} غير ساري.",
     "PERMIT_EXPIRED": "انتهت صلاحية التصريح {{permit}}.",
+    "PERMIT_LOCK_REMOVAL_UNSETTLED": "لا تبدأ العمل: قد يكون القفل {{lock}} منزوعًا (التصريح {{permit}}). أبلغ مسؤولك.",
     "PERMIT_EXPIRES_BEFORE_PLANNED_END": "تنتهي صلاحية التصريح {{permit}} ({{expires_at}}) قبل النهاية المبرمجة للأشغال.",
     "PERMIT_EXPIRES_BEFORE_ESTIMATED_END": "تنتهي صلاحية التصريح {{permit}} قبل النهاية المقدّرة للأشغال.",
     "QUALIFICATION_GATE_BLOCKED": "لا يملك {{person}} التأهيلات المطلوبة لهذه الأشغال. راجع مسؤولك. إذا سُوّي الأمر على الحاسوب، فقم بالمزامنة ثم أعد المحاولة.",

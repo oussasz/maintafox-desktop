@@ -253,6 +253,7 @@ function isolation(overrides: Partial<PermitIsolationRecord> = {}): PermitIsolat
     informed_at: null,
     informed_method: null,
     informed_in_app: false,
+    removal_unsettled: false,
     ...overrides,
   };
 }

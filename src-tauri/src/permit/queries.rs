@@ -88,7 +88,7 @@ const WORK_PERMIT_SELECT: &str = "SELECT wp.id, wp.entity_sync_id, wp.code, wp.l
      LEFT JOIN user_accounts uap ON uap.id = wp.approved_by_id \
      LEFT JOIN user_accounts ucn ON ucn.id = wp.cancelled_by_id";
 
-const PERMIT_ISOLATION_SELECT: &str = "SELECT pi.id, pi.entity_sync_id, pi.permit_id, pi.isolation_point, \
+const PERMIT_ISOLATION_COLUMNS: &str = "pi.id, pi.entity_sync_id, pi.permit_id, pi.isolation_point, \
      pi.energy_type, pi.isolation_method, pi.energy_type_id, et.code AS energy_type_code, \
      et.label AS energy_type_label, pi.isolation_method_id, im.label AS isolation_method_label, \
      pi.mapping_review_required, pi.lock_number, pi.applied_by_id, pi.verified_by_id, \
@@ -115,6 +115,14 @@ const PERMIT_ISOLATION_SELECT: &str = "SELECT pi.id, pi.entity_sync_id, pi.permi
      LEFT JOIN user_accounts urm ON urm.id = pi.removed_by_id \
      LEFT JOIN user_accounts ufa ON ufa.id = pi.forced_authorized_by_id \
      LEFT JOIN user_accounts uin ON uin.id = pi.informed_by_id";
+
+/// Every column of [`PermitIsolation`], with whether a removal received here is not settled.
+fn permit_isolation_select() -> String {
+    format!(
+        "SELECT {} AS removal_unsettled, {PERMIT_ISOLATION_COLUMNS}",
+        super::unsettled_removal::unsettled_lock_sql()
+    )
+}
 
 const PERMIT_SUSPENSION_SELECT: &str = "SELECT ps.id, ps.entity_sync_id, ps.permit_id, ps.reason, \
      ps.suspended_by_id, ps.suspended_at, ps.reinstated_by_id, ps.reinstated_at, \
@@ -437,6 +445,10 @@ fn map_permit_isolation(row: &sea_orm::QueryResult) -> AppResult<PermitIsolation
         informed_in_app: i64_to_bool(
             row.try_get::<i64>("", "informed_in_app")
                 .map_err(|e| decode_err("informed_in_app", e))?,
+        ),
+        removal_unsettled: i64_to_bool(
+            row.try_get::<i64>("", "removal_unsettled")
+                .map_err(|e| decode_err("removal_unsettled", e))?,
         ),
     })
 }
@@ -2895,7 +2907,10 @@ pub async fn list_permit_isolations(db: &impl ConnectionTrait, permit_id: i64) -
     let rows = db
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            format!("{PERMIT_ISOLATION_SELECT} WHERE pi.permit_id = ? ORDER BY pi.id ASC"),
+            format!(
+                "{} WHERE pi.permit_id = ? ORDER BY pi.id ASC",
+                permit_isolation_select()
+            ),
             [permit_id.into()],
         ))
         .await?;
@@ -2910,7 +2925,7 @@ async fn get_permit_isolation(db: &impl ConnectionTrait, id: i64) -> AppResult<P
     let row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            format!("{PERMIT_ISOLATION_SELECT} WHERE pi.id = ?"),
+            format!("{} WHERE pi.id = ?", permit_isolation_select()),
             [id.into()],
         ))
         .await?
@@ -4144,12 +4159,14 @@ pub async fn get_loto_card_view(
     let row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT wp.code AS permit_code, wp.expires_at AS permit_expires, pi.id AS isolation_id, \
+            format!(
+                "SELECT wp.code AS permit_code, wp.expires_at AS permit_expires, pi.id AS isolation_id, \
              pi.isolation_point, COALESCE(et.label, pi.energy_type) AS energy_type, pi.lock_number, \
              pi.verified_by_id, pi.verified_at, pi.zero_energy_note, pi.cancelled_at, \
              COALESCE(pi.forced_removal, 0) AS forced_removal, pi.removed_at, pi.forced_reason, \
              COALESCE(uf.display_name, uf.username) AS forced_authorized_by, \
-             e.asset_id_code, e.name AS equipment_name, COALESCE(ua.display_name, ua.username) AS verifier_username \
+             e.asset_id_code, e.name AS equipment_name, COALESCE(ua.display_name, ua.username) AS verifier_username, \
+             {unsettled} AS removal_unsettled \
              FROM permit_isolations pi \
              JOIN work_permits wp ON wp.id = pi.permit_id \
              LEFT JOIN reference_values et ON et.id = pi.energy_type_id \
@@ -4157,6 +4174,8 @@ pub async fn get_loto_card_view(
              LEFT JOIN user_accounts ua ON ua.id = pi.verified_by_id \
              LEFT JOIN user_accounts uf ON uf.id = pi.forced_authorized_by_id \
              WHERE pi.id = ? AND pi.permit_id = ?",
+                unsettled = super::unsettled_removal::unsettled_lock_sql()
+            ),
             [isolation_id.into(), permit_id.into()],
         ))
         .await?
@@ -4231,6 +4250,10 @@ pub async fn get_loto_card_view(
         forced_authorized_by: forced_text("forced_authorized_by"),
         forced_removed_at: forced_text("removed_at"),
         forced_reason: forced_text("forced_reason"),
+        removal_unsettled: i64_to_bool(
+            row.try_get::<i64>("", "removal_unsettled")
+                .map_err(|e| decode_err("removal_unsettled", e))?,
+        ),
     })
 }
 

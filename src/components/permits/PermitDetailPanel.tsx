@@ -834,9 +834,14 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
                         {t("card.lock")} {iso.lock_number}
                       </span>
                     ) : null}
+                    {/* Recorded as taken off by another device: never shown as simply fitted. */}
                     <StatusChip
-                      label={t(`isolation.state.${state}`)}
-                      tone={toneOf(ISOLATION_STATE_TONE, state)}
+                      label={
+                        iso.removal_unsettled
+                          ? t("isolation.removalReported")
+                          : t(`isolation.state.${state}`)
+                      }
+                      tone={iso.removal_unsettled ? "danger" : toneOf(ISOLATION_STATE_TONE, state)}
                       className="ml-auto"
                     />
                   </div>
@@ -1088,6 +1093,14 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
             <div>
               {t("card.expiry")}: {fmt(cardView.expires_at)}
             </div>
+            {cardView.removal_unsettled ? (
+              <div
+                className="font-sans font-semibold text-tone-danger-fg"
+                data-testid="card-removal-reported"
+              >
+                {t("isolation.removalReported")}
+              </div>
+            ) : null}
             {cardView.forced_removal ? (
               <div
                 className="font-sans font-semibold text-tone-warning-fg"

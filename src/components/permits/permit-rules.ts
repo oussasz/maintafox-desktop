@@ -127,6 +127,8 @@ export function activationBlocker(
   // A lock taken off protects nothing, its removal verified or not (the server refuses it too).
   if (isolations.some((i) => i.removal_verified_at || i.removed_at)) return "gate.removed";
   if (isolations.some((i) => !i.verified_at)) return "gate.unverified";
+  // Recorded as taken off by another device, not settled here: it may be off.
+  if (isolations.some((i) => i.removal_unsettled)) return "gate.removalReported";
   return null;
 }
 
