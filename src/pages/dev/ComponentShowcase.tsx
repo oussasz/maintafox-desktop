@@ -7,8 +7,6 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { AlertTriangle, ClipboardList, Columns3, List as ListIcon } from "lucide-react";
 import { useState } from "react";
 
-import { BarChart, type BarChartDatum } from "@/components/charts/BarChart";
-import { LineChart, type LineChartDatum } from "@/components/charts/LineChart";
 import { DataTable } from "@/components/data";
 import {
   FilterToggleButton,
@@ -78,26 +76,6 @@ const sampleColumns: ColumnDef<SampleEquipment, unknown>[] = [
   { accessorKey: "code", header: "Code", enableSorting: true },
   { accessorKey: "designation", header: "Designation", enableSorting: true },
   { accessorKey: "status", header: "Statut", enableSorting: false },
-];
-
-const barChartData: BarChartDatum[] = [
-  { label: "Jan", value: 42 },
-  { label: "Fev", value: 28 },
-  { label: "Mar", value: 55 },
-  { label: "Avr", value: 31 },
-  { label: "Mai", value: 68 },
-  { label: "Jun", value: 47 },
-];
-
-const lineChartData: LineChartDatum[] = [
-  { x: 1, y: 20 },
-  { x: 2, y: 45 },
-  { x: 3, y: 32 },
-  { x: 4, y: 67 },
-  { x: 5, y: 54 },
-  { x: 6, y: 78 },
-  { x: 7, y: 62 },
-  { x: 8, y: 89 },
 ];
 
 // ─── Section wrapper ──────────────────────────────────────────────
@@ -354,33 +332,6 @@ export function ComponentShowcase() {
           searchPlaceholder="Rechercher un equipement..."
           pageSize={5}
         />
-      </Section>
-
-      {/* ── Charts ─────────────────────────────────────────────── */}
-      <Section title="Charts">
-        <div className="grid gap-6 sm:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">BarChart — OT par mois</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="h-[250px]">
-                <BarChart data={barChartData} />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">LineChart — MTBF trend</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="h-[250px]">
-                <LineChart data={lineChartData} showDots />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
       </Section>
 
       {/* ── Badges ─────────────────────────────────────────────── */}

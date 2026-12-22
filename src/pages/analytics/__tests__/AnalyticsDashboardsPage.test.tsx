@@ -21,11 +21,6 @@ vi.mock("react-i18next", () => ({
 }));
 
 // jsdom has no layout: give the charts a width so their SVG is drawn.
-vi.mock("@/components/charts/chart-utils", async () => ({
-  ...(await vi.importActual<Record<string, unknown>>("@/components/charts/chart-utils")),
-  useContainerSize: () => [{ current: null }, { width: 640, height: 240 }],
-}));
-
 // The chart system measures its parent with a ResizeObserver: report a 640 px wide parent.
 beforeEach(() => {
   globalThis.ResizeObserver = class {
