@@ -1163,7 +1163,7 @@ pub(crate) async fn restore_replaced_keys(
 /// each sign-in as long as the server is not reached, and nothing the user does waits for it.
 pub fn spawn_replaced_key_enrolments(db: DatabaseConnection, user_id: i64, user_sync_id: String, password: &str) {
     let password = signing_keys::TypedPassword::new(password);
-    tauri::async_runtime::spawn(async move {
+    let task = async move {
         match restore_replaced_keys(&db, user_id, &user_sync_id, password.as_str()).await {
             Ok(restored) => {
                 for (key, replaced) in restored {
@@ -1172,7 +1172,12 @@ pub fn spawn_replaced_key_enrolments(db: DatabaseConnection, user_id: i64, user_
             }
             Err(e) => tracing::warn!(error = %e, "sync signing: replaced keys not restored"),
         }
-    });
+    };
+    #[cfg(not(test))]
+    tauri::async_runtime::spawn(task);
+    // On the test's own thread, where its held keys are (`signing_keys`: per thread in tests).
+    #[cfg(test)]
+    tokio::spawn(task);
 }
 
 pub(crate) fn wipe_string(s: &mut String) {

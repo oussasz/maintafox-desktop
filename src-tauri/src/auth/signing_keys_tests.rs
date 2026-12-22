@@ -351,6 +351,8 @@ fn any_password_survives_its_padding() {
 async fn a_carried_password_does_not_outlive_the_password_it_is_sealed_with() {
     for (change, left) in [
         ("display_name = 'Someone'", 1),
+        // A version received by synchronisation writes every column, the same values included.
+        ("password_hash = password_hash, is_active = 1, deleted_at = NULL", 1),
         ("password_hash = 'reset'", 0),
         ("password_hash = NULL", 0),
         ("is_active = 0", 0),

@@ -439,7 +439,11 @@ async fn start_signing_session(
         Ok(key) => {
             let key = crate::auth::signing_keys::hold_session_key(key, session_expires_at);
             if must_change_password {
-                crate::auth::signing_keys::hold_typed_password(&user_sync_id, password);
+                // Only a key the server does not know yet needs it at that change.
+                let stored = crate::auth::signing_keys::current_local_key(db, i64::from(user_id)).await;
+                if !matches!(stored, Ok(Some(row)) if row.enrolled_at.is_some()) {
+                    crate::auth::signing_keys::hold_typed_password(&user_sync_id, password);
+                }
             }
             crate::sync::signing::spawn_enrolment_if_needed(db.clone(), key, password.to_string());
             crate::sync::signing::spawn_replaced_key_enrolments(

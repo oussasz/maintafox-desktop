@@ -2425,6 +2425,7 @@ async fn a_kept_password_is_in_no_change_to_send() {
     let db = started_device_db().await;
     signed_in_with_key(&db, false).await;
     change_password_from(&db, Some(FIRST_PASSWORD), NEW_PASSWORD, NEW_HASH).await;
+    assert_eq!(carried_count(&db).await, 1, "kept");
     drain_capture_journal(&db).await.expect("drain");
     assert!(super::registry::LOCAL_ONLY_TABLES
         .iter()

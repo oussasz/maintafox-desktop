@@ -904,11 +904,57 @@ async fn refuse_spent_signing_key(
     if carried.replaced_key_id() != Some(key.key_id.as_str())
         || crate::sync::signing::key_is_spent(conn, &key.user_sync_id, &key).await?
     {
-        return Err(crate::errors::AppError::ValidationFailed(vec![
-            "GATE_AUTH_PASSWORD_CHANGE_SIGN_IN_AGAIN: Changement refusé : déconnectez-vous, reconnectez-vous avec votre mot de passe actuel, puis changez-le.".into(),
-        ]));
+        return Err(sign_in_again_first());
     }
     Ok(())
+}
+
+fn sign_in_again_first() -> crate::errors::AppError {
+    crate::errors::AppError::ValidationFailed(vec![
+        "GATE_AUTH_PASSWORD_CHANGE_SIGN_IN_AGAIN: Changement refusé : déconnectez-vous, reconnectez-vous avec votre mot de passe actuel, puis changez-le.".into(),
+    ])
+}
+
+/// A user who has a key on this PC but does not hold it in this session (it could not be unlocked at
+/// sign-in): their password change would be signed by nobody, and once the password is replaced the
+/// key it needs could never be had again. Refused when signing in again gives them that key.
+///
+/// Whether it does is tried here: what a sign-in does (`signing_keys::unlock_or_create`) is done for
+/// the new password, then undone. If that fails too, the cause may last (a table that cannot be read or
+/// written) and a refusal could be for good: the change goes ahead unsigned, as it does without
+/// any key, and on a PC where nobody can sign in again because it is not activated. A stored key that
+/// no longer opens is no such cause: a sign-in replaces it.
+async fn refuse_without_held_key(
+    db: &DatabaseConnection,
+    user_id: i32,
+    new_password: &str,
+    new_hash: &str,
+) -> AppResult<()> {
+    use crate::auth::signing_keys;
+    use sea_orm::TransactionTrait;
+    let user = i64::from(user_id);
+    let sync_id = crate::sync::identity::optional_entity_sync_id(db, "user_accounts", user).await?;
+    let has_key = matches!(signing_keys::current_local_key(db, user).await, Ok(Some(_)));
+    let activated = matches!(
+        crate::commands::product_license::get_activation_claim_tenant_id(db).await,
+        Ok(Some(_))
+    );
+    let Some(sync_id) = sync_id.filter(|_| has_key && activated) else {
+        return Ok(());
+    };
+    let trial = db.begin().await?;
+    let unlocked = signing_keys::unlock_or_create(&trial, user, &sync_id, new_password, new_hash).await;
+    if let Err(e) = trial.rollback().await {
+        // Never committed all the same: the database undid it already, or does when it is dropped.
+        tracing::warn!(error = %e, "trial of a signing key not rolled back");
+    }
+    match unlocked {
+        Ok(_) => Err(sign_in_again_first()),
+        Err(e) => {
+            tracing::warn!(user_id, error = %e, "password changed without a signing key: none can be had");
+            Ok(())
+        }
+    }
 }
 
 /// A password change by the user, in one transaction with the session rotation: the new hash
@@ -924,7 +970,8 @@ async fn refuse_spent_signing_key(
 /// it is enrolled in the background once the server accepted the change. If the server does not know the
 /// replaced key yet, its password is kept for the next sign-in, sealed under the new one
 /// (`signing_keys::carry_passwords`). Refused, with nothing written, when the key it replaces is spent
-/// (`refuse_spent_signing_key`).
+/// (`refuse_spent_signing_key`), or is not held though signing in again would unlock it
+/// (`refuse_without_held_key`).
 pub async fn change_password_and_rotate(
     db: &DatabaseConnection,
     session: &tokio::sync::RwLock<SessionManager>,
@@ -950,7 +997,10 @@ pub async fn change_password_and_rotate(
             let typed = typed.as_ref().map(signing_keys::TypedPassword::as_str);
             signing_keys::carry_passwords(db, i64::from(user_id), typed, new_password).await?
         }
-        None => signing_keys::CarriedPasswords::default(),
+        None => {
+            refuse_without_held_key(db, user_id, new_password, new_hash).await?;
+            signing_keys::CarriedPasswords::default()
+        }
     };
     let mut guard = session.write().await;
     let Some(current) = guard.current.as_mut().filter(|s| s.user.user_id == user_id) else {
@@ -1237,6 +1287,58 @@ mod tests {
             password_date_check(Some(Some("garbled")), Some("garbled"), created, now),
             PasswordDateCheck::Unchanged
         );
+    }
+
+    /// Two password changes prepared at the same time: once the first is made, the second would keep the
+    /// password of a key that is no longer the one it replaces. It is refused; prepared again, it goes.
+    #[tokio::test]
+    async fn a_password_change_prepared_before_another_one_is_refused() {
+        use crate::auth::signing_keys::{carry_passwords, generate_wrapped, replace_local_key, unlock_or_create};
+        let db = crate::db::test_db::migrated().await;
+        crate::sync::test_support::exec(
+            &db,
+            "INSERT INTO user_accounts (entity_sync_id, username, identity_mode, password_hash, is_active, is_admin,
+                 force_password_change, failed_login_attempts, created_at, updated_at, row_version)
+             VALUES ('user-p', 'login-p', 'local', 'hash one', 1, 0, 0, 0, '2026-01-01T00:00:00Z',
+                 '2026-01-01T00:00:00Z', 1)",
+            vec![],
+        )
+        .await;
+        let id = crate::sync::test_support::scalar_i64(
+            &db,
+            "SELECT id FROM user_accounts WHERE entity_sync_id = 'user-p'",
+            vec![],
+        )
+        .await;
+        unlock_or_create(&db, id, "user-p", "pw-one-123", "hash one")
+            .await
+            .expect("key");
+        let first = carry_passwords(&db, id, Some("pw-one-123"), "pw-two-456")
+            .await
+            .expect("first");
+        let second = carry_passwords(&db, id, Some("pw-one-123"), "pw-three-789")
+            .await
+            .expect("second");
+        refuse_spent_signing_key(&db, id, &first)
+            .await
+            .expect("the key it replaces");
+
+        let (key, wrapped) = generate_wrapped("pw-two-456", "user-p").expect("new key");
+        replace_local_key(&db, id, &key, &wrapped, "hash two", &first)
+            .await
+            .expect("first change");
+        let refused = refuse_spent_signing_key(&db, id, &second).await;
+        assert!(
+            matches!(&refused, Err(crate::errors::AppError::ValidationFailed(errors))
+                if errors.iter().any(|e| e.starts_with("GATE_AUTH_PASSWORD_CHANGE_SIGN_IN_AGAIN:"))),
+            "{refused:?}"
+        );
+        let again = carry_passwords(&db, id, Some("pw-two-456"), "pw-three-789")
+            .await
+            .expect("again");
+        refuse_spent_signing_key(&db, id, &again)
+            .await
+            .expect("the key now in place");
     }
 
     #[test]

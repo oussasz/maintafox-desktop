@@ -744,20 +744,27 @@ async fn signed_changes(db: &DatabaseConnection, sync_id: &str) -> Vec<(String, 
 
 /// The user changes their password in the session, from the forced screen or their profile.
 async fn change_own_password(state: &AppState, forced: bool) {
+    try_change_own_password(state, forced).await.expect("own change");
+}
+
+async fn try_change_own_password(state: &AppState, forced: bool) -> AppResult<()> {
     if forced {
         let payload = ForceChangePasswordRequest {
             new_password: NEW_PASSWORD.into(),
         };
-        force_change_password_impl(state, payload).await.expect("forced change");
+        force_change_password_impl(state, payload).await.map(|_| ())
     } else {
         let payload = crate::commands::profile::ChangePasswordPayload {
             current_password: PASSWORD.into(),
             new_password: NEW_PASSWORD.into(),
         };
-        crate::commands::profile::change_password_impl(state, payload)
-            .await
-            .expect("own change");
+        crate::commands::profile::change_password_impl(state, payload).await
     }
+}
+
+fn asks_to_sign_in_again(result: &AppResult<()>) -> bool {
+    matches!(result, Err(AppError::ValidationFailed(errors))
+        if errors.iter().any(|e| e.starts_with("GATE_AUTH_PASSWORD_CHANGE_SIGN_IN_AGAIN:")))
 }
 
 /// The server revokes the user's keys from their password change on. What they did before, and the
@@ -904,23 +911,8 @@ async fn a_password_change_with_a_revoked_signing_key_asks_to_sign_in_again() {
         let hash = stored_hash(&db, id).await;
         let changes = signed_changes(&db, &sync_id).await;
 
-        let refused = if forced {
-            let payload = ForceChangePasswordRequest {
-                new_password: NEW_PASSWORD.into(),
-            };
-            force_change_password_impl(&state, payload).await.map(|_| ())
-        } else {
-            let payload = crate::commands::profile::ChangePasswordPayload {
-                current_password: PASSWORD.into(),
-                new_password: NEW_PASSWORD.into(),
-            };
-            crate::commands::profile::change_password_impl(&state, payload).await
-        };
-        assert!(
-            matches!(&refused, Err(AppError::ValidationFailed(errors))
-                if errors.iter().any(|e| e.starts_with("GATE_AUTH_PASSWORD_CHANGE_SIGN_IN_AGAIN:"))),
-            "forced: {forced}: {refused:?}"
-        );
+        let refused = try_change_own_password(&state, forced).await;
+        assert!(asks_to_sign_in_again(&refused), "forced: {forced}: {refused:?}");
         assert_eq!(stored_hash(&db, id).await, hash, "forced: {forced}");
         assert_eq!(signed_changes(&db, &sync_id).await, changes, "forced: {forced}");
         assert_eq!(signing_keys::held_key(&sync_id).expect("held").key_id(), key);
@@ -974,6 +966,18 @@ async fn the_password_replaced_on_the_first_day_is_kept_for_the_next_sign_in() {
         start_signing_session(&db, id, NEW_PASSWORD, &hash, &session_id, session_end(), false)
             .await
             .expect("second sign-in");
+        // By the sign-in itself, in the background.
+        let taken_up = || signing_keys::held_keys(sync_id).iter().any(|key| key.key_id() == first);
+        for _ in 0..600 {
+            if taken_up() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        assert!(
+            taken_up(),
+            "forced: {forced}: the sign-in takes the replaced key up again"
+        );
         let restored = crate::sync::signing::restore_replaced_keys(&db, i64::from(id), sync_id, NEW_PASSWORD)
             .await
             .expect("restore");
@@ -984,5 +988,108 @@ async fn the_password_replaced_on_the_first_day_is_kept_for_the_next_sign_in() {
             "forced: {forced}"
         );
         signing_keys::release_session_keys();
+    }
+}
+
+/// The typed password is held for the forced change only while the server does not know the key.
+#[tokio::test]
+async fn the_typed_password_is_not_held_for_a_key_the_server_knows() {
+    use crate::auth::signing_keys;
+    let db = crate::sync::test_support::started_db().await;
+    let state = AppState::new(db.clone());
+    let (id, sync_id, key) = sign_in_with_key(&state, "known_key", true, true).await;
+    let session_id = sign_in(&state, id, "known_key").await;
+    let hash = stored_hash(&db, id).await;
+    let session_end = Utc::now() + TimeDelta::hours(1);
+    start_signing_session(&db, id, PASSWORD, &hash, &session_id, session_end, true)
+        .await
+        .expect("sign-in");
+    assert_eq!(signing_keys::held_key(&sync_id).expect("held").key_id(), key);
+    assert!(signing_keys::held_typed_password(&sync_id).is_none());
+    signing_keys::release_session_keys();
+}
+
+/// `username` signed in on an activated PC, where their key could not be unlocked: they have one, the
+/// session does not hold it. As [`sign_in_with_key`].
+async fn sign_in_without_the_key(state: &AppState, username: &str, forced: bool) -> (i32, String, String) {
+    crate::commands::product_license::record_activation_claim_for_tests(&state.db, "tenant-test", "fp-1", "token-1")
+        .await
+        .expect("activation claim");
+    let signed_in = sign_in_with_key(state, username, forced, false).await;
+    crate::auth::signing_keys::release_session_keys();
+    signed_in
+}
+
+/// A password change of a session without its key is refused, with nothing written, when a new sign-in
+/// gives the key. Also when the stored key never opens again: that sign-in replaces it, and the change
+/// goes through.
+#[tokio::test]
+async fn a_password_change_without_the_session_key_asks_to_sign_in_again() {
+    use crate::auth::signing_keys;
+    for forced in [true, false] {
+        let db = crate::sync::test_support::started_db().await;
+        let state = AppState::new(db.clone());
+        let (id, sync_id, key) = sign_in_without_the_key(&state, "missed_key", forced).await;
+        db.execute_unprepared("UPDATE user_signing_keys_local SET wrapped_private_key = x'00'")
+            .await
+            .expect("never opens again");
+        let hash = stored_hash(&db, id).await;
+        let changes = signed_changes(&db, &sync_id).await;
+
+        let refused = try_change_own_password(&state, forced).await;
+        assert!(asks_to_sign_in_again(&refused), "forced: {forced}: {refused:?}");
+        assert_eq!(stored_hash(&db, id).await, hash, "forced: {forced}");
+        assert_eq!(signed_changes(&db, &sync_id).await, changes, "forced: {forced}");
+        let stored = signing_keys::current_local_key(&db, i64::from(id))
+            .await
+            .expect("read")
+            .expect("key");
+        assert_eq!(stored.key_id, key, "forced: {forced}");
+        assert_eq!(
+            scalar_i64(&db, "SELECT COUNT(*) AS v FROM user_signing_keys_local", vec![]).await,
+            1,
+            "forced: {forced}"
+        );
+
+        let again = signing_keys::unlock_or_create(&db, i64::from(id), &sync_id, PASSWORD, &hash)
+            .await
+            .expect("sign in again");
+        assert_ne!(again.key_id(), key);
+        signing_keys::hold_session_key(again, Utc::now() + TimeDelta::hours(1));
+        change_own_password(&state, forced).await;
+        assert_ne!(stored_hash(&db, id).await, hash, "forced: {forced}");
+        signing_keys::release_session_keys();
+    }
+}
+
+/// Where a new sign-in would not give the key either, nobody is refused for good: the change is made.
+#[tokio::test]
+async fn a_password_change_is_made_when_signing_in_again_would_not_give_the_key() {
+    for (cause, forced) in [
+        // No key can be stored.
+        (
+            "CREATE TRIGGER no_new_key BEFORE INSERT ON user_signing_keys_local
+             BEGIN SELECT RAISE(ABORT, 'not stored'); END",
+            true,
+        ),
+        // The stored one cannot be read.
+        ("UPDATE user_signing_keys_local SET key_id = x'ff'", false),
+        // They have none.
+        ("DELETE FROM user_signing_keys_local", true),
+        // Nobody can sign in: not activated.
+        (
+            "DELETE FROM app_settings WHERE setting_key = 'product.license_onboarding'",
+            false,
+        ),
+    ] {
+        let db = crate::sync::test_support::started_db().await;
+        let state = AppState::new(db.clone());
+        let (id, _, _) = sign_in_without_the_key(&state, "no_key", forced).await;
+        let hash = stored_hash(&db, id).await;
+        let affected = db.execute_unprepared(cause).await.expect(cause).rows_affected();
+        assert!(cause.starts_with("CREATE") || affected == 1, "{cause}");
+        change_own_password(&state, forced).await;
+        assert_ne!(stored_hash(&db, id).await, hash, "{cause}");
+        crate::auth::signing_keys::release_session_keys();
     }
 }
