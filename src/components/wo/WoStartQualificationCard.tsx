@@ -1,8 +1,8 @@
 /**
  * Before a work order starts, resumes or is reopened to in progress: the assignee and the crew members the start would refuse
  * for a missing or expired qualification (`qualification::gate::people_starting_work_order`), with
- * the supervisor's override. Shown to those who may record one (`trn.certify`), and only when there
- * is something to say.
+ * the supervisor's override. Shown only when there is something to say, to those the engine answers:
+ * `ot.view` and `trn.certify` plant-wide, with the training module in the licence. Nobody else asks.
  */
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,7 +11,8 @@ import {
   AccountQualificationNotice,
   QualificationCheckNotice,
 } from "@/components/personnel/qualification/QualificationCheckNotice";
-import { usePermissions } from "@/hooks/use-permissions";
+import { usePlantWideAccess } from "@/components/wo/WoSiteScope";
+import { useModuleLicensed } from "@/hooks/use-module-capabilities";
 import { describeAppError } from "@/lib/app-error";
 import {
   type WoStartQualifications,
@@ -30,8 +31,10 @@ export function WoStartQualificationCard({
   refreshKey,
 }: WoStartQualificationCardProps) {
   const { t } = useTranslation("training");
-  const { can } = usePermissions();
-  const shown = can(P.TRN_CERTIFY);
+  const access = usePlantWideAccess();
+  const training = useModuleLicensed(P.TRN_VIEW);
+  const shown =
+    access.can(P.OT_VIEW) && access.can(P.TRN_CERTIFY) && training.licensed && !training.loading;
   const [state, setState] = useState<WoStartQualifications | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);

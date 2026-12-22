@@ -11,6 +11,7 @@ import type {
   PersonQualificationCheck,
   WoStartQualifications,
 } from "@/services/qualification-gate-service";
+import { P } from "@shared/rbac/permissions.generated";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -28,9 +29,24 @@ vi.mock("react-i18next", () => ({
     i18n: { language: "en" },
   }),
 }));
-const rights = vi.hoisted(() => ({ certify: true }));
+const rights = vi.hoisted(() => ({
+  plantWide: [] as string[],
+  licensed: true,
+  licenceLoading: false,
+}));
+vi.mock("@/components/wo/WoSiteScope", () => ({
+  usePlantWideAccess: () => ({
+    loading: false,
+    failed: false,
+    can: (permission: string) => rights.plantWide.includes(permission),
+  }),
+}));
+// The override button of a notice reads the rights held anywhere.
 vi.mock("@/hooks/use-permissions", () => ({
-  usePermissions: () => ({ can: () => rights.certify }),
+  usePermissions: () => ({ can: (permission: string) => rights.plantWide.includes(permission) }),
+}));
+vi.mock("@/hooks/use-module-capabilities", () => ({
+  useModuleLicensed: () => ({ licensed: rights.licensed, loading: rights.licenceLoading }),
 }));
 vi.mock("@/hooks/use-step-up", () => ({
   useStepUp: () => ({ withStepUp: <T,>(fn: () => Promise<T>) => fn(), StepUpDialogElement: null }),
@@ -91,7 +107,9 @@ async function recordOverride() {
 
 describe("WoStartQualificationCard", () => {
   beforeEach(() => {
-    rights.certify = true;
+    rights.plantWide = [P.OT_VIEW, P.TRN_CERTIFY];
+    rights.licensed = true;
+    rights.licenceLoading = false;
     for (const fn of Object.values(gate)) fn.mockReset();
   });
 
@@ -133,8 +151,14 @@ describe("WoStartQualificationCard", () => {
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   });
 
-  it("asks and shows nothing to someone who cannot record an override", () => {
-    rights.certify = false;
+  // The engine would refuse each of them: asking gave a red line on every ordinary work order.
+  it.each([
+    ["without the certify right plant-wide", () => (rights.plantWide = [P.OT_VIEW])],
+    ["without the work-order right plant-wide", () => (rights.plantWide = [P.TRN_CERTIFY])],
+    ["with training outside the licence", () => (rights.licensed = false)],
+    ["while the licence is being read", () => (rights.licenceLoading = true)],
+  ])("asks and shows nothing %s", (_case, arrange) => {
+    arrange();
     const { container } = render(<WoStartQualificationCard workOrderId={4} />);
     expect(container).toBeEmptyDOMElement();
     expect(gate.getWoStartQualifications).not.toHaveBeenCalled();

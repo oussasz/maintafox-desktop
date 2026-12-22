@@ -179,10 +179,15 @@ export type WoStartQualifications = z.infer<typeof WoStartQualificationsSchema>;
 
 /**
  * The assignee and the crew members of a work order, as its start and resume will judge them.
- * Needs `trn.certify`, like the override it serves.
+ * Needs `ot.view` and `trn.certify` plant-wide, like the override it serves. The caller shows the
+ * failure itself: no toast.
  */
 export async function getWoStartQualifications(woId: number): Promise<WoStartQualifications> {
-  const raw = await invoke<unknown>("get_wo_start_qualifications", { woId });
+  const raw = await invoke<unknown>(
+    "get_wo_start_qualifications",
+    { woId },
+    { notifyOnError: false },
+  );
   return WoStartQualificationsSchema.parse(raw);
 }
 

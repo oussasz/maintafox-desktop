@@ -65,7 +65,7 @@ import { PERMIT_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useSession } from "@/hooks/use-session";
 import { useStepUp } from "@/hooks/use-step-up";
-import { describeAppError } from "@/lib/app-error";
+import { appErrorReason, describeAppError } from "@/lib/app-error";
 import { formatPersonLabel } from "@/lib/display";
 import { usePermissionText } from "@/lib/permission-labels";
 import { type CodingField, type CodingProposal, noteAcceptedCoding } from "@/services/ai-service";
@@ -737,7 +737,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
         setReopenRemaining("");
         await refreshActiveWo();
       })
-      .catch((err: unknown) => setReopenError(describeAppError(err).title))
+      .catch((err: unknown) => setReopenError(appErrorReason(err)))
       .finally(() => setReopening(false));
   }, [
     canEdit,
