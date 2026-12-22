@@ -624,7 +624,7 @@ pub async fn unlock_or_create(
     let digest = password_hash_digest(password_hash);
     if let Some(row) = current_local_key(conn, user_id).await? {
         let mut reason = "password_changed";
-        if crate::sync::signing::key_is_spent(conn, user_sync_id, &row.key_id, row.enrolled_at.as_deref()).await? {
+        if crate::sync::signing::key_is_spent(conn, user_sync_id, &row).await? {
             reason = "revoked";
         } else if row.password_hash_digest == digest && row.user_sync_id == user_sync_id {
             match unwrap_key(password, user_sync_id, &row.key_id, &row.public_key, &row.wrapped) {

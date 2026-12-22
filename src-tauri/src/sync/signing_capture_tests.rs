@@ -1591,7 +1591,8 @@ async fn a_key_waits_for_a_kept_version_that_brings_its_password_back() {
 
 /// The user keeps their own version themselves in the same situation: it cannot be sent without their
 /// new key, so the key does not wait for it. The server takes the key, then revokes it with the
-/// password change; the next sign-in makes another one, and nothing is refused.
+/// password change: what the user did since is held back, not refused, and goes with the key of the
+/// next sign-in.
 #[tokio::test]
 async fn a_version_kept_by_its_user_gets_the_key_it_needs() {
     let db = started_device_db().await;
@@ -1608,13 +1609,43 @@ async fn a_version_kept_by_its_user_gets_the_key_it_needs() {
 
     let new = sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await;
     assert_ne!(new, old);
+    set_reference(&db, row.rowid, "after").await;
     server.enrol(&db, &new, FIRST_PASSWORD).await;
     assert_eq!(server.exchange(&db).await, sent(&[(ACCOUNT, new.as_str())]));
-
-    set_reference(&db, row.rowid, "after").await;
     assert_eq!(server.exchange(&db).await, vec![], "the new key was revoked in turn");
+
     let last = sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await;
     assert_ne!(last, new);
+    server.enrol(&db, &last, FIRST_PASSWORD).await;
+    assert_eq!(server.exchange(&db).await, sent(&[(RECORD, last.as_str())]));
+    signing_keys::release_session_keys();
+}
+
+/// The same, with a sign-in after the kept version was signed and before it was sent: that sign-in
+/// already makes the next key, presented only once the server judged the kept version, which still
+/// goes with the signature it has.
+#[tokio::test]
+async fn a_sign_in_before_a_signed_kept_version_is_sent_makes_the_next_key() {
+    let db = started_device_db().await;
+    let (old, row) = signed_in_with_key(&db, true).await;
+    let mut server = KeyServer::knowing(&[&old]);
+    edit_profile(&db, "Edited here").await;
+    let conflict = server
+        .refuse_own_edit(&db, &[("password_hash", "pw-123456789#reset")])
+        .await;
+    super::conflicts::keep_local_version(&db, &conflict)
+        .await
+        .expect("keep mine");
+    let new = sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await;
+    server.enrol(&db, &new, FIRST_PASSWORD).await;
+    drain_capture_journal(&db).await.expect("drain");
+    super::signing::sign_pending_items(&db, "tenant-1").await.expect("sign");
+
+    let last = sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await;
+    assert_ne!(last, new);
+    set_reference(&db, row.rowid, "after").await;
+    assert_eq!(server.try_enrol(&db, &last, FIRST_PASSWORD).await, None);
+    assert_eq!(server.exchange(&db).await, sent(&[(ACCOUNT, new.as_str())]));
     server.enrol(&db, &last, FIRST_PASSWORD).await;
     assert_eq!(server.exchange(&db).await, sent(&[(RECORD, last.as_str())]));
     signing_keys::release_session_keys();

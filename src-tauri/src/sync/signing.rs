@@ -73,8 +73,8 @@ impl KeyStanding {
 /// The standing of `key_id`. The server judges the items of a push in outbox order and revokes a
 /// user's keys when it accepts the change of their password, or the disabling of their account: a key
 /// is good up to that change (for a password, the first item of the account that carries the one of
-/// the next key) while it is still to be sent, and worth nothing once it was sent or when it was made
-/// on another PC.
+/// the next key, or brings back the key's own over another) while it is still to be sent, and worth
+/// nothing once it was sent or when it was made on another PC.
 async fn key_standing(conn: &impl ConnectionTrait, key_id: &str) -> AppResult<KeyStanding> {
     let read = |e: sea_orm::DbErr| AppError::SyncError(format!("signing key standing: {e}"));
     let key = conn
@@ -109,7 +109,19 @@ async fn key_standing(conn: &impl ConnectionTrait, key_id: &str) -> AppResult<Ke
             KeyStanding::NO_ITEM
         }
     };
-    let until_disabled = unsent_disable(&items).map(up_to);
+    // The change that brings back this key's own password over another one ("keep mine") revokes it
+    // too. Before its enrolment the server has nothing to revoke: [`own_account_upload`] says when it
+    // may know the key.
+    let own_password = if enrolled {
+        unsent_password_change(conn, &user_sync_id, &items, &password).await?
+    } else {
+        None
+    };
+    let until_revoked = [unsent_disable(&items), own_password]
+        .into_iter()
+        .flatten()
+        .map(up_to)
+        .min();
     let last_item = match next_password.filter(|next| retired && *next != password) {
         // Even if the server said that it revoked the key: it may have done so for this very change,
         // which is then sent again exactly as it was.
@@ -117,12 +129,11 @@ async fn key_standing(conn: &impl ConnectionTrait, key_id: &str) -> AppResult<Ke
             .iter()
             .find(|item| item.carries(&next))
             .map_or(KeyStanding::NO_ITEM, up_to)
-            .min(until_disabled.unwrap_or(KeyStanding::ANY_ITEM)),
+            .min(until_revoked.unwrap_or(KeyStanding::ANY_ITEM)),
         None if revoked => KeyStanding::NO_ITEM,
-        None if retired => until_disabled.unwrap_or(KeyStanding::NO_ITEM),
-        // The server has nothing to revoke yet; [`own_account_upload`] says when it may know the key.
+        None if retired => until_revoked.unwrap_or(KeyStanding::NO_ITEM),
         None if !enrolled => KeyStanding::ANY_ITEM,
-        None => until_disabled.unwrap_or(KeyStanding::ANY_ITEM),
+        None => until_revoked.unwrap_or(KeyStanding::ANY_ITEM),
     };
     Ok(KeyStanding { enrolled, last_item })
 }
@@ -149,26 +160,52 @@ fn unsent_disable(items: &[AccountItem]) -> Option<&AccountItem> {
     items.iter().find(|item| item.disables && item.is_unsent())
 }
 
+/// The first unsent change that puts this password (`password_hash_digest`) in place of another one:
+/// the server revokes the user's keys when it judges it, even one enrolled with that same password.
+/// Not a new account: the server has no key of it to revoke.
+async fn unsent_password_change<'a>(
+    conn: &impl ConnectionTrait,
+    user_sync_id: &str,
+    items: &'a [AccountItem],
+    password_hash_digest: &str,
+) -> AppResult<Option<&'a AccountItem>> {
+    for item in items {
+        if !item.is_unsent() || !item.carries(password_hash_digest) {
+            continue;
+        }
+        let before = password_before(conn, user_sync_id, item).await?;
+        if before.is_some_and(|before| before != password_hash_digest) {
+            return Ok(Some(item));
+        }
+    }
+    Ok(None)
+}
+
 /// Whether the current key of a user must be replaced at their sign-in though their password is the
 /// same, because the server revoked it (it never takes such a key again): it said so, or it accepted
 /// from this PC, after the key was enrolled, a change that disabled the account (its own word on the
-/// key may come later); or because it will, when it judges such a change still unsent. A key it does
-/// not know yet is kept: it is enrolled only once that change was judged ([`own_account_upload`]).
+/// key may come later); or because it will, when it judges such a change still unsent, or one that
+/// brings the key's password back ([`unsent_password_change`]). A key it does not know yet is kept: it
+/// is enrolled only once that change was judged ([`own_account_upload`]).
 pub(crate) async fn key_is_spent(
     conn: &impl ConnectionTrait,
     user_sync_id: &str,
-    key_id: &str,
-    enrolled_at: Option<&str>,
+    key: &signing_keys::LocalKeyRow,
 ) -> AppResult<bool> {
-    if revoked_by_server(conn, key_id).await? {
+    if revoked_by_server(conn, &key.key_id).await? {
         return Ok(true);
     }
-    let Some(enrolled_at) = enrolled_at else {
+    let Some(enrolled_at) = key.enrolled_at.as_deref() else {
         return Ok(false);
     };
-    Ok(account_items(conn, user_sync_id).await?.iter().any(|item| {
+    let items = account_items(conn, user_sync_id).await?;
+    let disabled = items.iter().any(|item| {
         item.disables && (item.is_unsent() || item.acknowledged_at.as_deref().is_some_and(|at| at >= enrolled_at))
-    }))
+    });
+    Ok(disabled
+        || unsent_password_change(conn, user_sync_id, &items, &key.password_hash_digest)
+            .await?
+            .is_some())
 }
 
 /// [`key_standing`], read once per key while one push is signed.
@@ -853,23 +890,32 @@ pub(crate) enum OwnAccountUpload {
     Settled,
 }
 
-fn carries_password(payload_json: Option<&str>, digest: &str) -> bool {
-    payload_json
-        .and_then(|json| serde_json::from_str::<Value>(json).ok())
-        .and_then(|payload| {
-            payload
-                .get("password_hash")
-                .and_then(Value::as_str)
-                .map(signing_keys::password_hash_digest)
-        })
-        .is_some_and(|carried| carried == digest)
+/// The password a version of an account carries, as a key is bound to it.
+fn password_in(payload_json: Option<&str>) -> Option<String> {
+    let payload = serde_json::from_str::<Value>(payload_json?).ok()?;
+    payload
+        .get("password_hash")
+        .and_then(Value::as_str)
+        .map(signing_keys::password_hash_digest)
+}
+
+/// The password of the version this change of an account was made on: the change brings the password
+/// it carries when it is not the same. `None` for a new account.
+async fn password_before(
+    conn: &impl ConnectionTrait,
+    user_sync_id: &str,
+    item: &AccountItem,
+) -> AppResult<Option<String>> {
+    let base = base_payload(conn, "user_accounts", user_sync_id, item.base_row_version, item.id).await?;
+    Ok(password_in(base.as_deref()))
 }
 
 /// `password_hash_digest`: the password the key to enrol is bound to. What counts is the change
 /// that brings that password: the one that carries it while the version it was made on does not. A
 /// later change of the account (its profile) carries it too, but waits for this very key. So does a
 /// change that brings the password back over the server's version ("keep mine") when the user made it
-/// and no key of theirs signed it: the server decides on the key.
+/// and no key of theirs signed it: the server takes the key, then revokes it when it judges that
+/// change, which is the last one the key signs ([`key_standing`]).
 pub(crate) async fn own_account_upload(
     conn: &impl ConnectionTrait,
     user_sync_id: &str,
@@ -903,15 +949,14 @@ pub(crate) async fn own_account_upload(
                     .map(|(version, _)| version),
             };
             let last = base_payload(conn, "user_accounts", user_sync_id, base, i64::MAX).await?;
-            if !carries_password(last.as_deref(), password_hash_digest) {
+            if password_in(last.as_deref()).as_deref() != Some(password_hash_digest) {
                 return Ok(OwnAccountUpload::PasswordUnsent);
             }
         }
     }
     for item in items.iter().rev().filter(|item| item.carries(password_hash_digest)) {
         waiting |= item.is_unsent();
-        let previous = base_payload(conn, "user_accounts", user_sync_id, item.base_row_version, item.id).await?;
-        if carries_password(previous.as_deref(), password_hash_digest) {
+        if password_before(conn, user_sync_id, item).await?.as_deref() == Some(password_hash_digest) {
             continue;
         }
         // The latest change that brought it: an earlier one, refused, was made again by it.
@@ -956,7 +1001,11 @@ pub(crate) struct EnrolWait {
 /// password is unsent ([`OwnAccountUpload::PasswordUnsent`]), whoever made it and whenever the
 /// password was typed; nor while a change that disabled the account is unsent
 /// ([`OwnAccountUpload::DisableUnsent`]), for the same reason. Any other unsent change of the
-/// account is not waited for: it needs this key.
+/// account is not waited for: it needs this key. Those two are not waited for either when
+/// they wait for this key themselves: the user brought the password back and has not signed that change
+/// yet, or has not signed one of their own that comes before the disabling. The key is then enrolled
+/// for that change, revoked by the server right after, and replaced at the next sign-in
+/// ([`key_is_spent`]).
 ///
 /// From then on, until the session ends (`still_held`) or `window` passes:
 /// - no answer from the server: tried again at each look, since everything the user changed waits

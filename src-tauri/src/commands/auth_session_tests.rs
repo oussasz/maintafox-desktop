@@ -792,6 +792,10 @@ async fn a_password_change_hands_the_session_over_to_a_new_signing_key() {
             ],
             "forced: {forced}"
         );
+        // The server accepts the change, then the new key.
+        db.execute_unprepared("UPDATE sync_outbox SET status = 'acked' WHERE entity_type = 'user_accounts'")
+            .await
+            .expect("accepted");
         signing_keys::mark_enrolled(&db, &new).await.expect("enrolled");
         assert_eq!(
             signed_changes(&db, &sync_id).await.last(),
