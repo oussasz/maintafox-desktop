@@ -725,7 +725,8 @@ fn draft_fields_complete(wp: &WorkPermit) -> bool {
 
 /// Gate for any transition into `active` and for starting/resuming a linked WO:
 /// the permit must not be expired, LOTO permits need at least one isolation, every
-/// isolation must be verified (two-person) and no lock may already be removed.
+/// isolation must be verified (two-person), no lock may already be removed, and no received removal
+/// of a lock may be left unsettled here (`permit::unsettled_removal`).
 pub(crate) async fn activation_ready(db: &impl ConnectionTrait, wp: &WorkPermit) -> AppResult<()> {
     let code_param = || std::collections::HashMap::from([("permit".to_string(), wp.code.clone())]);
     if is_expired(wp) {
@@ -780,6 +781,8 @@ pub(crate) async fn activation_ready(db: &impl ConnectionTrait, wp: &WorkPermit)
             ));
         }
     }
+    // A lock fitted here whose removal was received and refused, or is still waiting: it may be off.
+    crate::permit::unsettled_removal::ensure_removals_settled(db, wp.id, &wp.code).await?;
     // L4-04 (CMMS Advisor 2026-11-11): a permit needing a gas test is used (activated, reinstated,
     // its work started or resumed) only on a valid reading: within the limits and younger than the
     // re-test interval; a break longer than the interval needs a new test.
