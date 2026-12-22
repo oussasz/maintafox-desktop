@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { PmPlanFormDialog } from "@/components/pm/PmPlanFormDialog";
+import type { PmPlanRow } from "@/services/pm-service";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -10,6 +11,11 @@ vi.mock("react-i18next", () => ({
       values?.fields ? `${key}: ${values.fields}` : key,
     i18n: { language: "fr" },
   }),
+}));
+vi.mock("@/services/pm-service", () => ({
+  listPmScopeOptions: vi.fn(() => Promise.resolve([])),
+  previewPmScopeAssets: vi.fn(() => Promise.resolve([])),
+  isReportedPmError: () => false,
 }));
 vi.mock("@/services/personnel-service", () => ({
   listActiveTeams: vi.fn(() => Promise.resolve([])),
@@ -44,5 +50,36 @@ describe("PmPlanFormDialog required fields", () => {
     fireEvent.click(screen.getByRole("button", { name: "pick-asset" }));
     expect(create).toBeEnabled();
     expect(screen.queryByText(/^errors\.missingRequired/)).not.toBeInTheDocument();
+  });
+
+  it("asks for the equipment when an edited plan is moved to the equipment scope", async () => {
+    const plan = {
+      id: 5,
+      row_version: 1,
+      code: "PM-5",
+      title: "Pumps",
+      asset_scope_type: "family",
+      asset_scope_id: 7,
+      strategy_type: "fixed",
+      is_active: 1,
+    } as unknown as PmPlanRow;
+    render(
+      <PmPlanFormDialog
+        open
+        mode="edit"
+        plan={plan}
+        onClose={vi.fn()}
+        onCreate={vi.fn(() => Promise.resolve())}
+        onUpdate={vi.fn(() => Promise.resolve())}
+      />,
+    );
+    const save = screen.getByRole("button", { name: "actions.save" });
+    expect(save).toBeEnabled();
+    fireEvent.click(screen.getByText("scope.family", { selector: "button *, button" }));
+    fireEvent.click(await screen.findByRole("option", { name: "scope.equipment" }));
+    expect(screen.getByText(/^errors\.missingRequired/)).toHaveTextContent("fields.asset");
+    expect(save).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "pick-asset" }));
+    expect(save).toBeEnabled();
   });
 });

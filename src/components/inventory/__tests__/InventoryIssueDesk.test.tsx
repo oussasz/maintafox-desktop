@@ -513,7 +513,34 @@ describe("InventoryIssueDesk", () => {
     // The filled quantity is for the issue: it does not arm the return.
     expect(screen.getByRole("button", { name: "Return to stock" })).toBeDisabled();
     fireEvent.click(screen.getByLabelText("Planned parts (reservation)"));
+    // Nothing on hand there: no quantity is proposed.
     fireEvent.click(await screen.findByRole("option", { name: /Z-09/ }));
-    expect(qty).toHaveValue("2");
+    expect(qty).toHaveValue("");
+  });
+
+  it("never fills more than what is on hand", async () => {
+    svc.listInventoryStockBalances.mockResolvedValue([balance(3, "A-01", 2, 0)]);
+    svc.listInventoryReservations.mockResolvedValue([reservation({ quantity_reserved: 5 })]);
+    render(<InventoryIssueDesk />);
+    await scanAndPickWorkOrder();
+    await waitFor(() => expect(screen.getByLabelText("Quantity (PCS)")).toHaveValue("2"));
+  });
+
+  it("caps the filled quantity at the chosen lot", async () => {
+    svc.listInventoryArticles.mockResolvedValue([
+      { id: 4, article_code: "ART-001", requires_batch_tracking: 1, preferred_location_id: 3 },
+    ]);
+    svc.listInventoryLotStock.mockResolvedValue([
+      lot({ lot_id: 21, lot_number: "L-A", quantity: 8 }),
+      lot({ lot_id: 22, lot_number: "L-B", quantity: 1 }),
+    ]);
+    svc.listInventoryReservations.mockResolvedValue([reservation({ quantity_reserved: 4 })]);
+    render(<InventoryIssueDesk />);
+    await scanAndPickWorkOrder();
+    const qty = screen.getByLabelText("Quantity (PCS)");
+    await waitFor(() => expect(qty).toHaveValue("4"));
+    fireEvent.click(screen.getByLabelText("Lot / serial number"));
+    fireEvent.click(await screen.findByRole("option", { name: /L-B/ }));
+    await waitFor(() => expect(qty).toHaveValue("1"));
   });
 });

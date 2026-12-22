@@ -204,7 +204,9 @@ export function PmPlanFormDialog({
   if (mode === "create" && !code.trim()) missing.push(t("fields.code"));
   if (!title.trim()) missing.push(t("fields.title"));
   if (scopeType === "equipment") {
-    if (mode === "create" && !asset) missing.push(t("fields.asset"));
+    // Editing keeps the plan's own equipment; a plan moved to "equipment" has none to keep.
+    const keepsAsset = mode === "edit" && plan?.asset_scope_type === "equipment";
+    if (!keepsAsset && !asset) missing.push(t("fields.asset"));
   } else if (!scopeId) missing.push(t(`scope.${scopeType}`));
 
   async function handleSubmit() {

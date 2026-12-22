@@ -190,16 +190,6 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
     setAutoQuantity(false);
   }, [autoQuantity]);
 
-  // What is left on the reservation, in the stock unit; a scanned lot keeps its own quantity.
-  const fillFromReservation = useCallback(
-    (r: StockReservation) => {
-      if (typedQuantity.current || entryUnitId != null || scan?.lot_id != null) return;
-      setQuantity(String(Number((r.quantity_reserved - r.quantity_issued).toFixed(6))));
-      setAutoQuantity(true);
-    },
-    [entryUnitId, scan],
-  );
-
   const forgetChoices = () => {
     pickedReservation.current = false;
     typedQuantity.current = false;
@@ -355,7 +345,6 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
       candidates[0];
     if (!pick) return;
     setReservationChoice(String(pick.id));
-    fillFromReservation(pick);
   }, [
     scan,
     workOrder,
@@ -364,7 +353,6 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
     openReservations,
     reservationChoice,
     clearAutoQuantity,
-    fillFromReservation,
   ]);
 
   const returnTarget =
@@ -380,6 +368,22 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
     0,
   );
   const chosenLot = lots.find((l) => String(l.lot_id) === lotChoice) ?? null;
+
+  // Fill what is left on the reservation (stock unit), never more than is really on hand here or
+  // in the chosen lot. A typed quantity, another unit and a scanned lot keep what they have.
+  useEffect(() => {
+    if (!selectedReservation || typedQuantity.current) return;
+    if (entryUnitId != null || scan?.lot_id != null) return;
+    const onHand =
+      stock?.rows.find((b) => b.location_id === selectedReservation.location_id)?.on_hand_qty ?? 0;
+    const fill = Math.min(
+      selectedReservation.quantity_reserved - selectedReservation.quantity_issued,
+      onHand,
+      chosenLot?.quantity ?? Number.POSITIVE_INFINITY,
+    );
+    setQuantity(fill > 0 ? String(Number(fill.toFixed(6))) : "");
+    setAutoQuantity(fill > 0);
+  }, [selectedReservation, stock, chosenLot, entryUnitId, scan]);
   const fefo = fefoSuggestion(lots);
   const parsedQty = Number(quantity.replace(",", "."));
   // Quantity in the stock unit (null while the factor of the typed unit is unknown or refused).
@@ -707,9 +711,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                     if (!v) return;
                     pickedReservation.current = true;
                     setReservationChoice(v);
-                    const next = openReservations.find((r) => String(r.id) === v);
-                    if (next) fillFromReservation(next);
-                    else clearAutoQuantity();
+                    if (v === DIRECT_ISSUE) clearAutoQuantity();
                   }}
                 >
                   <SelectTrigger id="inv-issue-reservation">
