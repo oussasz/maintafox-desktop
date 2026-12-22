@@ -88,7 +88,19 @@
     "failed": "La courbe n'a pas pu être chargée.",
     "none": "Aucun relevé de ce point sur les {{months}} derniers mois.",
     "aria": "Courbe du point {{code}} : {{count}} relevés sur {{months}} mois",
-    "legend": "Relevés en {{unit}} — pointillés verts : limites normales, orange : limites d'avertissement."
+    "title": "Courbe du point",
+    "line": "Courbe",
+    "series": "Relevés",
+    "date": "Date",
+    "value": "Valeur",
+    "result": "Résultat",
+    "count_one": "{{count}} relevé sur les {{months}} derniers mois",
+    "count_other": "{{count}} relevés sur les {{months}} derniers mois",
+    "normalZone": "Plage normale {{min}} à {{max}}",
+    "normalMin": "Min. normal {{value}}",
+    "normalMax": "Max. normal {{value}}",
+    "warnMin": "Alerte basse {{value}}",
+    "warnMax": "Alerte haute {{value}}"
   },
   "runner": {
     "back": "Retour aux rondes",

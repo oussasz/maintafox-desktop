@@ -4,10 +4,9 @@
  */
 import { useTranslation } from "react-i18next";
 
-import { VisualMetricCard } from "@/components/metrics/VisualMetricCard";
+import { KpiTile } from "@/components/metrics/KpiTile";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui";
 import { ErrorState } from "@/components/ui/data-state";
-import { mfTone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import type { InspectionKpis } from "@shared/ipc-types";
 
@@ -110,7 +109,11 @@ export function InspectionKpiStrip({
   ];
 
   return (
-    <section aria-label={t("kpi.title")} className="space-y-2" data-testid="inspection-kpis">
+    <section
+      aria-label={t("kpi.title")}
+      className="space-y-2 [container-type:inline-size]"
+      data-testid="inspection-kpis"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-text-primary">{t("kpi.title")}</h2>
         <div className="flex items-center gap-2">
@@ -131,19 +134,18 @@ export function InspectionKpiStrip({
           </Select>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-f8 md:grid-cols-3 2xl:grid-cols-6">
+      {/* The columns follow the width of the strip itself, never the window's. */}
+      <div className="grid grid-cols-2 gap-f8 [@container(min-width:520px)_and_(max-width:1079.98px)]:grid-cols-3 [@container(min-width:1080px)]:grid-cols-6">
         {tiles.map((tile) => (
-          <VisualMetricCard
+          <KpiTile
             key={tile.key}
-            layout="compact"
-            dense
-            title={tile.label}
+            label={tile.label}
             value={tile.value}
             {...(tile.unit ? { unit: tile.unit } : {})}
-            help={tile.hint}
-            onClick={() => onOpen(tile.key)}
+            hint={tile.hint}
+            onOpen={() => onOpen(tile.key)}
             // A tint only when the figure is above 0.
-            className={tile.tone && tile.count > 0 ? mfTone[tile.tone].panel : undefined}
+            {...(tile.tone && tile.count > 0 ? { tone: tile.tone } : {})}
           />
         ))}
       </div>

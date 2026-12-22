@@ -88,7 +88,19 @@
     "failed": "The curve could not be loaded.",
     "none": "No reading of this point in the last {{months}} months.",
     "aria": "Curve of point {{code}}: {{count}} readings over {{months}} months",
-    "legend": "Readings in {{unit}} — green dashes: normal limits, orange: warning limits."
+    "title": "Curve of the point",
+    "line": "Curve",
+    "series": "Readings",
+    "date": "Date",
+    "value": "Value",
+    "result": "Result",
+    "count_one": "{{count}} reading in the last {{months}} months",
+    "count_other": "{{count}} readings in the last {{months}} months",
+    "normalZone": "Normal range {{min}} to {{max}}",
+    "normalMin": "Normal min {{value}}",
+    "normalMax": "Normal max {{value}}",
+    "warnMin": "Low warning {{value}}",
+    "warnMax": "High warning {{value}}"
   },
   "runner": {
     "back": "Back to rounds",
