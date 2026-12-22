@@ -61,6 +61,7 @@ describe("reasons of a refused close", () => {
   const reason = (code: string | null) => ({ code, text: code ?? "uncoded" });
   const codes = (left: { code: string | null }[]) => left.map((r) => r.code);
   const NOTES = "GATE_CLOSEOUT_CND_NOTES_REQUIRED";
+  const CODING = "GATE_CLOSEOUT_FAILURE_CODING_REQUIRED";
   const MODE = "GATE_CLOSEOUT_FAILURE_MODE_REQUIRED";
   const CAUSE = "GATE_CLOSEOUT_FAILURE_CAUSE_REQUIRED";
   const ROOT = "GATE_CLOSEOUT_ROOT_CAUSE_REQUIRED";
@@ -84,6 +85,31 @@ describe("reasons of a refused close", () => {
     expect(codes(reasonsLeftBySave(all, empty, rule))).toEqual([MODE, CAUSE, ROOT, VERIFY, null]);
   });
 
+  it("keeps the description reason while the rule is not read", () => {
+    const all = [NOTES, CODING].map(reason);
+    const unknown = { ...FORM, causeNotDetermined: true };
+    expect(codes(reasonsLeftBySave(all, toSave({ ...unknown, narrative: "Fuite" }), null))).toEqual(
+      [NOTES, CODING],
+    );
+    expect(codes(reasonsLeftBySave(all, toSave(unknown), null))).toEqual([NOTES, CODING]);
+    // A cause that is known asks for no such description.
+    expect(codes(reasonsLeftBySave(all, toSave(FORM), null))).toEqual([]);
+  });
+
+  it("drops the missing coding only for a coding the close accepts", () => {
+    const left = (form: Partial<CloseOutForm>, allowed = true) =>
+      codes(
+        reasonsLeftBySave([reason(CODING)], toSave({ ...FORM, ...form }), { ...rule, allowed }),
+      );
+    expect(left({})).toEqual([]);
+    expect(left({ failureCauseId: null })).toEqual([CODING]);
+    expect(left({ failureModeId: null })).toEqual([CODING]);
+    const unknown = { causeNotDetermined: true, failureModeId: null };
+    expect(left(unknown)).toEqual([]);
+    expect(left({ ...unknown, narrative: "Fuite" })).toEqual([CODING]);
+    expect(left(unknown, false)).toEqual([CODING]);
+  });
+
   it("drops the verification reasons a recorded verification answers", () => {
     const all = [NOTES, VERIFY, RTS].map(reason);
     expect(codes(reasonsLeftByVerification(all, "pass", true))).toEqual([NOTES]);
@@ -92,8 +118,17 @@ describe("reasons of a refused close", () => {
   });
 
   it("drops the coding reasons of an order that is not a real failure", () => {
-    const all = [MODE, ROOT, VERIFY].map(reason);
-    expect(codes(reasonsLeftByFailureFlag(all, false))).toEqual([VERIFY]);
-    expect(codes(reasonsLeftByFailureFlag(all, true))).toEqual([MODE, ROOT, VERIFY]);
+    const failureOnly = [
+      MODE,
+      ROOT,
+      "GATE_CLOSEOUT_FAILURE_MODE_NOT_GOVERNED",
+      "GATE_CLOSEOUT_REFERENCE_MODES_NOT_PUBLISHED",
+      "GATE_CLOSEOUT_FMECA_PARTS_REQUIRED",
+      "GATE_CLOSEOUT_FMECA_PARTS_OVERRIDE_SIGNATURE_REQUIRED",
+    ];
+    const always = [VERIFY, "GATE_CLOSEOUT_PARTS_REQUIRED"];
+    const all = [...failureOnly, ...always].map(reason);
+    expect(codes(reasonsLeftByFailureFlag(all, false))).toEqual(always);
+    expect(codes(reasonsLeftByFailureFlag(all, true))).toEqual([...failureOnly, ...always]);
   });
 });

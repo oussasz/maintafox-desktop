@@ -57,10 +57,12 @@ export const PAGE_NAMESPACES: Record<string, readonly string[]> = {
   DocumentationCategoryPage: ["documentation", "equipment"],
   ArchivePage: ["archive"],
   NotificationsPage: ["notifications"],
+  // "ot": the activity log names the statuses of a work order.
   SettingsPage: [
     "settings",
     "admin",
     "activity",
+    "ot",
     "notifications",
     "diagnostics",
     "reference",

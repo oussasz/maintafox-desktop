@@ -169,7 +169,8 @@ export function descriptionTooShort(narrative: string, rule: UndeterminedCauseRu
 /**
  * The reasons of a refused close still true of the close-out as it is now stored: one that names a
  * field of the form goes once that field answers it. The others (parts, tasks, verification…) are
- * not the form's and stay until what they name changes, or the next close judges them again.
+ * not the form's and stay until what they name changes, or the next close judges them again. What
+ * the screen cannot judge (rule not read, policy accepting the mode alone) stays too.
  */
 export function reasonsLeftBySave(
   reasons: RefusalReason[],
@@ -178,12 +179,15 @@ export function reasonsLeftBySave(
 ): RefusalReason[] {
   const { coding, rootCause } = stored;
   const unknown = coding.cause_not_determined;
+  const described =
+    rule !== null && coding.notes !== null && !descriptionTooShort(coding.notes, rule);
   const answered: Record<string, boolean> = {
     GATE_CLOSEOUT_CND_NOT_ALLOWED: !unknown,
-    GATE_CLOSEOUT_CND_NOTES_REQUIRED:
-      !unknown ||
-      (coding.notes !== null && (rule === null || !descriptionTooShort(coding.notes, rule))),
-    GATE_CLOSEOUT_FAILURE_CODING_REQUIRED: unknown || coding.failure_mode_id !== null,
+    GATE_CLOSEOUT_CND_NOTES_REQUIRED: !unknown || described,
+    // Once a coding exists the server asks for its content: the same content is asked here.
+    GATE_CLOSEOUT_FAILURE_CODING_REQUIRED: unknown
+      ? described && rule?.allowed === true
+      : coding.failure_mode_id !== null && coding.failure_cause_id !== null,
     GATE_CLOSEOUT_FAILURE_MODE_REQUIRED: unknown || coding.failure_mode_id !== null,
     GATE_CLOSEOUT_FAILURE_CAUSE_REQUIRED: unknown || coding.failure_cause_id !== null,
     GATE_CLOSEOUT_ROOT_CAUSE_REQUIRED: rootCause !== null || (unknown && rule?.allowed === true),
@@ -198,8 +202,13 @@ const FAILURE_REASONS: ReadonlySet<string> = new Set([
   "GATE_CLOSEOUT_FAILURE_CODING_REQUIRED",
   "GATE_CLOSEOUT_FAILURE_MODE_REQUIRED",
   "GATE_CLOSEOUT_FAILURE_CAUSE_REQUIRED",
+  "GATE_CLOSEOUT_FAILURE_MODE_NOT_GOVERNED",
+  "GATE_CLOSEOUT_REFERENCE_MODES_NOT_PUBLISHED",
   "GATE_CLOSEOUT_ROOT_CAUSE_REQUIRED",
 ]);
+
+/** The parts suggested for a critical failure mode, and the signature that waives them. */
+const FMECA_PARTS_REASON = "GATE_CLOSEOUT_FMECA_PARTS_";
 
 /** The reasons of a refused close still true once "Vraie panne" is answered. */
 export function reasonsLeftByFailureFlag(
@@ -208,7 +217,11 @@ export function reasonsLeftByFailureFlag(
 ): RefusalReason[] {
   return isFailure
     ? reasons
-    : reasons.filter((r) => r.code === null || !FAILURE_REASONS.has(r.code));
+    : reasons.filter(
+        (r) =>
+          r.code === null ||
+          !(FAILURE_REASONS.has(r.code) || r.code.startsWith(FMECA_PARTS_REASON)),
+      );
 }
 
 /** The reasons of a refused close still true once this technical verification is recorded. */

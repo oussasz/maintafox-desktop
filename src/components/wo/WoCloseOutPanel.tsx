@@ -459,6 +459,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     // later step that fails never makes the next save look changed by someone else.
     let version = loadedVersion;
     let stored = base;
+    let gates = completionGates;
     const persist = async () => {
       const saved = await saveFailureDetail({
         wo_id: currentWo.id,
@@ -516,7 +517,8 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
       setUnconfirmed(done);
       await refreshActiveWo();
       try {
-        setCompletionGates(await evaluateWoCompletionGates(currentWo.id));
+        gates = await evaluateWoCompletionGates(currentWo.id);
+        setCompletionGates(gates);
       } catch {
         /* keep previous gates */
       }
@@ -528,9 +530,8 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
       setLoadedVersion(version);
       // The reasons of a refused close that this save answered leave the screen.
       const nowStored = stored;
-      setBlockingReasons((r) =>
-        reasonsLeftBySave(r, nowStored, undeterminedCauseRule(completionGates)),
-      );
+      const rule = undeterminedCauseRule(gates);
+      setBlockingReasons((r) => reasonsLeftBySave(r, nowStored, rule));
       setSavingDetails(false);
     }
   }, [

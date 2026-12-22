@@ -95,6 +95,7 @@ const WO = {
 describe("WoCloseOutPanel close confirmation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    gates.evaluateWoCompletionGates.mockResolvedValue([]);
     closeout.getWoAnalyticsSnapshot.mockResolvedValue(null);
     closeout.getWoForCloseOut.mockResolvedValue({ wo: WO, failure_detail: null });
   });
@@ -240,6 +241,15 @@ describe("WoCloseOutPanel close confirmation", () => {
     fireEvent.change(narrativeField(), { target: { value: "Leak at the bearing" } });
     closeout.saveFailureDetail.mockResolvedValue({ ...stored, wo_row_version: 8 });
     closeout.updateWoRca.mockResolvedValue(9);
+    // The policy rule, not read when the panel opened, is read again with the save.
+    gates.evaluateWoCompletionGates.mockResolvedValue([
+      {
+        code: "ROOT_CAUSE",
+        passed: true,
+        required: true,
+        undetermined_cause: { allowed: true, notes_min: 10 },
+      },
+    ]);
     save();
     await waitFor(() => expect(screen.queryByText("Say what was found")).not.toBeInTheDocument());
     expect(screen.getByText("Verification needed")).toBeInTheDocument();
