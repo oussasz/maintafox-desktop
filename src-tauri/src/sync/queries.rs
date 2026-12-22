@@ -2118,7 +2118,8 @@ async fn ensure_conflict_kind_allows(
 /// there (deleted, disabled, or without a password). Theirs to sign, that version could never be sent,
 /// and everything they do next would wait without a message and without a conflict to settle. Two hashes
 /// of the same password differ too (salted) and are refused alike. The account of someone else is not
-/// concerned: the person who keeps it signs it.
+/// checked: the person who keeps it signs it. Dismissing it still leaves that user's later work waiting
+/// (KNOWN_LIMITS, password changed by its user, case e).
 ///
 /// The server's version is the newest one known here and not applied: the one `conflict` carries, or
 /// one received since. With none, nothing is refused: a change of their own password that the server
