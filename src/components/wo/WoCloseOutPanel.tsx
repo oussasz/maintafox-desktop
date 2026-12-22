@@ -59,6 +59,7 @@ import {
 import { WoRemainingHoursField, parseRemainingHours } from "@/components/wo/WoRemainingHoursField";
 import { useWoAccess } from "@/components/wo/WoSiteScope";
 import { useWoExecutionStanding } from "@/components/wo/use-wo-execution-standing";
+import { hasWoAnalytics } from "@/components/wo/wo-recording-status";
 import { PERMIT_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useSession } from "@/hooks/use-session";
@@ -342,8 +343,17 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
       .catch((err: unknown) => {
         if (!cancelled) setDetailError(describeAppError(err).title);
       });
-    // Links (PM plan, permits) come from the analytics snapshot, which exists only once the work
-    // order is verified or closed: before that there are simply no links to show.
+    return () => {
+      cancelled = true;
+    };
+  }, [wo.id, applyForm]);
+
+  // Links (PM plan, permits) come from the analytics snapshot: asked only once there is one, as
+  // the refusal would otherwise show as an error notice.
+  const hasAnalytics = hasWoAnalytics(currentWo);
+  useEffect(() => {
+    if (!hasAnalytics) return;
+    let cancelled = false;
     void getWoAnalyticsSnapshot(wo.id)
       .then((snap) => {
         if (cancelled) return;
@@ -355,12 +365,12 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
         });
       })
       .catch(() => {
-        /* no links before verification */
+        /* no links to show */
       });
     return () => {
       cancelled = true;
     };
-  }, [wo.id, applyForm]);
+  }, [wo.id, hasAnalytics]);
 
   useEffect(() => {
     let cancelled = false;

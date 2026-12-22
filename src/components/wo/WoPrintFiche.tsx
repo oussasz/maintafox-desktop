@@ -11,6 +11,7 @@ import QRCode from "qrcode";
 
 import { urgencyLabelFor } from "@/components/common/urgency/use-urgency-scale";
 import { woTypeLabel } from "@/components/wo/use-wo-type-labels";
+import { hasWoAnalytics } from "@/components/wo/wo-recording-status";
 import { formatWoShift } from "@/components/wo/wo-shift-label";
 import {
   DOCUMENT_HEADER_PRINT_CSS,
@@ -331,7 +332,7 @@ export async function printWoFiche(
     listTasks(wo.id),
     listLabor(wo.id),
     listParts(wo.id),
-    getWoAnalyticsSnapshot(wo.id),
+    hasWoAnalytics(wo) ? getWoAnalyticsSnapshot(wo.id) : null,
     loadDocumentHeaderHtml(),
     // The WO number is unique across devices (device code, SYNC_STRATEGY §6a) and is what the
     // work-order search finds: scanning it on any device leads to the same order.
@@ -341,14 +342,16 @@ export async function printWoFiche(
   const type = useWorkOrderTypesCatalog.getState().types.find((x) => x.code === wo.type_code);
   const typeText = type ? woTypeLabel(type, locale) : (wo.type_label ?? "");
 
-  const failureDetails = snapshot.failure_details;
-  const verifications = snapshot.verifications;
-  const costTotals = {
-    labor_cost: snapshot.labor_cost,
-    parts_cost: snapshot.parts_cost,
-    service_cost: snapshot.service_cost,
-    total_cost: snapshot.total_cost,
-  };
+  const failureDetails = snapshot?.failure_details ?? [];
+  const verifications = snapshot?.verifications ?? [];
+  const costTotals = snapshot
+    ? {
+        labor_cost: snapshot.labor_cost,
+        parts_cost: snapshot.parts_cost,
+        service_cost: snapshot.service_cost,
+        total_cost: snapshot.total_cost,
+      }
+    : null;
 
   const html = buildHtml(
     wo,
