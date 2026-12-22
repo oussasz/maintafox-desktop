@@ -1244,7 +1244,7 @@
     }
   },
   "archive": {
-    "title": "Archive (Closed / Cancelled)",
+    "title": "Closed / Cancelled",
     "loadError": "Failed to load archived work orders.",
     "retry": "Retry",
     "shown": "{{shown}} of {{total}} shown",
