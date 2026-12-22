@@ -15,6 +15,7 @@ use crate::auth::{lockout, password, password_policy, pin, session_manager};
 use crate::errors::{AppError, AppResult};
 use crate::require_session;
 use crate::state::AppState;
+use crate::sync::signing::LastWork;
 
 fn tenant_mismatch_recovery_message(activated_tenant: &str) -> String {
     format!(
@@ -273,6 +274,7 @@ pub(crate) async fn login_impl(
 
     // Idle lock and session length follow the active session policy (Settings → Security).
     let policy = crate::settings::load_session_policy(&state.db).await;
+    end_replaced_session(state).await;
     let mut session_guard = state.session.write().await;
     session_guard.create_session_with_timeouts(
         auth_user,
@@ -385,6 +387,24 @@ pub(crate) async fn login_impl(
     Ok(LoginResponse { session_info: info })
 }
 
+/// A sign-in without a sign-out before it: the session still open here ends first, with its last work
+/// signed by its own user, whose keys the new session releases.
+async fn end_replaced_session(state: &AppState) {
+    let (last_work, ended) = close_open_session(state).await;
+    if ended.is_some() {
+        crate::sync::signing::end_signing_session_logged(&state.db, last_work, "replaced_by_sign_in").await;
+    }
+}
+
+/// Closes the session in memory and gives what it may still sign, with its stored id. In one step: from
+/// then on no command passes `require_session!`, so nothing more is done in that session while its last
+/// work is signed and its capture actor cleared.
+async fn close_open_session(state: &AppState) -> (Option<LastWork>, Option<String>) {
+    let mut guard = state.session.write().await;
+    let last_work = LastWork::take_from(&guard);
+    (last_work, guard.clear_session())
+}
+
 /// Audit of this device trusted for `user_id` at their first sign-in on it. Written once their
 /// signing session has started, so it travels as their signed change.
 pub(crate) async fn audit_device_trusted(db: &sea_orm::DatabaseConnection, user_id: i32, fingerprint: &str) {
@@ -462,7 +482,7 @@ async fn start_signing_session(
         expires_at: session_expires_at,
     };
     if let Err(e) = crate::sync::capture::set_capture_actor(db, Some(&actor)).await {
-        crate::sync::signing::end_signing_session_logged(db, "sign_in_actor_switch_failed").await;
+        crate::sync::signing::end_signing_session_logged(db, None, "sign_in_actor_switch_failed").await;
         return Err(e);
     }
     Ok(())
@@ -495,12 +515,11 @@ pub(crate) async fn logout_impl(state: &AppState) -> AppResult<()> {
     )
     .await;
 
-    // The user's captured changes are staged as theirs before the session (and their key) ends.
-    let actor_cleared = crate::sync::signing::end_signing_session(&state.db).await;
-
-    let mut session_guard = state.session.write().await;
-    let ended = session_guard.clear_session();
-    drop(session_guard);
+    // The session is closed first, then the user's captured changes, the sign-out included, are staged
+    // and signed as theirs: they leave with the next exchange, whoever is signed in then. A signature
+    // that fails is logged there and stops nothing.
+    let (last_work, ended) = close_open_session(state).await;
+    let actor_cleared = crate::sync::signing::end_signing_session(&state.db, last_work).await;
     if let Some(session_id) = &ended {
         tracing::info!(session_id = %session_id, "auth::logout");
     }
@@ -524,6 +543,48 @@ pub(crate) async fn logout_impl(state: &AppState) -> AppResult<()> {
     }
 
     Ok(())
+}
+
+/// How long the closing app waits for [`sign_work_before_exit`], the database connection included.
+const EXIT_SIGNING_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(4);
+
+/// The app closes with a session open (window closed, tray "Quitter", restart, Windows shutting down):
+/// what the user did last is signed. Their capture actor stays, for a save that commits after it: that one
+/// is still theirs and waits for their next sign-in here (the next start clears the actor). Not once an
+/// update took its backup (`barrier`, `updater::writes_barred`): [`sign_work_before_install`] did it before.
+pub(crate) async fn sign_work_before_exit(state: &AppState, barrier: &std::sync::atomic::AtomicBool) {
+    if barrier.load(std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    if tokio::time::timeout(EXIT_SIGNING_TIMEOUT, sign_open_work(state, "app_exit"))
+        .await
+        .is_err()
+    {
+        warn!("sync signing: the database was busy while the app closed; the last work waits for the next sign-in");
+    }
+}
+
+/// An update is about to take its backup, then (on Windows) stops the app without another word: what the
+/// open session did is signed now, and goes with the backup. The session goes on if the update stops.
+/// Never fails the update.
+pub(crate) async fn sign_work_before_install(state: &AppState) {
+    sign_open_work(state, "before_install").await;
+}
+
+/// Signs what the open session did so far; it keeps its key and its capture actor.
+async fn sign_open_work(state: &AppState, context: &'static str) {
+    let tenant_id = state
+        .session
+        .read()
+        .await
+        .current
+        .as_ref()
+        .map(|s| s.user.tenant_id.clone());
+    if let Some(tenant_id) = tenant_id {
+        if let Err(e) = crate::sync::signing::sign_open_session(&state.db, &tenant_id).await {
+            tracing::error!(error = %e, context, "sync signing: work of the open session not signed");
+        }
+    }
 }
 
 /// Returns the current session state without requiring authentication.
@@ -550,7 +611,7 @@ pub async fn get_session_info(state: State<'_, AppState>) -> AppResult<session_m
             let mut session_guard = state.session.write().await;
             session_guard.clear_session();
         }
-        crate::sync::signing::end_signing_session_logged(&state.db, "stale_tenant_claim").await;
+        crate::sync::signing::end_signing_session_logged(&state.db, None, "stale_tenant_claim").await;
         return Err(AppError::SessionClaimInvalid(
             "Session tenant claim is stale. Please sign in again for the currently activated tenant.".into(),
         ));
@@ -850,16 +911,19 @@ pub(crate) async fn current_session_db_id(state: &AppState) -> AppResult<String>
 /// The account is locked out after password failures made inside the session: the session ends
 /// (stored row closed, in-memory session cleared) and the end is audited.
 async fn end_session_after_lockout(state: &AppState, user: &session_manager::AuthenticatedUser, session_db_id: &str) {
-    let was_current = {
+    // A lockout is of this PC only, the server revokes nothing: what the person did before is signed.
+    let (was_current, last_work) = {
         let mut guard = state.session.write().await;
         let current = guard.current.as_ref().map(|s| s.session_db_id.as_str()) == Some(session_db_id);
+        let mut last_work = None;
         if current {
+            last_work = LastWork::take_from(&guard);
             guard.clear_session();
         }
-        current
+        (current, last_work)
     };
     if was_current {
-        crate::sync::signing::end_signing_session_logged(&state.db, "lockout").await;
+        crate::sync::signing::end_signing_session_logged(&state.db, last_work, "lockout").await;
     }
     // The in-memory session is already gone (fail closed); the stored row is closed too.
     if let Err(e) = state

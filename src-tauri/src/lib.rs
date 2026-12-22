@@ -1387,8 +1387,19 @@ pub fn run() {
         commands::personnel::list_site_work_weeks,
         commands::personnel::set_site_work_week,
     ])
-    .run(context)
+    .build(context)
     // EXPECT: If the Tauri context cannot be loaded, the application binary is corrupt or
     // the tauri.conf.json is missing. Panic at startup is the correct behavior.
-    .expect("error while running Maintafox application");
+    .expect("error while running Maintafox application")
+    .run(|app, event| {
+        // Every orderly end: last window closed, "Quitter", restart, Windows shutting down.
+        if matches!(event, tauri::RunEvent::Exit) {
+            if let Some(state) = app.try_state::<crate::state::AppState>() {
+                tauri::async_runtime::block_on(commands::auth::sign_work_before_exit(
+                    &state,
+                    updater::update_write_barrier(),
+                ));
+            }
+        }
+    });
 }
