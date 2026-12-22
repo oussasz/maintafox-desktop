@@ -29,10 +29,11 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
   the phone work-order execution, parts and failure coding, scan and equipment card, and photos
   (#471, #481, #482, #483).
 - MTTR and operational availability explanations now say the downtime starts at the machine stop
-  recorded on the breakdown work order (the time of the breakdown if the machine did not stop; the
+  recorded on the breakdown work order (the time of the breakdown if no stop is recorded; the
   work start on other corrective work orders); no formula changed (#474 and its wording follow-up).
 - The per-site self-approval rule now names everything it covers: reliability decisions, work permits,
-  maintenance plans and stock counts. The rule itself did not change.
+  maintenance plans and stock counts (these only when there is a single planning site). The rule itself
+  did not change.
 
 ---
 
