@@ -205,9 +205,8 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   // Reopen still asks for the password; verification and close are confirmed in a dialog.
   const { withStepUp, StepUpDialogElement } = useStepUp();
   const [confirmAction, setConfirmAction] = useState<"verify" | "close" | null>(null);
+  // The list and the board behind the window follow the refreshed order.
   const refreshActiveWo = useWoStore((s) => s.refreshActiveWo);
-  // The list and the board behind the window follow a change of status.
-  const loadWos = useWoStore((s) => s.loadWos);
   const canReopen = can(P.OT_REOPEN);
 
   // Track current WO state (gets updated after transitions)
@@ -638,7 +637,6 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
         setVerificationResult("");
         setReturnToServiceConfirmed(false);
         setVerificationNotes("");
-        void loadWos();
         await refreshActiveWo();
       })
       .catch((err: unknown) => setVerificationError(describeAppError(err).title))
@@ -651,7 +649,6 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     returnToServiceConfirmed,
     verificationNotes,
     refreshActiveWo,
-    loadWos,
     followOwnWrite,
   ]);
 
@@ -680,7 +677,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
       ...(isCorrectiveWo(currentWo) ? { is_failure: realFailureShown(isFailure) } : {}),
     })
       .then(() => {
-        void loadWos();
+        void refreshActiveWo();
         onClosed();
       })
       .catch((err: unknown) => {
@@ -696,7 +693,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     currentWo,
     info,
     onClosed,
-    loadWos,
+    refreshActiveWo,
     noDowntimeAttestation,
     noDowntimeReason,
     fmecaOverrideReason,
@@ -735,7 +732,6 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
         followOwnWrite(currentWo.row_version, updated.row_version);
         setReopenReason("");
         setReopenRemaining("");
-        void loadWos();
         await refreshActiveWo();
       })
       .catch((err: unknown) => setReopenError(describeAppError(err).title))
@@ -750,7 +746,6 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     currentWo.id,
     currentWo.row_version,
     refreshActiveWo,
-    loadWos,
     followOwnWrite,
     withStepUp,
     t,

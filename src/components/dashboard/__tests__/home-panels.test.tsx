@@ -162,6 +162,22 @@ describe("HomeMyWorkPanel", () => {
     expect(screen.getByTestId("where").textContent).toBe("/work-orders?openWo=51");
   });
 
+  it("never cuts a long number: the badge and the date go below it when the row is short", async () => {
+    const wos = myWork.work_orders;
+    const item = wos?.items[0];
+    if (!wos || !item) throw new Error("fixture");
+    svc.getHomeMyWork.mockResolvedValueOnce({
+      ...myWork,
+      work_orders: { ...wos, items: [{ ...item, code: "OT-CN4X-0001" }] },
+    });
+    renderAt(<HomeMyWorkPanel />);
+    const code = await screen.findByText("OT-CN4X-0001");
+    expect(code).toHaveClass("whitespace-nowrap");
+    // jsdom has no layout: the column takes at least the number's width, and the row wraps.
+    expect(code.parentElement?.parentElement).toHaveClass("min-w-min");
+    expect(code.closest("button")).toHaveClass("flex-wrap");
+  });
+
   it("shows no de-isolation list when nothing is fitted", async () => {
     svc.getHomeMyWork.mockResolvedValueOnce(myWork);
     renderAt(<HomeMyWorkPanel />);

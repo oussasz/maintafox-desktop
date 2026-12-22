@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/data-state";
 import { DateTimeField } from "@/components/ui/date-time-field";
 import { DecimalField } from "@/components/ui/decimal-field";
 import {
@@ -187,6 +188,7 @@ export function WoCompletionDialog({ wo, onCompleteInCloseout }: WoCompletionDia
   const [step, setStep] = useState<DialogStep>("summary");
   const [adherence, setAdherence] = useState<WoPlanAdherence | null>(null);
   const [adherenceLoading, setAdherenceLoading] = useState(false);
+  const [adherenceError, setAdherenceError] = useState<unknown>(null);
   const [gates, setGates] = useState<WoCompletionGate[]>([]);
   const [gatesLoading, setGatesLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -209,6 +211,19 @@ export function WoCompletionDialog({ wo, onCompleteInCloseout }: WoCompletionDia
     }
   }, [wo.id]);
 
+  const loadAdherence = useCallback(async () => {
+    setAdherenceLoading(true);
+    setAdherenceError(null);
+    try {
+      setAdherence(await getPlanAdherence(wo.id));
+    } catch (err) {
+      setAdherence(null);
+      setAdherenceError(err);
+    } finally {
+      setAdherenceLoading(false);
+    }
+  }, [wo.id]);
+
   useEffect(() => {
     if (!showCompletionDialog) return;
     setStep("summary");
@@ -220,13 +235,9 @@ export function WoCompletionDialog({ wo, onCompleteInCloseout }: WoCompletionDia
       setHoursWorked("");
       setConclusion("");
     }
-    setAdherenceLoading(true);
-    void getPlanAdherence(wo.id)
-      .then(setAdherence)
-      .catch(() => setAdherence(null))
-      .finally(() => setAdherenceLoading(false));
+    void loadAdherence();
     void loadGates();
-  }, [showCompletionDialog, wo.id, loadGates]);
+  }, [showCompletionDialog, wo.id, loadAdherence, loadGates]);
 
   useEffect(() => {
     if (completionErrors.length > 0) {
@@ -291,6 +302,8 @@ export function WoCompletionDialog({ wo, onCompleteInCloseout }: WoCompletionDia
           <div className="space-y-3 py-2">
             {adherenceLoading ? (
               <p className="text-sm text-muted-foreground">{t("completion.summary.loading")}</p>
+            ) : adherenceError != null ? (
+              <ErrorState error={adherenceError} onRetry={() => void loadAdherence()} />
             ) : (
               <CompletionSummary adherence={adherence} />
             )}

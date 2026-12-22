@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { ChartCard, Histogram } from "@/components/dataviz";
 import { useFormatters } from "@/hooks/use-formatters";
 import { appErrorReason } from "@/lib/app-error";
+import { onStockChanged } from "@/lib/stock-events";
 import { getArticleConsumptionMonthly } from "@/services/inventory-service";
 import type { ArticleConsumptionMonth } from "@shared/ipc-types";
 
@@ -26,7 +27,10 @@ export function ArticleConsumptionChart({ articleId, months = 12 }: ArticleConsu
   const [rows, setRows] = useState<ArticleConsumptionMonth[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [stockVersion, setStockVersion] = useState(0);
+  useEffect(() => onStockChanged(() => setStockVersion((v) => v + 1)), []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a stock movement re-reads the months
   useEffect(() => {
     if (articleId <= 0) return;
     let cancelled = false;
@@ -48,7 +52,7 @@ export function ArticleConsumptionChart({ articleId, months = 12 }: ArticleConsu
     return () => {
       cancelled = true;
     };
-  }, [articleId, months]);
+  }, [articleId, months, stockVersion]);
 
   const monthLabels = useMemo(
     () => rows.map((row) => formatYearMonth(row.year_month)),

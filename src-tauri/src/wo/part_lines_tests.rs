@@ -336,7 +336,7 @@ mod tests {
             .await
             .expect("adherence");
         assert_eq!(adherence.parts_planned, 1);
-        assert!((adherence.planned_parts_cost - 10.0).abs() < 1e-9);
+        assert_eq!(adherence.planned_parts_cost, Some(10.0));
     }
 
     #[tokio::test]

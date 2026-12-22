@@ -245,6 +245,7 @@ function RequiredPermitsNote({
   className?: string | undefined;
 }) {
   const { t } = useTranslation("ot");
+  const { t: tPermits } = useTranslation("permits");
   const { formatDateTime } = useFormatters();
   const reasonId = useId();
   const [lifting, setLifting] = useState<RequiredPermitView | null>(null);
@@ -293,7 +294,9 @@ function RequiredPermitsNote({
               {p.state === "live"
                 ? t("permitRule.listLive", {
                     permit: p.live_permit_code ?? "",
-                    status: p.live_permit_status ?? "",
+                    status: tPermits(`status.${p.live_permit_status}`, {
+                      defaultValue: tPermits("status.unknown"),
+                    }),
                   })
                 : p.state === "missing"
                   ? t("permitRule.listMissing")

@@ -30,7 +30,8 @@ describe("GlobalStepUpHost", () => {
   it("drops a waiting command when another user signs in", async () => {
     render(<GlobalStepUpHost />);
     const pending = requestGlobalStepUp();
-    act(() => useSessionStore.getState().applySessionInfo({ ...signedIn, user_id: 2 }));
+    // Set directly: read by the app, another person's session restarts the page instead.
+    act(() => useSessionStore.setState({ info: { ...signedIn, user_id: 2 } }));
     await expect(pending).resolves.toBe(false);
   });
 

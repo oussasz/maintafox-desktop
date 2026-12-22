@@ -65,6 +65,7 @@ export const PAGE_NAMESPACES: Record<string, readonly string[]> = {
     "diagnostics",
     "reference",
     "assistant",
+    "personnel",
   ],
   HelpPage: ["help"],
   LoginPage: ["auth"],

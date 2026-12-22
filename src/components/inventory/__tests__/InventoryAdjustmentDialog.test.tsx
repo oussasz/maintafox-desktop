@@ -100,15 +100,14 @@ describe("InventoryAdjustmentDialog", () => {
   });
 
   it("requires the work order for an exit to an OT and sends its code as source reference", async () => {
-    const onSuccess = vi.fn();
+    const onOpenChange = vi.fn();
     render(
       <InventoryAdjustmentDialog
         articleId={4}
         defaultWarehouseId={2}
         defaultLocationId={3}
         open
-        onOpenChange={vi.fn()}
-        onSuccess={onSuccess}
+        onOpenChange={onOpenChange}
       />,
     );
     const dialog = await screen.findByRole("dialog");
@@ -146,7 +145,7 @@ describe("InventoryAdjustmentDialog", () => {
         { lotId: null, newLot: null, postingDate: null },
       ),
     );
-    expect(onSuccess).toHaveBeenCalled();
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
 
   it("requires the unit cost of a purchase entry and sends it for the weighted average", async () => {
@@ -157,7 +156,6 @@ describe("InventoryAdjustmentDialog", () => {
         defaultLocationId={3}
         open
         onOpenChange={vi.fn()}
-        onSuccess={vi.fn()}
       />,
     );
     const dialog = await screen.findByRole("dialog");
@@ -197,7 +195,6 @@ describe("InventoryAdjustmentDialog", () => {
         defaultLocationId={3}
         open
         onOpenChange={vi.fn()}
-        onSuccess={vi.fn()}
       />,
     );
     const dialog = await screen.findByRole("dialog");
@@ -250,7 +247,6 @@ describe("InventoryAdjustmentDialog", () => {
         defaultLocationId={3}
         open
         onOpenChange={vi.fn()}
-        onSuccess={vi.fn()}
       />,
     );
     const dialog = await screen.findByRole("dialog");

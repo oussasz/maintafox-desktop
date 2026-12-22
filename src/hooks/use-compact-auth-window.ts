@@ -42,3 +42,15 @@ export function useCompactAuthWindow(): void {
     };
   }, []);
 }
+
+/**
+ * The signed-in app uses the main window, however it got there: a page that restarted into an open
+ * session mounts no pre-login screen, so nothing else would leave the compact window it had.
+ */
+export function useMainWindow(): void {
+  useEffect(() => {
+    // A pre-login screen that was just left asks for it in a moment.
+    if (releaseTimer != null) return;
+    void applyMode("main");
+  }, []);
+}

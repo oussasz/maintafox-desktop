@@ -259,7 +259,9 @@ describe("WoPermitRuleNote — required permits", () => {
     expect(loto).toHaveTextContent("Consignation");
     expect(loto).toHaveTextContent('permitRule.listRule {"rule":"CRITICITE_A"}');
     expect(loto).toHaveTextContent("permitRule.listPrimary");
-    expect(loto).toHaveTextContent('permitRule.listLive {"permit":"PTW-0004","status":"active"}');
+    expect(loto).toHaveTextContent(
+      'permitRule.listLive {"permit":"PTW-0004","status":"status.active',
+    );
     const hot = screen.getByTestId("wo-required-permit-hot_work");
     expect(hot).toHaveAttribute("data-state", "missing");
     expect(hot).toHaveTextContent("permitRule.listMissing");

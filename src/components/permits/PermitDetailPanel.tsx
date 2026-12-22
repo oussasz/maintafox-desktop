@@ -46,6 +46,7 @@ import {
   applyPermitIsolation,
   cancelPermitIsolation,
   getLotoCardView,
+  listPermitContactMethods,
   listPermitHandoverLogs,
   listPermitIsolationOptions,
   listPermitIsolations,
@@ -62,7 +63,7 @@ import {
   verifyPermitIsolationRemoval,
 } from "@/services/permit-service";
 import { formatDateTime } from "@/utils/format-date";
-import type { WorkPermitStatus } from "@shared/ipc-types";
+import type { PermitHandoverRoleOption, WorkPermitStatus } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
 
 import { ForcedRemovalDialog } from "./ForcedRemovalDialog";
@@ -134,6 +135,7 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
   const [childrenError, setChildrenError] = useState<unknown>(null);
   const [childrenLoading, setChildrenLoading] = useState(true);
   const [options, setOptions] = useState<IsolationOptions | null>(null);
+  const [contactMethods, setContactMethods] = useState<PermitHandoverRoleOption[]>([]);
   const [optionsError, setOptionsError] = useState<unknown>(null);
   const [optionsReload, setOptionsReload] = useState(0);
   /** L4-03 / L4-04: content, HSE approval, gas tests and the server's issue blockers. */
@@ -230,6 +232,26 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
       cancelled = true;
     };
   }, [optionsReload]);
+
+  // The records keep the code of the plant's contact method: its label is read when one is shown.
+  const showsContactMethod = isolations.some(
+    (iso) => iso.forced_contact_attempts.length > 0 || iso.informed_method != null,
+  );
+  useEffect(() => {
+    if (!showsContactMethod) return;
+    let cancelled = false;
+    listPermitContactMethods()
+      .then((m) => {
+        if (!cancelled) setContactMethods(m);
+      })
+      // The code stays readable without its label.
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [showsContactMethod]);
+  const contactMethodLabel = (code: string) =>
+    contactMethods.find((m) => m.code === code)?.label ?? code;
 
   const optionById = useMemo(() => {
     const map = new Map<number, IsolationOption>();
@@ -900,7 +922,7 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
                             <li key={i}>
                               {t("forced.attemptShown", {
                                 date: fmt(a.at),
-                                method: a.method,
+                                method: contactMethodLabel(a.method),
                                 result: a.result,
                               })}
                             </li>
@@ -915,7 +937,9 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
                             : t("informed.done", {
                                 name: iso.informed_by_name ?? t("isolation.personUnknown"),
                                 date: fmt(iso.informed_at),
-                                method: iso.informed_method ?? "",
+                                method: iso.informed_method
+                                  ? contactMethodLabel(iso.informed_method)
+                                  : "",
                               })}
                       </p>
                     </div>

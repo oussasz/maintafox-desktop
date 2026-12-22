@@ -498,7 +498,11 @@ export function WoDetailDialog({
               </CardContent>
             </Card>
 
-            <WoCostPanel woId={wo.id} status={wo.status_code ?? "draft"} />
+            <WoCostPanel
+              woId={wo.id}
+              status={wo.status_code ?? "draft"}
+              rowVersion={wo.row_version}
+            />
 
             {/* "Créer une demande d'achat" (L6-11): on the sheet itself; on the Plan tab of an order in
                 planning the planning panel already shows the same block. */}

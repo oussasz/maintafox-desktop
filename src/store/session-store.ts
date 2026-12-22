@@ -2,6 +2,7 @@ import { create } from "zustand";
 
 import { ACCOUNT_LOCKED, accountLockedText, lockoutUntil } from "@/lib/account-lockout";
 import { clearPermissionCache } from "@/lib/permission-cache";
+import { restartWindow } from "@/lib/restart-window";
 import {
   forceChangePassword as authForceChange,
   login as authLogin,
@@ -95,7 +96,8 @@ function forgetEndedSession(): void {
 }
 
 function applyAuthenticatedSideEffects(info: SessionInfo): void {
-  if (!info.is_authenticated) {
+  // The page is about to restart for someone else: it must not show anything of theirs before.
+  if (!info.is_authenticated || restartsForSomeoneElse(info)) {
     return;
   }
   useAuthInterceptorStore.getState().rememberPreInterrupt(info);
@@ -164,14 +166,48 @@ export interface SessionStoreActions {
 
 export type SessionStore = SessionStoreState & SessionStoreActions;
 
+type SessionChange =
+  | Partial<SessionStoreState>
+  | ((state: SessionStoreState) => Partial<SessionStoreState>);
+
 let bootstrapInFlight: Promise<void> | null = null;
 
 /**
- * Single app-wide session SSOT. AuthGuard, PermissionProvider, TopBar, etc.
- * must share this — independent useState per hook was wiping nav when
- * PermissionProvider raced its own get_session_info against AuthGuard.
+ * Whose data this page may hold: the last person whose session it showed, kept after the session
+ * ends (whichever way it ended). Null until somebody signs in.
  */
-export const useSessionStore = create<SessionStore>((set, get) => ({
+let pagePerson: string | null = null;
+/** Somebody else signed in: the page is about to go, and shows nothing of the new session. */
+let restarting = false;
+
+/** User ids are those of one organisation's database, so the organisation is part of who it is. */
+function personOf(info: SessionInfo): string | null {
+  return info.user_id === null
+    ? null
+    : JSON.stringify([info.tenant_id ?? null, info.user_id, info.username]);
+}
+
+/**
+ * True when `info` is the session of somebody else than the person this page worked for: the page
+ * then restarts instead of showing it. The same person (unlock, sign-in again) keeps everything.
+ */
+function restartsForSomeoneElse(info: SessionInfo): boolean {
+  if (restarting) return true;
+  const person = personOf(info);
+  if (person === null) return false;
+  if (pagePerson !== null && pagePerson !== person) {
+    restarting = true;
+    restartWindow();
+    return true;
+  }
+  pagePerson = person;
+  return false;
+}
+
+const createSession = (
+  set: (change: SessionChange) => void,
+  get: () => SessionStore,
+): SessionStore => ({
   info: null,
   isLoading: true,
   error: null,
@@ -183,6 +219,9 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
 
   applySessionInfo: (info: SessionInfo, ticket?: number): void => {
     if (ticket !== undefined && ticket !== sessionReadTicket()) {
+      return;
+    }
+    if (restartsForSomeoneElse(info)) {
       return;
     }
     // A session the engine reports open is one the interceptor may resume later in this run.
@@ -312,6 +351,8 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       });
       throw e;
     }
+    // The page is going: the caller must not carry on (route, licence check) in the old one.
+    if (restarting) await new Promise<never>(() => undefined);
   },
 
   logout: async (): Promise<void> => {
@@ -405,6 +446,8 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
 
   resetForTests: (): void => {
     bootstrapInFlight = null;
+    pagePerson = null;
+    restarting = false;
     set({
       info: null,
       isLoading: true,
@@ -416,4 +459,20 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       raceGeneration: null,
     });
   },
-}));
+});
+
+/**
+ * Single app-wide session SSOT. AuthGuard, PermissionProvider, TopBar, etc.
+ * must share this — independent useState per hook was wiping nav when
+ * PermissionProvider raced its own get_session_info against AuthGuard.
+ *
+ * Every session an action reads enters the store here, so none can show one person's page to
+ * another.
+ */
+export const useSessionStore = create<SessionStore>((set, get) =>
+  createSession((change) => {
+    const next = typeof change === "function" ? change(get()) : change;
+    if (next.info && restartsForSomeoneElse(next.info)) return;
+    set(next);
+  }, get),
+);
