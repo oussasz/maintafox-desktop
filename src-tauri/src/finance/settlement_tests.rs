@@ -1438,32 +1438,97 @@ async fn s13_an_issue_made_offline_before_the_close_and_synced_after_it_is_booke
     assert!(close_to(late_parts(&db, wo_id).await, 25.0));
 }
 
+/// Puts the admin account on the register with a rate card in force since January.
+async fn give_admin_a_rate(db: &DatabaseConnection, labor_rate: f64, overtime_rate: f64) -> i64 {
+    exec(
+        db,
+        "INSERT INTO personnel (employee_code, full_name, availability_status) VALUES ('T-FIN', 'Karim Benali', 'available')",
+        vec![],
+    )
+    .await;
+    let person = scalar_i64(db, "SELECT id FROM personnel WHERE employee_code = 'T-FIN'", vec![]).await;
+    exec(
+        db,
+        "UPDATE user_accounts SET personnel_id = ? WHERE id = ?",
+        vec![person.into(), admin_id(db).await.into()],
+    )
+    .await;
+    exec(
+        db,
+        "INSERT INTO personnel_rate_cards (personnel_id, effective_from, labor_rate, overtime_rate, source_type)
+         VALUES (?, '2026-01-01', ?, ?, 'manual')",
+        vec![person.into(), labor_rate.into(), overtime_rate.into()],
+    )
+    .await;
+    person
+}
+
+/// The completion window compares plan and actual with the figures of the cost table, before any
+/// total is stored on the OT.
+#[tokio::test]
+async fn plan_adherence_compares_the_costs_of_the_cost_table() {
+    let db = setup().await;
+    seed_plant(&db, Some(CC_CODE)).await;
+    give_admin_a_rate(&db, 850.0, 1275.0).await;
+    // 2 h planned at 850.00, 1 h 30 done.
+    let wo_id = wo_in_progress(&db).await;
+    exec(
+        &db,
+        "DELETE FROM work_order_interveners WHERE work_order_id = ?",
+        vec![wo_id.into()],
+    )
+    .await;
+    add_labour_at(
+        &db,
+        wo_id,
+        1.5,
+        "2026-04-10T08:00:00Z",
+        "2026-04-10T09:30:00Z",
+        Some(850.0),
+    )
+    .await;
+
+    let table = wo_costing::compute_wo_cost_breakdown(&db, wo_id).await.expect("table");
+    let adherence = crate::wo::plan_adherence::get_plan_adherence(&db, wo_id)
+        .await
+        .expect("adherence");
+    assert_eq!(adherence.planned_labor_cost, Some(1700.0));
+    assert_eq!(adherence.actual_labor_cost, Some(1275.0));
+    assert_eq!(adherence.planned_labor_cost, table.labor.planned);
+    assert_eq!(adherence.actual_labor_cost, Some(table.labor.actual));
+    let variance = adherence.cost_variance_pct.expect("a cost was planned");
+    assert!(close_to(variance, -25.0), "got {variance}");
+
+    // No rate for the responsible person: no planned cost, so nothing to compare with.
+    exec(&db, "DELETE FROM personnel_rate_cards", vec![]).await;
+    let adherence = crate::wo::plan_adherence::get_plan_adherence(&db, wo_id)
+        .await
+        .expect("adherence without a plan in money");
+    assert_eq!(adherence.planned_labor_cost, None);
+    assert_eq!(adherence.actual_labor_cost, Some(1275.0));
+    assert_eq!(adherence.cost_variance_pct, None);
+
+    // Without a tenant currency there is no cost, but the hours are still compared.
+    exec(
+        &db,
+        "DELETE FROM app_settings WHERE setting_key = 'locale.currency_code'",
+        vec![],
+    )
+    .await;
+    let adherence = crate::wo::plan_adherence::get_plan_adherence(&db, wo_id)
+        .await
+        .expect("adherence without a currency");
+    assert_eq!(adherence.actual_labor_cost, None);
+    assert_eq!(adherence.planned_hours, Some(2.0));
+}
+
 #[tokio::test]
 async fn s14_a_rate_card_change_after_the_close_never_reprices_work_already_done() {
     let db = setup().await;
     seed_plant(&db, Some(CC_CODE)).await;
     let actor = admin_id(&db).await;
     // The technician is on the register with a rate card of 60.00 since January.
-    exec(
-        &db,
-        "INSERT INTO personnel (employee_code, full_name, availability_status) VALUES ('T-FIN', 'Karim Benali', 'available')",
-        vec![],
-    )
-    .await;
-    let person = scalar_i64(&db, "SELECT id FROM personnel WHERE employee_code = 'T-FIN'", vec![]).await;
-    exec(
-        &db,
-        "UPDATE user_accounts SET personnel_id = ? WHERE id = ?",
-        vec![person.into(), actor.into()],
-    )
-    .await;
-    exec(
-        &db,
-        "INSERT INTO personnel_rate_cards (personnel_id, effective_from, labor_rate, overtime_rate, source_type)
-         VALUES (?, '2026-01-01', 60.0, 90.0, 'manual')",
-        vec![person.into()],
-    )
-    .await;
+    let person = give_admin_a_rate(&db, 60.0, 90.0).await;
     let wo_id = wo_in_progress(&db).await;
     // The 2 h entry carries no rate of its own (booked on a device that had no card): priced at the
     // card in force on its work date.
