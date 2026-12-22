@@ -11,6 +11,32 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [0.9.5] — 2026-12-21
+
+The 0.9.5 test version, for internal test PCs only (not for plant data). Release notes for users:
+`docs/release/notes/0.9.5.en.md` and `0.9.5.fr.md` (everything merged since the 0.9.4 bump).
+
+### Changed
+
+- Version set to `0.9.5` in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and
+  `src-tauri/tauri.conf.json`.
+- Every PC of a site must be updated to 0.9.5 together: older versions are refused when they send
+  preventive-maintenance or work-order changes without author information (see `KNOWN_LIMITS`).
+- Release notes extended with what merged after the first draft: the "Depuis hier" overview panel and
+  equipment tiles (#474, #468), layout fixes on lists, budget, reference data, reliability and
+  habilitations (#470, #472, #475, #476, #478, #480), the inspection control chart (#469), the
+  planning timeline and crew load (#473, #479), the personnel skill and qualification maps (#477), and
+  the phone work-order execution, parts and failure coding, scan and equipment card, and photos
+  (#471, #481, #482, #483).
+- MTTR and operational availability explanations now say the downtime starts at the machine stop
+  recorded on the breakdown work order (the time of the breakdown if no stop is recorded; the
+  work start on other corrective work orders); no formula changed (#474 and its wording follow-up).
+- The per-site self-approval rule now names everything it covers: reliability decisions, work permits,
+  maintenance plans and stock counts (these only when there is a single planning site). The rule itself
+  did not change.
+
+---
+
 ## [0.9.4] — 2026-12-11
 
 The complete 0.9.4, for internal test PCs only (not for plant data). Release notes for users:
