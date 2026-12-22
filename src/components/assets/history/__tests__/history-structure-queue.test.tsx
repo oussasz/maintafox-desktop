@@ -203,6 +203,17 @@ describe("HistoryStructureQueue", () => {
     expect(svc.proposeHistoryCoding).not.toHaveBeenCalled();
   });
 
+  it("prepares nothing more once the model is changed to Léger", async () => {
+    const answer = deferred<AiStructureOutcome>();
+    svc.proposeHistoryCoding.mockReturnValue(answer.promise);
+    show({ total: 2, lines: [line(1), line(2)] });
+    await openQueue();
+    fireEvent.click(screen.getByTestId("history-structure-propose"));
+    act(() => useAiStore.setState({ status: { ...STATUS, installedModelId: "light" } }));
+    await act(async () => answer.resolve(proposed()));
+    expect(svc.proposeHistoryCoding).toHaveBeenCalledTimes(1);
+  });
+
   it("fills the empty fields with the proposal, never the cause or mechanism, and saves through the history command", async () => {
     svc.proposeHistoryCoding.mockResolvedValue(proposed());
     svc.saveWoHistoryCoding.mockResolvedValue({ record_id: 1, row_version: 4 });
