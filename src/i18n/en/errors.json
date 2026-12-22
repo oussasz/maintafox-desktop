@@ -964,6 +964,7 @@
     "GATE_ARCHIVE_PURGE_MODE_INVALID": "Rule refused: the purge mode must be “manual approval”, “scheduled” or “never”.",
     "GATE_CMD_AUDIT_EXPORT_REASON_REQUIRED": "Export refused: give the reason for the export.",
     "GATE_AUTH_PASSWORD_CHANGE_NOT_REQUIRED": "A password change is no longer required: carry on with your current password.",
+    "GATE_AUTH_PASSWORD_CHANGE_SIGN_IN_AGAIN": "Change refused: sign out, sign in again with your current password, then change it.",
     "GATE_AUTH_PASSWORD_UNCHANGED": "Change refused: the new password is the same as the current one. Choose another one.",
     "GATE_BACKUP_TARGET_EMPTY": "Backup refused: choose the destination folder or file.",
     "GATE_BACKUP_SOURCE_EMPTY": "Restore refused: choose the backup file to restore.",

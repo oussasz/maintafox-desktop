@@ -880,3 +880,58 @@ async fn a_password_change_to_the_same_password_is_refused() {
         signing_keys::release_session_keys();
     }
 }
+
+/// The server revoked the key of the open session (account disabled then enabled again on another
+/// PC): a password change signed with it would be refused, and block the user's later work here. Both
+/// screens refuse it and nothing changes; after a new sign-in, whose key is a new one, it goes through.
+#[tokio::test]
+async fn a_password_change_with_a_revoked_signing_key_asks_to_sign_in_again() {
+    use crate::auth::signing_keys;
+    for forced in [true, false] {
+        let db = crate::sync::test_support::started_db().await;
+        let state = AppState::new(db.clone());
+        let (id, sync_id, key) = sign_in_with_key(&state, "spent_tech", forced, true).await;
+        db.execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "INSERT INTO sync_inbox (server_batch_id, checkpoint_token, entity_type, entity_sync_id, operation,
+                 row_version, payload_json, payload_hash, apply_status)
+             VALUES ('batch-1', 'v2.test.1', 'user_signing_keys', ?, 'upsert', 2,
+                 '{\"revoked_at\":\"2026-02-01T00:00:00.000Z\"}', 'hash', 'deferred')",
+            [key.clone().into()],
+        ))
+        .await
+        .expect("revoked");
+        let hash = stored_hash(&db, id).await;
+        let changes = signed_changes(&db, &sync_id).await;
+
+        let refused = if forced {
+            let payload = ForceChangePasswordRequest {
+                new_password: NEW_PASSWORD.into(),
+            };
+            force_change_password_impl(&state, payload).await.map(|_| ())
+        } else {
+            let payload = crate::commands::profile::ChangePasswordPayload {
+                current_password: PASSWORD.into(),
+                new_password: NEW_PASSWORD.into(),
+            };
+            crate::commands::profile::change_password_impl(&state, payload).await
+        };
+        assert!(
+            matches!(&refused, Err(AppError::ValidationFailed(errors))
+                if errors.iter().any(|e| e.starts_with("GATE_AUTH_PASSWORD_CHANGE_SIGN_IN_AGAIN:"))),
+            "forced: {forced}: {refused:?}"
+        );
+        assert_eq!(stored_hash(&db, id).await, hash, "forced: {forced}");
+        assert_eq!(signed_changes(&db, &sync_id).await, changes, "forced: {forced}");
+        assert_eq!(signing_keys::held_key(&sync_id).expect("held").key_id(), key);
+
+        let again = signing_keys::unlock_or_create(&db, i64::from(id), &sync_id, PASSWORD, &hash)
+            .await
+            .expect("sign in again");
+        assert_ne!(again.key_id(), key);
+        signing_keys::hold_session_key(again, Utc::now() + TimeDelta::hours(1));
+        change_own_password(&state, forced).await;
+        assert_ne!(stored_hash(&db, id).await, hash, "forced: {forced}");
+        signing_keys::release_session_keys();
+    }
+}

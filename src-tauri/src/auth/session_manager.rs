@@ -887,6 +887,22 @@ async fn replacement_signing_key(
     }
 }
 
+/// The key the user holds in this session must still be able to sign their password change: the
+/// server would refuse the change signed with a key it revoked (account disabled then enabled again
+/// elsewhere), no other key could replace that signature, and everything the user does next would
+/// wait for ever. Signing in again makes the key the change needs.
+async fn refuse_spent_signing_key(conn: &impl ConnectionTrait, user_id: i64) -> AppResult<()> {
+    let Some(key) = crate::auth::signing_keys::current_local_key(conn, user_id).await? else {
+        return Ok(());
+    };
+    if crate::sync::signing::key_is_spent(conn, &key.user_sync_id, &key).await? {
+        return Err(crate::errors::AppError::ValidationFailed(vec![
+            "GATE_AUTH_PASSWORD_CHANGE_SIGN_IN_AGAIN: Changement refusé : déconnectez-vous, reconnectez-vous avec votre mot de passe actuel, puis changez-le.".into(),
+        ]));
+    }
+    Ok(())
+}
+
 /// A password change by the user, in one transaction with the session rotation: the new hash
 /// (and, for a forced change, the cleared flag), a new stored row for the current session, and
 /// every other stored session of the account closed (`id <> new`, other devices included). The
@@ -897,7 +913,8 @@ async fn replacement_signing_key(
 /// Per-user signing: the sync server revokes the user's keys from this change on. In the same
 /// transaction the change, and everything before it, is signed with the key it replaces, and a key
 /// bound to the new password takes over for what follows (`sync::signing::replace_key_with_password`);
-/// it is enrolled in the background once the server accepted the change.
+/// it is enrolled in the background once the server accepted the change. Refused, with nothing written,
+/// when the key it replaces is spent (`refuse_spent_signing_key`).
 pub async fn change_password_and_rotate(
     db: &DatabaseConnection,
     session: &tokio::sync::RwLock<SessionManager>,
@@ -928,6 +945,7 @@ pub async fn change_password_and_rotate(
     if replacement.is_some() {
         // What was changed before is staged before the password change, not after it.
         crate::sync::capture::drain_capture_journal(&tx).await?;
+        refuse_spent_signing_key(&tx, i64::from(user_id)).await?;
     }
     tx.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,

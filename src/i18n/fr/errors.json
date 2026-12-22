@@ -963,6 +963,7 @@
     "GATE_ARCHIVE_PURGE_MODE_INVALID": "Règle refusée : le mode de purge doit être « approbation manuelle », « planifiée » ou « jamais ».",
     "GATE_CMD_AUDIT_EXPORT_REASON_REQUIRED": "Export refusé : indiquez le motif de l'export.",
     "GATE_AUTH_PASSWORD_CHANGE_NOT_REQUIRED": "Le changement de mot de passe n'est plus requis : continuez avec votre mot de passe actuel.",
+    "GATE_AUTH_PASSWORD_CHANGE_SIGN_IN_AGAIN": "Changement refusé : déconnectez-vous, reconnectez-vous avec votre mot de passe actuel, puis changez-le.",
     "GATE_AUTH_PASSWORD_UNCHANGED": "Changement refusé : le nouveau mot de passe est identique au mot de passe actuel. Choisissez-en un autre.",
     "GATE_BACKUP_TARGET_EMPTY": "Sauvegarde refusée : choisissez le dossier ou le fichier de destination.",
     "GATE_BACKUP_SOURCE_EMPTY": "Restauration refusée : choisissez le fichier de sauvegarde à restaurer.",
