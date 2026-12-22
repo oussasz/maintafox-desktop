@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { EntityFormImageUploader } from "@/components/entity-form/EntityFormImageUploader";
 import type { EntityFormImageItem } from "@/components/entity-form/EntityFormImageUploader";
+import { revealFirstFormError } from "@/components/entity-form/reveal-first-form-error";
 import { ExternalCompanyDialog } from "@/components/personnel/ExternalCompaniesPanel";
 import { PersonnelPickerCombobox } from "@/components/personnel/PersonnelCard";
 import { PositionCombobox } from "@/components/personnel/PositionCombobox";
@@ -61,6 +62,8 @@ import { clearableChanges } from "./personnel-update";
 import { usePersonnelLists } from "./use-personnel-lists";
 
 const EMPLOYMENT_ORIGINS = ["internal", "external"] as const;
+/** Holds the form-level error, which a refused submit scrolls back into view. */
+const FORM_ID = "personnel-create-form";
 
 type SkillRow = {
   key: string;
@@ -486,6 +489,7 @@ export function PersonnelCreateDialog() {
 
     if (errors.length > 0) {
       setLocalError(errors.join(" · "));
+      revealFirstFormError(FORM_ID);
       return;
     }
 
@@ -566,6 +570,7 @@ export function PersonnelCreateDialog() {
           await persistRateCard(editingPersonnel.id);
         } catch (rateErr) {
           setLocalError(t("create.rateCardFailed", { msg: appErrorReason(rateErr) }));
+          revealFirstFormError(FORM_ID);
           return;
         }
         // A photo chosen while editing replaces the current one (the edit form starts empty).
@@ -576,6 +581,7 @@ export function PersonnelCreateDialog() {
             await uploadPersonnelPhoto(editingPersonnel.id, editPhoto.path);
           } catch (photoErr) {
             setLocalError(t("create.photoUploadWarning", { msg: appErrorReason(photoErr) }));
+            revealFirstFormError(FORM_ID);
             return;
           } finally {
             setPhotoUploading(false);
@@ -620,7 +626,8 @@ export function PersonnelCreateDialog() {
         setShowCreateUser(true);
       }
     } catch {
-      /* store holds error */
+      // The store holds the error shown at the top of the form.
+      revealFirstFormError(FORM_ID);
     }
   };
 
@@ -649,9 +656,12 @@ export function PersonnelCreateDialog() {
             <DialogTitle>{isEdit ? t("create.editTitle") : t("create.title")}</DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-3 py-2">
+          <div id={FORM_ID} className="space-y-3 py-2">
             {localError || storeError ? (
-              <p className="rounded-tile border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+              <p
+                role="alert"
+                className="rounded-tile border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+              >
                 {localError ?? storeError}
               </p>
             ) : null}
