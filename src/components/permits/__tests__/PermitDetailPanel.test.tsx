@@ -1052,9 +1052,7 @@ describe("PermitDetailPanel issue gate and proposed isolation points (L4-03 / L4
     renderApproved();
     const blockers = await screen.findByTestId("permit-issue-blockers");
     expect(blockers).toHaveTextContent('Sami K.: no valid "H0B0" authorisation');
-    expect(blockers).toHaveTextContent(
-      'Sami K.: "H0B0" authorisation expired or expiring before the date (2026-10-01)',
-    );
+    expect(blockers).toHaveTextContent('Sami K.: "H0B0" authorisation expired (2026-10-01)');
   });
 
   it("offers the issue when nothing blocks it", async () => {

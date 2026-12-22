@@ -39,10 +39,10 @@ export const MIN_PERMIT_RULE_CLEAR_REASON = 10;
  * require that is not cleared. The general edit cannot untick it (the backend refuses it too).
  */
 export function permitRuleFlagActive(wo: WorkOrder): boolean {
+  // `requires_permit` alone says whether the requirement stands: a clearing date is also set when
+  // only the primary type was lifted, and lifting the last type unticks the box.
   const legacy =
-    wo.requires_permit &&
-    wo.permit_rule_cleared_at == null &&
-    (wo.permit_rule_code != null || wo.permit_from_safety_di === true);
+    wo.requires_permit && (wo.permit_rule_code != null || wo.permit_from_safety_di === true);
   return legacy || (wo.required_permits ?? []).some((p) => p.state !== "cleared");
 }
 
@@ -111,7 +111,7 @@ export function WoPermitRuleNote({
   if (wo.permit_rule_code == null) return null;
   const { can } = atSite;
 
-  if (wo.permit_rule_cleared_at != null) {
+  if (wo.permit_rule_cleared_at != null && !wo.requires_permit) {
     return (
       <p className={cn("text-xs text-text-secondary", className)} data-testid="wo-permit-rule">
         {t("permitRule.cleared", {
@@ -135,7 +135,8 @@ export function WoPermitRuleNote({
       <p className="flex items-start gap-2">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
         <span>
-          {wo.permit_rule_permit_type
+          {/* A clearing date here means the primary type was lifted: it is not named. */}
+          {wo.permit_rule_permit_type && wo.permit_rule_cleared_at == null
             ? t("permitRule.requiredBy", {
                 rule: wo.permit_rule_code,
                 permitType: wo.permit_rule_permit_type,
@@ -355,7 +356,7 @@ function SafetyRequestNote({
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
 
-  if (wo.permit_rule_cleared_at != null) {
+  if (wo.permit_rule_cleared_at != null && !wo.requires_permit) {
     return (
       <p className={cn("text-xs text-text-secondary", className)} data-testid="wo-permit-rule">
         {t("permitSafety.cleared", {

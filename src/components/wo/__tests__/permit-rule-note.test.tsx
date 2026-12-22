@@ -82,6 +82,26 @@ describe("WoPermitRuleNote", () => {
     expect(permitRuleFlagActive(wo())).toBe(true);
   });
 
+  it("stays locked while another type stands after the primary one was lifted", () => {
+    // A list row or a saved record: the required types are not filled in.
+    const primaryLifted = wo({
+      permit_rule_cleared_at: "2026-10-18T10:00:00Z",
+      required_permits: [],
+    });
+    expect(permitRuleFlagActive(primaryLifted)).toBe(true);
+    render(<WoPermitRuleNote wo={primaryLifted} />);
+    const note = screen.getByTestId("wo-permit-rule");
+    expect(note).not.toHaveTextContent("permitRule.cleared ");
+    expect(note).toHaveTextContent('permitRule.requiredByNoType {"rule":"PUMP_HOT"}');
+  });
+
+  it("frees the box and says so once the whole requirement is lifted", () => {
+    const lifted = wo({ requires_permit: false, permit_rule_cleared_at: "2026-10-18T10:00:00Z" });
+    expect(permitRuleFlagActive(lifted)).toBe(false);
+    render(<WoPermitRuleNote wo={lifted} />);
+    expect(screen.getByTestId("wo-permit-rule")).toHaveTextContent("permitRule.cleared");
+  });
+
   it("offers no clearing without the permit-issue right", () => {
     render(<WoPermitRuleNote wo={wo()} />);
     expect(screen.queryByRole("button", { name: "permitRule.clear" })).toBeNull();

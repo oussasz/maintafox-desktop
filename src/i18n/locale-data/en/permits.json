@@ -439,7 +439,7 @@
       "GATE_PERMIT_GAS_TEST_MISSING": "Record an atmospheric test",
       "GATE_PERMIT_GAS_TEST_EXPIRED": "Repeat the atmospheric test (out of date)",
       "GATE_PERMIT_WORKER_INDUCTION_MISSING": "Record the safety induction of {{worker}}",
-      "GATE_PERMIT_WORKER_QUALIFICATION_EXPIRED": "{{worker}}: \"{{qualification}}\" authorisation expired or expiring before the date ({{expires_at}})",
+      "GATE_PERMIT_WORKER_QUALIFICATION_EXPIRED": "{{worker}}: \"{{qualification}}\" authorisation expired ({{expires_at}})",
       "GATE_PERMIT_WORKER_QUALIFICATION_MISSING": "{{worker}}: no valid \"{{qualification}}\" authorisation"
     },
     "issueBlocked": "The issue waits for the permit content, its HSE approval or its atmospheric test (see below).",

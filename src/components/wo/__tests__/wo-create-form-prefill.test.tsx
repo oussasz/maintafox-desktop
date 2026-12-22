@@ -223,6 +223,8 @@ describe("WoCreateForm permit box in edit mode", () => {
       <WoCreateForm
         initial={draft({
           permit_from_safety_di: true,
+          // Lifting the whole requirement also unticks it.
+          requires_permit: false,
           permit_rule_cleared_at: "2026-10-22T10:00:00Z",
         })}
         onSubmitted={vi.fn()}
