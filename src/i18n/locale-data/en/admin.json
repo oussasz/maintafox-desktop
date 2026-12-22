@@ -366,7 +366,7 @@
     "noSessions": "No session history.",
     "sessionStatus": {
       "active": "Active",
-      "expired": "Expired",
+      "expired": "Ended",
       "revoked": "Revoked"
     },
     "personnelSelfService": "Personnel Self-Service",
