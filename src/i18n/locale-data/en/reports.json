@@ -44,8 +44,7 @@
         "pmDue": "PM due",
         "reliability": "RAMS reliability",
         "maintenanceCost": "Maintenance cost",
-        "workload": "Workload chart",
-        "diStatus": "DI status distribution"
+        "workload": "Workload chart"
       },
       "kpi": {
         "pmOverdue": "PM overdue",
@@ -90,9 +89,6 @@
         "pmDueNext7d": "Open PM due between now and 7 days from now."
       },
       "diStatus": {
-        "openList": "Open the requests",
-        "empty": "No intervention requests in this scope.",
-        "aria": "Intervention requests by status, {{total}} in total",
         "other": "Other status",
         "submitted": "New",
         "pending_review": "Waiting for triage",

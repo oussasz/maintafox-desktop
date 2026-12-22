@@ -44,8 +44,7 @@
         "pmDue": "File MP à échéance",
         "reliability": "Fiabilité RAMS",
         "maintenanceCost": "Coût de maintenance",
-        "workload": "Charge de travail",
-        "diStatus": "Répartition des statuts DI"
+        "workload": "Charge de travail"
       },
       "kpi": {
         "pmOverdue": "MP en retard",
@@ -90,9 +89,6 @@
         "pmDueNext7d": "MP encore ouvertes dont l’échéance tombe entre maintenant et dans 7 jours."
       },
       "diStatus": {
-        "openList": "Ouvrir les demandes",
-        "empty": "Aucune demande d’intervention dans ce périmètre.",
-        "aria": "Demandes d’intervention par statut, {{total}} au total",
         "other": "Autre statut",
         "submitted": "Nouvelle",
         "pending_review": "En attente de tri",
