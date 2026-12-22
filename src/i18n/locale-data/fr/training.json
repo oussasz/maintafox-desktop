@@ -375,7 +375,7 @@
     "SKILL_EXPIRED": "{{person}} : la compétence {{qualification}} n'est plus valable.",
     "SKILL_LEVEL_TOO_LOW": "{{person}} : {{qualification}} niveau {{requiredLevel}} exigé, niveau {{heldLevel}} détenu.",
     "SKILL_UNVALIDATED": "{{person}} : la compétence {{qualification}} n'est pas validée par un responsable.",
-    "QUALIFICATION_GATE_BLOCKED": "{{person}} ne peut pas être affecté(e) : enregistrez les habilitations manquantes ou faites accorder une dérogation motivée par un responsable habilité.",
+    "QUALIFICATION_GATE_BLOCKED": "{{person}} ne peut pas être affecté(e) à ces travaux ni les faire : enregistrez les habilitations manquantes ou faites accorder une dérogation motivée par un responsable habilité.",
     "QUALIFICATION_OVERRIDE_REASON_SHORT": "Motivez la dérogation (au moins {{min}} caractères).",
     "QUALIFICATION_OVERRIDE_NOT_NEEDED": "{{person}} remplit déjà les exigences ; aucune dérogation n'est nécessaire.",
     "REQUIREMENT_TARGET_REQUIRED": "Choisissez à quoi s'applique l'exigence.",

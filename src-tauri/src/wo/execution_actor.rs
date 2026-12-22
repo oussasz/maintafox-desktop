@@ -283,6 +283,20 @@ async fn standing_at(
     })
 }
 
+/// Whether the user is one of those the work order is assigned to: its assignee, or a member of its
+/// team now, by the same rules as [`standing`] — even when they are its planner or an approver too
+/// ([`standing`] gives the first reason only). A planner or approver who is neither acts for others.
+pub(crate) async fn does_the_work(db: &impl ConnectionTrait, user_id: i64, wo_id: i64) -> AppResult<bool> {
+    let wo = wo_people(db, wo_id).await?;
+    if wo.responsible == Some(user_id) {
+        return Ok(true);
+    }
+    match wo.team {
+        Some(team) => is_team_member(db, user_id, team).await,
+        None => Ok(false),
+    }
+}
+
 /// Refuses unless the user is an execution actor of the work order.
 pub async fn check_actor(db: &impl ConnectionTrait, map: &AccessMap, user_id: i64, wo_id: i64) -> AppResult<()> {
     match standing(db, map, user_id, wo_id).await?.refusal {

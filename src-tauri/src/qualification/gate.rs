@@ -212,8 +212,8 @@ pub async fn user_name(db: &impl ConnectionTrait, user_id: i64) -> AppResult<Str
         .unwrap_or_else(|| user_id.to_string()))
 }
 
-/// Booking or assigning a login on a work order: the person behind it must hold what the work
-/// order requires. A login with no personnel card cannot be checked, so it is refused whenever
+/// Booking or assigning a login on a work order, or that login starting or resuming its own work
+/// there: the person behind it must hold what the work order requires. A login with no personnel card cannot be checked, so it is refused whenever
 /// the work order has any requirement (fails closed, like the LOTO roles), unless an authorised
 /// supervisor recorded an override for that login on this work order.
 pub async fn enforce_user_on_work_order(db: &impl ConnectionTrait, user_id: i64, wo_id: i64) -> AppResult<()> {

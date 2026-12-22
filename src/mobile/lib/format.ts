@@ -22,6 +22,24 @@ export function formatDateTime(
   }).format(at);
 }
 
+/**
+ * A stored calendar day (`YYYY-MM-DD`, or a timestamp whose day counts, as the engine reads it) as
+ * a date without hour, never moved by the time zone; null when absent or unreadable.
+ */
+export function formatDay(
+  value: string | null | undefined,
+  language: MobileLanguage,
+): string | null {
+  const day = /^\d{4}-\d{2}-\d{2}/.exec(value ?? "")?.[0];
+  if (!day) return null;
+  const at = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(at.getTime())) return null;
+  return new Intl.DateTimeFormat(intlLocale(language), {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  }).format(at);
+}
+
 /** Hours as "1,5 h" in the app language. */
 export function formatHours(hours: number, language: MobileLanguage): string {
   return new Intl.NumberFormat(intlLocale(language), { maximumFractionDigits: 1 }).format(hours);

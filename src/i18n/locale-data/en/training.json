@@ -375,7 +375,7 @@
     "SKILL_EXPIRED": "{{person}}: the skill {{qualification}} is no longer valid.",
     "SKILL_LEVEL_TOO_LOW": "{{person}}: {{qualification}} level {{requiredLevel}} required, level {{heldLevel}} held.",
     "SKILL_UNVALIDATED": "{{person}}: the skill {{qualification}} is not validated by a manager.",
-    "QUALIFICATION_GATE_BLOCKED": "{{person}} cannot be assigned: record the missing qualifications, or have an authorised supervisor override with a reason.",
+    "QUALIFICATION_GATE_BLOCKED": "{{person}} cannot be assigned to this work or do it: record the missing qualifications, or have an authorised supervisor override with a reason.",
     "QUALIFICATION_OVERRIDE_REASON_SHORT": "Explain the override (at least {{min}} characters).",
     "QUALIFICATION_OVERRIDE_NOT_NEEDED": "{{person}} already meets the requirements; no override is needed.",
     "REQUIREMENT_TARGET_REQUIRED": "Choose what the requirement applies to.",
