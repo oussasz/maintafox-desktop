@@ -1354,7 +1354,21 @@ export const OVERVIEW_ANSWERS: Record<string, Answer> = {
   get_wo_backlog_heatmap: woBacklogHeatmap,
   get_di_stats: () => DI_STATS,
   // No saved layout yet: the page parses an empty text as "use the default".
-  get_dashboard_layout: () => ({ layout_json: "" }),
+  // Every home block visible, paired in half-width cells (the audit of narrow cards).
+  get_dashboard_layout: () => ({
+    layout_json: JSON.stringify({
+      version: 1,
+      widgets: [
+        "attention",
+        "kpis",
+        "supervision",
+        "my_work",
+        "planning",
+        "workload",
+        "di_status",
+      ].map((id, order) => ({ id, order, visible: true })),
+    }),
+  }),
   get_overview_kpi_layout: () => ({ layout_json: "" }),
   save_dashboard_layout: (args) => ({
     layout_json: String(objectArg(args, "input")["layout_json"] ?? ""),

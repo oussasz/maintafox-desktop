@@ -57,10 +57,10 @@ export function HomeEquipmentTiles({ assets }: { assets: HomeSupervisionAssets }
   }
 
   return (
-    <div className="grid gap-f13 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="space-y-f8">
+    <div className="flex flex-wrap gap-f13">
+      <div className="min-w-0 flex-[999_1_22rem] space-y-f8">
         <ul
-          className="grid grid-cols-1 gap-f13 sm:grid-cols-2"
+          className="grid gap-f13 grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))]"
           aria-label={t("home.supervision.assets.listAria")}
         >
           {assets.items.map((a) => (
@@ -78,7 +78,7 @@ export function HomeEquipmentTiles({ assets }: { assets: HomeSupervisionAssets }
       </div>
 
       <aside
-        className="flex flex-col rounded-tile bg-frame p-f13 text-white shadow-soft"
+        className="flex min-w-0 flex-[1_0_20rem] flex-col rounded-tile bg-frame p-f13 text-white shadow-soft"
         aria-label={t("home.supervision.assets.selected")}
         data-testid="home-equipment-detail"
       >

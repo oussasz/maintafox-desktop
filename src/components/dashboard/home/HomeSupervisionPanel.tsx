@@ -26,9 +26,14 @@ import {
   HomeRecordList,
   HomeSection,
   usePanelLoad,
+  HOME_FIGURES_GRID,
 } from "./HomeParts";
 import { HomeRepeatFailuresSection } from "./HomeRepeatFailuresSection";
 import { homeLinks } from "./home-links";
+
+/** The widget takes the whole row: at most two columns (each at least 26rem), one when narrow. */
+const SUPERVISION_GRID =
+  "grid items-start gap-f21 grid-cols-[repeat(auto-fit,minmax(min(100%,max(26rem,calc(50%-11px))),1fr))]";
 
 export function HomeSupervisionPanel({ refreshSignal = 0 }: { refreshSignal?: number }) {
   const { t } = useTranslation("dashboard");
@@ -74,7 +79,7 @@ function SupervisionBody({
   if (!hasAny) return <HomeNote>{t("home.supervision.noModule")}</HomeNote>;
 
   return (
-    <div className="grid gap-f21 xl:grid-cols-2">
+    <div className={SUPERVISION_GRID}>
       {di ? (
         <HomeSection
           title={t("home.supervision.di.title")}
@@ -87,7 +92,7 @@ function SupervisionBody({
           openLabel={t("home.open.requests")}
           openTo={homeLinks.requests}
         >
-          <div className="grid grid-cols-2 gap-f8 sm:grid-cols-4">
+          <div className={HOME_FIGURES_GRID}>
             <HomeFigure
               label={t("home.supervision.di.breached")}
               value={n(di.sla_open.breached)}
@@ -103,7 +108,7 @@ function SupervisionBody({
             <HomeFigure label={t("home.supervision.di.onTrack")} value={n(di.sla_open.on_track)} />
             <HomeFigure label={t("home.supervision.di.paused")} value={n(di.sla_open.paused)} />
           </div>
-          <div className="grid grid-cols-2 gap-f8 sm:grid-cols-4">
+          <div className={HOME_FIGURES_GRID}>
             <HomeFigure
               label={t("home.supervision.di.closing")}
               value={closingPct == null ? t("home.none") : formatPercent(closingPct)}
@@ -138,8 +143,6 @@ function SupervisionBody({
         </HomeSection>
       ) : null}
 
-      {wo ? <WoBacklogSection wo={wo} /> : null}
-
       {pm ? (
         <HomeSection
           title={t("home.supervision.pm.title")}
@@ -152,7 +155,7 @@ function SupervisionBody({
           openLabel={t("home.open.pm")}
           openTo={homeLinks.pm}
         >
-          <div className="grid grid-cols-2 gap-f8 sm:grid-cols-4">
+          <div className={HOME_FIGURES_GRID}>
             <HomeFigure
               label={t("home.supervision.pm.overdue")}
               value={n(pm.overdue)}
@@ -182,6 +185,8 @@ function SupervisionBody({
         </HomeSection>
       ) : null}
 
+      {wo ? <WoBacklogSection wo={wo} /> : null}
+
       {stock ? (
         <HomeSection
           title={t("home.supervision.stock.title")}
@@ -192,7 +197,7 @@ function SupervisionBody({
           openLabel={t("home.open.inventory")}
           openTo={homeLinks.inventory}
         >
-          <div className="grid grid-cols-2 gap-f8">
+          <div className={HOME_FIGURES_GRID}>
             <HomeFigure
               label={t("home.supervision.stock.toReorder")}
               value={n(stock.articles_to_reorder)}
@@ -258,7 +263,7 @@ function SupervisionBody({
           openLabel={t("home.open.permits")}
           openTo={homeLinks.permits}
         >
-          <div className="grid grid-cols-2 gap-f8 sm:grid-cols-4">
+          <div className={HOME_FIGURES_GRID}>
             <HomeFigure
               label={t("home.supervision.safety.open")}
               value={n(safety.open_permits)}
@@ -445,6 +450,8 @@ function WoBacklogSection({ wo }: { wo: HomeSupervisionWorkOrders }) {
 
   return (
     <HomeSection
+      // A nature × urgency table needs the whole row.
+      className="col-span-full"
       title={t("home.supervision.wo.title")}
       definitions={[
         {
@@ -459,7 +466,7 @@ function WoBacklogSection({ wo }: { wo: HomeSupervisionWorkOrders }) {
       openLabel={t("home.open.workOrders")}
       openTo={homeLinks.workOrders}
     >
-      <div className="grid grid-cols-2 gap-f8 sm:grid-cols-5">
+      <div className={HOME_FIGURES_GRID}>
         <HomeFigure
           label={t("home.supervision.wo.open")}
           value={formatNumber(wo.open)}
