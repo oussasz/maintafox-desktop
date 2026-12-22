@@ -492,6 +492,7 @@
     "blockers": {
       "not_licensed": "La licence n'autorise pas la synchronisation. Prévenez votre administrateur.",
       "not_activated": "Ce téléphone n'est pas encore activé.",
+      "offline_grace_expired": "La licence de ce téléphone n'a pas été vérifiée depuis trop longtemps. Prévenez votre administrateur.",
       "activation_refused": "L'activation de ce téléphone a été refusée. Prévenez votre administrateur.",
       "tenant_config_mismatch": "Ce téléphone est relié à une autre usine. Prévenez votre administrateur.",
       "not_configured": "La synchronisation n'est pas encore configurée.",

@@ -542,6 +542,94 @@ describe("ProductLicenseGate", () => {
     });
   }
 
+  describe("scheduled licence check without a usable session", () => {
+    const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
+
+    async function renderThenWaitForTheSchedule() {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      renderWithRouter(
+        <ProductLicenseGate>
+          <div>app content</div>
+        </ProductLicenseGate>,
+      );
+      await waitFor(() => {
+        expect(mockedGetEntitlementSummary).toHaveBeenCalled();
+      });
+      // At startup the check still waits for the sign-in.
+      expect(mockedRefreshProductActivationPolicy).not.toHaveBeenCalled();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(FIFTEEN_MINUTES_MS);
+      });
+    }
+
+    it.each([
+      { label: "signed out", code: "AUTH_ERROR", message: "Not authenticated" },
+      { label: "idle-locked", code: "SESSION_LOCKED", message: "Session locked" },
+    ])("runs when due on a PC left $label", async ({ code, message }) => {
+      setUpDueActiveDevice();
+      mockedGetEntitlementSummary.mockRejectedValue({ code, message });
+
+      await renderThenWaitForTheSchedule();
+
+      expect(mockedRefreshProductActivationPolicy).toHaveBeenCalledTimes(1);
+    });
+
+    it("retries after a failed check on a locked PC, not before its retry time", async () => {
+      setUpDueActiveDevice();
+      mockedGetProductLicenseOnboardingState.mockResolvedValue({
+        complete: true,
+        status: "degraded_api_unavailable",
+        pending_online_validation: true,
+        next_retry_at: new Date(Date.now() + FIFTEEN_MINUTES_MS + 60_000).toISOString(),
+        tenant_id: "ten_test",
+      });
+      mockedGetEntitlementSummary.mockRejectedValue({
+        code: "AUTH_ERROR",
+        message: "Not authenticated",
+      });
+
+      await renderThenWaitForTheSchedule();
+      expect(mockedRefreshProductActivationPolicy).not.toHaveBeenCalled();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(FIFTEEN_MINUTES_MS);
+      });
+      expect(mockedRefreshProductActivationPolicy).toHaveBeenCalledTimes(1);
+    });
+
+    it("stays skipped when the entitlement cannot be read for another reason", async () => {
+      setUpDueActiveDevice();
+      mockedGetEntitlementSummary.mockRejectedValue({
+        code: "DATABASE_ERROR",
+        message: "database is locked",
+      });
+
+      await renderThenWaitForTheSchedule();
+
+      expect(mockedRefreshProductActivationPolicy).not.toHaveBeenCalled();
+    });
+
+    it("never checks again a licence the server denied", async () => {
+      setUpDueActiveDevice();
+      mockedGetProductLicenseOnboardingState.mockResolvedValue({
+        complete: true,
+        status: "denied_revoked",
+        pending_online_validation: false,
+        tenant_id: "ten_test",
+      });
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      renderWithRouter(
+        <ProductLicenseGate>
+          <div>app content</div>
+        </ProductLicenseGate>,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(FIFTEEN_MINUTES_MS);
+      });
+      expect(mockedRefreshProductActivationPolicy).not.toHaveBeenCalled();
+    });
+  });
+
   it("shows the licence Rust renewed without recording it again", async () => {
     setUpDueActiveDevice();
     mockedRefreshProductActivationPolicy.mockResolvedValue({

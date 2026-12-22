@@ -259,12 +259,24 @@ describe("syncBlockerText", () => {
     expect(syncBlockerText("")).toBeNull();
   });
 
-  it.each(["not_licensed", "not_activated", "activation_refused", "tenant_config_mismatch"])(
-    "uses the dedicated text for %s",
-    (code) => {
-      expect(syncBlockerText(code)).toBe(blockerText(code));
-    },
-  );
+  it.each([
+    "not_licensed",
+    "not_activated",
+    "offline_grace_expired",
+    "activation_refused",
+    "tenant_config_mismatch",
+  ])("uses the dedicated text for %s", (code) => {
+    expect(syncBlockerText(code)).toBe(blockerText(code));
+  });
+
+  it("never says 'not activated' of a device whose licence was only not checked for too long", () => {
+    for (const lng of ["fr", "en"]) {
+      const text = (code: string) => i18n.t(`shell:sync.worker.blocker.${code}`, { lng });
+      expect(i18n.exists("shell:sync.worker.blocker.offline_grace_expired", { lng })).toBe(true);
+      expect(text("offline_grace_expired")).not.toBe(text("not_activated"));
+    }
+    expect(syncBlockerText("offline_grace_expired")).toContain("licence server");
+  });
 
   it("falls back to the generic text for unknown blockers", () => {
     expect(syncBlockerText("something_new")).toBe(blockerText("other"));

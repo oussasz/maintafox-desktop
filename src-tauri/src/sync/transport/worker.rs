@@ -106,6 +106,9 @@ pub const SYNC_MAX_PAUSE_MINUTES: u32 = 24 * 60;
 
 pub const BLOCKER_NOT_LICENSED: &str = "not_licensed";
 pub const BLOCKER_NOT_ACTIVATED: &str = "not_activated";
+/// Activated, but without contact with the licence server for longer than the offline grace: sync
+/// starts again after the next successful licence check.
+pub const BLOCKER_OFFLINE_GRACE_EXPIRED: &str = "offline_grace_expired";
 pub const BLOCKER_ACTIVATION_REFUSED: &str = "activation_refused";
 pub const BLOCKER_TENANT_MISMATCH: &str = "tenant_config_mismatch";
 pub const BLOCKER_NOT_CONFIGURED: &str = "not_configured";
@@ -186,9 +189,13 @@ pub struct SyncWorkerConfig {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SyncAccess {
-    Granted { token: String },
+    Granted {
+        token: String,
+    },
     NotLicensed,
     NotActivated,
+    /// Activated, past the offline grace (`product_license::activation_offline_grace_expired`).
+    OfflineGraceExpired,
 }
 
 type AccessFuture<'a> = Pin<Box<dyn Future<Output = AppResult<SyncAccess>> + Send + 'a>>;
@@ -199,7 +206,7 @@ pub trait SyncAccessProvider: Send + Sync {
 }
 
 /// Production access: the entitlement must allow the `sync` capability and the activation must be
-/// active (the same rules the previous webview transport applied).
+/// usable: active, or degraded inside the offline grace (`sync_activation_bearer_token`).
 pub struct LicenseSyncAccess;
 
 impl SyncAccessProvider for LicenseSyncAccess {
@@ -211,6 +218,9 @@ impl SyncAccessProvider for LicenseSyncAccess {
             }
             match crate::commands::product_license::sync_activation_bearer_token(db).await? {
                 Some(token) if !token.trim().is_empty() => Ok(SyncAccess::Granted { token }),
+                _ if crate::commands::product_license::activation_offline_grace_expired(db).await? => {
+                    Ok(SyncAccess::OfflineGraceExpired)
+                }
                 _ => Ok(SyncAccess::NotActivated),
             }
         })
@@ -905,6 +915,12 @@ impl SyncWorker {
             SyncAccess::NotActivated => {
                 return Ok(CycleOutcome::Blocked {
                     reason: BLOCKER_NOT_ACTIVATED.to_string(),
+                    error: None,
+                })
+            }
+            SyncAccess::OfflineGraceExpired => {
+                return Ok(CycleOutcome::Blocked {
+                    reason: BLOCKER_OFFLINE_GRACE_EXPIRED.to_string(),
                     error: None,
                 })
             }

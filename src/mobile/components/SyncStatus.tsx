@@ -25,6 +25,7 @@ export type SyncHealth = "synced" | "waiting" | "offline" | "problem";
 export const KNOWN_BLOCKERS = [
   "not_licensed",
   "not_activated",
+  "offline_grace_expired",
   "activation_refused",
   "tenant_config_mismatch",
   "not_configured",

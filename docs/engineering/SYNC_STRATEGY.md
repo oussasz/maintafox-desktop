@@ -173,7 +173,10 @@ Status: `get_sync_worker_status` and the `sync-worker-status` event (state, bloc
 last attempt, next attempt, pending/dead-letter/conflict counts, media counts, last error). Commands:
 `run_sync_now` (`sync.view`), `pause_sync` / `resume_sync` (`sync.manage`, pause 1–1440 min, persisted),
 `report_network_online` (no data, no session needed). The activation token is read in Rust
-(`sync_activation_bearer_token`) and no command returns it for sync.
+(`sync_activation_bearer_token`) and no command returns it for sync. It is given while the activation
+is active, or degraded (the last licence check got no licence answer) inside the offline grace: the
+server judges the token at each exchange. Past the grace the worker is `blocked`
+(`offline_grace_expired`); a denial or no activation is `not_activated`.
 
 ### Outbox versioning (protocol v2 rules, applied locally since Phase 2.2)
 

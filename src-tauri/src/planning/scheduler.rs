@@ -15,6 +15,7 @@ use tokio::time::{interval, Duration as TokioDuration};
 use crate::errors::AppResult;
 use crate::sync::transport::worker::{
     SyncWorkerHandle, SyncWorkerStatus, BLOCKER_NOT_ACTIVATED, BLOCKER_NOT_CONFIGURED, BLOCKER_NOT_LICENSED,
+    BLOCKER_OFFLINE_GRACE_EXPIRED,
 };
 
 pub async fn start_planning_scheduler(db: DatabaseConnection, sync: SyncWorkerHandle) {
@@ -39,11 +40,15 @@ pub async fn start_planning_scheduler(db: DatabaseConnection, sync: SyncWorkerHa
 /// Whether this device may act on shared planning data on its own: it does not synchronise, or
 /// it completed a synchronisation since it started (`started_at`).
 pub fn shared_actions_allowed(status: &SyncWorkerStatus, started_at: DateTime<Utc>) -> bool {
-    if status
-        .blocker
-        .as_deref()
-        .is_some_and(|b| [BLOCKER_NOT_CONFIGURED, BLOCKER_NOT_LICENSED, BLOCKER_NOT_ACTIVATED].contains(&b))
-    {
+    if status.blocker.as_deref().is_some_and(|b| {
+        [
+            BLOCKER_NOT_CONFIGURED,
+            BLOCKER_NOT_LICENSED,
+            BLOCKER_NOT_ACTIVATED,
+            BLOCKER_OFFLINE_GRACE_EXPIRED,
+        ]
+        .contains(&b)
+    }) {
         return true;
     }
     status

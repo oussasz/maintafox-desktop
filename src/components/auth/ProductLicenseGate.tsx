@@ -53,6 +53,7 @@ import {
 import { useAuthInterceptorStore } from "@/store/auth-interceptor-store";
 import { useSessionStore } from "@/store/session-store";
 import {
+  extractIpcErrorCode,
   extractIpcValidationDetails,
   isSessionUnavailableError,
   isStepUpRequiredError,
@@ -628,12 +629,14 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
         const summary = await getEntitlementSummary();
         missingEnvelope = !summary.envelope_id;
       } catch (err) {
-        if (isSessionUnavailableError(err)) {
-          // Pre-login: do not treat as missing envelope — wait for login trigger.
-          return;
-        }
-        // Non-auth read failure: skip force-reconcile; do not invent missingEnvelope.
-        return;
+        // Never read as a missing envelope. At startup before sign-in: wait for login trigger.
+        // On the schedule, a signed-out or idle-locked PC is still checked when due (the refresh
+        // runs before sign-in by design; Rust then only keeps or reduces the terms): otherwise a
+        // PC left locked is never re-validated and its offline grace ends while it is online.
+        const noUsableSession =
+          isSessionUnavailableError(err) || extractIpcErrorCode(err) === "SESSION_LOCKED";
+        // Any other read failure: skip the check.
+        if (origin !== "scheduled" || !noUsableSession) return;
       }
       // Missing signed envelope must bypass retry backoff — otherwise Core stays soft-open forever.
       if (shouldRetryBySchedule() || missingEnvelope) {

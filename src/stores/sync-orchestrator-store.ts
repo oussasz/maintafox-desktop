@@ -40,6 +40,7 @@ import type {
 const KNOWN_BLOCKERS = new Set([
   "not_licensed",
   "not_activated",
+  "offline_grace_expired",
   "activation_refused",
   "tenant_config_mismatch",
   "not_configured",

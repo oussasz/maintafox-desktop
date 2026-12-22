@@ -3032,18 +3032,42 @@ pub async fn reset_local_tenant_runtime_data(state: State<'_, AppState>) -> AppR
 
 /// Bearer token from the last successful activation claim (`/api/v1/activation/claim`) for the
 /// Rust sync worker. No command returns the stored token: sync, updates and the licence policy
-/// refresh (`refresh_product_activation_policy`) all read it here, in Rust. `None` unless the
-/// activation is currently active. The activation claim and the tenant initialisation are sent
-/// from Rust too (`claim_product_activation`, `mark_activation_tenant_initialized`).
+/// refresh (`refresh_product_activation_policy`) all read it here, in Rust. The activation claim and
+/// the tenant initialisation are sent from Rust too (`claim_product_activation`,
+/// `mark_activation_tenant_initialized`).
+///
+/// Given while the activation is usable: active, or degraded (`DegradedApiUnavailable`: the last
+/// licence check got no licence answer) inside the offline grace. One failed check must not stop
+/// sync: the server judges this token at every request, with the rule it applies to the licence
+/// check, and a refusal there stops the worker (`BLOCKER_ACTIVATION_REFUSED`). `None` for any
+/// denial, past the offline grace (`effective_status`), or without a valid claim.
 pub async fn sync_activation_bearer_token(db: &DatabaseConnection) -> AppResult<Option<String>> {
-    activation_bearer_token_when(db, &[ProductLicenseActivationStatus::Active]).await
+    activation_bearer_token_when(
+        db,
+        &[
+            ProductLicenseActivationStatus::Active,
+            ProductLicenseActivationStatus::DegradedApiUnavailable,
+        ],
+    )
+    .await
 }
 
-/// Bearer token for the update manifest (`updater::ask_manifest`). As for sync, plus one denial: a
-/// forced update (`DeniedForceUpdateRequired`) is ended on this PC only by installing the update,
-/// so the update server must still be asked while the licence blocks everything else (the server
-/// accepts the token: a forced update is not a revoked activation). Any other denial, the offline
-/// grace expired, or no activation: none (the server would refuse the device anyway).
+/// Whether this PC is activated but past its offline grace: sync has no token then
+/// ([`sync_activation_bearer_token`]) until the next successful licence check.
+pub(crate) async fn activation_offline_grace_expired(db: &DatabaseConnection) -> AppResult<bool> {
+    Ok(load_state_record_from_db(db)
+        .await?
+        .filter(record_has_valid_activation_claim)
+        .is_some_and(|record| {
+            effective_status(&record, Utc::now()) == ProductLicenseActivationStatus::DeniedOfflineGraceExpired
+        }))
+}
+
+/// Bearer token for the update manifest (`updater::ask_manifest`): an active licence, plus one
+/// denial: a forced update (`DeniedForceUpdateRequired`) is ended on this PC only by installing the
+/// update, so the update server must still be asked while the licence blocks everything else (the
+/// server accepts the token: a forced update is not a revoked activation). Any other denial, the
+/// offline grace expired, or no activation: none (the server would refuse the device anyway).
 pub async fn update_manifest_bearer_token(db: &DatabaseConnection) -> AppResult<Option<String>> {
     activation_bearer_token_when(
         db,
