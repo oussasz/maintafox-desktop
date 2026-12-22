@@ -572,8 +572,14 @@
   },
   "safetyNotice": {
     "acknowledge": "Acknowledge",
+    "count_one": "{{count}} notice to acknowledge",
+    "count_other": "{{count}} notices to acknowledge",
     "hint": "This notice stays after each sign-in until you acknowledge it; your acknowledgement is recorded.",
+    "hintMany": "Each notice stays after each sign-in until you acknowledge it; each acknowledgement is recorded.",
     "inboxHint": "Notice to acknowledge: it cannot be snoozed or archived before.",
-    "loadError": "The safety notices could not be loaded. They are kept; sign in again or reload to see them."
+    "loadError": "The safety notices could not be loaded. They are kept; sign in again or reload to see them.",
+    "showLess": "Show fewer",
+    "showOthers_one": "Show the other notice",
+    "showOthers_other": "Show the {{count}} other notices"
   }
 }

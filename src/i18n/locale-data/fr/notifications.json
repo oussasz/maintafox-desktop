@@ -572,8 +572,14 @@
   },
   "safetyNotice": {
     "acknowledge": "J’ai pris connaissance",
+    "count_one": "{{count}} avis à confirmer",
+    "count_other": "{{count}} avis à confirmer",
     "hint": "Cet avis reste affiché à chaque connexion jusqu’à ce que vous en preniez connaissance ; votre confirmation est enregistrée.",
+    "hintMany": "Chaque avis reste affiché à chaque connexion jusqu’à ce que vous en preniez connaissance ; chaque confirmation est enregistrée.",
     "inboxHint": "Avis à confirmer : il ne peut être reporté ni archivé avant.",
-    "loadError": "Les avis de sécurité n’ont pas pu être chargés. Ils sont conservés ; reconnectez-vous ou rechargez pour les voir."
+    "loadError": "Les avis de sécurité n’ont pas pu être chargés. Ils sont conservés ; reconnectez-vous ou rechargez pour les voir.",
+    "showLess": "Réduire la liste",
+    "showOthers_one": "Voir l’autre avis",
+    "showOthers_other": "Voir les {{count}} autres avis"
   }
 }

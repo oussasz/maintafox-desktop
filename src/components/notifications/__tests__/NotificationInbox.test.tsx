@@ -132,6 +132,22 @@ describe("NotificationInbox", () => {
     expect(screen.getByText("severity.warning")).toBeInTheDocument();
   });
 
+  it("names the permit type of a permit rule notice instead of its code", async () => {
+    svc.listNotifications.mockResolvedValue([
+      row({
+        message_key: "wo_permit_types_added",
+        category_code: "wo_permit_rule_missing",
+        message_params: { code: "OT-42", permit_types: "hot_work" },
+      }),
+    ]);
+    renderInbox();
+    expect(
+      await screen.findByText(
+        /wo_permit_types_added\.title.*permit_types=types\.shipped\.hot_work/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("opens the exact record and marks it read", async () => {
     const { onNavigate } = renderInbox();
     fireEvent.click(await screen.findByRole("button", { name: /^inbox\.openAria/ }));

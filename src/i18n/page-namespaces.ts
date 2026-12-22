@@ -56,7 +56,7 @@ export const PAGE_NAMESPACES: Record<string, readonly string[]> = {
   DocumentationModuleLayout: ["documentation"],
   DocumentationCategoryPage: ["documentation", "equipment"],
   ArchivePage: ["archive"],
-  NotificationsPage: ["notifications"],
+  NotificationsPage: ["notifications", "permits"],
   SettingsPage: [
     "settings",
     "admin",

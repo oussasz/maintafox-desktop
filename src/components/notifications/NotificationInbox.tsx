@@ -50,6 +50,7 @@ import {
   notificationText,
   tomorrowMorning,
 } from "@/components/notifications/notification-text";
+import { usePermitTypeName } from "@/components/permits/permit-type-name";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { DateField } from "@/components/ui/date-field";
@@ -189,6 +190,7 @@ export function NotificationInbox({
   const compact = variant === "compact";
   const { t } = useTranslation("notifications");
   const fmt = useFormatters();
+  const permitTypeName = usePermitTypeName();
   const navigate = useNavigate();
   const urgency = useUrgencyScale();
   const refreshCounts = useNotificationStore((s) => s.refresh);
@@ -362,7 +364,7 @@ export function NotificationInbox({
     const link = resolveNotificationLink(row.action_url);
     const busy = busyId === row.id;
     const unread = isUnread(row);
-    const text = notificationText(row, t, fmt);
+    const text = notificationText(row, t, fmt, permitTypeName);
     const reason = notificationReason(row, t);
     const header = (
       <>

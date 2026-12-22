@@ -151,10 +151,12 @@ export function AppShell({ children }: AppShellProps) {
               {/* Notices take their height from the page area below them, so only the page
                   scrolls; `main` itself scrolls only when they would leave it too little. */}
               <main
+                // Takes the focus after the last safety notice is acknowledged.
+                tabIndex={-1}
                 className={
                   messagingFullScreen
                     ? "hidden"
-                    : "flex min-h-0 min-w-0 flex-1 flex-col overflow-auto"
+                    : "flex min-h-0 min-w-0 flex-1 flex-col overflow-auto focus:outline-none"
                 }
               >
                 <UpdateBanner />

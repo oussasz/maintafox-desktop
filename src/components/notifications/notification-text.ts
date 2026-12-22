@@ -9,6 +9,7 @@
 
 import type { TFunction } from "i18next";
 
+import { SEEDED_PERMIT_TYPE_NAMES } from "@/components/permits/permit-type-name";
 import type { Formatters } from "@/hooks/use-formatters";
 import type { NotificationSummary } from "@/services/notification-service";
 import { DATE_PARAMS, DATE_TIME_PARAMS } from "@/utils/date-params";
@@ -107,6 +108,29 @@ export function looseT(t: TFunction<"notifications">): LooseT {
   return t as unknown as LooseT;
 }
 
+/** Message parameters holding permit type codes, or stored names, joined with ", ". */
+const PERMIT_TYPE_PARAMS: ReadonlySet<string> = new Set([
+  "permit_type",
+  "permit_types",
+  "previous_permit_type",
+  "previous_permit_types",
+  "received_permit_type",
+]);
+
+/** `usePermitTypeName`: the name to show for a permit type, by code and stored name. */
+export type PermitTypeName = (code: string, storedName: string) => string;
+
+/**
+ * Permit types as the reader knows them. Only the code is in the message: a shipped type shows its
+ * translated name, anything else (a plant's own code, a stored name) stays as written.
+ */
+function permitTypesText(value: string, permitTypeName: PermitTypeName): string {
+  return value
+    .split(", ")
+    .map((code) => permitTypeName(code, SEEDED_PERMIT_TYPE_NAMES[code] ?? code))
+    .join(", ");
+}
+
 /** Display value of one parameter ("—" when missing). */
 export function formatParam(name: string, value: unknown, fmt: Fmt): string {
   if (value === null || value === undefined || value === "") return "—";
@@ -133,6 +157,7 @@ export function notificationText(
   row: Pick<NotificationSummary, "title" | "body" | "message_key" | "message_params">,
   t: TFunction<"notifications">,
   fmt: Fmt,
+  permitTypeName: PermitTypeName,
 ): NotificationText {
   if (!isKnownKey(row.message_key)) return { title: row.title, body: row.body };
   const tr = looseT(t);
@@ -140,7 +165,8 @@ export function notificationText(
   const params: Record<string, string> = {};
   for (const [name, value] of Object.entries(raw)) {
     if (name === "counts") continue;
-    params[name] = formatParam(name, value, fmt);
+    const shown = formatParam(name, value, fmt);
+    params[name] = PERMIT_TYPE_PARAMS.has(name) ? permitTypesText(shown, permitTypeName) : shown;
   }
   if (row.message_key === "daily_digest") {
     const counts = (raw["counts"] ?? {}) as Record<string, unknown>;
