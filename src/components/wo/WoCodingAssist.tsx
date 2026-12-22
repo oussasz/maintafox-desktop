@@ -3,7 +3,6 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AiMark } from "@/components/ai/AiMark";
-import { CodingNeedsStandard } from "@/components/ai/CodingNeedsStandard";
 import { canProposeCoding, fieldAssistState } from "@/components/ai/field-assist";
 import { Button } from "@/components/ui/button";
 import { PermissionContext } from "@/contexts/PermissionContext";
@@ -67,8 +66,7 @@ export function WoCodingAssist({
     };
   }, [woId]);
 
-  if (state === "hidden") return null;
-  if (!canProposeCoding(status)) return <CodingNeedsStandard className="text-right" />;
+  if (state === "hidden" || !canProposeCoding()) return null;
 
   const run = async () => {
     const requestId = crypto.randomUUID();

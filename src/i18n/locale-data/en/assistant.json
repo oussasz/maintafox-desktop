@@ -162,7 +162,6 @@
   },
   "coding": {
     "propose": "Suggest coding",
-    "needsStandard": "Coding suggestion: needs Maintafox AI Standard (PC with 12 GB or more).",
     "hint": "The AI reads what is written and fills only the empty fields, with values from Reference data. Nothing is saved without you.",
     "working": "Reading the report…",
     "filled_one": "{{count}} field proposed, to check",
