@@ -1775,11 +1775,22 @@ async fn keeping_ones_own_account_over_another_password_is_refused() {
     server.enrol(&db, &new, NEW_PASSWORD).await;
     edit_profile(&db, "Edited again").await;
     set_reference(&db, row.rowid, "after").await;
-    let mut accepted = server.exchange(&db).await;
+    let mut accepted = besides_the_choices_made(server.exchange(&db).await, &new);
     accepted.sort();
     assert_eq!(accepted, sent(&[(ACCOUNT, new.as_str()), (RECORD, new.as_str())]));
     assert_eq!(sign_out_and_in(&db, NEW_PASSWORD, NEW_HASH).await, new, "kept");
     signing_keys::release_session_keys();
+}
+
+/// What was sent, without the trail of the choices made in the sync centre: each is an audit event kept
+/// on this PC, whose hash alone is sent, signed like the rest by `maker`.
+fn besides_the_choices_made(accepted: Vec<(String, String)>, maker: &str) -> Vec<(String, String)> {
+    let (hashes, rest): (Vec<_>, Vec<_>) = accepted
+        .into_iter()
+        .partition(|(entity_type, _)| entity_type == "audit_chain_stubs");
+    assert!(!hashes.is_empty(), "the choices leave a trail");
+    assert!(hashes.iter().all(|(_, key)| key == maker), "{hashes:?}");
+    rest
 }
 
 /// Leaves the server's version of `USER`'s account only in the conflict of the answer, as when the
@@ -1831,7 +1842,10 @@ async fn keeping_ones_own_account_with_the_same_password_is_allowed() {
     resolve_as(&db, USER, &conflict, "accept_local")
         .await
         .expect("keep mine");
-    assert_eq!(server.exchange(&db).await, sent(&[(ACCOUNT, old.as_str())]));
+    assert_eq!(
+        besides_the_choices_made(server.exchange(&db).await, &old),
+        sent(&[(ACCOUNT, old.as_str())])
+    );
     assert_eq!(
         sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await,
         old,
