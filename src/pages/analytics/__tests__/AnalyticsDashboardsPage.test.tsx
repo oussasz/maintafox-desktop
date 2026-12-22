@@ -387,6 +387,13 @@ describe("AnalyticsDashboardsPage", () => {
     expect(screen.queryByText("—")).not.toBeInTheDocument();
   });
 
+  it("still draws the work mix when the user may not see bad actors (null)", async () => {
+    svc.kpis.mockResolvedValue({ ...KPIS, bad_actors: null });
+    renderPage();
+    expect(await screen.findByTestId("chart-work-mix")).toBeInTheDocument();
+    expect(screen.queryByTestId("chart-bad-actors")).not.toBeInTheDocument();
+  });
+
   it("shows the 90-day values with a '90 j' capsule when the period is 30 days", async () => {
     renderPage();
     expect(await screen.findByText("rams.kpi.mtbf")).toBeInTheDocument();

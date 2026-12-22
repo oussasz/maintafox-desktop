@@ -77,7 +77,7 @@ export function ToolPalette<T extends string>({
   return (
     <nav
       aria-label={t("rams.workspace.palette.label")}
-      className="flex w-f55 shrink-0 flex-col items-center gap-f3 border-r border-surface-border bg-surface-1 py-f13"
+      className="flex w-f55 shrink-0 flex-col items-center gap-f3 overflow-y-auto border-r border-surface-border bg-surface-1 py-f13"
     >
       {groups.map((group, gi) => (
         <div key={group[0]?.tool} className="flex flex-col items-center gap-f3">

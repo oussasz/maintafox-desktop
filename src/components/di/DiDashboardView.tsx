@@ -185,7 +185,7 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
       </div>
 
       {/* ── Backlog now ──────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
         <KpiTile
           label={t("dashboard.openBacklog")}
           value={formatNumber(openTotal)}
@@ -219,7 +219,7 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
       </div>
 
       {/* ── Service over the period ──────────────────────────────── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
         <KpiTile
           label={t("dashboard.slaCompliance")}
           value={slaCompliance}
@@ -254,7 +254,7 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
         />
       </div>
 
-      <div className="grid md:grid-cols-2 gap-4">
+      <div className="grid xl:grid-cols-2 gap-4">
         {/* Backlog by status and age */}
         <section className="rounded-card border border-surface-border bg-surface-1 p-4">
           <h3 className="text-sm font-semibold text-text-primary mb-3">
@@ -417,7 +417,7 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
         )}
       </section>
 
-      <div className="grid md:grid-cols-2 gap-4">
+      <div className="grid xl:grid-cols-2 gap-4">
         {/* Most reported equipment */}
         <section className="rounded-card border border-surface-border bg-surface-1 p-4">
           <h3 className="text-sm font-semibold text-text-primary mb-3">

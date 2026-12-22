@@ -129,7 +129,7 @@ export function WorkspaceMenuBar({ a }: { a: MenuActions }) {
   const rbdOff = a.docMode ?? false;
   const calcOff = a.calculateDisabled || rbdOff;
   return (
-    <div className="flex min-h-f55 shrink-0 items-center gap-f3 border-b border-surface-border bg-surface-1 px-f13">
+    <div className="flex min-h-f55 shrink-0 flex-wrap items-center gap-f3 py-f5 border-b border-surface-border bg-surface-1 px-f13">
       <Menu label={m("file")}>
         <Item label={m("save")} onSelect={a.save} disabled={!a.editable || a.saveDisabled} />
         <DropdownMenuSeparator />

@@ -72,7 +72,7 @@ export function DocPanel<K extends string>({
                 setSeen((s) => (s.includes(x.key) ? s : [...s, x.key]));
               }}
               className={cn(
-                "inline-flex h-f34 flex-1 items-center justify-center gap-f5 whitespace-nowrap rounded-full px-f8 text-sm",
+                "inline-flex h-f34 flex-1 items-center justify-center gap-f5 whitespace-nowrap rounded-full px-f5 text-sm",
                 on
                   ? "bg-surface-1 font-semibold text-tone-info-fg shadow-card"
                   : "text-text-secondary hover:text-text-primary",
