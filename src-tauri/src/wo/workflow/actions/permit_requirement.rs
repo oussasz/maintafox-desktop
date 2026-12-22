@@ -111,8 +111,8 @@ pub const CODE_SAFETY_FLAG_NEEDS_CLEAR: &str = "WO_PERMIT_SAFETY_FLAG_NEEDS_CLEA
 /// Shortest reason accepted to clear a rule flag (the audit trail's "why").
 pub const MIN_CLEAR_REASON_CHARS: usize = 10;
 
-/// Stable code: the work order requires several permit types not lifted yet; the clearing names the
-/// one it lifts.
+/// Stable code: the clearing must name the permit type it lifts: several are not lifted yet, or the
+/// one left is not the primary type the work order names.
 pub const CODE_RULE_FLAG_TYPE_REQUIRED: &str = "WO_PERMIT_RULE_CLEAR_TYPE_REQUIRED";
 
 /// A permit requirement in force that the general edit may not clear (on `work_orders`, no alias):
@@ -614,8 +614,9 @@ pub struct WoPermitRuleClearInput {
     pub wo_id: i64,
     pub expected_row_version: i64,
     pub reason: String,
-    /// The permit type of the set lifted (`permit::required_set`). None: the work order's only type
-    /// not lifted, or its safety-request requirement when the rules require no type of it.
+    /// The permit type of the set lifted (`permit::required_set`). None: the primary type when it is
+    /// the only one not lifted, or the requirement of a work order whose set holds no type (a safety
+    /// request's, or a rule recorded without its permit type).
     #[serde(default)]
     pub permit_type_code: Option<String>,
 }
@@ -628,7 +629,8 @@ pub struct WoPermitRuleClearInput {
 /// starts, like any permit requirement change; records who, when and why on that type (and, for the
 /// primary type, in the legacy columns too) and in the action history and audit trail. The permit
 /// stays required while another type is not lifted; the last type lifts it (with a safety request's
-/// requirement, as before). A work order with several types not lifted needs the type named
+/// requirement, as before). The type is named, unless the primary one (the only type the work
+/// order's own columns name) is alone left: a type the person was not shown is never lifted for them
 /// ([`CODE_RULE_FLAG_TYPE_REQUIRED`]); a type it does not require, or already lifted, is refused
 /// ([`CODE_RULE_FLAG_ABSENT`]).
 pub async fn clear_permit_rule_flag(
@@ -653,7 +655,7 @@ pub async fn clear_permit_rule_flag(
             std::collections::HashMap::new(),
         ));
     };
-    // The permit type lifted: the one named, else the only one not lifted.
+    // The permit type lifted: the one named, else the primary one when it is the only one not lifted.
     let named = input
         .permit_type_code
         .as_deref()
@@ -674,11 +676,11 @@ pub async fn clear_permit_rule_flag(
                 ));
             }
         },
-        None if uncleared.len() > 1 => {
+        None if uncleared.len() > 1 || uncleared.first().is_some_and(|t| set.primary() != Some(t.as_str())) => {
             return Err(crate::errors::org_validation_failed(
                 CODE_RULE_FLAG_TYPE_REQUIRED,
                 format!(
-                    "This work order requires several permit types ({}): name the one whose requirement is lifted.",
+                    "Permit types still required of this work order: {}. Name the one whose requirement is lifted.",
                     uncleared.join(", ")
                 ),
                 crate::errors::issue_params(&[("permit_types", uncleared.join(", "))]),
