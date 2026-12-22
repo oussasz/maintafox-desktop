@@ -149,6 +149,20 @@ describe("photos of a work order", () => {
     expect(calls("upload_wo_attachment")).toHaveLength(0);
   });
 
+  it("adds or deletes nothing while a retake is being made ready", async () => {
+    await open(engine());
+    await screen.findByText("Aucune photo");
+    takePhoto();
+    const sheet = within(await screen.findByRole("dialog"));
+    vi.mocked(PhotoLib.preparePhoto).mockImplementationOnce(() => new Promise(() => undefined));
+    fireEvent.change(sheet.getByTestId("photo-input"), {
+      target: { files: [new File(["x"], "IMG2.jpg", { type: "image/jpeg" })] },
+    });
+    for (const name of ["Ajouter à l'OT", "Supprimer cette photo"]) {
+      expect((sheet.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true);
+    }
+  });
+
   it("lets the app's own page show a photo just taken", () => {
     // The policy written in the page applies on top of the one Tauri sends.
     expect(/img-src[^;]*blob:/.test(page)).toBe(true);

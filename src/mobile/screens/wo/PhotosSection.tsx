@@ -54,6 +54,8 @@ export function PhotosSection({
   const [looking, setLooking] = useState(false);
   const close = () => setLooking(false);
   useBackStep(looking, close);
+  // While a retake is made ready, the old photo is neither added nor deleted.
+  const [preparing, setPreparing] = useState(false);
   const discard = () => {
     setPhoto(null);
     setLooking(false);
@@ -155,18 +157,19 @@ export function PhotosSection({
             />
             <RefusalBanner lines={refusal} />
             <Actions>
-              <Button disabled={busy} onClick={() => void save(photo)}>
+              <Button disabled={busy || preparing} onClick={() => void save(photo)}>
                 {t("photo.keep")}
               </Button>
               <PhotoButton
                 disabled={busy}
                 label={t("photo.retake")}
+                onPreparing={setPreparing}
                 onPhoto={(taken) => {
                   clearRefusal();
                   setPhoto(taken);
                 }}
               />
-              <Button variant="plain" disabled={busy} onClick={discard}>
+              <Button variant="plain" disabled={busy || preparing} onClick={discard}>
                 {t("photo.delete")}
               </Button>
             </Actions>
