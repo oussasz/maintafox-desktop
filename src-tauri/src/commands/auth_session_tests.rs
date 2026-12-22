@@ -662,3 +662,170 @@ async fn device_trust_and_sign_out_audits_are_the_signed_in_persons_changes() {
         );
     }
 }
+
+// ── Per-user signing across the user's own password change (sync-signing-design.md §6) ──────
+
+const NEW_PASSWORD: &str = "Nouveau-Mot-2026!";
+
+/// `username` signed in with a held signing key, their changes captured as theirs. Returns the
+/// account's id, its sync id and the key's id.
+async fn sign_in_with_key(state: &AppState, username: &str, forced: bool, enrolled: bool) -> (i32, String, String) {
+    use crate::auth::signing_keys;
+    let db = &state.db;
+    let id = technician(db, username).await;
+    db.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "UPDATE user_accounts SET force_password_change = ? WHERE id = ?",
+        [i64::from(forced).into(), id.into()],
+    ))
+    .await
+    .expect("forced change");
+    let sync_id = format!("{username}-sync");
+    let key = signing_keys::unlock_or_create(db, i64::from(id), &sync_id, PASSWORD, &stored_hash(db, id).await)
+        .await
+        .expect("key");
+    let key_id = key.key_id().to_string();
+    if enrolled {
+        signing_keys::mark_enrolled(db, &key_id).await.expect("enrolled");
+    }
+    let session_id = sign_in(state, id, username).await;
+    let expires_at = Utc::now() + TimeDelta::hours(1);
+    signing_keys::hold_session_key(key, expires_at);
+    crate::sync::capture::set_capture_actor(
+        db,
+        Some(&crate::sync::capture::CaptureActor {
+            user_sync_id: &sync_id,
+            user_id: i64::from(id),
+            session_id: &session_id,
+            expires_at,
+        }),
+    )
+    .await
+    .expect("capture");
+    (id, sync_id, key_id)
+}
+
+async fn stored_hash(db: &DatabaseConnection, user_id: i32) -> String {
+    db.query_one(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "SELECT password_hash AS v FROM user_accounts WHERE id = ?",
+        [user_id.into()],
+    ))
+    .await
+    .expect("query")
+    .expect("row")
+    .try_get::<String>("", "v")
+    .expect("hash")
+}
+
+/// The user's audits and account changes in sending order, each with the key that signed it.
+async fn signed_changes(db: &DatabaseConnection, sync_id: &str) -> Vec<(String, Option<String>)> {
+    crate::sync::capture::drain_capture_journal(db).await.expect("drain");
+    crate::sync::signing::sign_pending_items(db, "tenant-test")
+        .await
+        .expect("sign");
+    db.query_all(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "SELECT entity_type, json_extract(signatures_json, '$[0].key_id') AS key_id FROM sync_outbox
+          WHERE maker_user_sync_id = ? AND entity_type IN ('audit_events', 'user_accounts') ORDER BY id",
+        [sync_id.into()],
+    ))
+    .await
+    .expect("outbox")
+    .iter()
+    .map(|r| {
+        (
+            r.try_get::<String>("", "entity_type").expect("type"),
+            r.try_get::<Option<String>>("", "key_id").expect("key"),
+        )
+    })
+    .collect()
+}
+
+/// The user changes their password in the session, from the forced screen or their profile.
+async fn change_own_password(state: &AppState, forced: bool) {
+    if forced {
+        let payload = ForceChangePasswordRequest {
+            new_password: NEW_PASSWORD.into(),
+        };
+        force_change_password_impl(state, payload).await.expect("forced change");
+    } else {
+        let payload = crate::commands::profile::ChangePasswordPayload {
+            current_password: PASSWORD.into(),
+            new_password: NEW_PASSWORD.into(),
+        };
+        crate::commands::profile::change_password_impl(state, payload)
+            .await
+            .expect("own change");
+    }
+}
+
+/// The server revokes the user's keys from their password change on. What they did before, and the
+/// change itself, are signed with the key they had; what the same session does next (here the audit
+/// of the change) is never signed with it and waits for the new key, already bound to the new
+/// password. Before, that key kept signing and the server refused everything until a new sign-in.
+#[tokio::test]
+async fn a_password_change_hands_the_session_over_to_a_new_signing_key() {
+    use crate::auth::signing_keys;
+    for forced in [true, false] {
+        let db = crate::sync::test_support::started_db().await;
+        crate::commands::product_license::record_activation_claim_for_tests(&db, "tenant-test", "fp-1", "token-1")
+            .await
+            .expect("activation claim");
+        let state = AppState::new(db.clone());
+        let (id, sync_id, old) = sign_in_with_key(&state, "handover_tech", forced, true).await;
+        // Still in the capture journal when the password changes.
+        audit_device_trusted(&db, id, "fingerprint-handover").await;
+
+        change_own_password(&state, forced).await;
+
+        let new = signing_keys::held_key(&sync_id).expect("held").key_id().to_string();
+        assert_ne!(new, old, "forced: {forced}");
+        let audit = || "audit_events".to_string();
+        let account = || "user_accounts".to_string();
+        assert_eq!(
+            signed_changes(&db, &sync_id).await,
+            vec![
+                (audit(), Some(old.clone())),
+                (account(), Some(old.clone())),
+                (audit(), None)
+            ],
+            "forced: {forced}"
+        );
+        signing_keys::mark_enrolled(&db, &new).await.expect("enrolled");
+        assert_eq!(
+            signed_changes(&db, &sync_id).await.last(),
+            Some(&(audit(), Some(new.clone()))),
+            "forced: {forced}"
+        );
+
+        // The next sign-in unlocks that same key with the new password.
+        let hash = stored_hash(&db, id).await;
+        let again = signing_keys::unlock_or_create(&db, i64::from(id), &sync_id, NEW_PASSWORD, &hash)
+            .await
+            .expect("unlock");
+        assert_eq!(again.key_id(), new);
+        signing_keys::release_session_keys();
+    }
+}
+
+/// The key was not enrolled yet when the password changed: the change is signed with it all the
+/// same (the server can still learn it: it holds the old password until the change arrives).
+#[tokio::test]
+async fn a_password_change_is_signed_with_a_key_not_enrolled_yet() {
+    for forced in [true, false] {
+        let db = crate::sync::test_support::started_db().await;
+        let state = AppState::new(db.clone());
+        let (_, sync_id, old) = sign_in_with_key(&state, "early_tech", forced, false).await;
+        change_own_password(&state, forced).await;
+        assert_eq!(
+            signed_changes(&db, &sync_id).await,
+            vec![
+                ("user_accounts".to_string(), Some(old)),
+                ("audit_events".to_string(), None)
+            ],
+            "forced: {forced}"
+        );
+        crate::auth::signing_keys::release_session_keys();
+    }
+}
