@@ -430,10 +430,6 @@ async fn history_at(
     (sync_id, row)
 }
 
-async fn history(db: &DatabaseConnection, wo_id: i64, change: Change, actor: i64) -> (String, Payload) {
-    history_at(db, wo_id, change, actor, &now()).await
-}
-
 async fn receive_history(db: &DatabaseConnection, batch: &str, row: &(String, Payload)) {
     inbox(db, batch, "wo_state_transition_log", &row.0, 1, &row.1).await;
 }
@@ -476,7 +472,8 @@ async fn changed(db: &DatabaseConnection, wo_id: i64, sync: &str, change: Change
     }
 }
 
-/// `hours` before now, as a sender writes it.
+/// `hours` before now, as a sender writes it. Read once for a change and its history row: the
+/// commands write one time on both, and two reads can fall on two different seconds.
 fn ago(hours: i64) -> String {
     (chrono::Utc::now() - chrono::Duration::hours(hours))
         .format("%Y-%m-%dT%H:%M:%SZ")
@@ -521,8 +518,9 @@ async fn a_start_and_a_finish_sent_with_their_history_are_not_recorded_as_unauth
     let (wo_id, sync) = wo_ready_to_complete(&db).await;
     set_wo_status(&db, wo_id, "ready").await;
 
-    let start = history(&db, wo_id, START, admin).await;
-    let row = changed(&db, wo_id, &sync, START).await;
+    let at = now();
+    let start = history_at(&db, wo_id, START, admin, &at).await;
+    let row = changed_at(&db, wo_id, &sync, START, &at).await;
     inbox(&db, "b-start", "work_orders", &sync, 50, &row).await;
     receive_history(&db, "b-start", &start).await;
     materialize(&db).await;
@@ -605,13 +603,14 @@ async fn a_history_received_a_batch_before_its_work_order_is_judged_with_it() {
             colleague(&db).await
         };
         let in_progress = work_in_progress(&db).await;
-        let hold = history(&db, wo_id, HOLD, actor).await;
+        let held = now();
+        let hold = history_at(&db, wo_id, HOLD, actor, &held).await;
         receive_history(&db, "b-page-1", &hold).await;
         materialize(&db).await;
         assert_eq!(ahead(&db).await, 1, "its work order is not here yet");
         assert_eq!(wo_status(&db, wo_id).await, "in_progress");
 
-        let row = changed(&db, wo_id, &sync, HOLD).await;
+        let row = changed_at(&db, wo_id, &sync, HOLD, &held).await;
         inbox(&db, "b-page-2", "work_orders", &sync, 50, &row).await;
         materialize(&db).await;
         assert_eq!(audits(&db, wo_id, AUTHOR_NOT_RECEIVED).await, 0);
@@ -686,8 +685,9 @@ async fn a_history_received_after_its_work_order_is_judged_when_it_arrives() {
         } else {
             colleague(&db).await
         };
-        let hold = history(&db, wo_id, HOLD, actor).await;
-        let row = changed(&db, wo_id, &sync, HOLD).await;
+        let held = now();
+        let hold = history_at(&db, wo_id, HOLD, actor, &held).await;
+        let row = changed_at(&db, wo_id, &sync, HOLD, &held).await;
         inbox(&db, "b-page-1", "work_orders", &sync, 50, &row).await;
         materialize(&db).await;
         assert_eq!(wo_status(&db, wo_id).await, "on_hold", "never held back");
@@ -1066,10 +1066,11 @@ async fn a_late_history_is_judged_once_and_only_when_it_has_a_rule() {
     let sync = wo_sync(&db, wo_id).await;
     let row = changed_at(&db, wo_id, &sync, HOLD, &ago(3)).await;
     inbox(&db, "b-1", "work_orders", &sync, 50, &row).await;
-    let cancel = history_at(&db, wo_id, CANCEL, admin_id(&db).await, &ago(2)).await;
+    let cancelled = ago(2);
+    let cancel = history_at(&db, wo_id, CANCEL, admin_id(&db).await, &cancelled).await;
     receive_history(&db, "b-2", &cancel).await;
     materialize(&db).await;
-    let row = changed_at(&db, wo_id, &sync, CANCEL, &ago(2)).await;
+    let row = changed_at(&db, wo_id, &sync, CANCEL, &cancelled).await;
     inbox(&db, "b-2", "work_orders", &sync, 51, &row).await;
     materialize(&db).await;
     assert_eq!(wo_status(&db, wo_id).await, "cancelled");
@@ -1350,9 +1351,10 @@ async fn a_change_waits_for_the_rights_still_arriving() {
     )
     .await;
     inbox(&db, "b-1", "user_scope_assignments", &assignment, 1, &row).await;
-    let hold = history_at(&db, wo_id, HOLD, tech, &ago(1)).await;
+    let held = ago(1);
+    let hold = history_at(&db, wo_id, HOLD, tech, &held).await;
     receive_history(&db, "b-1", &hold).await;
-    let row = changed_at(&db, wo_id, &sync, HOLD, &ago(1)).await;
+    let row = changed_at(&db, wo_id, &sync, HOLD, &held).await;
     let outcome = apply(&db, "work_orders", &sync, &row).await;
     assert!(matches!(outcome, ApplyOutcome::Deferred { .. }), "{outcome:?}");
     assert_eq!(conflict_codes(&db).await, Vec::<String>::new());
@@ -1368,8 +1370,9 @@ async fn a_late_history_is_judged_at_the_time_of_its_change() {
         let sync = wo_sync(&db, wo_id).await;
         let (tech, _) = technician(&db, wo_id).await;
         withdraw(&db, tech, &ago(if ended_since { 1 } else { 3 })).await;
-        let hold = history_at(&db, wo_id, HOLD, tech, &ago(2)).await;
-        let row = changed_at(&db, wo_id, &sync, HOLD, &ago(2)).await;
+        let held = ago(2);
+        let hold = history_at(&db, wo_id, HOLD, tech, &held).await;
+        let row = changed_at(&db, wo_id, &sync, HOLD, &held).await;
         inbox(&db, "b-1", "work_orders", &sync, 50, &row).await;
         materialize(&db).await;
         receive_history(&db, "b-2", &hold).await;
@@ -1399,9 +1402,10 @@ async fn the_author_does_not_settle_the_review_of_their_own_change() {
     let sync = wo_sync(&db, wo_id).await;
     let (tech, _) = technician(&db, wo_id).await;
     withdraw(&db, tech, &ago(1)).await;
-    let hold = history_at(&db, wo_id, HOLD, tech, &ago(2)).await;
+    let held = ago(2);
+    let hold = history_at(&db, wo_id, HOLD, tech, &held).await;
     receive_history(&db, "b-1", &hold).await;
-    let row = changed_at(&db, wo_id, &sync, HOLD, &ago(2)).await;
+    let row = changed_at(&db, wo_id, &sync, HOLD, &held).await;
     inbox(&db, "b-1", "work_orders", &sync, 50, &row).await;
     materialize(&db).await;
     let admin = admin_id(&db).await;

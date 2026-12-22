@@ -2052,11 +2052,9 @@ async fn a_finish_followed_by_nothing_counts_while_the_work_order_is_completed()
         let (wo_id, wp) = running_work(&db, &format!("EQ-FIN-{status}")).await;
         let admin = admin_id(&db).await;
         let (sync, lifted) = lifted_suspension(&db, &wp, &format!("FIN-{status}"), &ago(25), &ago(15)).await;
+        let started = ago(200);
         for sql in [
-            format!(
-                "UPDATE wo_state_transition_log SET acted_at = '{}' WHERE wo_id = {wo_id}",
-                ago(200)
-            ),
+            format!("UPDATE wo_state_transition_log SET acted_at = '{started}' WHERE wo_id = {wo_id}"),
             format!(
                 "INSERT INTO wo_state_transition_log (entity_sync_id, wo_id, from_status, to_status, action, \
                  actor_id, acted_at) VALUES ('fin-{status}', {wo_id}, 'in_progress', 'completed', 'complete', \
@@ -2064,9 +2062,8 @@ async fn a_finish_followed_by_nothing_counts_while_the_work_order_is_completed()
                 ago(150)
             ),
             format!(
-                "UPDATE work_orders SET actual_start = '{}', \
-                 status_id = (SELECT id FROM work_order_statuses WHERE code = '{status}') WHERE id = {wo_id}",
-                ago(200)
+                "UPDATE work_orders SET actual_start = '{started}', \
+                 status_id = (SELECT id FROM work_order_statuses WHERE code = '{status}') WHERE id = {wo_id}"
             ),
         ] {
             db.execute_unprepared(&sql).await.expect("history");
@@ -2217,11 +2214,12 @@ async fn two_pcs_holding_the_same_work_order_for_the_same_permit_end_converge() 
     // Both receive the closure and hold the work order, PC1 some minutes before PC2 (its own
     // clock: the two holds differ by their times).
     server.exchange("PC1", &pc1).await;
+    let held = ago(7);
     for sql in [
-        format!("UPDATE work_orders SET updated_at = '{}' WHERE id = {wo1}", ago(7)),
+        format!("UPDATE work_orders SET updated_at = '{held}' WHERE id = {wo1}"),
         format!(
-            "UPDATE work_order_delay_segments SET started_at = '{}' WHERE work_order_id = {wo1} AND ended_at IS NULL",
-            ago(7)
+            "UPDATE work_order_delay_segments SET started_at = '{held}' \
+             WHERE work_order_id = {wo1} AND ended_at IS NULL"
         ),
     ] {
         pc1.execute_unprepared(&sql).await.expect("PC1's clock");
@@ -2423,16 +2421,17 @@ async fn the_same_hold_received_while_this_pcs_own_is_unsent_is_settled_without_
 
         let wo_sync_id = wo_sync(&db, wo_id).await;
         let (_, _, segment_sync) = open_hold(&db, wo_id).await;
+        let held = ago(7);
         let mut theirs = with(
             wire(&db, "work_orders", &wo_sync_id).await,
-            &[("updated_at", json!(ago(7)))],
+            &[("updated_at", json!(held))],
         );
         if !same {
             theirs = with(theirs, &[("title", json!("Titre changé sur l'autre poste"))]);
         }
         let their_segment = with(
             wire(&db, "work_order_delay_segments", &segment_sync).await,
-            &[("started_at", json!(ago(7)))],
+            &[("started_at", json!(held))],
         );
         receive_keeping_own(&db, "work_order_delay_segments", &segment_sync, &their_segment).await;
         receive_keeping_own(&db, "work_orders", &wo_sync_id, &theirs).await;
