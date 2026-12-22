@@ -323,6 +323,36 @@ describe("edge cases", () => {
     expect(html).not.toContain("Infinity");
   });
 
+  it("Histogram writes measured quantities with their decimals", () => {
+    const { container } = render(
+      <Histogram
+        height={200}
+        unit=""
+        labels={["mars", "avr."]}
+        format={(v) => `${v} L`}
+        bins={[
+          { from: 0, to: 1, count: 0.25 },
+          { from: 1, to: 2, count: 0.5 },
+        ]}
+      />,
+    );
+    // Without a format only whole-number ticks are written, so 0.2 would be missing.
+    expect(container.textContent).toContain("0.2 L");
+    expect(container.textContent).toContain("mars");
+    expect(container.innerHTML).not.toContain("NaN");
+  });
+
+  it("Histogram skips labels of a long sequence on a narrow card", () => {
+    const labels = Array.from({ length: 24 }, (_, i) => `m${i}`);
+    const bins = labels.map((_, i) => ({ from: i, to: i + 1, count: 1 }));
+    const { container } = render(
+      <Histogram height={200} unit="" bins={bins} labels={labels} thinLabels />,
+    );
+    const drawn = [...container.querySelectorAll("text")].map((t) => t.textContent);
+    expect(drawn).toContain("m0");
+    expect(drawn).not.toContain("m1");
+  });
+
   it("keeps the Weibull plot valid with a single failure", () => {
     const { container } = render(
       <WeibullPlot
