@@ -12,6 +12,7 @@ use super::closeout_tests::tests::{admin_id, create_wo_in_progress, setup};
 use crate::auth::scope_tests::{assign, role, user};
 use crate::rbac::permissions::OT_EDIT;
 use crate::sync::materialize::ApplyOutcome;
+use crate::wo::closeout_sync::codes::COMPLETION_GATE;
 use crate::wo::execution_actor_sync::{
     codes, ExecutionRight, AUTHOR_NOT_RECEIVED, AUTHOR_RECEIVED_LATE, HISTORY_AHEAD, HISTORY_REFUSED,
 };
@@ -531,10 +532,11 @@ async fn a_start_and_a_finish_sent_with_their_history_are_not_recorded_as_unauth
     assert_eq!(ahead(&db).await, 0, "its history is taken into account");
 
     let mut rows = Vec::new();
+    let at = now();
     for change in [HOLD, RESUME, HOLD, RESUME, COMPLETE] {
-        rows.push(history(&db, wo_id, change, admin).await);
+        rows.push(history_at(&db, wo_id, change, admin, &at).await);
     }
-    let row = changed(&db, wo_id, &sync, COMPLETE).await;
+    let row = changed_at(&db, wo_id, &sync, COMPLETE, &at).await;
     inbox(&db, "b-finish", "work_orders", &sync, 51, &row).await;
     for row in &rows {
         receive_history(&db, "b-finish", row).await;
@@ -647,7 +649,8 @@ async fn the_history_of_a_later_change_waits_for_its_own_version() {
         .format("%Y-%m-%dT%H:%M:%SZ")
         .to_string();
     let hold = history_at(&db, wo_id, HOLD, admin, &held_at).await;
-    let cancel = history(&db, wo_id, CANCEL, admin).await;
+    let cancelled_at = now();
+    let cancel = history_at(&db, wo_id, CANCEL, admin, &cancelled_at).await;
     let row = with(
         changed(&db, wo_id, &sync, HOLD).await,
         &[("updated_at", json!(held_at))],
@@ -660,13 +663,7 @@ async fn the_history_of_a_later_change_waits_for_its_own_version() {
     assert_eq!(audits(&db, wo_id, AUTHOR_NOT_RECEIVED).await, 0);
     assert_eq!(ahead(&db).await, 1, "the cancellation waits for its version");
 
-    let row = with(
-        changed(&db, wo_id, &sync, CANCEL).await,
-        &[
-            ("cancelled_at", json!(now())),
-            ("cancel_reason", json!("Travaux reportés")),
-        ],
-    );
+    let row = changed_at(&db, wo_id, &sync, CANCEL, &cancelled_at).await;
     inbox(&db, "b-2", "work_orders", &sync, 51, &row).await;
     materialize(&db).await;
     assert_eq!(conflict_codes(&db).await, Vec::<String>::new());
@@ -729,8 +726,9 @@ async fn an_earlier_history_never_speaks_for_a_later_change() {
     let (wo_id, _) = create_wo_in_progress(&db).await;
     let sync = wo_sync(&db, wo_id).await;
     let admin = admin_id(&db).await;
-    let hold = history(&db, wo_id, HOLD, admin).await;
-    let row = changed(&db, wo_id, &sync, HOLD).await;
+    let held = ago(2);
+    let hold = history_at(&db, wo_id, HOLD, admin, &held).await;
+    let row = changed_at(&db, wo_id, &sync, HOLD, &held).await;
     inbox(&db, "b-1", "work_orders", &sync, 50, &row).await;
     receive_history(&db, "b-1", &hold).await;
     materialize(&db).await;
@@ -741,7 +739,7 @@ async fn an_earlier_history_never_speaks_for_a_later_change() {
     receive_history(&db, "b-2", &hold).await;
     materialize(&db).await;
     assert_eq!(ahead(&db).await, 0, "received again: already taken into account");
-    let row = changed(&db, wo_id, &sync, HOLD).await;
+    let row = changed_at(&db, wo_id, &sync, HOLD, &ago(1)).await;
     inbox(&db, "b-3", "work_orders", &sync, 51, &row).await;
     materialize(&db).await;
     assert_eq!(wo_status(&db, wo_id).await, "on_hold");
@@ -808,6 +806,128 @@ async fn a_refused_change_is_refused_again_when_taken_after_another_one_was_acce
     assert!(err.contains(&forged.0), "refused for its own author: {err}");
     assert_eq!(wo_status(&db, wo_id).await, "in_progress", "nothing written");
     assert_eq!(audits(&db, wo_id, AUTHOR_NOT_RECEIVED).await, 0);
+}
+
+/// A work order whose finish by `actor`, made at `at`, was refused here by the completion gate (a
+/// mandatory task still open), its history received; the task is then done: (work order, its sync id,
+/// the history row of that finish).
+async fn finish_refused_by_the_gate(db: &DatabaseConnection, actor: i64, at: &str) -> (i64, String, String) {
+    let (wo_id, sync) = wo_ready_to_complete(db).await;
+    let task = add_task(db, wo_id, "Remettre le carter", true).await;
+    let finish = history_at(db, wo_id, COMPLETE, actor, at).await;
+    receive_history(db, "b-gate", &finish).await;
+    let row = changed_at(db, wo_id, &sync, COMPLETE, at).await;
+    inbox(db, "b-gate", "work_orders", &sync, 50, &row).await;
+    materialize(db).await;
+    assert_eq!(conflict_codes(db).await, vec![COMPLETION_GATE.to_string()]);
+    assert_eq!(
+        (ahead(db).await, refused(db).await),
+        (1, 0),
+        "not refused for its author"
+    );
+    crate::wo::tasks::complete_task(db, task.id, admin_id(db).await, "ok".into(), None)
+        .await
+        .expect("task done");
+    (wo_id, sync, finish.0)
+}
+
+/// A finish refused by the completion gate, then another change accepted, then "take theirs" once the
+/// gate passes: still judged against its own author.
+#[tokio::test]
+async fn a_change_refused_by_a_gate_is_judged_when_taken_after_another_one_was_accepted() {
+    let db = setup().await;
+    let colleague = colleague(&db).await;
+    let (wo_id, sync, forged) = finish_refused_by_the_gate(&db, colleague, &ago(3)).await;
+    let admin = admin_id(&db).await;
+
+    let held = ago(2);
+    let hold = history_at(&db, wo_id, HOLD, admin, &held).await;
+    receive_history(&db, "b-2", &hold).await;
+    let row = changed_at(&db, wo_id, &sync, HOLD, &held).await;
+    inbox(&db, "b-2", "work_orders", &sync, 51, &row).await;
+    materialize(&db).await;
+    assert_eq!(wo_status(&db, wo_id).await, "on_hold", "accepted");
+    assert_eq!(ahead(&db).await, 0, "the hold came after the refused finish");
+
+    set_wo_status(&db, wo_id, "in_progress").await;
+    let err = resolve(&db, COMPLETION_GATE, admin, "accept_remote")
+        .await
+        .expect_err("refused for its author")
+        .to_string();
+    assert!(err.contains(&forged), "judged with its own history: {err}");
+    assert_eq!(wo_status(&db, wo_id).await, "in_progress", "nothing written");
+    assert_eq!(audits(&db, wo_id, AUTHOR_NOT_RECEIVED).await, 0);
+}
+
+/// A finish refused by the completion gate never speaks for the finish someone else made, received
+/// before its own history: that one is recorded, then judged against its own author.
+#[tokio::test]
+async fn a_finish_refused_by_a_gate_never_speaks_for_the_one_of_someone_else() {
+    for genuine in [true, false] {
+        let db = setup().await;
+        let (admin, colleague) = (admin_id(&db).await, colleague(&db).await);
+        let (first, second) = if genuine {
+            (colleague, admin)
+        } else {
+            (admin, colleague)
+        };
+        let (wo_id, sync, _) = finish_refused_by_the_gate(&db, first, &ago(3)).await;
+        let finished = ago(2);
+        let finish = history_at(&db, wo_id, COMPLETE, second, &finished).await;
+        let row = changed_at(&db, wo_id, &sync, COMPLETE, &finished).await;
+        inbox(&db, "b-2", "work_orders", &sync, 51, &row).await;
+        materialize(&db).await;
+        assert_eq!(wo_status(&db, wo_id).await, "completed", "genuine: {genuine}");
+        assert_eq!(conflict_codes(&db).await.len(), 1, "genuine: {genuine}, no new refusal");
+        assert_eq!(audits(&db, wo_id, AUTHOR_NOT_RECEIVED).await, 1, "genuine: {genuine}");
+
+        receive_history(&db, "b-3", &finish).await;
+        materialize(&db).await;
+        let mut expected = vec![COMPLETION_GATE.to_string()];
+        if !genuine {
+            expected.push(codes::UNAUTHORISED_APPLIED.to_string());
+        }
+        assert_eq!(conflict_codes(&db).await, expected, "genuine: {genuine}");
+        assert_eq!(
+            audits(&db, wo_id, AUTHOR_RECEIVED_LATE).await,
+            i64::from(genuine),
+            "genuine: {genuine}"
+        );
+    }
+}
+
+/// A hold has no time of its own on the work order: its history, no longer waiting (another change was
+/// accepted since), still speaks for the version dated at its moment, and for no other.
+#[tokio::test]
+async fn a_hold_taken_again_is_judged_with_the_history_of_its_moment() {
+    for own_version in [true, false] {
+        let db = setup().await;
+        let (wo_id, _) = create_wo_in_progress(&db).await;
+        let sync = wo_sync(&db, wo_id).await;
+        let held = ago(3);
+        let hold = history_at(&db, wo_id, HOLD, colleague(&db).await, &held).await;
+        receive_history(&db, "b-1", &hold).await;
+        materialize(&db).await;
+        exec(
+            &db,
+            "UPDATE sync_inbox SET rejection_code = NULL WHERE rejection_code = ?",
+            vec![HISTORY_AHEAD.into()],
+        )
+        .await;
+        let at = if own_version { held } else { ago(2) };
+        let row = changed_at(&db, wo_id, &sync, HOLD, &at).await;
+        let outcome = apply(&db, "work_orders", &sync, &row).await;
+        assert_eq!(
+            code(&outcome),
+            own_version.then_some(codes::UNAUTHORISED),
+            "own version: {own_version}, {outcome:?}"
+        );
+        assert_eq!(
+            audits(&db, wo_id, AUTHOR_NOT_RECEIVED).await,
+            i64::from(!own_version),
+            "own version: {own_version}"
+        );
+    }
 }
 
 async fn resolve(
@@ -1263,6 +1383,35 @@ async fn the_author_does_not_settle_the_review_of_their_own_change() {
         .expect("dismissed by someone else");
     assert_eq!(settled.status, "dismissed");
     assert_eq!(settled.execution_right.map(|r| r.ended), Some("role".to_string()));
+}
+
+/// The same for a change already applied whose author did not have the right.
+#[tokio::test]
+async fn the_author_without_the_right_does_not_settle_the_review_of_their_applied_change() {
+    let db = setup().await;
+    let (wo_id, _) = create_wo_in_progress(&db).await;
+    let sync = wo_sync(&db, wo_id).await;
+    let colleague = colleague(&db).await;
+    let held = ago(2);
+    let hold = history_at(&db, wo_id, HOLD, colleague, &held).await;
+    let row = changed_at(&db, wo_id, &sync, HOLD, &held).await;
+    inbox(&db, "b-1", "work_orders", &sync, 50, &row).await;
+    materialize(&db).await;
+    receive_history(&db, "b-2", &hold).await;
+    materialize(&db).await;
+    assert_eq!(conflict_codes(&db).await, vec![codes::UNAUTHORISED_APPLIED.to_string()]);
+    for action in ["dismiss", "escalate"] {
+        let err = resolve(&db, codes::UNAUTHORISED_APPLIED, colleague, action)
+            .await
+            .expect_err(action)
+            .to_string();
+        assert!(err.contains("GATE_SYNC_CONFLICT_OWN_ACTION"), "{action}: {err}");
+    }
+    let admin = admin_id(&db).await;
+    let settled = resolve(&db, codes::UNAUTHORISED_APPLIED, admin, "dismiss")
+        .await
+        .expect("dismissed by someone else");
+    assert_eq!(settled.status, "dismissed");
 }
 
 /// A task result made before its author lost the right is applied with its audit, no review.

@@ -1639,6 +1639,49 @@ async fn a_suspension_lifted_elsewhere_while_the_work_ran_here_is_raised_for_rev
     assert!(suspension_conflicts(&db, &sync).await.is_empty());
 }
 
+/// The history of a change refused here (`wo::execution_actor_sync::HISTORY_REFUSED`) never hides
+/// work: a refused hold does not say that the work had stopped, a refused start still counts.
+#[tokio::test]
+async fn a_refused_change_never_hides_work_under_a_suspension_lifted_elsewhere() {
+    use crate::permit::ended_under_work::codes::{ENDED_BEFORE_START, ENDED_DURING_WORK};
+    for (tag, held, status, from, expected) in [
+        ("RF-1", true, "on_hold", in_minutes(1), ENDED_DURING_WORK),
+        ("RF-2", false, "in_progress", ago(10), ENDED_BEFORE_START),
+    ] {
+        let db = setup().await;
+        let (wo_id, wp) = running_work(&db, &format!("EQ-{tag}")).await;
+        if held {
+            pause(&db, wo_id).await;
+        }
+        for sql in [
+            format!(
+                "UPDATE wo_state_transition_log SET entity_sync_id = 'refused-{tag}' \
+                 WHERE wo_id = {wo_id} AND to_status = '{status}'"
+            ),
+            format!(
+                "INSERT INTO sync_inbox (server_batch_id, checkpoint_token, entity_type, entity_sync_id, operation, \
+                 row_version, payload_json, payload_hash, apply_status, rejection_code) VALUES ('b-{tag}', 'c1', \
+                 'wo_state_transition_log', 'refused-{tag}', 'upsert', 1, '{{}}', 'h-{tag}', 'applied', '{}')",
+                crate::wo::execution_actor_sync::HISTORY_REFUSED
+            ),
+            format!(
+                "UPDATE work_orders SET status_id = (SELECT id FROM work_order_statuses WHERE code = 'in_progress') \
+                 WHERE id = {wo_id}"
+            ),
+        ] {
+            db.execute_unprepared(&sql).await.expect("refused change");
+        }
+        let (sync, lifted) = lifted_suspension(&db, &wp, tag, &from, &in_minutes(5)).await;
+        let outcome = apply(&db, "permit_suspensions", &sync, &lifted).await;
+        assert!(matches!(outcome, ApplyOutcome::Applied), "{tag}: {outcome:?}");
+        assert_eq!(
+            suspension_conflicts(&db, &sync).await,
+            vec![(expected.to_string(), "new".to_string())],
+            "{tag}"
+        );
+    }
+}
+
 /// G4: each lifted window has its own review: a second window, received after the first was
 /// dismissed, is a new open conflict.
 #[tokio::test]

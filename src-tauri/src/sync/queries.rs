@@ -103,8 +103,8 @@ fn conflict_policy(conflict_type: &str) -> (&'static str, bool, &'static str, &'
 /// accepted ([`resolve_sync_conflict`]). The same for a work-order change applied before its author
 /// was known and refused since (`wo::execution_actor_sync`): a history row is never sent again or
 /// deleted, and the work order is put right by a new action of an authorised person. And for one
-/// applied because its author still had the right when they made it, ended since: settled by someone
-/// else than its author ([`ensure_not_own_change`]).
+/// applied because its author still had the right when they made it, ended since. Both are settled by
+/// someone else than their author ([`ensure_not_own_change`]).
 const REVIEW_ONLY_CONFLICTS: &[&str] = &[
     crate::permit::ended_under_work::codes::ENDED_BEFORE_START,
     crate::permit::ended_under_work::codes::ENDED_DURING_WORK,
@@ -2223,8 +2223,8 @@ async fn ensure_own_account_not_stranded(
 }
 
 /// Refuses `user_id` on the review of their own work-order change, applied although their right ended
-/// since (`wo::execution_actor_sync`, CMMS Advisor decision of 2026-12-22): someone else dismisses or
-/// escalates it.
+/// since or although they did not have it (`wo::execution_actor_sync`, CMMS Advisor decision of
+/// 2026-12-22): someone else dismisses or escalates it.
 async fn ensure_not_own_change(
     conn: &impl ConnectionTrait,
     conflict: &SyncConflictRecord,

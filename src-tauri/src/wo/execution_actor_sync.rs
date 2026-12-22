@@ -96,7 +96,7 @@ pub(crate) mod codes {
     /// The history row of a change a person makes names nobody.
     pub const AUTHOR_UNKNOWN: &str = "WO_EXECUTION_AUTHOR_UNKNOWN";
     /// The history row of a change already applied here arrived after it, and its author is refused:
-    /// for review only (`sync::queries`, review-only conflicts).
+    /// for review only, by someone else than its author (`sync::queries`, review-only conflicts).
     pub const UNAUTHORISED_APPLIED: &str = "WO_EXECUTION_UNAUTHORISED_APPLIED";
     /// A status change applied because its author still had the right when they made it, ended since:
     /// for review only, by someone else than its author (`sync::queries`). Also the code of its audit
@@ -830,18 +830,20 @@ async fn judge_row(conn: &impl ConnectionTrait, row: &HistoryRow, held: Option<&
 
 /// The history row of a received change of the work order `wo_id` into `status` (just written),
 /// among the rows written by this apply and those received before it and not taken into account yet
-/// ([`HISTORY_AHEAD`], [`HISTORY_REFUSED`]). A row held here before and already taken into account
-/// belongs to an earlier change. In this order:
+/// ([`HISTORY_AHEAD`], [`HISTORY_REFUSED`]). A row held here before without either mark belongs to an
+/// earlier change, unless it was received and its time is the work order's own: the change was refused
+/// for another reason than its author, another one was accepted since, and it is now taken again. In
+/// this order:
 /// - the row dated as the work order itself says the change was made (its completion, close,
-///   cancellation or first start) comes before a row dated otherwise: a refused finish never speaks
-///   for the finish someone else made, nor the reverse;
+///   cancellation or first start) comes before a row dated otherwise;
 /// - one dated after this version of the work order belongs to a later change: taken last;
 /// - the latest by its time (a backdated one is judged too).
 ///
-/// Never taken: a refused row when the work order says another time; a row received before when the
-/// history says the status was left again since (a row leaving it, no later than this version),
-/// unless its time is the work order's own. The first row passed over for that last reason alone is
-/// returned second.
+/// Never taken: a row received before when the work order says another time (a finish refused here,
+/// whatever the reason, never speaks for the finish someone else made, nor the reverse); a row
+/// received before when the history says the status was left again since (a row leaving it, no later
+/// than this version), unless its time is the work order's own. The first row passed over for that
+/// last reason alone is returned second.
 async fn transition_of_change(
     conn: &impl ConnectionTrait,
     entry: &CloseoutEntry,
@@ -849,7 +851,9 @@ async fn transition_of_change(
     status: &str,
 ) -> AppResult<(Option<HistoryRow>, Option<HistoryRow>)> {
     // `actual_start` is the first start of the work order, kept by a pause and a reopening: it says
-    // another time only for a start made before it.
+    // another time only for a start made before it. A start, a resume or a hold has no time of its own
+    // on the work order: its row is that change's when the version received is dated at that moment
+    // (`updated_at`, written with it).
     let sql = format!(
         "SELECT x.* FROM ( \
            SELECT {HISTORY_COLUMNS}, t.id > ?3 AS with_change, \
@@ -861,7 +865,11 @@ async fn transition_of_change(
                              AND i.rejection_code = ?5) AS refused, \
                   COALESCE(julianday(t.acted_at) = julianday(CASE t.to_status \
                              WHEN 'completed' THEN w.mechanically_completed_at WHEN 'closed' THEN w.closed_at \
-                             WHEN 'cancelled' THEN w.cancelled_at END), 0) AS same_time, \
+                             WHEN 'cancelled' THEN w.cancelled_at \
+                             WHEN 'in_progress' THEN w.updated_at WHEN 'on_hold' THEN w.updated_at END), 0) \
+                    AS same_time, \
+                  EXISTS (SELECT 1 FROM sync_inbox i WHERE i.entity_type = 'wo_state_transition_log' \
+                             AND i.entity_sync_id = t.entity_sync_id AND i.apply_status = 'applied') AS received, \
                   COALESCE(CASE t.to_status \
                              WHEN 'completed' THEN julianday(t.acted_at) <> julianday(w.mechanically_completed_at) \
                              WHEN 'closed' THEN julianday(t.acted_at) <> julianday(w.closed_at) \
@@ -875,7 +883,7 @@ async fn transition_of_change(
                   COALESCE(julianday(t.acted_at) > julianday(w.updated_at), 0) AS dated_after, \
                   julianday(t.acted_at) AS acted_day \
              {HISTORY_FROM} WHERE t.wo_id = ?1 AND t.to_status = ?2) x \
-          WHERE x.with_change OR x.ahead OR x.refused \
+          WHERE x.with_change OR x.ahead OR x.refused OR (x.received AND x.same_time) \
           ORDER BY x.other_time, x.dated_after, x.acted_day DESC, x.id DESC"
     );
     let rows = conn
@@ -894,10 +902,11 @@ async fn transition_of_change(
     let mut left = None;
     for r in &rows {
         let is = |column: &str| r.try_get::<i64>("", column).map(|v| v != 0).map_err(sync_err);
-        if is("refused")? && is("other_time")? {
+        let with_change = is("with_change")?;
+        if !with_change && is("other_time")? {
             continue;
         }
-        if is("with_change")? || is("same_time")? || !is("left_since")? {
+        if with_change || is("same_time")? || !is("left_since")? {
             return Ok((Some(HistoryRow::read(r)?), None));
         }
         if left.is_none() {
@@ -1267,15 +1276,16 @@ async fn raise_review(conn: &impl ConnectionTrait, row: &HistoryRow, code: &str,
     Ok(())
 }
 
-/// Whether `user_id` made the change that conflict `conflict_type` on the history row `sync_id`
-/// reviews because their own right ended: someone else settles it (`sync::queries`).
+/// Whether `user_id` made the applied change that conflict `conflict_type` on the history row
+/// `sync_id` reviews, because their right ended since or because they did not have it: someone else
+/// settles it (`sync::queries`).
 pub(crate) async fn own_change_to_review(
     conn: &impl ConnectionTrait,
     conflict_type: &str,
     sync_id: &str,
     user_id: i64,
 ) -> AppResult<bool> {
-    if conflict_type != codes::RIGHT_ENDED_SINCE {
+    if ![codes::RIGHT_ENDED_SINCE, codes::UNAUTHORISED_APPLIED].contains(&conflict_type) {
         return Ok(false);
     }
     Ok(conn

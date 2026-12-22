@@ -270,13 +270,14 @@ async fn rule_of_line(
     }))
 }
 
-/// When a received row was changed: its `updated_at`, only when this version moved it. The commands
-/// that write the lines of a work order do not stamp it: an unmoved one says when an earlier version
-/// was written, so it never stands for this change (its author is then judged with the rights held
-/// now only).
+/// When a received row was changed: its `updated_at`, only when this version moved the one held here.
+/// An unmoved one says when an earlier version was written, and the one of a row not held here may be
+/// the time of its creation: neither stands for this change (its author is then judged with the
+/// rights held now only). The lines of a work order have no such column: in practice only its root
+/// cause says when it was changed.
 fn time_of_change<'a>(local: Option<&Payload>, received: &'a Payload) -> Option<&'a str> {
     let at = field(received, "updated_at")?;
-    (local.and_then(|l| field(l, "updated_at")) != Some(at)).then_some(at)
+    (field(local?, "updated_at") != Some(at)).then_some(at)
 }
 
 /// `author_sync` judged with `rule` (else with the plant-wide `alternative`) on work order `wo_id`,
@@ -540,7 +541,7 @@ mod tests {
             payload(json!({ "notes": "a", "updated_at": "2", "changed_by_sync_id": "u2", "usage_status": "used" }));
         assert_eq!(changed_keys(Some(&local), &row), vec!["usage_status"]);
         assert_eq!(time_of_change(Some(&local), &row), Some("2"));
-        assert_eq!(time_of_change(None, &row), Some("2"));
+        assert_eq!(time_of_change(None, &row), None, "it may be the time of its creation");
         assert_eq!(time_of_change(Some(&row), &row), None, "the time of an earlier version");
     }
 }
