@@ -12026,7 +12026,7 @@ export interface PermitWorkerInformedInput {
   expected_row_version: number;
   /** A code of `PERMIT.CONTACT_METHODS`. */
   method: string;
-  /** RFC 3339; now when null. Not before the removal, not in the future. */
+  /** RFC 3339; when null, now, never before the removal. Not before the removal, not in the future. */
   informed_at: string | null;
 }
 

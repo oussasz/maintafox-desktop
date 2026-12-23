@@ -4,6 +4,7 @@ use uuid::Uuid;
 
 use crate::errors::{AppError, AppResult};
 
+use super::action_time::ActionTime;
 use super::domain::{
     LotoCardPrintInput, LotoCardPrintJob, LotoCardView, PermitComplianceKpi30d, PermitHandoverLog,
     PermitHandoverLogInput, PermitIsolation, PermitIsolationActionInput, PermitIsolationCancelInput,
@@ -3541,7 +3542,9 @@ async fn verify_permit_isolation_removal_in(
         ));
     }
     ensure_linked_work_not_running(db, &permit).await?;
-    let verified_at = now_ts();
+    // The removal is recorded here, so it came first: a clock behind it never dates the verification before.
+    let time = ActionTime::after_removal(iso.removed_at.as_deref())?;
+    let verified_at = time.at.clone();
     let out = write_isolation_action(
         db,
         &iso,
@@ -3555,7 +3558,7 @@ async fn verify_permit_isolation_removal_in(
             AUDIT_LOCK_REMOVAL_VERIFIED,
             permit.id,
             actor_id,
-            serde_json::json!({
+            time.audited(serde_json::json!({
                 "code": permit.code,
                 "isolation_id": iso.id,
                 "isolation_sync_id": iso.entity_sync_id,
@@ -3566,11 +3569,11 @@ async fn verify_permit_isolation_removal_in(
                 "removed_at": iso.removed_at,
                 "forced_removal": iso.forced_removal,
                 "removal_verified_at": verified_at,
-            }),
+            })),
         ),
     )
     .await?;
-    // The last lock of a mechanically complete work order: its downtime ends now, in this
+    // The last lock of a mechanically complete work order: its downtime ends then, in this
     // transaction (owner decision D4, CMMS Advisor condition 2).
     if let Some(wo_id) = permit.linked_work_order_id {
         crate::wo::execution::end_downtime_after_lock_removal(
@@ -3948,7 +3951,9 @@ pub async fn acknowledge_forced_removal(
         ));
     }
     let permit = require_work_permit(&txn, iso.permit_id).await?;
-    let informed_at = now_ts();
+    // Never refused for a clock: the screen holds the whole app until the worker acknowledges.
+    let time = ActionTime::after(iso.removed_at.as_deref());
+    let informed_at = time.at.clone();
     let out = write_isolation_action(
         &txn,
         &iso,
@@ -3962,7 +3967,7 @@ pub async fn acknowledge_forced_removal(
             AUDIT_WORKER_ACKNOWLEDGED,
             permit.id,
             actor_id,
-            serde_json::json!({
+            time.audited(serde_json::json!({
                 "code": permit.code,
                 "isolation_id": iso.id,
                 "isolation_sync_id": iso.entity_sync_id,
@@ -3970,7 +3975,7 @@ pub async fn acknowledge_forced_removal(
                 "removed_at": iso.removed_at,
                 "informed_at": informed_at,
                 "method": "in_app_acknowledgement",
-            }),
+            })),
         ),
     )
     .await?;
@@ -3981,8 +3986,8 @@ pub async fn acknowledge_forced_removal(
 /// A person holding `ptw.close` at the permit's site (`actor_id`, the session user; the
 /// authoriser included) records that the worker of a forced removal was told (a worker without an
 /// account, or told in person): who (the recorder), when (`informed_at`, not before the removal nor
-/// in the future; now when omitted) and how (a method of the plant's list). Not the worker
-/// themselves (they acknowledge in the app). Audited. Whatever the permit's status.
+/// in the future; when omitted, now, never before the removal: `permit::action_time`) and how (a
+/// method of the plant's list). Not the worker themselves (they acknowledge in the app). Audited. Whatever the permit's status.
 pub async fn record_worker_informed(
     db: &DatabaseConnection,
     input: super::domain::PermitWorkerInformedInput,
@@ -4013,7 +4018,9 @@ pub async fn record_worker_informed(
         ));
     }
     let method = crate::permit::contact_methods::checked_method(&txn, "method", &input.method).await?;
-    let informed_at = match input.informed_at.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+    let now = ActionTime::after_removal(iso.removed_at.as_deref())?;
+    let entered = input.informed_at.as_deref().map(str::trim).filter(|v| !v.is_empty());
+    let informed_at = match entered {
         Some(raw) => normalize_ts("informed_at", raw).map_err(|_| {
             refused(
                 CODE_INFORMED_TIME_INVALID,
@@ -4021,7 +4028,7 @@ pub async fn record_worker_informed(
                 &[],
             )
         })?,
-        None => now_ts(),
+        None => now.at.clone(),
     };
     let removed_at = iso.removed_at.clone().unwrap_or_default();
     if informed_at < removed_at || informed_at > latest_accepted_ts() {
@@ -4031,6 +4038,21 @@ pub async fn record_worker_informed(
             &[],
         ));
     }
+    let details = serde_json::json!({
+        "code": permit.code,
+        "isolation_id": iso.id,
+        "isolation_sync_id": iso.entity_sync_id,
+        "isolation_point": iso.isolation_point,
+        "worker_id": applier,
+        "removed_at": iso.removed_at,
+        "informed_at": informed_at,
+        "method": method,
+    });
+    let details = if entered.is_none() {
+        now.audited(details)
+    } else {
+        details
+    };
     let out = write_isolation_action(
         &txn,
         &iso,
@@ -4040,21 +4062,7 @@ pub async fn record_worker_informed(
     .await?;
     crate::audit::writer::write_audit_event_in(
         &txn,
-        permit_audit_event(
-            AUDIT_WORKER_INFORMED,
-            permit.id,
-            actor_id,
-            serde_json::json!({
-                "code": permit.code,
-                "isolation_id": iso.id,
-                "isolation_sync_id": iso.entity_sync_id,
-                "isolation_point": iso.isolation_point,
-                "worker_id": applier,
-                "removed_at": iso.removed_at,
-                "informed_at": informed_at,
-                "method": method,
-            }),
-        ),
+        permit_audit_event(AUDIT_WORKER_INFORMED, permit.id, actor_id, details),
     )
     .await?;
     txn.commit().await?;
