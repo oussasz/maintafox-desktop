@@ -426,6 +426,7 @@ function iso(id: number, permitId: number, f: Record<string, unknown>) {
     informed_at: null,
     informed_method: null,
     informed_in_app: false,
+    removal_unsettled: false,
     ...f,
   };
 }
@@ -711,6 +712,7 @@ function lock(id: number, permitId: number, workerId: number, f: Record<string, 
     informed_at: null,
     informed_method: null,
     informed_in_app: false,
+    removal_unsettled: false,
     row_version: 1,
     ...f,
   };
@@ -2067,6 +2069,7 @@ export const COMPLIANCE_ANSWERS: Record<string, Answer> = {
       forced_removal: i?.forced_removal ?? false,
       forced_authorized_by: i?.forced_authorized_by_name ?? null,
       forced_removed_at: i?.removed_at ?? null,
+      removal_unsettled: i?.removal_unsettled ?? false,
       forced_reason: i?.forced_reason ?? null,
     };
   },

@@ -449,6 +449,7 @@ pub async fn run_startup_sequence(app: AppHandle) -> AppResult<()> {
         held = permit_sweep.work_orders_held,
         expired_held = permit_sweep.expired_held,
         downtimes_ended = permit_sweep.downtimes_ended,
+        removal_notices = permit_sweep.removal_notices,
         failures = permit_sweep.failures,
         "startup: permit-end catch-up"
     );
@@ -791,6 +792,32 @@ static LAST_STARTUP_EVENT: std::sync::Mutex<Option<StartupEvent>> = std::sync::M
 /// The last startup event sent, if any (`commands::mobile::get_last_startup_event`).
 pub fn last_startup_event() -> Option<StartupEvent> {
     LAST_STARTUP_EVENT.lock().ok().and_then(|last| last.clone())
+}
+
+/// What to tell the screens when startup ended without saying how (an error returned with no
+/// event, or a panic). `None` when they already know.
+pub(crate) fn unfinished_startup_event(last: Option<&StartupEvent>, reason: &str) -> Option<StartupEvent> {
+    match last {
+        Some(
+            StartupEvent::Ready
+            | StartupEvent::Failed { .. }
+            | StartupEvent::DatabaseKeyRequired { .. }
+            | StartupEvent::UpdateRollbackRequired { .. },
+        ) => None,
+        _ => Some(StartupEvent::Failed {
+            reason: reason.to_string(),
+        }),
+    }
+}
+
+/// Reports a startup that ended without saying so, so that no screen waits for ever.
+pub(crate) fn report_unfinished_startup(app: &AppHandle, reason: &str) {
+    if let Some(event) = unfinished_startup_event(last_startup_event().as_ref(), reason) {
+        emit_event(app, event);
+        if let Some(window) = app.get_webview_window("main") {
+            window.show().ok();
+        }
+    }
 }
 
 fn emit_event(app: &AppHandle, event: StartupEvent) {

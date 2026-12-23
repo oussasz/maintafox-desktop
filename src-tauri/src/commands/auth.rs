@@ -739,7 +739,21 @@ pub async fn unlock_session(
     payload: UnlockSessionRequest,
     state: State<'_, AppState>,
 ) -> AppResult<session_manager::SessionInfo> {
-    unlock_session_impl(state.inner(), payload).await
+    logged_unlock("password", unlock_session_impl(state.inner(), payload)).await
+}
+
+/// Logs the start and the end of an unlock, never who or with what: a window left on
+/// "verifying" can then be told from an unlock the engine never received or never finished.
+async fn logged_unlock<T>(
+    method: &'static str,
+    unlock: impl std::future::Future<Output = AppResult<T>>,
+) -> AppResult<T> {
+    tracing::info!(method, "auth::unlock started");
+    let started = std::time::Instant::now();
+    let result = unlock.await;
+    let elapsed_ms = started.elapsed().as_millis();
+    tracing::info!(method, unlocked = result.is_ok(), %elapsed_ms, "auth::unlock finished");
+    result
 }
 
 pub(crate) async fn unlock_session_impl(
@@ -1194,7 +1208,7 @@ pub async fn unlock_session_with_pin(
     payload: PinUnlockInput,
     state: State<'_, AppState>,
 ) -> AppResult<session_manager::SessionInfo> {
-    unlock_session_with_pin_impl(state.inner(), payload).await
+    logged_unlock("pin", unlock_session_with_pin_impl(state.inner(), payload)).await
 }
 
 pub(crate) async fn unlock_session_with_pin_impl(

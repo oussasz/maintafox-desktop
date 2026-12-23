@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GlobalStepUpHost } from "@/components/auth/GlobalStepUpHost";
@@ -25,6 +25,13 @@ describe("GlobalStepUpHost", () => {
     const pending = requestGlobalStepUp();
     act(() => useSessionStore.getState().applySessionInfo(locked));
     await expect(pending).resolves.toBe(false);
+  });
+
+  it("opens nothing for a refusal that arrives after the lock", async () => {
+    render(<GlobalStepUpHost />);
+    act(() => useSessionStore.getState().applySessionInfo(locked));
+    await expect(requestGlobalStepUp()).resolves.toBe(false);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("drops a waiting command when another user signs in", async () => {

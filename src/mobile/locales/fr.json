@@ -637,6 +637,7 @@
     "PERMIT_SUSPENDED": "Le permis {{permit}} est suspendu. Arrêtez et voyez la personne qui délivre les permis.",
     "PERMIT_NOT_ACTIVE": "Le permis {{permit}} n'est pas actif.",
     "PERMIT_EXPIRED": "Le permis {{permit}} a expiré.",
+    "PERMIT_LOCK_REMOVAL_UNSETTLED": "Ne commencez pas : cadenas {{lock}} peut-être retiré (permis {{permit}}). Prévenez votre responsable.",
     "PERMIT_EXPIRES_BEFORE_PLANNED_END": "Le permis {{permit}} expire ({{expires_at}}) avant la fin prévue des travaux.",
     "PERMIT_EXPIRES_BEFORE_ESTIMATED_END": "Le permis {{permit}} expire avant la fin estimée des travaux.",
     "QUALIFICATION_GATE_BLOCKED": "{{person}} n'a pas les habilitations demandées pour ces travaux. Voyez votre responsable. Si c'est déjà réglé sur le PC, synchronisez, puis recommencez.",

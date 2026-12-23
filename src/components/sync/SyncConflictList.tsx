@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 
 import { serverTextLength, serverTrim } from "@/components/permits/permit-rules";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { StatusChip } from "@/components/ui/status-chip";
@@ -39,6 +40,9 @@ import {
   conflictFieldDifferences,
   conflictRecordIdentity,
   humaniseFieldName,
+  keepsAppliedLock,
+  lockReportsSettledWith,
+  needsLockCheck,
 } from "./sync-conflict-display";
 
 type ConflictAction = ResolveSyncConflictInput["action"];
@@ -83,9 +87,15 @@ export function SyncConflictList({
   const [pending, setPending] = useState<{
     conflict: SyncConflictRecord;
     action: ConflictAction;
+    /** The other reports of the same lock on the screen when the choice was opened. */
+    lockReports: SyncConflictRecord[];
   } | null>(null);
   const [reason, setReason] = useState("");
   const reasonOk = serverTextLength(reason) >= CONFLICT_REASON_MIN;
+  // "Keep mine" on a lock recorded as taken off elsewhere: the lock was checked on site.
+  const [lockChecked, setLockChecked] = useState(false);
+  const lockCheckAsked = pending != null && needsLockCheck(pending.conflict, pending.action);
+  const canConfirm = reasonOk && (!lockCheckAsked || lockChecked);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -106,7 +116,12 @@ export function SyncConflictList({
   const actionLabel = (action: string) =>
     t(`sync.panel.action.${KNOWN_ACTIONS.has(action) ? action : "review"}`);
 
-  const run = async (c: SyncConflictRecord, action: ConflictAction, why: string) => {
+  const run = async (
+    c: SyncConflictRecord,
+    action: ConflictAction,
+    why: string,
+    lockReports: SyncConflictRecord[],
+  ) => {
     setBusyId(c.id);
     setErrorById((prev) => {
       const next = { ...prev };
@@ -119,6 +134,12 @@ export function SyncConflictList({
         expected_row_version: c.row_version,
         action,
         resolution_note: serverTrim(why),
+        ...(needsLockCheck(c, action)
+          ? {
+              lock_checked_on_site: lockChecked,
+              other_lock_reports: lockReports.map((r) => r.id),
+            }
+          : {}),
       });
     } catch (err) {
       setErrorById((prev) => ({ ...prev, [c.id]: describeAppError(err).title }));
@@ -130,7 +151,12 @@ export function SyncConflictList({
 
   const choose = (c: SyncConflictRecord, action: ConflictAction) => {
     setReason("");
-    setPending({ conflict: c, action });
+    setLockChecked(false);
+    setPending({
+      conflict: c,
+      action,
+      lockReports: lockReportsSettledWith(c, action, conflictInbox),
+    });
   };
 
   const kindOf = (c: SyncConflictRecord) =>
@@ -150,6 +176,19 @@ export function SyncConflictList({
         ? formatDateTime(right.ended_at)
         : t("sync.executionRight.dateNotRecorded"),
       what: t(`sync.executionRight.what.${what ?? "role"}`),
+    });
+  };
+
+  // A lock taken off elsewhere and not settled here: what to do about it (nothing once it is off here
+  // or its permit has ended).
+  const lockRemovalText = (c: SyncConflictRecord) => {
+    const removal = c.lock_removal;
+    if (!removal || removal.off_here || removal.permit_ended_here) return null;
+    const { lock, permit } = removal;
+    if (permit === null) return t("sync.lockRemoval.permitUnknown", { lock });
+    return t(`sync.lockRemoval.${removal.unknown_here ? "unknownHere" : "toCheck"}`, {
+      lock,
+      permit,
     });
   };
 
@@ -186,6 +225,9 @@ export function SyncConflictList({
     if (!pending) return "";
     const id = conflictRecordIdentity(pending.conflict);
     const record = id.code ?? id.name ?? entityOf(pending.conflict);
+    if (keepsAppliedLock(pending.conflict, pending.action, pending.lockReports)) {
+      return t("sync.confirm.lockKeptHere");
+    }
     return t(`sync.confirm.${pending.action}`, { record });
   })();
 
@@ -194,14 +236,19 @@ export function SyncConflictList({
       <ul className="space-y-f13" aria-label={t("sync.syncCenterConflicts")}>
         {conflictInbox.map((c) => {
           const id = conflictRecordIdentity(c);
-          const recommended = c.recommended_action;
+          // "Keep mine" says that the lock is fitted: never recommended before it is checked on site.
+          const recommended = needsLockCheck(c, c.recommended_action as ConflictAction)
+            ? "review"
+            : c.recommended_action;
           const record = id.code ?? id.name ?? entityOf(c);
           const actions = conflictActions(
             c.conflict_type,
             showTriageActions,
             c.entity_type,
             c.history_row_held,
+            c.lock_removal,
           );
+          const lockText = lockRemovalText(c);
           return (
             <li
               key={c.id}
@@ -324,6 +371,14 @@ export function SyncConflictList({
               {c.execution_right ? (
                 <p className="mt-f5 text-xs text-text-primary">{executionRightText(c)}</p>
               ) : null}
+              {lockText ? (
+                <p
+                  className="mt-f5 text-xs font-medium text-tone-danger-fg"
+                  data-testid="conflict-lock-removal"
+                >
+                  {lockText}
+                </p>
+              ) : null}
               {c.planning_times ? (
                 // Work entering a week frozen here (CMMS Advisor decision 4): the other PC's change
                 // time next to the freeze time here, on the card itself.
@@ -394,7 +449,15 @@ export function SyncConflictList({
                           {noRemote
                             ? t("sync.actionDisabledRemote")
                             : KNOWN_ACTIONS.has(action)
-                              ? t(`sync.actionHelp.${action}`)
+                              ? t(
+                                  keepsAppliedLock(
+                                    c,
+                                    action,
+                                    lockReportsSettledWith(c, action, conflictInbox),
+                                  )
+                                    ? "sync.confirm.lockKeptHere"
+                                    : `sync.actionHelp.${action}`,
+                                )
                               : null}
                         </p>
                       </div>
@@ -422,7 +485,9 @@ export function SyncConflictList({
                   />
                 </div>
               ) : null}
-              {canResolve && KNOWN_ACTIONS.has(recommended) ? (
+              {canResolve &&
+              KNOWN_ACTIONS.has(recommended) &&
+              (!c.lock_removal || actions.some((a) => a === recommended)) ? (
                 <p className="mt-f5 text-xs text-text-muted">
                   {t("sync.panel.recommended", { action: actionLabel(recommended) })}
                 </p>
@@ -438,15 +503,28 @@ export function SyncConflictList({
         description={confirmText}
         confirmLabel={pending ? actionLabel(pending.action) : ""}
         destructive={pending?.action === "dismiss" || pending?.action === "accept_remote"}
-        confirmDisabled={!reasonOk}
+        confirmDisabled={!canConfirm}
         onConfirm={async () => {
-          if (pending && reasonOk) await run(pending.conflict, pending.action, reason);
+          if (pending && canConfirm) {
+            await run(pending.conflict, pending.action, reason, pending.lockReports);
+          }
         }}
       >
         {pending?.action === "dismiss" ? (
           <p className="mb-f8 text-sm text-tone-danger-fg" role="alert">
             {t("sync.confirm.dismissWarning")}
           </p>
+        ) : null}
+        {lockCheckAsked ? (
+          <label className="mb-f8 flex items-start gap-f8 text-sm">
+            <Checkbox checked={lockChecked} onCheckedChange={setLockChecked} />
+            <span>
+              {t("sync.confirm.lockChecked", { lock: pending.conflict.lock_removal?.lock })}
+            </span>
+          </label>
+        ) : null}
+        {lockCheckAsked && pending.lockReports.length > 0 ? (
+          <p className="mb-f8 text-xs text-text-secondary">{t("sync.confirm.lockOtherReports")}</p>
         ) : null}
         <label className="grid gap-f5 text-sm">
           <span className="text-text-secondary">{t("sync.reason.label")}</span>

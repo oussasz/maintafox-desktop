@@ -10,6 +10,7 @@ pub mod required_set;
 pub mod requirement_rules;
 pub mod safety_content;
 pub(crate) mod sync_check;
+pub mod unsettled_removal;
 pub mod wo_gate;
 pub mod workers;
 pub(crate) mod workers_sync;
@@ -26,6 +27,8 @@ mod safety_content_tests;
 mod sync_check_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod unsettled_removal_tests;
 #[cfg(test)]
 mod wo_lifecycle_tests;
 #[cfg(test)]

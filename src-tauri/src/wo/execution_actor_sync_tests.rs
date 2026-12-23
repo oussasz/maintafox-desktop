@@ -983,6 +983,8 @@ async fn resolve(
             expected_row_version: count(db, &of("row_version"), vec![conflict_type.into()]).await,
             action: action.into(),
             resolution_note: Some("Vérifié sur place avec le chef d'équipe".into()),
+            lock_checked_on_site: false,
+            other_lock_reports: Vec::new(),
         },
     )
     .await

@@ -1,8 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-import { healthCheck } from "@/services/app.service";
 import { toErrorMessage } from "@/utils/errors";
 import type { StartupEvent } from "@shared/ipc-types";
 
@@ -16,6 +15,9 @@ export type MobileStartupState =
   | { status: "failed"; reason: string }
   | { status: "database_key_required"; reason: string }
   | { status: "update_rollback_required"; from: string; to: string; reason: string };
+
+/** How often the phone asks the engine again while it is still preparing. */
+export const STARTUP_POLL_MS = 1000;
 
 const INITIAL: MobileStartupState = { status: "loading", stage: "waiting", applied: null };
 
@@ -50,21 +52,29 @@ export function reduceStartup(state: MobileStartupState, event: StartupEvent): M
 }
 
 /**
- * Follows the Tauri `startup_event`. Like the desktop bridge (`use-startup-bridge.ts`), it also
- * asks the engine for its last startup event (`get_last_startup_event`) and `health_check` once the
- * listener is attached, for an event emitted before it: the phone's page loads after the engine
- * started, so a failure (e.g. no screen lock) would otherwise never be shown. Outside the engine (no Tauri) the failure is
- * shown, never hidden behind a fake ready.
+ * Follows the Tauri `startup_event`. The phone's page loads after the engine started, so it also
+ * asks for the last startup event (`get_last_startup_event`) once the listener is attached, then
+ * every `STARTUP_POLL_MS` until startup is settled. Only the engine's `ready` opens the app: a
+ * database that answers (`health_check`) may still be migrating, and a write made then fails.
+ * Outside the engine (no Tauri) the failure is shown, never hidden behind a fake ready.
  */
 export function useMobileStartup(): { state: MobileStartupState; retryProbe: () => void } {
   const [state, setState] = useState<MobileStartupState>(INITIAL);
-  const stateRef = useRef(state);
-  stateRef.current = state;
   const [probe, setProbe] = useState(0);
+  const loading = state.status === "loading";
 
   const retryProbe = useCallback(() => {
     setState(INITIAL);
     setProbe((n) => n + 1);
+  }, []);
+
+  const askLastEvent = useCallback(async () => {
+    try {
+      const last = await invoke<StartupEvent | null>("get_last_startup_event");
+      if (last) setState((current) => reduceStartup(current, last));
+    } catch {
+      // No answer: the listener, or the next ask, reports where the engine is.
+    }
   }, []);
 
   useEffect(() => {
@@ -81,21 +91,7 @@ export function useMobileStartup(): { state: MobileStartupState; retryProbe: () 
           return;
         }
         unlisten = unlistenFn;
-        // The phone's page loads after the engine started: apply the event it may have missed.
-        try {
-          const last = await invoke<StartupEvent | null>("get_last_startup_event");
-          if (!cancelled && last) setState((current) => reduceStartup(current, last));
-        } catch {
-          // Older engine without the command: the health check below still covers `ready`.
-        }
-        try {
-          const hc = await healthCheck();
-          if (!cancelled && hc.db_connected && stateRef.current.status === "loading") {
-            setState({ status: "ready" });
-          }
-        } catch {
-          // The engine is not up yet: the event listener will report it.
-        }
+        await askLastEvent();
       } catch (err) {
         if (!cancelled) setState({ status: "failed", reason: toErrorMessage(err) });
       }
@@ -106,7 +102,13 @@ export function useMobileStartup(): { state: MobileStartupState; retryProbe: () 
       cancelled = true;
       unlisten?.();
     };
-  }, [probe]);
+  }, [probe, askLastEvent]);
+
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setInterval(() => void askLastEvent(), STARTUP_POLL_MS);
+    return () => clearInterval(timer);
+  }, [loading, askLastEvent]);
 
   return { state, retryProbe };
 }

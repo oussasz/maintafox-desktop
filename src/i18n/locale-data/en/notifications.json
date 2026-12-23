@@ -215,7 +215,7 @@
     "loto_forced_removal": "Lock taken off by a forced removal",
     "pm_concurrent_versions": "Concurrent PM plan versions",
     "permit_suspended_work_held": "Work order put on hold by its permit’s suspension",
-    "permit_ended_under_work": "Permit ended on another PC during or before the work",
+    "permit_ended_under_work": "Permit ended, or a lock may be off, on another PC during or before the work",
     "wo_permit_rule_missing": "Work order received started without its plant permit rule",
     "insp_anomaly_origin_cancelled": "Originating inspection anomaly cancelled",
     "di_safety_alert": "Safety report on a request",
@@ -429,6 +429,10 @@
     "permit_suspended_around_start": {
       "title": "Work started while permit {{permit}} was suspended (work order {{work_order}})",
       "body": "Received by sync: permit {{permit}} was suspended on another PC from {{end_at}} to {{reinstated_at}}, and work on {{work_order}} started here on {{start_at}}, during that suspension. The permit is in force again: review the sync conflict."
+    },
+    "permit_lock_removal_under_work": {
+      "title": "Lock may be off during the work: {{lock}} (work order {{work_order}})",
+      "body": "Another device recorded that lock {{lock}} (permit {{permit}}) was taken off while work on {{work_order}} runs here. Stop the work, check the lock on site, then settle the open item in the sync centre."
     },
     "pm_duplicate_occurrence": {
       "title": "Two concurrent versions of plan {{plan}} — due date planned twice",

@@ -14,7 +14,7 @@ use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 use crate::errors::{AppError, AppResult};
 use crate::sync::domain::SyncConflictRecord;
 use crate::sync::materialize::{apply_inbound_payload, ApplyOutcome};
-use crate::sync::queries::{hash_payload, overwrite_synced_state};
+use crate::sync::queries::{hash_payload, overwrite_synced_state, synced_row_version};
 use crate::sync::registry;
 
 /// Marks unsent, refused or dead-lettered local changes of an entity as replaced by the person's
@@ -94,6 +94,27 @@ pub(crate) async fn keep_local_version(conn: &impl ConnectionTrait, conflict: &S
         ],
     )
     .await
+}
+
+/// "Keep mine" on cards of one lock taken off elsewhere (`permit::unsettled_removal`): `reports` are
+/// settled together, and the newest one becomes the base, never an older one. When a newer version is
+/// already applied here, this PC's version is that one: nothing is sent, and the base stays.
+pub(crate) async fn keep_local_lock(conn: &impl ConnectionTrait, reports: &[&SyncConflictRecord]) -> AppResult<()> {
+    let Some(newest) = reports.iter().max_by_key(|c| c.inbound_row_version) else {
+        return Ok(());
+    };
+    let applied = synced_row_version(conn, &newest.entity_type, &newest.entity_sync_id)
+        .await?
+        .map(|(version, _)| version);
+    for report in reports {
+        set_linked_inbox_status(conn, report, "superseded").await?;
+    }
+    if let (Some(applied), Some(received)) = (applied, newest.inbound_row_version) {
+        if applied > received {
+            return Ok(());
+        }
+    }
+    keep_local_version(conn, newest).await
 }
 
 /// "Take theirs": write the server's version to the local table.

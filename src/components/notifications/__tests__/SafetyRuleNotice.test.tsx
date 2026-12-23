@@ -372,6 +372,7 @@ const RANK_BY_KEY: Record<string, 0 | 1 | 2> = {
   permit_ended_during_work_untimed: 0,
   permit_suspended_around_start: 0,
   permit_suspended_during_work: 0,
+  permit_lock_removal_under_work: 0,
   wo_permit_types_added: 1,
   wo_permit_rule_type_changed: 1,
   site_rule_received_on: 1,

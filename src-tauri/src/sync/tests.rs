@@ -303,6 +303,8 @@ async fn replay_checkpoint_guard_and_resolution_enable_replay() {
             expected_row_version: conflict.row_version,
             action: "accept_local".to_string(),
             resolution_note: Some("Operator-approved local payload retention.".to_string()),
+            lock_checked_on_site: false,
+            other_lock_reports: Vec::new(),
         },
     )
     .await
@@ -730,6 +732,8 @@ async fn sync_observability_report_includes_alerts_runbooks_and_recovery_proofs(
             expected_row_version: conflict.row_version,
             action: "accept_local".to_string(),
             resolution_note: Some("resolved for proof workflow".to_string()),
+            lock_checked_on_site: false,
+            other_lock_reports: Vec::new(),
         },
     )
     .await

@@ -236,6 +236,22 @@ describe("sync summary", () => {
     expect(other[0]?.count_hold).toBeNull();
   });
 
+  it("keeps the lock a received version records as taken off", async () => {
+    const removal = {
+      lock: "MCC-1 breaker (L-12)",
+      permit: null,
+      off_here: false,
+      unknown_here: true,
+      permit_ended_here: false,
+      outdated: false,
+      other_reports: [],
+    };
+    mockInvoke.mockResolvedValueOnce([conflictRecord({ lock_removal: removal }), conflictRecord()]);
+    const [card, other] = await listSyncConflicts();
+    expect(card?.lock_removal).toEqual(removal);
+    expect(other?.lock_removal).toBeNull();
+  });
+
   it("keeps whether a refused count movement is held here, and the choices follow it", async () => {
     const movement = {
       entity_type: "inventory_transactions",

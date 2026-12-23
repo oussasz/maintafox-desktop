@@ -29,6 +29,7 @@ describe("buildLotoCardHtml", () => {
         forced_authorized_by: null,
         forced_removed_at: null,
         forced_reason: null,
+        removal_unsettled: false,
       },
       t,
       "fr",
@@ -67,6 +68,7 @@ describe("buildLotoCardHtml", () => {
         forced_authorized_by: "Chef <Site>",
         forced_removed_at: "2026-10-10T17:00:00Z",
         forced_reason: "Fin de poste, travailleur parti",
+        removal_unsettled: false,
       },
       t,
       "fr",
@@ -78,6 +80,34 @@ describe("buildLotoCardHtml", () => {
     expect(html).toContain("Chef &lt;Site&gt;");
     expect(html).toContain("Fin de poste, travailleur parti");
     expect(html).toContain("[card.forcedAt]");
+  });
+});
+
+describe("a lock another device recorded as taken off", () => {
+  const card = {
+    permit_code: "PTW-2026-000041",
+    equipment_label: "PMP-101",
+    energy_type: "electrical",
+    isolation_id: 300,
+    isolation_point: "MCC-1 breaker",
+    lock_number: "L-12",
+    verifier_signature: "Sara Sup",
+    zero_energy_note: null,
+    expires_at: null,
+    forced_removal: false,
+    forced_authorized_by: null,
+    forced_removed_at: null,
+    forced_reason: null,
+    removal_unsettled: false,
+  };
+  const said = "[isolation.removalReported]";
+
+  it("is said on the card and on the permit's sheet, only while it is not settled", () => {
+    const reported = { ...card, removal_unsettled: true };
+    expect(buildLotoCardHtml(reported, t, "fr", "")).toContain(said);
+    expect(buildPermitLotoSheetHtml([reported], t, "fr", "")).toContain(said);
+    expect(buildLotoCardHtml(card, t, "fr", "")).not.toContain(said);
+    expect(buildPermitLotoSheetHtml([card], t, "fr", "")).not.toContain(said);
   });
 });
 
@@ -96,6 +126,7 @@ describe("buildPermitLotoSheetHtml (L4-17)", () => {
     forced_authorized_by: null,
     forced_removed_at: null,
     forced_reason: null,
+    removal_unsettled: false,
   });
 
   it("puts every point of the permit on one sheet, with the verifier's name", () => {
