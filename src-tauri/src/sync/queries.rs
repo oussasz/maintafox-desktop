@@ -107,14 +107,15 @@ fn conflict_policy(conflict_type: &str) -> (&'static str, bool, &'static str, &'
 /// was known and refused since (`wo::execution_actor_sync`): a history row is never sent again or
 /// deleted, and the work order is put right by a new action of an authorised person. And for one
 /// applied because its author still had the right when they made it, ended since. And for the history
-/// of a start the server did not accept (`wo::refused_start`): the person is called, the order is
-/// started again. All three are settled by someone else than their author ([`ensure_not_own_change`]).
+/// of a start or resume the server did not accept (`wo::refused_start`): the person is called. All
+/// three are settled by someone else than their author ([`ensure_not_own_change`]).
 const REVIEW_ONLY_CONFLICTS: &[&str] = &[
     crate::permit::ended_under_work::codes::ENDED_BEFORE_START,
     crate::permit::ended_under_work::codes::ENDED_DURING_WORK,
     crate::wo::execution_actor_sync::codes::UNAUTHORISED_APPLIED,
     crate::wo::execution_actor_sync::codes::RIGHT_ENDED_SINCE,
     crate::wo::execution_actor_sync::codes::START_NOT_ACCEPTED,
+    crate::wo::execution_actor_sync::codes::RESUME_NOT_ACCEPTED,
 ];
 
 /// Actions accepted on a planning four-eyes conflict (`planning::sync_check::PLANNING_CONFLICTS`,
@@ -2348,7 +2349,7 @@ async fn ensure_own_account_not_stranded(
 }
 
 /// Refuses `user_id` on the review of their own work-order change, applied although their right ended
-/// since or although they did not have it, or of their own start the server did not accept
+/// since or although they did not have it, or of their own start or resume the server did not accept
 /// (`wo::execution_actor_sync`, CMMS Advisor decisions of 2026-12-22 and 2026-12-23): someone else
 /// dismisses or escalates it.
 async fn ensure_not_own_change(

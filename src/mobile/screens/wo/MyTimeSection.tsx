@@ -44,7 +44,7 @@ export function MyTimeSection({
   labor,
   now,
   canRecord,
-  stopped = false,
+  leftOpen = null,
   run,
   busy,
   refusal,
@@ -55,8 +55,8 @@ export function MyTimeSection({
   labor: WoIntervener[];
   now: number;
   canRecord: boolean;
-  /** Their start was not accepted: an entry without an end is not running, and says so. */
-  stopped?: boolean;
+  /** Their start or resume was not accepted: what an entry without an end, not running, says. */
+  leftOpen?: string | null;
   run: RunAction;
   busy: boolean;
   refusal: string[] | null;
@@ -148,8 +148,8 @@ export function MyTimeSection({
     const day = formatDay(new Date(entry.started_at), language, t, now);
     const begin = formatClock(entry.started_at, language) ?? "";
     const finish = formatClock(entry.ended_at, language);
-    if (stopped && isOpen(entry)) {
-      return t("refusedChange.timeOpen", {
+    if (leftOpen && isOpen(entry)) {
+      return t(leftOpen, {
         time: formatDateTime(entry.started_at, language) ?? "",
       });
     }
@@ -166,7 +166,7 @@ export function MyTimeSection({
             key={entry.id}
             title={label(entry)}
             subtitle={
-              stopped && isOpen(entry)
+              leftOpen && isOpen(entry)
                 ? undefined
                 : !isOpen(entry) || !entry.started_at
                   ? formatDuration(entryMillis(entry, now), language, t)

@@ -414,11 +414,12 @@ const RefusedWoChangeSchema = z.object({
   wo_id: z.number(),
   wo_code: z.string(),
   wo_title: z.string(),
-  action: z.enum(["start", "pause", "finish"]),
+  action: z.enum(["start", "resume", "pause", "finish"]),
   acted_at: z.string(),
   read: z.boolean(),
   current: z.boolean(),
   situation: z.enum(["reassigned", "still_yours", "not_ready"]).nullable(),
+  order_ready: z.boolean(),
   assigned_to: z.string().nullable(),
   time_open_since: z.string().nullable(),
   conclusion: z.string().nullable(),
@@ -427,7 +428,7 @@ const RefusedWoChangeSchema = z.object({
   no_parts_used: z.boolean(),
 });
 
-/** The signed-in person's starts, pauses and finishes the server did not accept, latest first. */
+/** The signed-in person's starts, resumes, pauses and finishes the server did not accept, latest first. */
 export async function listRefusedWoChanges(): Promise<RefusedWoChange[]> {
   const raw = await invoke<unknown>("list_refused_wo_changes");
   return z.array(RefusedWoChangeSchema).parse(raw);

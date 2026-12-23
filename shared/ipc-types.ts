@@ -11470,7 +11470,7 @@ export interface SyncConflictLockRemoval {
 }
 
 /**
- * A start, pause or finish of the signed-in person that the server did not accept
+ * A start, resume, pause or finish of the signed-in person that the server did not accept
  * (`wo::refused_start::RefusedChange`), with what only this phone holds of it.
  */
 export interface RefusedWoChange {
@@ -11478,17 +11478,19 @@ export interface RefusedWoChange {
   wo_id: number;
   wo_code: string;
   wo_title: string;
-  action: "start" | "pause" | "finish";
+  action: "start" | "resume" | "pause" | "finish";
   acted_at: string;
   /** They said they have read it; nothing else changes with it. */
   read: boolean;
-  /** No later notice on this order, and not started again by them since. */
+  /** No later notice on this order, and not started or resumed again by them since. */
   current: boolean;
-  /** For a start only: the order as it is now for this person. */
+  /** For a start or a resume only: the order as it is now for this person. */
   situation: "reassigned" | "still_yours" | "not_ready" | null;
+  /** The order is ready: it is started, also after a refused resume. */
+  order_ready: boolean;
   /** The person, else the team; null when it is nobody or themselves. */
   assigned_to: string | null;
-  /** Start of their time still recorded without an end on this order. */
+  /** Start of their time recorded before the refusal was told and still without an end. */
   time_open_since: string | null;
   conclusion: string | null;
   root_cause: string | null;
@@ -11505,7 +11507,8 @@ export interface SyncConflictExecutionRight {
   acted_at: string;
   /**
    * `role`, `crew`, `account`, or `never` (not held at the time of the action either);
-   * `not_accepted` for a start the server did not accept (`WO_START_NOT_ACCEPTED`).
+   * `not_accepted` for a start or a resume the server did not accept
+   * (`WO_START_NOT_ACCEPTED`, `WO_RESUME_NOT_ACCEPTED`).
    */
   ended: string;
   /** `null`: never held, or not recorded here. */

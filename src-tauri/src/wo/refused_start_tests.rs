@@ -1,4 +1,4 @@
-//! A start, pause or finish made offline that the server does not accept (`wo::refused_start`): two
+//! A start, resume, pause or finish made offline that the server does not accept (`wo::refused_start`): two
 //! devices and the in-process server (`sync::test_support`), through the real capture, outbox,
 //! exchange and apply. The sweeps are called as the worker does after each exchange (the phone's only
 //! runs by itself on Android).
@@ -13,8 +13,13 @@ use crate::sync::domain::ResolveSyncConflictInput;
 use crate::sync::queries::{get_sync_state_summary, resolve_sync_conflict};
 use crate::sync::test_support::{exec, scalar_i64, scalar_opt_text, started_device_db, TestServer};
 use crate::wo::domain::{WoCancelInput, WoCreateInput};
-use crate::wo::execution::{self, WoAssignInput, WoMechCompleteInput, WoPauseInput, WoPlanInput, WoStartInput};
-use crate::wo::execution_actor_sync::{codes::START_NOT_ACCEPTED, ExecutionRight};
+use crate::wo::execution::{
+    self, WoAssignInput, WoMechCompleteInput, WoPauseInput, WoPlanInput, WoResumeInput, WoStartInput,
+};
+use crate::wo::execution_actor_sync::{
+    codes::{RESUME_NOT_ACCEPTED, START_NOT_ACCEPTED},
+    ExecutionRight,
+};
 use crate::wo::labor::{add_labor_entry, AddLaborInput};
 use crate::wo::queries;
 use crate::wo::refused_start::{
@@ -233,6 +238,84 @@ async fn start(db: &DatabaseConnection, wo_id: i64, actor_id: i64, minutes: i64)
     at
 }
 
+/// Dates back the last change of the order (`action`) and the order written with it.
+async fn date_back(db: &DatabaseConnection, wo_id: i64, action: &str, minutes: i64) -> String {
+    let at = ago(minutes);
+    exec(
+        db,
+        "UPDATE wo_state_transition_log SET acted_at = ?1 \
+          WHERE id = (SELECT MAX(id) FROM wo_state_transition_log WHERE wo_id = ?2 AND action = ?3)",
+        vec![at.clone().into(), wo_id.into(), action.to_string().into()],
+    )
+    .await;
+    exec(
+        db,
+        "UPDATE work_orders SET updated_at = ?1 WHERE id = ?2",
+        vec![at.clone().into(), wo_id.into()],
+    )
+    .await;
+    at
+}
+
+/// The pause as `actor_id` makes it `minutes` ago.
+async fn pause(db: &DatabaseConnection, wo_id: i64, actor_id: i64, minutes: i64) {
+    let reason = scalar_i64(
+        db,
+        "SELECT rv.id FROM reference_values rv JOIN reference_sets rs ON rs.id = rv.set_id \
+         JOIN reference_domains rd ON rd.id = rs.domain_id \
+         WHERE UPPER(TRIM(rd.code)) = 'WORK.DELAY_REASONS' AND rv.code = 'other' \
+           AND rs.status = 'published' LIMIT 1",
+        vec![],
+    )
+    .await;
+    execution::pause_wo(
+        db,
+        WoPauseInput {
+            wo_id,
+            actor_id,
+            expected_row_version: row_version(db, wo_id).await,
+            delay_reason_id: reason,
+            comment: None,
+        },
+    )
+    .await
+    .expect("pause");
+    date_back(db, wo_id, "hold", minutes).await;
+}
+
+/// The resume as `actor_id` makes it `minutes` ago.
+async fn resume(db: &DatabaseConnection, wo_id: i64, actor_id: i64, minutes: i64) -> String {
+    execution::resume_wo(
+        db,
+        WoResumeInput {
+            wo_id,
+            actor_id,
+            expected_row_version: row_version(db, wo_id).await,
+            estimated_remaining_hours: None,
+        },
+    )
+    .await
+    .expect("resume");
+    date_back(db, wo_id, "resume", minutes).await
+}
+
+/// [`plant`], the order started then paused on the phone by `me`, both accepted: on hold everywhere.
+async fn plant_on_hold(assignee: Option<&str>) -> (Plant, i64) {
+    let mut p = plant(assignee).await;
+    let me = match assignee {
+        Some(name) => user_id(&p.phone, name).await,
+        None => admin_id(&p.phone).await,
+    };
+    start(&p.phone, p.wo, me, 300).await;
+    p.server.exchange("PHONE", &p.phone).await;
+    pause(&p.phone, p.wo, me, 240).await;
+    p.server.exchange("PHONE", &p.phone).await;
+    p.server.exchange("PC", &p.pc).await;
+    assert_eq!(status(&p.pc, p.wo_pc).await, "on_hold");
+    assert_eq!(review_sweep(&p.pc).await, ReviewSweepReport::default(), "accepted");
+    (p, me)
+}
+
 /// The person's timer, as the phone starts it with the order.
 async fn start_timer(db: &DatabaseConnection, wo_id: i64, intervener_id: i64, at: &str) {
     add_labor_entry(
@@ -311,17 +394,17 @@ async fn only_labour_line(db: &DatabaseConnection, wo_id: i64) -> (Option<String
     )
 }
 
-/// The reviews of refused starts on a PC: how many are open, how many in all.
-async fn reviews(db: &DatabaseConnection) -> (i64, i64) {
+/// The reviews `code` on a PC: how many are open, how many in all.
+async fn reviews(db: &DatabaseConnection, code: &str) -> (i64, i64) {
     let count = "SELECT COUNT(*) FROM sync_conflicts WHERE conflict_type = ?";
     (
         scalar_i64(
             db,
             &format!("{count} AND status IN ('new', 'triaged', 'escalated')"),
-            vec![START_NOT_ACCEPTED.into()],
+            vec![code.into()],
         )
         .await,
-        scalar_i64(db, count, vec![START_NOT_ACCEPTED.into()]).await,
+        scalar_i64(db, count, vec![code.into()]).await,
     )
 }
 
@@ -450,7 +533,7 @@ async fn a_refused_start_made_again_keeps_one_labour_line_from_the_first_start()
     );
     p.server.exchange("PC", &p.pc).await;
     assert_eq!(review_sweep(&p.pc).await, ReviewSweepReport::default());
-    assert_eq!(reviews(&p.pc).await, (1, 1));
+    assert_eq!(reviews(&p.pc, START_NOT_ACCEPTED).await, (1, 1));
     assert_eq!(
         scalar_i64(
             &p.pc,
@@ -490,7 +573,7 @@ async fn a_refused_start_made_again_keeps_one_labour_line_from_the_first_start()
         "the order runs from the accepted start"
     );
     assert_eq!(review_sweep(&p.pc).await, ReviewSweepReport::default());
-    assert_eq!(reviews(&p.pc).await, (1, 1));
+    assert_eq!(reviews(&p.pc, START_NOT_ACCEPTED).await, (1, 1));
 
     // Settled by someone else than the technician, and only read: nothing to keep or take.
     let conflict_id = scalar_i64(
@@ -530,7 +613,7 @@ async fn a_refused_start_made_again_keeps_one_labour_line_from_the_first_start()
         .await
         .expect("dismissed");
     assert_eq!(review_sweep(&p.pc).await, ReviewSweepReport::default());
-    assert_eq!(reviews(&p.pc).await, (0, 1), "not raised again");
+    assert_eq!(reviews(&p.pc, START_NOT_ACCEPTED).await, (0, 1), "not raised again");
 }
 
 /// The order cancelled on the PC. The history of a first join raises nothing; a start accepted after
@@ -583,7 +666,7 @@ async fn a_start_refused_because_the_order_was_cancelled() {
             ..ReviewSweepReport::default()
         }
     );
-    assert_eq!(reviews(&p.pc).await, (0, 1));
+    assert_eq!(reviews(&p.pc, START_NOT_ACCEPTED).await, (0, 1));
 }
 
 /// Someone else started the order on the PC first: the phone's own start is refused all the same.
@@ -664,27 +747,7 @@ async fn a_pause_and_a_finish_refused_after_an_accepted_start() {
             .await
             .expect("finish");
         } else {
-            let reason = scalar_i64(
-                &p.phone,
-                "SELECT rv.id FROM reference_values rv JOIN reference_sets rs ON rs.id = rv.set_id \
-                 JOIN reference_domains rd ON rd.id = rs.domain_id \
-                 WHERE UPPER(TRIM(rd.code)) = 'WORK.DELAY_REASONS' AND rv.code = 'other' \
-                   AND rs.status = 'published' LIMIT 1",
-                vec![],
-            )
-            .await;
-            execution::pause_wo(
-                &p.phone,
-                WoPauseInput {
-                    wo_id: p.wo,
-                    actor_id: me,
-                    expected_row_version: row_version(&p.phone, p.wo).await,
-                    delay_reason_id: reason,
-                    comment: None,
-                },
-            )
-            .await
-            .expect("pause");
+            pause(&p.phone, p.wo, me, 0).await;
         }
         p.server.exchange("PHONE", &p.phone).await;
 
@@ -720,4 +783,204 @@ async fn a_pause_and_a_finish_refused_after_an_accepted_start() {
         p.server.exchange("PC", &p.pc).await;
         assert_eq!(review_sweep(&p.pc).await, ReviewSweepReport::default());
     }
+}
+
+/// The order on hold given to someone else while the technician resumes it offline: told and replaced
+/// as for a start, one item on the PC, and the open labour line on the order there at once.
+#[tokio::test]
+async fn a_resume_refused_because_the_order_was_reassigned() {
+    let (mut p, me) = plant_on_hold(Some("yacine")).await;
+    change_on_pc(
+        &mut p,
+        "primary_responsible_id = (SELECT id FROM user_accounts WHERE username = 'samir')",
+    )
+    .await;
+    let at = resume(&p.phone, p.wo, me, 60).await;
+    start_timer(&p.phone, p.wo, me, &at).await;
+    p.server.exchange("PHONE", &p.phone).await;
+
+    assert_eq!(
+        phone_sweep(&p.phone).await,
+        PhoneSweepReport {
+            starts_refused: 1,
+            ..PhoneSweepReport::default()
+        }
+    );
+    assert_eq!(phone_sweep(&p.phone).await, PhoneSweepReport::default());
+    assert_eq!(status(&p.phone, p.wo).await, "on_hold");
+    assert_eq!(only_labour_line(&p.phone, p.wo).await, (Some(at.clone()), true));
+    assert_eq!(open_order_conflicts(&p.phone).await, 0);
+    assert_eq!(unsent_orders(&p.phone).await, 0);
+    let told = notices(&p.phone, me).await;
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert_eq!(
+        (told[0].action, told[0].situation, told[0].assigned_to.as_deref()),
+        (RefusedAction::Resume, Some(Situation::Reassigned), Some("samir"))
+    );
+    assert_eq!(told[0].acted_at, at);
+    assert_eq!(told[0].time_open_since, Some(at.clone()), "no invented end");
+    assert!(told[0].current && !told[0].read && !told[0].order_ready);
+
+    p.server.exchange("PC", &p.pc).await;
+    assert_eq!(status(&p.pc, p.wo_pc).await, "on_hold");
+    assert_eq!(only_labour_line(&p.pc, p.wo_pc).await, (Some(at), true));
+    assert_eq!(review_sweep(&p.pc).await.raised, 1);
+    p.server.exchange("PC", &p.pc).await;
+    assert_eq!(review_sweep(&p.pc).await, ReviewSweepReport::default());
+    assert_eq!(reviews(&p.pc, RESUME_NOT_ACCEPTED).await, (1, 1));
+    assert_eq!(reviews(&p.pc, START_NOT_ACCEPTED).await, (0, 0));
+}
+
+/// The order on hold only edited on the PC, before or after the resume: still the technician's.
+/// Resumed again, it has one labour line, from the first resume; the item on the PC stays until
+/// someone else settles it.
+#[tokio::test]
+async fn a_refused_resume_made_again_keeps_one_labour_line_from_the_first_resume() {
+    for edited in [5, 120] {
+        let (mut p, me) = plant_on_hold(None).await;
+        exec(
+            &p.pc,
+            "UPDATE work_orders SET description = 'New instructions', updated_at = ?, \
+                    row_version = row_version + 1 WHERE id = ?",
+            vec![ago(edited).into(), p.wo_pc.into()],
+        )
+        .await;
+        p.server.exchange("PC", &p.pc).await;
+        let first = resume(&p.phone, p.wo, me, 60).await;
+        start_timer(&p.phone, p.wo, me, &first).await;
+        p.server.exchange("PHONE", &p.phone).await;
+        assert_eq!(phone_sweep(&p.phone).await.starts_refused, 1);
+        let told = notices(&p.phone, me).await;
+        assert_eq!(told[0].situation, Some(Situation::StillYours));
+        assert!(told[0].current && !told[0].order_ready);
+
+        p.server.exchange("PC", &p.pc).await;
+        assert_eq!(review_sweep(&p.pc).await.raised, 1, "edited {edited} minutes ago");
+        let conflict = "FROM sync_conflicts WHERE conflict_type = ?";
+        let detail = scalar_opt_text(
+            &p.pc,
+            &format!("SELECT detail_message {conflict}"),
+            vec![RESUME_NOT_ACCEPTED.into()],
+        )
+        .await;
+        let right = ExecutionRight::of(RESUME_NOT_ACCEPTED, detail.as_deref()).expect("who and when");
+        assert_eq!(right.acted_at, first);
+
+        // Resumed again on the phone (its timer still runs: the screen adds no second line).
+        resume(&p.phone, p.wo, me, 1).await;
+        let told = notices(&p.phone, me).await;
+        assert!(told.len() == 1 && !told[0].current, "{told:?}");
+        p.server.exchange("PHONE", &p.phone).await;
+        assert_eq!(phone_sweep(&p.phone).await, PhoneSweepReport::default());
+        p.server.exchange("PC", &p.pc).await;
+        assert_eq!(status(&p.pc, p.wo_pc).await, "in_progress");
+        assert_eq!(only_labour_line(&p.pc, p.wo_pc).await, (Some(first), true));
+        assert_eq!(review_sweep(&p.pc).await, ReviewSweepReport::default());
+        assert_eq!(reviews(&p.pc, RESUME_NOT_ACCEPTED).await, (1, 1));
+
+        let settle = |version: i64, conflict_id: i64| ResolveSyncConflictInput {
+            conflict_id,
+            expected_row_version: version,
+            action: "dismiss".to_string(),
+            resolution_note: Some("Called him, machine is safe".to_string()),
+            lock_checked_on_site: false,
+            other_lock_reports: Vec::new(),
+        };
+        let id = scalar_i64(
+            &p.pc,
+            &format!("SELECT id {conflict}"),
+            vec![RESUME_NOT_ACCEPTED.into()],
+        )
+        .await;
+        let version = scalar_i64(
+            &p.pc,
+            &format!("SELECT row_version {conflict}"),
+            vec![RESUME_NOT_ACCEPTED.into()],
+        )
+        .await;
+        let own = admin_id(&p.pc).await;
+        assert!(resolve_sync_conflict(&p.pc, own, settle(version, id)).await.is_err());
+        let supervisor = user_id(&p.pc, "samir").await;
+        resolve_sync_conflict(&p.pc, supervisor, settle(version, id))
+            .await
+            .expect("dismissed");
+        assert_eq!(review_sweep(&p.pc).await, ReviewSweepReport::default());
+        assert_eq!(reviews(&p.pc, RESUME_NOT_ACCEPTED).await, (0, 1), "not raised again");
+    }
+}
+
+/// The order back to ready, or cancelled, on the PC while it is resumed offline.
+#[tokio::test]
+async fn a_resume_refused_because_the_order_is_ready_again_or_cancelled() {
+    for (code, situation) in [("ready", Situation::StillYours), ("cancelled", Situation::NotReady)] {
+        let (mut p, me) = plant_on_hold(None).await;
+        if code == "cancelled" {
+            queries::cancel_work_order(
+                &p.pc,
+                WoCancelInput {
+                    id: p.wo_pc,
+                    expected_row_version: row_version(&p.pc, p.wo_pc).await,
+                    actor_id: admin_id(&p.pc).await,
+                    cancel_reason: "No longer needed".to_string(),
+                },
+            )
+            .await
+            .expect("cancelled");
+            p.server.exchange("PC", &p.pc).await;
+        } else {
+            change_on_pc(
+                &mut p,
+                "status_id = (SELECT id FROM work_order_statuses WHERE code = 'ready')",
+            )
+            .await;
+        }
+        resume(&p.phone, p.wo, me, 60).await;
+        p.server.exchange("PHONE", &p.phone).await;
+        assert_eq!(phone_sweep(&p.phone).await.starts_refused, 1, "{code}");
+        assert_eq!(status(&p.phone, p.wo).await, code);
+        let told = notices(&p.phone, me).await;
+        assert_eq!(
+            (told.len(), told[0].situation, told[0].order_ready),
+            (1, Some(situation), code == "ready")
+        );
+        p.server.exchange("PC", &p.pc).await;
+        assert_eq!(review_sweep(&p.pc).await.raised, 1, "{code}");
+    }
+}
+
+/// A resume the server accepted raises nothing, also once the order was changed or paused after it.
+/// One paused again before the phone was back online is told once, as a refused resume: its pause is
+/// not told apart, now or at a later conflict.
+#[tokio::test]
+async fn an_accepted_resume_raises_nothing_and_a_refused_one_speaks_for_its_pause() {
+    let (mut p, me) = plant_on_hold(None).await;
+    resume(&p.phone, p.wo, me, 200).await;
+    p.server.exchange("PHONE", &p.phone).await;
+    assert_eq!(phone_sweep(&p.phone).await, PhoneSweepReport::default());
+    p.server.exchange("PC", &p.pc).await;
+    assert_eq!(status(&p.pc, p.wo_pc).await, "in_progress");
+    assert_eq!(review_sweep(&p.pc).await, ReviewSweepReport::default());
+    pause(&p.phone, p.wo, me, 180).await;
+    p.server.exchange("PHONE", &p.phone).await;
+    p.server.exchange("PC", &p.pc).await;
+    assert_eq!(review_sweep(&p.pc).await, ReviewSweepReport::default());
+
+    change_on_pc(&mut p, "description = 'New instructions'").await;
+    resume(&p.phone, p.wo, me, 60).await;
+    pause(&p.phone, p.wo, me, 30).await;
+    p.server.exchange("PHONE", &p.phone).await;
+    assert_eq!(phone_sweep(&p.phone).await.starts_refused, 1);
+
+    // Another conflict on the same order later (both sides edit it).
+    exec(
+        &p.phone,
+        "UPDATE work_orders SET title = 'Belt', row_version = row_version + 1 WHERE id = ?",
+        vec![p.wo.into()],
+    )
+    .await;
+    change_on_pc(&mut p, "description = 'Other instructions'").await;
+    p.server.exchange("PHONE", &p.phone).await;
+    assert_eq!(phone_sweep(&p.phone).await, PhoneSweepReport::default());
+    let told = notices(&p.phone, me).await;
+    assert_eq!((told.len(), told[0].action), (1, RefusedAction::Resume), "{told:?}");
 }

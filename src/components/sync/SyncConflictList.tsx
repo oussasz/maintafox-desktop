@@ -162,15 +162,23 @@ export function SyncConflictList({
   const kindOf = (c: SyncConflictRecord) =>
     t(`sync.conflictKind.${KNOWN_CONFLICT_KINDS.has(c.conflict_type) ? c.conflict_type : "other"}`);
 
-  // A start made offline that the server did not accept: whom to call, on which order.
-  const refusedStart = (c: SyncConflictRecord) => {
-    const start = c.conflict_type === "WO_START_NOT_ACCEPTED" ? c.execution_right : null;
-    if (!start) return null;
+  // A start or resume made offline that the server did not accept: whom to call, on which order.
+  const notAccepted = (c: SyncConflictRecord) => {
+    const story = {
+      WO_START_NOT_ACCEPTED: "startNotAccepted",
+      WO_RESUME_NOT_ACCEPTED: "resumeNotAccepted",
+    }[c.conflict_type];
+    const right = c.execution_right;
+    if (!story || !right) return null;
     const id = conflictRecordIdentity(c);
-    return {
+    const params = {
       code: id.code ?? id.name ?? entityOf(c),
-      name: start.author,
-      time: formatDateTime(start.acted_at),
+      name: right.author,
+      time: formatDateTime(right.acted_at),
+    };
+    return {
+      title: t(`sync.${story}.title`, params),
+      text: t(`sync.${story}.text`, params),
     };
   };
 
@@ -179,8 +187,8 @@ export function SyncConflictList({
   const executionRightText = (c: SyncConflictRecord) => {
     const right = c.execution_right;
     if (!right) return "";
-    const start = refusedStart(c);
-    if (start) return t("sync.startNotAccepted.text", start);
+    const refused = notAccepted(c);
+    if (refused) return refused.text;
     const what = ["role", "crew", "account"].includes(right.ended) ? right.ended : null;
     const story = !right.before ? "endedSince" : what ? "endedBefore" : "never";
     return t(`sync.executionRight.${story}`, {
@@ -255,7 +263,6 @@ export function SyncConflictList({
             ? "review"
             : c.recommended_action;
           const record = id.code ?? id.name ?? entityOf(c);
-          const start = refusedStart(c);
           const actions = conflictActions(
             c.conflict_type,
             showTriageActions,
@@ -271,7 +278,7 @@ export function SyncConflictList({
             >
               <div className="flex flex-wrap items-start justify-between gap-f8">
                 <p className="font-medium">
-                  {start ? t("sync.startNotAccepted.title", start) : kindOf(c)}
+                  {notAccepted(c)?.title ?? kindOf(c)}
                   <span className="ms-2 text-xs font-normal text-text-muted">
                     {t("sync.conflictNumber", { id: c.id })}
                   </span>

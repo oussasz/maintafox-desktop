@@ -1,4 +1,4 @@
-// A start, pause or finish made offline that the server did not accept (CMMS Advisor decision of
+// A start, resume, pause or finish made offline that the server did not accept (CMMS Advisor decision of
 // 2026-12-23): what the technician is told in each case and language, no timer running for it, and
 // the entries only this phone holds, still readable once "Understood".
 
@@ -38,6 +38,7 @@ const change = (overrides: Partial<RefusedWoChange> = {}): RefusedWoChange => ({
   read: false,
   current: true,
   situation: "still_yours",
+  order_ready: true,
   assigned_to: null,
   time_open_since: null,
   conclusion: null,
@@ -139,6 +140,11 @@ describe("what the technician is told", () => {
     ["reassignedNobody", { situation: "reassigned" }],
     ["stillYours", { situation: "still_yours" }],
     ["notReady", { situation: "not_ready", assigned_to: "Samir" }],
+    ["resumeReassigned", { action: "resume", situation: "reassigned", assigned_to: "Samir" }],
+    ["resumeReassignedNobody", { action: "resume", situation: "reassigned" }],
+    ["resumeStillYours", { action: "resume", order_ready: false }],
+    ["resumeReadyAgain", { action: "resume" }],
+    ["resumeNotReady", { action: "resume", situation: "not_ready" }],
     ["pause", { action: "pause", situation: null }],
     ["finish", { action: "finish", situation: null }],
   ];
@@ -163,6 +169,8 @@ describe("what the technician is told", () => {
     for (const language of LANGUAGES) {
       const { refusedChange, exec } = LOCALES[language];
       expect(refusedChange.stillYours).toContain(exec.start);
+      expect(refusedChange.resumeReadyAgain).toContain(exec.start);
+      expect(refusedChange.resumeStillYours).toContain(exec.resume);
     }
   });
 
@@ -278,6 +286,57 @@ describe("on the work order", () => {
     expect(await screen.findByText("Mon temps (en cours)")).toBeTruthy();
     expect(mockInvoke.mock.calls.some(([cmd]) => cmd === "add_labor")).toBe(false);
     expect(screen.queryByText(sentence(`Début ${time}, fin non enregistrée`))).toBeNull();
+  });
+
+  it("offers to resume an order still theirs and on hold, with no second entry", async () => {
+    const refused = change({
+      action: "resume",
+      order_ready: false,
+      read: true,
+      time_open_since: STARTED,
+    });
+    let status = "on_hold";
+    const wo = () => ({
+      ...(SAMPLE_WORK_ORDERS[1] as unknown as WorkOrder),
+      requires_permit: false,
+      status_code: status,
+    });
+    await open(
+      engine(
+        [refused],
+        {},
+        {
+          ...open_,
+          get_wo: () => ({ wo: wo(), transitions: [] }),
+          resume_wo: () => {
+            status = "in_progress";
+            refused.current = false;
+            return wo();
+          },
+        },
+      ),
+    );
+    const resume = await screen.findByRole("button", { name: "Reprendre l'intervention" });
+    const time = formatDateTime(STARTED, "fr") ?? "";
+    expect(screen.getAllByText(sentence(`Reprise ${time}, fin non enregistrée`))).toHaveLength(2);
+    expect(screen.queryByText("Mon temps (en cours)")).toBeNull();
+
+    fireEvent.click(resume);
+    expect(await screen.findByText("Mon temps (en cours)")).toBeTruthy();
+    expect(mockInvoke.mock.calls.some(([cmd]) => cmd === "add_labor")).toBe(false);
+  });
+
+  it("offers no resume on an order on hold that is no longer theirs", async () => {
+    const refused = change({
+      action: "resume",
+      situation: "reassigned",
+      assigned_to: "Samir",
+      order_ready: false,
+      time_open_since: STARTED,
+    });
+    await open(engine([refused], { status_code: "on_hold" }, open_));
+    await screen.findByText("Mon temps");
+    expect(button("Reprendre l'intervention")).toBeNull();
   });
 
   it("offers nothing on an order someone else started, until the entry has its end", async () => {

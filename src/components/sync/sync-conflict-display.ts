@@ -168,8 +168,9 @@ export const KNOWN_CONFLICT_KINDS = new Set([
   "WO_EXECUTION_UNAUTHORISED_APPLIED",
   // Applied because its author still had the right when they acted, ended since: to review.
   "WO_EXECUTION_RIGHT_ENDED_SINCE",
-  // A start made offline that the server did not accept: the person is called, to review.
+  // A start or resume made offline that the server did not accept: the person is called, to review.
   "WO_START_NOT_ACCEPTED",
+  "WO_RESUME_NOT_ACCEPTED",
   // A PM plan or version change received from someone without the PM right here now, an approval or
   // publish breaking four-eyes here, a delete past draft; or an approval or publish naming nobody.
   "PM_CHANGE_UNAUTHORISED",
@@ -369,8 +370,8 @@ export const KNOWN_WAIT_REASONS = new Set([
 /**
  * Conflicts raised for review over a received row that was applied (a permit ended on another PC
  * under work held here, AU-101; a work-order action whose author, received after it, is refused; a
- * start the server did not accept, whose history is here): nothing to keep or take. The server accepts only "dismiss" and
- * "escalate" on them (`REVIEW_ONLY_CONFLICTS` in `src-tauri/src/sync/queries.rs`).
+ * start or resume the server did not accept, whose history is here): nothing to keep or take. The
+ * server accepts only "dismiss" and "escalate" on them (`REVIEW_ONLY_CONFLICTS` in `src-tauri/src/sync/queries.rs`).
  */
 export const REVIEW_ONLY_CONFLICT_KINDS = new Set([
   "PERMIT_ENDED_BEFORE_START",
@@ -378,6 +379,7 @@ export const REVIEW_ONLY_CONFLICT_KINDS = new Set([
   "WO_EXECUTION_UNAUTHORISED_APPLIED",
   "WO_EXECUTION_RIGHT_ENDED_SINCE",
   "WO_START_NOT_ACCEPTED",
+  "WO_RESUME_NOT_ACCEPTED",
 ]);
 
 /**

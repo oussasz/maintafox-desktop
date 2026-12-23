@@ -18,7 +18,12 @@ import { addLabor, closeLabor, joinWo, listLabor } from "@/services/wo-execution
 import { resumeWo, startWo } from "@/services/wo-service";
 import type { WorkOrder } from "@shared/ipc-types";
 
-import { KeptEntriesSection, RefusedChangeBanner } from "../../components/RefusedChanges";
+import {
+  KeptEntriesSection,
+  RefusedChangeBanner,
+  beganWork,
+  timeOpenKey,
+} from "../../components/RefusedChanges";
 import { waitingCount } from "../../components/SyncStatus";
 import { useRefusedChanges } from "../../hooks/use-refused-changes";
 import { useAfterBackgroundSync, useNow, useSyncStatus } from "../../hooks/use-sync-status";
@@ -126,15 +131,18 @@ export function WorkOrderDetail({
   }, [reload, active]);
   useAfterBackgroundSync(sync, () => void reload());
 
-  // A start of theirs the server did not accept: told, and no timer runs for it. The entry keeps no
-  // end until it is recorded (never invented), or the work is started again.
+  // A start or resume of theirs the server did not accept: told, and no timer runs for it. The entry
+  // keeps no end until it is recorded (never invented), or the work is started or resumed again.
   const refused = useRefusedChanges(sync, active);
   const refusedHere = refused.changes.filter((change) => change.wo_id === woId);
-  const refusedStart = refusedHere.find((c) => c.current && c.action === "start") ?? null;
+  const refusedStart = refusedHere.find((c) => c.current && beganWork(c)) ?? null;
   const openEntry = data ? runningEntry(data.labor, userId) : null;
-  const running = refusedStart ? null : openEntry;
+  /** The entry left open by the refused start; one started since runs. */
+  const leftOpen = refusedStart?.time_open_since != null && openEntry !== null;
+  const running = leftOpen ? null : openEntry;
   /** Nothing is recorded on the refused start before it is read and its time is ended. */
-  const stopped = refusedStart !== null && (!refusedStart.read || openEntry !== null);
+  const stopped = refusedStart !== null && (!refusedStart.read || leftOpen);
+  const mayBeginAgain = !stopped || refusedStart?.situation === "still_yours";
   /** The permit types the work order requires: a refusal names them as this screen does. */
   const required = data?.wo.required_permits ?? [];
   const now = useNow(running ? TIMER_TICK_MS : undefined);
@@ -248,7 +256,7 @@ export function WorkOrderDetail({
           (change) =>
             change.current &&
             (!change.read ||
-              (change.action === "start" && (stopped || change.situation === "still_yours"))),
+              (beganWork(change) && (stopped || change.situation === "still_yours"))),
         )
         .map((change) => (
           <RefusedChangeBanner key={change.id} change={change} onRead={refused.markRead} />
@@ -355,7 +363,7 @@ export function WorkOrderDetail({
               </Button>
             </Actions>
           ) : null}
-          {code === "on_hold" && isActor && !stopped ? (
+          {code === "on_hold" && isActor && mayBeginAgain ? (
             <Actions>
               <Button
                 variant="go"
@@ -455,7 +463,7 @@ export function WorkOrderDetail({
             labor={data.labor}
             now={now}
             canRecord={recording}
-            stopped={refusedStart !== null}
+            leftOpen={leftOpen && refusedStart ? timeOpenKey(refusedStart) : null}
             run={run}
             busy={busy}
             refusal={refusal}

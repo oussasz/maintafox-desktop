@@ -453,7 +453,7 @@ pub async fn run_startup_sequence(app: AppHandle) -> AppResult<()> {
         failures = permit_sweep.failures,
         "startup: permit-end catch-up"
     );
-    // Phase 4a (work orders, phone): the starts, pauses and finishes the server did not accept and
+    // Phase 4a (work orders, phone): the starts, resumes, pauses and finishes the server did not accept and
     // that the last stop, or an older version, left as they were (`wo::refused_start`).
     if cfg!(target_os = "android") {
         let refused = crate::wo::refused_start::phone_sweep(&app_state.db).await;

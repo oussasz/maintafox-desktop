@@ -1,4 +1,4 @@
-// A start, pause or finish made offline that the server did not accept (CMMS Advisor decision of
+// A start, resume, pause or finish made offline that the server did not accept (CMMS Advisor decision of
 // 2026-12-23): what to do on the machine, and the entries that only this phone still holds.
 
 import { ClipboardList, OctagonAlert } from "lucide-react";
@@ -12,13 +12,29 @@ import { isolatedT } from "../lib/bidi";
 import { formatDateTime } from "../lib/format";
 import { Actions, Banner, Button, Row, Section, Sheet } from "../ui/kit";
 
+/** A start or a resume: the server's version was taken, and the work must stop. */
+export function beganWork(change: RefusedWoChange): boolean {
+  return change.action === "start" || change.action === "resume";
+}
+
+/** The sentence of a time still open since a refused start or resume. */
+export function timeOpenKey(change: RefusedWoChange): string {
+  return `refusedChange.${change.action === "resume" ? "resumeTimeOpen" : "timeOpen"}`;
+}
+
 function textKey(change: RefusedWoChange): string {
-  if (change.action !== "start") return change.action;
-  if (change.situation === "still_yours") return "stillYours";
-  if (change.situation === "reassigned") {
-    return change.assigned_to ? "reassigned" : "reassignedNobody";
+  if (change.action === "pause" || change.action === "finish") return change.action;
+  const resume = change.action === "resume";
+  if (change.situation === "still_yours") {
+    // Each names the button to press: a refused resume of an order back to ready is started.
+    if (!resume) return "stillYours";
+    return change.order_ready ? "resumeReadyAgain" : "resumeStillYours";
   }
-  return "notReady";
+  if (change.situation === "reassigned") {
+    if (change.assigned_to) return resume ? "resumeReassigned" : "reassigned";
+    return resume ? "resumeReassignedNobody" : "reassignedNobody";
+  }
+  return resume ? "resumeNotReady" : "notReady";
 }
 
 /** What was refused and what to do now. "Understood" (while unread) only says it was read. */
@@ -41,9 +57,9 @@ export function RefusedChangeBanner({
           name: change.assigned_to ?? "",
         })}
       </p>
-      {change.action === "start" && change.time_open_since ? (
+      {beganWork(change) && change.time_open_since ? (
         <p className="mf-banner__line">
-          {isolatedT(t, "refusedChange.timeOpen", { time: at(change.time_open_since) })}
+          {isolatedT(t, timeOpenKey(change), { time: at(change.time_open_since) })}
         </p>
       ) : null}
       {change.read ? null : (

@@ -1,4 +1,5 @@
-//! A start made offline that the server did not accept (CMMS Advisor decision of 2026-12-23).
+//! A start or a resume made offline that the server did not accept (CMMS Advisor decisions of
+//! 2026-12-23). What is said of a start below holds for a resume.
 //!
 //! A technician starts an order on a phone without network while the order is changed or reassigned on
 //! a PC. The server refuses the phone's version of the order, but the status-history row of the start
@@ -7,14 +8,15 @@
 //!
 //! - **On the phone** ([`phone_sweep`]: after every materialize pass and once at start-up). An order
 //!   whose start was refused is replaced by the server's version, and the person is told
-//!   ([`START_REFUSED`]). The replaced version stays on that notice: the report, the root cause and
-//!   "no parts used" exist nowhere else. The labour line and the history are not touched, and no end is
-//!   invented. A pause or a finish refused after an accepted start is only told ([`PAUSE_REFUSED`],
-//!   [`FINISH_REFUSED`]): the phone's version stays, with its conflict.
+//!   ([`START_REFUSED`], [`RESUME_REFUSED`]). The replaced version stays on that notice: the report,
+//!   the root cause and "no parts used" exist nowhere else. The labour line and the history are not
+//!   touched, and no end is invented. A pause or a finish refused after an accepted start is only told
+//!   ([`PAUSE_REFUSED`], [`FINISH_REFUSED`]): the phone's version stays, with its conflict.
 //! - **On a PC** ([`review_sweep`]: after every complete pull). A received start that the order does not
 //!   hold is raised for review, once per order and person
-//!   (`wo::execution_actor_sync::codes::START_NOT_ACCEPTED`): to call that person, who is not the one
-//!   who settles it. It closes by itself only when that same start is accepted after all.
+//!   (`START_NOT_ACCEPTED`, `RESUME_NOT_ACCEPTED` of `wo::execution_actor_sync::codes`): to call that
+//!   person, who is not the one who settles it. It closes by itself only when that same start is
+//!   accepted after all.
 //!
 //! **Why a received start can be judged on a PC.** A device sends the order before the history row of
 //! its change (`sync::capture`, one change per record in the order of the first change). Once the
@@ -34,10 +36,16 @@ use crate::permit::sync_check::{field, flag, local_wire, Payload};
 use crate::rbac::permissions::OT_EDIT;
 use crate::sync::domain::SyncConflictRecord;
 use crate::sync::queries::{record_sync_conflict, to_sync_conflict, NewSyncConflict, CONFLICT_COLUMNS};
-use crate::wo::execution_actor_sync::{self, codes::START_NOT_ACCEPTED, HISTORY_AHEAD, HISTORY_REFUSED};
+use crate::wo::execution_actor_sync::{
+    self,
+    codes::{RESUME_NOT_ACCEPTED, START_NOT_ACCEPTED},
+    HISTORY_AHEAD, HISTORY_REFUSED,
+};
 
 /// The person's start was not accepted: the server's version replaced theirs.
 pub(crate) const START_REFUSED: &str = "WO_OWN_START_REFUSED";
+/// The same for their resume.
+pub(crate) const RESUME_REFUSED: &str = "WO_OWN_RESUME_REFUSED";
 /// Their start was accepted, their pause was not: their version of the order is kept.
 pub(crate) const PAUSE_REFUSED: &str = "WO_OWN_PAUSE_REFUSED";
 /// Their start was accepted, their finish was not: their version of the order is kept.
@@ -45,15 +53,16 @@ pub(crate) const FINISH_REFUSED: &str = "WO_OWN_FINISH_REFUSED";
 
 /// The notices of this module: records of what was refused, never a conflict to settle.
 pub(crate) fn is_notice(conflict_type: &str) -> bool {
-    [START_REFUSED, PAUSE_REFUSED, FINISH_REFUSED].contains(&conflict_type)
+    [START_REFUSED, RESUME_REFUSED, PAUSE_REFUSED, FINISH_REFUSED].contains(&conflict_type)
 }
 
-const NOTICES_SQL: &str = "('WO_OWN_START_REFUSED', 'WO_OWN_PAUSE_REFUSED', 'WO_OWN_FINISH_REFUSED')";
+const NOTICES_SQL: &str =
+    "('WO_OWN_START_REFUSED', 'WO_OWN_RESUME_REFUSED', 'WO_OWN_PAUSE_REFUSED', 'WO_OWN_FINISH_REFUSED')";
 const OPEN_SQL: &str = "('new', 'triaged', 'escalated')";
 /// Conflicts that say the server holds another version than the one changed here.
 const VERSION_CONFLICTS_SQL: &str = "('SERVER_CONFLICT', 'CONCURRENT_EDIT')";
 
-/// `resolution_note` of a [`START_REFUSED`] notice once the server's version was taken: that start is
+/// `resolution_note` of a start or resume notice once the server's version was taken: that change is
 /// settled, whatever conflict the order has later.
 const VERSION_TAKEN: &str = "server_version_taken";
 /// `resolution_action` of the conflicts closed with it.
@@ -74,7 +83,9 @@ fn sync_err(e: impl std::fmt::Display) -> AppError {
 /// What one [`phone_sweep`] did.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct PhoneSweepReport {
+    /// Starts and resumes.
     pub starts_refused: u32,
+    /// Pauses and finishes.
     pub actions_refused: u32,
     pub failures: u32,
 }
@@ -94,8 +105,8 @@ struct OwnChange {
     acted_at: String,
 }
 
-/// Tells the person of their starts, pauses and finishes the server did not accept, and takes the
-/// server's version of an order whose start was refused (module documentation). Derived from the
+/// Tells the person of their starts, resumes, pauses and finishes the server did not accept, and takes
+/// the server's version of an order whose start or resume was refused (module documentation). Derived from the
 /// stored state: an order already stuck before this version is put right too. Best effort, each order on
 /// its own; a failure is logged and retried by the next sweep.
 pub async fn phone_sweep(db: &DatabaseConnection) -> PhoneSweepReport {
@@ -110,7 +121,7 @@ pub async fn phone_sweep(db: &DatabaseConnection) -> PhoneSweepReport {
     };
     for order in &orders {
         match settle_order(db, order).await {
-            Ok(Some(START_REFUSED)) => report.starts_refused += 1,
+            Ok(Some(START_REFUSED | RESUME_REFUSED)) => report.starts_refused += 1,
             Ok(Some(_)) => report.actions_refused += 1,
             Ok(None) => {}
             Err(err) => {
@@ -155,21 +166,22 @@ async fn refused_orders(db: &DatabaseConnection) -> AppResult<Vec<RefusedOrder>>
 }
 
 /// The newest status change a person made on this phone on `wo_id` (never received from the server),
-/// among the starts only when `starts_only`.
-async fn newest_own_change(conn: &impl ConnectionTrait, wo_id: i64, starts_only: bool) -> AppResult<Option<OwnChange>> {
-    let which = if starts_only { "AND t.action = 'start'" } else { "" };
+/// among those of `action` only when it is given.
+async fn newest_own_change(
+    conn: &impl ConnectionTrait,
+    wo_id: i64,
+    action: Option<&str>,
+) -> AppResult<Option<OwnChange>> {
     let row = conn
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            format!(
-                "SELECT t.id, t.entity_sync_id AS sync_id, t.action, t.acted_at FROM wo_state_transition_log t \
-                  WHERE t.wo_id = ? AND t.actor_id IS NOT NULL AND t.entity_sync_id IS NOT NULL \
-                    AND t.acted_at IS NOT NULL {which} \
+            "SELECT t.id, t.entity_sync_id AS sync_id, t.action, t.acted_at FROM wo_state_transition_log t \
+                  WHERE t.wo_id = ?1 AND t.actor_id IS NOT NULL AND t.entity_sync_id IS NOT NULL \
+                    AND t.acted_at IS NOT NULL AND (?2 IS NULL OR t.action = ?2) \
                     AND NOT EXISTS (SELECT 1 FROM sync_inbox i WHERE i.entity_type = 'wo_state_transition_log' \
                                        AND i.entity_sync_id = t.entity_sync_id) \
-                  ORDER BY t.id DESC LIMIT 1"
-            ),
-            [wo_id.into()],
+                  ORDER BY t.id DESC LIMIT 1",
+            [wo_id.into(), action.map(str::to_string).into()],
         ))
         .await?;
     row.map(|r| -> AppResult<OwnChange> {
@@ -216,22 +228,39 @@ async fn version_conflicts(conn: &impl ConnectionTrait, wo_sync: &str) -> AppRes
     .collect()
 }
 
-/// The notice held on the history row `sync_id`: `Some(taken)`, whether the server's version was taken
-/// with it.
-async fn notice_on(conn: &impl ConnectionTrait, sync_id: &str) -> AppResult<Option<bool>> {
-    let row = conn
+/// Whether a notice is held on the history row `sync_id`.
+async fn notice_on(conn: &impl ConnectionTrait, sync_id: &str) -> AppResult<bool> {
+    Ok(conn
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             format!(
-                "SELECT COALESCE(resolution_note, '') = '{VERSION_TAKEN}' AS taken FROM sync_conflicts \
+                "SELECT 1 AS x FROM sync_conflicts \
                   WHERE entity_type = 'wo_state_transition_log' AND entity_sync_id = ? \
                     AND conflict_type IN {NOTICES_SQL} LIMIT 1"
             ),
             [sync_id.into()],
         ))
-        .await?;
-    row.map(|r| r.try_get::<i64>("", "taken").map(|v| v != 0).map_err(sync_err))
-        .transpose()
+        .await?
+        .is_some())
+}
+
+/// Whether `change` was made before the server's version of the order replaced this phone's: it went
+/// with the version replaced then, and that notice speaks for it.
+async fn replaced_since(conn: &impl ConnectionTrait, wo_id: i64, change: &OwnChange) -> AppResult<bool> {
+    Ok(conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!(
+                "SELECT 1 AS x FROM sync_conflicts c \
+                   JOIN wo_state_transition_log t ON t.entity_sync_id = c.entity_sync_id \
+                  WHERE c.entity_type = 'wo_state_transition_log' AND c.conflict_type IN {NOTICES_SQL} \
+                    AND c.resolution_note = '{VERSION_TAKEN}' AND t.wo_id = ? \
+                    AND julianday(c.created_at) >= julianday(?) LIMIT 1"
+            ),
+            [wo_id.into(), change.acted_at.as_str().into()],
+        ))
+        .await?
+        .is_some())
 }
 
 /// Same instant, whatever the notation.
@@ -257,22 +286,38 @@ async fn settle_order(db: &DatabaseConnection, order: &RefusedOrder) -> AppResul
         .and_then(|p| serde_json::from_str::<Payload>(p).ok());
     let on_server = |key: &str| server.as_ref().and_then(|p| field(p, key));
 
-    if let Some(start) = newest_own_change(db, order.id, true).await? {
-        let accepted = same_instant(on_server("actual_start"), &start.acted_at)
-            || version_accepted(db, &order.sync_id, &start.acted_at).await?;
-        let notice = notice_on(db, &start.sync_id).await?;
-        if !accepted && notice != Some(true) {
-            // Told first, on its own: a server version that cannot be written yet does not keep the
-            // person from being told to stop.
-            if notice.is_none() {
-                record_notice(db, order, &start, START_REFUSED, newest).await?;
-            }
-            take_server_version(db, &start, &conflicts).await?;
-            return Ok(notice.is_none().then_some(START_REFUSED));
+    // The start first: a resume made after a refused start was refused with it.
+    let start = newest_own_change(db, order.id, Some("start")).await?;
+    let resume = newest_own_change(db, order.id, Some("resume"))
+        .await?
+        .filter(|r| start.as_ref().is_none_or(|s| r.id > s.id));
+    // When the server holds the change, by its own version: an order keeps the time of its start; a
+    // resume has none, its order is dated with it.
+    let begun = [
+        (start, START_REFUSED, "actual_start"),
+        (resume, RESUME_REFUSED, "updated_at"),
+    ];
+    for (change, kind, held_by_server) in begun {
+        let Some(change) = change else {
+            continue;
+        };
+        if same_instant(on_server(held_by_server), &change.acted_at)
+            || version_accepted(db, &order.sync_id, &change.acted_at).await?
+            || replaced_since(db, order.id, &change).await?
+        {
+            continue;
         }
+        let told = notice_on(db, &change.sync_id).await?;
+        // Told first, on its own: a server version that cannot be written yet does not keep the
+        // person from being told to stop.
+        if !told {
+            record_notice(db, order, &change, kind, newest).await?;
+        }
+        take_server_version(db, &change, kind, &conflicts).await?;
+        return Ok((!told).then_some(kind));
     }
 
-    let Some(last) = newest_own_change(db, order.id, false).await? else {
+    let Some(last) = newest_own_change(db, order.id, None).await? else {
         return Ok(None);
     };
     let (kind, held_by_server) = match (last.action.as_str(), order.status.as_str()) {
@@ -282,7 +327,8 @@ async fn settle_order(db: &DatabaseConnection, order: &RefusedOrder) -> AppResul
     };
     if same_instant(held_by_server, &last.acted_at)
         || version_accepted(db, &order.sync_id, &last.acted_at).await?
-        || notice_on(db, &last.sync_id).await?.is_some()
+        || notice_on(db, &last.sync_id).await?
+        || replaced_since(db, order.id, &last).await?
     {
         return Ok(None);
     }
@@ -333,7 +379,8 @@ async fn record_notice(
 /// recent first), in one transaction.
 async fn take_server_version(
     db: &DatabaseConnection,
-    start: &OwnChange,
+    change: &OwnChange,
+    kind: &str,
     conflicts: &[SyncConflictRecord],
 ) -> AppResult<()> {
     let Some(newest) = conflicts.first() else {
@@ -359,11 +406,7 @@ async fn take_server_version(
         DbBackend::Sqlite,
         "UPDATE sync_conflicts SET resolution_note = ? \
           WHERE entity_type = 'wo_state_transition_log' AND entity_sync_id = ? AND conflict_type = ?",
-        [
-            VERSION_TAKEN.into(),
-            start.sync_id.as_str().into(),
-            START_REFUSED.into(),
-        ],
+        [VERSION_TAKEN.into(), change.sync_id.as_str().into(), kind.into()],
     ))
     .await?;
     txn.commit().await?;
@@ -379,19 +422,21 @@ async fn take_server_version(
 #[serde(rename_all = "snake_case")]
 pub enum RefusedAction {
     Start,
+    Resume,
     Pause,
     Finish,
 }
 
-/// The order as it is now, for the person whose start was refused.
+/// The order as it is now, for the person whose start or resume was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Situation {
     /// This person no longer carries it out.
     Reassigned,
-    /// Ready, and still theirs: they read it again and start it again.
+    /// Still theirs, and ready (a refused resume: or on hold): they read it again, then start or
+    /// resume it.
     StillYours,
-    /// Cancelled, closed, or in any other state than ready.
+    /// Cancelled, closed, or in any other state.
     NotReady,
 }
 
@@ -407,13 +452,16 @@ pub struct RefusedChange {
     pub acted_at: String,
     /// They said they have read it. Nothing else changes with it.
     pub read: bool,
-    /// The last thing to say of this order: no later notice, and not started again by them since.
+    /// The last thing to say of this order: no later notice, and not started or resumed again by
+    /// them since.
     pub current: bool,
-    /// For a start only.
+    /// For a start or a resume only.
     pub situation: Option<Situation>,
+    /// The order is ready: it is started, also after a refused resume.
+    pub order_ready: bool,
     /// The person, else the team, the order is assigned to; `None` when it is nobody or themselves.
     pub assigned_to: Option<String>,
-    /// Start of their time still recorded without an end on this order.
+    /// Start of their time recorded before the refusal was told and still without an end.
     pub time_open_since: Option<String>,
     /// What only this phone holds: entered in the refused version, not in the server's.
     pub conclusion: Option<String>,
@@ -435,7 +483,9 @@ pub async fn notices_of(db: &impl ConnectionTrait, map: &AccessMap, user_id: i64
                         COALESCE(NULLIF(TRIM(u.display_name), ''), u.username) AS assignee, tm.name AS team, \
                         NOT EXISTS (SELECT 1 FROM wo_state_transition_log n \
                                      WHERE n.wo_id = t.wo_id AND n.id > t.id AND n.actor_id = t.actor_id \
-                                       AND n.action = 'start') \
+                                       AND (n.action = 'start' OR (n.action = 'resume' \
+                                         AND (c.conflict_type <> '{START_REFUSED}' \
+                                           OR julianday(n.acted_at) > julianday(c.created_at))))) \
                         AND NOT EXISTS (SELECT 1 FROM sync_conflicts d \
                                           JOIN wo_state_transition_log n ON n.entity_sync_id = d.entity_sync_id \
                                          WHERE d.entity_type = 'wo_state_transition_log' \
@@ -445,6 +495,7 @@ pub async fn notices_of(db: &impl ConnectionTrait, map: &AccessMap, user_id: i64
                         (SELECT l.started_at FROM work_order_interveners l \
                           WHERE l.work_order_id = t.wo_id AND l.intervener_id = t.actor_id \
                             AND l.started_at IS NOT NULL AND l.ended_at IS NULL \
+                            AND julianday(l.started_at) <= julianday(c.created_at) \
                             AND COALESCE(l.hours_worked, 0) <= 0 ORDER BY l.started_at LIMIT 1) \
                           AS time_open_since \
                    FROM sync_conflicts c \
@@ -480,11 +531,14 @@ async fn notice(
     let action = match kind.as_str() {
         PAUSE_REFUSED => RefusedAction::Pause,
         FINISH_REFUSED => RefusedAction::Finish,
+        RESUME_REFUSED => RefusedAction::Resume,
         _ => RefusedAction::Start,
     };
     let status: String = row.try_get("", "status").map_err(sync_err)?;
     let situation = match action {
-        RefusedAction::Start => Some(situation_of(db, map, user_id, wo_id, &status).await?),
+        RefusedAction::Start | RefusedAction::Resume => {
+            Some(situation_of(db, map, user_id, wo_id, &status, action).await?)
+        }
         RefusedAction::Pause | RefusedAction::Finish => None,
     };
     let assignee_id: Option<i64> = row.try_get("", "assignee_id").map_err(sync_err)?;
@@ -515,6 +569,7 @@ async fn notice(
         read: is("is_read")?,
         current: is("is_current")?,
         situation,
+        order_ready: status == "ready",
         assigned_to,
         time_open_since: text("time_open_since")?,
         conclusion: only_here("conclusion"),
@@ -524,13 +579,15 @@ async fn notice(
     })
 }
 
-/// In this order: cancelled or closed; no longer carried out by this person; ready; anything else.
+/// In this order: cancelled or closed; no longer carried out by this person; ready, or on hold after
+/// a refused resume; anything else.
 async fn situation_of(
     db: &impl ConnectionTrait,
     map: &AccessMap,
     user_id: i64,
     wo_id: i64,
     status: &str,
+    refused: RefusedAction,
 ) -> AppResult<Situation> {
     if matches!(status, "cancelled" | "closed") {
         return Ok(Situation::NotReady);
@@ -539,7 +596,8 @@ async fn situation_of(
     if execution_actor_sync::refused(allowed)?.is_some() {
         return Ok(Situation::Reassigned);
     }
-    Ok(if status == "ready" {
+    let again = status == "ready" || (status == "on_hold" && refused == RefusedAction::Resume);
+    Ok(if again {
         Situation::StillYours
     } else {
         Situation::NotReady
@@ -576,8 +634,8 @@ pub async fn mark_read(db: &DatabaseConnection, user_id: i64, id: i64) -> AppRes
 // On a PC
 // ═══════════════════════════════════════════════════════════════════════════════
 
-/// Two times less than two seconds apart are the same start (`julianday` days).
-const SAME_START_DAYS: &str = "0.0000232";
+/// Two times less than two seconds apart are the same time (`julianday` days).
+const SAME_TIME_DAYS: &str = "0.0000232";
 
 /// What one [`review_sweep`] did.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -587,9 +645,9 @@ pub struct ReviewSweepReport {
     pub failures: u32,
 }
 
-/// Raises for review every received start that its order does not hold (module documentation), once per
-/// order and person: a later one only once the earlier review is closed. After a complete pull only.
-/// Best effort; a failure is logged and retried by the next pull.
+/// Raises for review every received start and resume that its order does not hold (module
+/// documentation), once per order and person: a later one only once the earlier review is closed.
+/// After a complete pull only. Best effort; a failure is logged and retried by the next pull.
 pub async fn review_sweep(db: &DatabaseConnection) -> ReviewSweepReport {
     let mut report = ReviewSweepReport::default();
     match close_accepted(db).await {
@@ -599,21 +657,21 @@ pub async fn review_sweep(db: &DatabaseConnection) -> ReviewSweepReport {
             tracing::error!(target: "maintafox::sync", error = %err, "reviews of accepted starts not closed");
         }
     }
-    let starts = match starts_not_accepted(db).await {
-        Ok(starts) => starts,
+    let refused = match not_accepted(db).await {
+        Ok(refused) => refused,
         Err(err) => {
             report.failures += 1;
-            tracing::error!(target: "maintafox::sync", error = %err, "starts not accepted not read");
+            tracing::error!(target: "maintafox::sync", error = %err, "starts and resumes not accepted not read");
             return report;
         }
     };
     let mut raised = std::collections::HashSet::new();
-    for (sync_id, wo_id, actor_id) in starts {
+    for (sync_id, wo_id, actor_id) in refused {
         // The earliest one speaks for the others of the same person on the same order.
         if !raised.insert((wo_id, actor_id)) {
             continue;
         }
-        match execution_actor_sync::review_start_not_accepted(db, &sync_id).await {
+        match execution_actor_sync::review_not_accepted(db, &sync_id).await {
             Ok(true) => report.raised += 1,
             Ok(false) => {}
             Err(err) => {
@@ -622,7 +680,7 @@ pub async fn review_sweep(db: &DatabaseConnection) -> ReviewSweepReport {
                     target: "maintafox::sync",
                     work_order_id = wo_id,
                     error = %err,
-                    "start not accepted not raised for review; retried after the next pull"
+                    "start or resume not accepted not raised for review; retried after the next pull"
                 );
             }
         }
@@ -630,41 +688,90 @@ pub async fn review_sweep(db: &DatabaseConnection) -> ReviewSweepReport {
     report
 }
 
-/// The received starts their order does not hold and that no review covers yet, the earliest first:
-/// `(history row, order, person)`.
+/// The received starts and resumes their order does not hold and that no review covers yet, the
+/// earliest first: `(history row, order, person)`.
 ///
-/// Never reopened, an order has one start and keeps its time (`actual_start`, `wo::execution`): any
-/// other start was refused. Reopened, it keeps the time of its first start: a start is refused when the
-/// received order never took it into account (`HISTORY_AHEAD`) and the order is not started, or was
-/// started before it. A start older than the last reopening is past. A start refused here for its
-/// author (`HISTORY_REFUSED`) has its own conflict. The history of a first join (`snapshot-`) is as the
-/// plant holds it.
-async fn starts_not_accepted(db: &DatabaseConnection) -> AppResult<Vec<(String, i64, i64)>> {
-    let other_time = |time: &str| format!("ABS(julianday(t.acted_at) - julianday({time})) > {SAME_START_DAYS}");
+/// **A start.** Never reopened, an order has one start and keeps its time (`actual_start`,
+/// `wo::execution`): any other start was refused. Reopened, it keeps the time of its first start: a
+/// start is refused when the received order never took it into account (`HISTORY_AHEAD`) and the order
+/// is not started, or was started before it.
+///
+/// **A resume** has no time of its own on the order, but its order is dated with it, and the device
+/// that made it sends the order first: accepted, a version of the order at least as recent was received
+/// here. Without one it was refused. With one, dated otherwise, someone changed the order after the
+/// resume: it was refused when the history shows that the work was not under way after it (taken up
+/// again without a stop in between by a change the order holds, or nothing after it and the order is
+/// not under way). A resume followed by a stop, or of an order under way, is then not raised: it
+/// cannot be told from an accepted one. A resume before the order's start was made after a
+/// refused start, which says it.
+///
+/// One older than the last reopening is past. One refused here for its author (`HISTORY_REFUSED`) has
+/// its own conflict. The history of a first join (`snapshot-`) is as the plant holds it. Of the changes
+/// of one person on one order received together, one review speaks for all.
+async fn not_accepted(db: &DatabaseConnection) -> AppResult<Vec<(String, i64, i64)>> {
+    let not_the_start = format!("ABS(julianday(t.acted_at) - julianday(w.actual_start)) > {SAME_TIME_DAYS}");
     let received = "i.entity_type = 'wo_state_transition_log' AND i.entity_sync_id = t.entity_sync_id \
                     AND i.apply_status = 'applied'";
+    let start = format!(
+        "t.action = 'start' \
+         AND ((COALESCE(w.reopen_count, 0) = 0 AND (w.actual_start IS NULL OR {not_the_start})) \
+           OR (COALESCE(w.reopen_count, 0) > 0 AND {not_the_start} \
+               AND EXISTS (SELECT 1 FROM sync_inbox i WHERE {received} AND i.rejection_code = '{HISTORY_AHEAD}') \
+               AND (s.code IN ('draft', 'planning', 'ready', 'cancelled') \
+                 OR EXISTS (SELECT 1 FROM wo_state_transition_log o \
+                             WHERE o.wo_id = t.wo_id AND o.id <> t.id AND o.action = 'start' \
+                               AND julianday(o.acted_at) < julianday(t.acted_at) \
+                               AND NOT EXISTS (SELECT 1 FROM wo_state_transition_log r \
+                                                WHERE r.wo_id = t.wo_id AND r.action = 'reopen' \
+                                                  AND julianday(r.acted_at) >= julianday(o.acted_at))))))"
+    );
+    // The versions of the order received here, dated from the change `row`.
+    let versions = |row: &str| {
+        format!(
+            "SELECT julianday(json_extract(v.payload_json, '$.updated_at')) - julianday({row}.acted_at) AS later \
+               FROM sync_inbox v \
+              WHERE v.entity_type = 'work_orders' AND v.entity_sync_id = w.entity_sync_id"
+        )
+    };
+    let held = |row: &str| {
+        format!(
+            "EXISTS (SELECT 1 FROM ({}) WHERE ABS(later) <= {SAME_TIME_DAYS})",
+            versions(row)
+        )
+    };
+    // What the history says of the work after the resume.
+    let next = format!(
+        "SELECT CASE WHEN n.from_status = 'in_progress' THEN 'stopped' ELSE 'again' END \
+           FROM wo_state_transition_log n \
+          WHERE n.wo_id = t.wo_id AND n.id <> t.id \
+            AND (n.from_status = 'in_progress' OR (n.to_status = 'in_progress' AND {held_next})) \
+            AND (julianday(n.acted_at) > julianday(t.acted_at) \
+              OR (julianday(n.acted_at) = julianday(t.acted_at) AND n.id > t.id)) \
+          ORDER BY julianday(n.acted_at), n.id LIMIT 1",
+        held_next = held("n")
+    );
+    let resume = format!(
+        "t.action = 'resume' AND julianday(t.acted_at) >= julianday(w.actual_start) \
+         AND (NOT EXISTS (SELECT 1 FROM ({versions}) WHERE later >= -{SAME_TIME_DAYS}) \
+           OR (NOT {held} \
+               AND CASE COALESCE(({next}), 'nothing') WHEN 'stopped' THEN 0 WHEN 'again' THEN 1 \
+                        ELSE s.code NOT IN ('in_progress', 'completed', 'closed') END))",
+        versions = versions("t"),
+        held = held("t"),
+    );
     let sql = format!(
         "SELECT t.entity_sync_id AS sync_id, t.wo_id, t.actor_id \
            FROM wo_state_transition_log t \
            JOIN work_orders w ON w.id = t.wo_id \
            JOIN work_order_statuses s ON s.id = w.status_id \
-          WHERE t.action = 'start' AND t.to_status = 'in_progress' \
+          WHERE t.action IN ('start', 'resume') AND t.to_status = 'in_progress' \
             AND t.actor_id IS NOT NULL AND t.acted_at IS NOT NULL \
-            AND ((COALESCE(w.reopen_count, 0) = 0 AND (w.actual_start IS NULL OR {not_the_start})) \
-              OR (COALESCE(w.reopen_count, 0) > 0 AND {not_the_start} \
-                  AND EXISTS (SELECT 1 FROM sync_inbox i WHERE {received} AND i.rejection_code = '{HISTORY_AHEAD}') \
-                  AND (s.code IN ('draft', 'planning', 'ready', 'cancelled') \
-                    OR EXISTS (SELECT 1 FROM wo_state_transition_log o \
-                                WHERE o.wo_id = t.wo_id AND o.id <> t.id AND o.action = 'start' \
-                                  AND julianday(o.acted_at) < julianday(t.acted_at) \
-                                  AND NOT EXISTS (SELECT 1 FROM wo_state_transition_log r \
-                                                   WHERE r.wo_id = t.wo_id AND r.action = 'reopen' \
-                                                     AND julianday(r.acted_at) >= julianday(o.acted_at)))))) \
+            AND EXISTS (SELECT 1 FROM sync_inbox i WHERE {received} \
+                           AND i.server_batch_id NOT LIKE '{snapshot}%') \
+            AND (({start}) OR ({resume})) \
             AND NOT EXISTS (SELECT 1 FROM wo_state_transition_log r \
                              WHERE r.wo_id = t.wo_id AND r.action = 'reopen' \
                                AND julianday(r.acted_at) >= julianday(t.acted_at)) \
-            AND EXISTS (SELECT 1 FROM sync_inbox i WHERE {received} \
-                           AND i.server_batch_id NOT LIKE '{snapshot}%') \
             AND NOT EXISTS (SELECT 1 FROM sync_inbox i WHERE {received} AND i.rejection_code = '{HISTORY_REFUSED}') \
             AND NOT EXISTS (SELECT 1 FROM sync_inbox i WHERE i.entity_type = 'work_orders' \
                                AND i.entity_sync_id = w.entity_sync_id \
@@ -674,12 +781,14 @@ async fn starts_not_accepted(db: &DatabaseConnection) -> AppResult<Vec<(String, 
             AND NOT EXISTS (SELECT 1 FROM sync_conflicts c \
                               JOIN wo_state_transition_log h ON h.entity_sync_id = c.entity_sync_id \
                              WHERE c.entity_type = 'wo_state_transition_log' \
-                               AND c.conflict_type = '{START_NOT_ACCEPTED}' \
+                               AND c.conflict_type IN ('{START_NOT_ACCEPTED}', '{RESUME_NOT_ACCEPTED}') \
                                AND h.wo_id = t.wo_id AND h.actor_id = t.actor_id \
-                               AND (h.id = t.id OR c.status IN {OPEN_SQL} \
-                                 OR c.resolved_at >= (SELECT MIN(i.created_at) FROM sync_inbox i WHERE {received}))) \
+                               AND (h.id = t.id \
+                                 OR c.created_at >= (SELECT MIN(i.created_at) FROM sync_inbox i WHERE {received}) \
+                                 OR (h.action = t.action AND (c.status IN {OPEN_SQL} \
+                                   OR c.resolved_at >= (SELECT MIN(i.created_at) FROM sync_inbox i \
+                                                         WHERE {received}))))) \
           ORDER BY julianday(t.acted_at), t.id",
-        not_the_start = other_time("w.actual_start"),
         snapshot = crate::sync::materialize::SNAPSHOT_BATCH_PREFIX,
     );
     db.query_all(Statement::from_string(DbBackend::Sqlite, sql))
@@ -695,7 +804,7 @@ async fn starts_not_accepted(db: &DatabaseConnection) -> AppResult<Vec<(String, 
         .collect()
 }
 
-/// Closes the reviews whose start the order holds after all (its phone sent the order again).
+/// Closes the reviews whose start or resume the order holds after all (its phone sent the order again).
 async fn close_accepted(db: &DatabaseConnection) -> AppResult<u64> {
     let closed = db
         .execute(Statement::from_sql_and_values(
@@ -704,13 +813,21 @@ async fn close_accepted(db: &DatabaseConnection) -> AppResult<u64> {
                 "UPDATE sync_conflicts SET status = 'resolved_remote', resolution_action = ?, \
                         resolved_at = strftime('%Y-%m-%dT%H:%M:%SZ','now'), row_version = row_version + 1, \
                         updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') \
-                  WHERE entity_type = 'wo_state_transition_log' AND conflict_type = ? AND status IN {OPEN_SQL} \
+                  WHERE entity_type = 'wo_state_transition_log' AND conflict_type IN (?, ?) AND status IN {OPEN_SQL} \
                     AND EXISTS (SELECT 1 FROM wo_state_transition_log t JOIN work_orders w ON w.id = t.wo_id \
                                  WHERE t.entity_sync_id = sync_conflicts.entity_sync_id \
-                                   AND COALESCE(w.reopen_count, 0) = 0 \
-                                   AND ABS(julianday(t.acted_at) - julianday(w.actual_start)) <= {SAME_START_DAYS})"
+                                   AND ((t.action = 'start' AND COALESCE(w.reopen_count, 0) = 0 \
+                                         AND ABS(julianday(t.acted_at) - julianday(w.actual_start)) <= {SAME_TIME_DAYS}) \
+                                     OR (t.action = 'resume' AND EXISTS (SELECT 1 FROM sync_inbox v \
+                                          WHERE v.entity_type = 'work_orders' AND v.entity_sync_id = w.entity_sync_id \
+                                            AND ABS(julianday(json_extract(v.payload_json, '$.updated_at')) \
+                                                    - julianday(t.acted_at)) <= {SAME_TIME_DAYS}))))"
             ),
-            [START_ACCEPTED.into(), START_NOT_ACCEPTED.into()],
+            [
+                START_ACCEPTED.into(),
+                START_NOT_ACCEPTED.into(),
+                RESUME_NOT_ACCEPTED.into(),
+            ],
         ))
         .await?;
     Ok(closed.rows_affected())

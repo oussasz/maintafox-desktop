@@ -363,14 +363,17 @@ describe("SyncConflictList", () => {
   });
 });
 
-describe("a start the server did not accept", () => {
+describe.each([
+  ["WO_START_NOT_ACCEPTED", "startNotAccepted"],
+  ["WO_RESUME_NOT_ACCEPTED", "resumeNotAccepted"],
+] as const)("%s", (kind, story) => {
   it("says whom to call, on which order, and only offers to dismiss", async () => {
     inbox = [
       {
         ...conflict,
         entity_type: "wo_state_transition_log",
         inbound_payload_json: null,
-        conflict_type: "WO_START_NOT_ACCEPTED",
+        conflict_type: kind,
         recommended_action: "dismiss",
         execution_right: {
           author: "Yacine",
@@ -384,17 +387,17 @@ describe("a start the server did not accept", () => {
     mockRefresh.mockResolvedValue(undefined);
     render(<SyncConflictList />);
 
-    expect(await screen.findByText("sync.startNotAccepted.title")).toBeInTheDocument();
-    const text = screen.getByText("sync.startNotAccepted.text");
+    expect(await screen.findByText(`sync.${story}.title`)).toBeInTheDocument();
+    const text = screen.getByText(`sync.${story}.text`);
     expect(text.closest("details")).toBeNull();
     expect(screen.queryByText(/sync\.executionRight/)).toBeNull();
     expect(screen.getByRole("button", { name: /dismiss/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /accept_/ })).toBeNull();
     for (const lang of ["fr", "en"]) {
       const shell = JSON.parse(readFileSync(`src/i18n/${lang}/shell.json`, "utf8")) as {
-        sync: { startNotAccepted: { title: string; text: string } };
+        sync: Record<typeof story, { title: string; text: string }>;
       };
-      const { title, text: body } = shell.sync.startNotAccepted;
+      const { title, text: body } = shell.sync[story];
       expect(title.match(/\{\{\w+\}\}/g)).toEqual(["{{code}}", "{{name}}"]);
       expect(body.match(/\{\{\w+\}\}/g)).toEqual(["{{name}}", "{{code}}", "{{time}}"]);
     }

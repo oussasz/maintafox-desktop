@@ -258,7 +258,7 @@ pub async fn get_wo_execution_standing(
     execution_actor::standing_of(&state.db, &state.permission_cache, user.user_id, wo_id).await
 }
 
-/// The starts, pauses and finishes of the signed-in person that the server did not accept, with what
+/// The starts, resumes, pauses and finishes of the signed-in person that the server did not accept, with what
 /// only this phone holds of them (`wo::refused_start`). Session only: their own changes, and they are
 /// told to stop working also when the order, or their right to see it, was taken from them.
 #[tauri::command]

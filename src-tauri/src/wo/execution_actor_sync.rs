@@ -105,6 +105,8 @@ pub(crate) mod codes {
     /// The history row of a start made offline is here, but the server did not accept the start: the
     /// person may be working. For review only, by someone else than them (`wo::refused_start`).
     pub const START_NOT_ACCEPTED: &str = "WO_START_NOT_ACCEPTED";
+    /// The same for a resume made offline.
+    pub const RESUME_NOT_ACCEPTED: &str = "WO_RESUME_NOT_ACCEPTED";
 }
 
 /// Audit code of an execution change applied without its author here (see the module rule).
@@ -547,7 +549,8 @@ pub struct ExecutionRight {
     pub author: String,
     pub acted_at: String,
     /// `role`, `crew`, `account`, or `never` (not held at that time either); `not_accepted` for a
-    /// start the server did not accept ([`codes::START_NOT_ACCEPTED`]), whose right is not in question.
+    /// start or a resume the server did not accept ([`codes::START_NOT_ACCEPTED`],
+    /// [`codes::RESUME_NOT_ACCEPTED`]), whose right is not in question.
     pub ended: String,
     pub ended_at: Option<String>,
     /// It had ended before the action (refused); `false`: after it (applied).
@@ -568,6 +571,7 @@ impl ExecutionRight {
             codes::UNAUTHORISED_APPLIED,
             codes::RIGHT_ENDED_SINCE,
             codes::START_NOT_ACCEPTED,
+            codes::RESUME_NOT_ACCEPTED,
         ]
         .contains(&conflict_type)
         {
@@ -1287,10 +1291,10 @@ async fn raise_review(conn: &impl ConnectionTrait, row: &HistoryRow, code: &str,
     Ok(())
 }
 
-/// Raises for review the start of the history row `sync_id`, which the server did not accept
+/// Raises for review the start or resume of the history row `sync_id`, which the server did not accept
 /// (`wo::refused_start`, which decides it and that no review covers it yet). `false`: the row, or its
 /// author, is not here.
-pub(crate) async fn review_start_not_accepted(conn: &impl ConnectionTrait, sync_id: &str) -> AppResult<bool> {
+pub(crate) async fn review_not_accepted(conn: &impl ConnectionTrait, sync_id: &str) -> AppResult<bool> {
     let Some(row) = history_row(conn, sync_id).await? else {
         return Ok(false);
     };
@@ -1299,7 +1303,7 @@ pub(crate) async fn review_start_not_accepted(conn: &impl ConnectionTrait, sync_
     };
     let name = person_name(conn, author).await?;
     let detail = format!(
-        "{}: the order had been changed, the server did not accept this start by {name}.{}",
+        "{}: the order had been changed, the server did not accept this change by {name}.{}",
         row.what(),
         ExecutionRight {
             author: name.clone(),
@@ -1310,13 +1314,18 @@ pub(crate) async fn review_start_not_accepted(conn: &impl ConnectionTrait, sync_
         }
         .mark()
     );
-    raise_review(conn, &row, codes::START_NOT_ACCEPTED, detail).await?;
+    let code = if row.action == "resume" {
+        codes::RESUME_NOT_ACCEPTED
+    } else {
+        codes::START_NOT_ACCEPTED
+    };
+    raise_review(conn, &row, code, detail).await?;
     Ok(true)
 }
 
 /// Whether `user_id` made the change that conflict `conflict_type` on the history row `sync_id`
-/// reviews, applied although their right ended since or although they did not have it, or a start that
-/// was not accepted: someone else settles it (`sync::queries`).
+/// reviews, applied although their right ended since or although they did not have it, or a start
+/// or resume that was not accepted: someone else settles it (`sync::queries`).
 pub(crate) async fn own_change_to_review(
     conn: &impl ConnectionTrait,
     conflict_type: &str,
@@ -1327,6 +1336,7 @@ pub(crate) async fn own_change_to_review(
         codes::RIGHT_ENDED_SINCE,
         codes::UNAUTHORISED_APPLIED,
         codes::START_NOT_ACCEPTED,
+        codes::RESUME_NOT_ACCEPTED,
     ]
     .contains(&conflict_type)
     {

@@ -444,6 +444,12 @@
     "pause": "{{code}}: your pause at {{time}} was not accepted because the order was changed. Keep the machine safe and call your supervisor before continuing.",
     "finish": "{{code}}: your finish at {{time}} was not accepted because the order was changed. Call your supervisor. Do not put the machine back into service until the supervisor agrees.",
     "timeOpen": "Started {{time}}, end not recorded",
+    "resumeReassigned": "{{code}}: your resume at {{time}} was not accepted. The order is now assigned to {{name}}. Stop work, make the machine safe and call your supervisor. If you fitted a lock, leave it on until the supervisor agrees. Your entries are kept.",
+    "resumeReassignedNobody": "{{code}}: your resume at {{time}} was not accepted. Stop work, make the machine safe and call your supervisor. If you fitted a lock, leave it on until the supervisor agrees. Your entries are kept.",
+    "resumeStillYours": "{{code}}: your resume at {{time}} was not accepted because the order was changed. It is still yours. Stop, make the machine safe, read the order again, then press “Resume the job”.",
+    "resumeReadyAgain": "{{code}}: your resume at {{time}} was not accepted because the order was changed. It is still yours. Stop, make the machine safe, read the order again, then press “Start the job”.",
+    "resumeNotReady": "{{code}}: your resume at {{time}} was not accepted. This order is cancelled or can no longer be resumed. Stop work, make the machine safe and call your supervisor. If you fitted a lock, leave it on until the supervisor agrees. Your entries are kept.",
+    "resumeTimeOpen": "Resumed {{time}}, end not recorded",
     "understood": "Understood",
     "kept": "Your entries kept on this phone",
     "correctiveAction": "Corrective action"
