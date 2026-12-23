@@ -166,12 +166,17 @@ pub fn run() {
                 }
             });
 
-        // Launch async startup sequence
+        // Launch async startup sequence, in its own task so that a panic is reported too.
         let handle = app.handle().clone();
         tauri::async_runtime::spawn(async move {
-            if let Err(e) = startup::run_startup_sequence(handle).await {
-                tracing::error!("Startup sequence failed: {e}");
-            }
+            let run = tauri::async_runtime::spawn(startup::run_startup_sequence(handle.clone()));
+            let failure = match run.await {
+                Ok(Ok(())) => return,
+                Ok(Err(e)) => e.to_string(),
+                Err(e) => format!("The startup task stopped: {e}"),
+            };
+            tracing::error!("Startup sequence failed: {failure}");
+            startup::report_unfinished_startup(&handle, &failure);
         });
 
         Ok(())
