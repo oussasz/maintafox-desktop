@@ -93,7 +93,10 @@ describe("AppShell with the forced removal acknowledgement screen", () => {
 
   it("makes the shell inert and hidden while the screen shows, and restores it after", async () => {
     svc.listMyForcedLockRemovals.mockResolvedValue([item]);
-    svc.acknowledgeForcedLockRemoval.mockResolvedValue(undefined);
+    svc.acknowledgeForcedLockRemoval.mockResolvedValue({
+      ...item.isolation,
+      informed_at: "2026-10-11T07:00:00Z",
+    });
     render(
       <AppShell>
         <p>page</p>

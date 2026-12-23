@@ -142,8 +142,9 @@ export function ForcedRemovalAcknowledgementGate({
     setError(null);
     try {
       const saved = await acknowledgeForcedLockRemoval(isolationId);
-      noticeClockBehind(saved.informed_at, saved.removed_at, "removal");
+      // Recorded: the worker is let through first, whatever becomes of the notice.
       setItems((current) => current.filter((i) => i.isolation.id !== isolationId));
+      noticeClockBehind(saved.informed_at, saved.removed_at, "removal");
     } catch (err) {
       setError(appErrorReason(err));
     } finally {
