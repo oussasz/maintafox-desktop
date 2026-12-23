@@ -458,33 +458,114 @@ async fn record_notice(
     Ok(())
 }
 
-/// Puts back the root cause and the corrective action, with their author, as in the last version of the
-/// order this phone and the server agreed on, before the server's version is judged. What the person
-/// wrote since was refused with their start and stays on the notice, written before. Left here, its
-/// absence from the server's version would be judged as someone clearing it without a name
-/// (`wo::lines_sync_check::inbound_rca_check`), and the order would never be replaced. That check is
-/// not relaxed: a change made on the server since that agreed version is judged by it as any other. No
-/// agreed version here: nothing is put back.
-async fn put_back_root_cause(conn: &impl ConnectionTrait, order: &RefusedOrder) -> AppResult<()> {
-    conn.execute(Statement::from_sql_and_values(
-        DbBackend::Sqlite,
-        "WITH agreed AS ( \
-             SELECT payload_json AS p FROM ( \
-                 SELECT payload_json, row_version FROM sync_outbox \
+/// The texts of a report a notice keeps ([`RefusedChange`]).
+const KEPT_TEXTS: [&str; 3] = ["conclusion", "root_cause_summary", "corrective_action_summary"];
+
+/// The last version of the order this phone and the server agreed on (`sync_entity_state`): sent and
+/// accepted, received, or taken from the server through a conflict. `None`: not known here.
+async fn agreed_version(conn: &impl ConnectionTrait, wo_sync: &str) -> AppResult<Option<Payload>> {
+    // A version sent from here and refused can carry the same number: only an accepted one counts. Of
+    // two contents under one number, the one recorded as agreed.
+    let row = conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT v.p AS p FROM sync_entity_state e JOIN ( \
+                 SELECT row_version AS n, payload_json AS p, payload_hash AS h FROM sync_outbox \
                   WHERE entity_type = 'work_orders' AND entity_sync_id = ?1 AND operation = 'upsert' \
                     AND status = 'acked' \
                  UNION ALL \
-                 SELECT payload_json, row_version FROM sync_inbox \
+                 SELECT row_version, payload_json, payload_hash FROM sync_inbox \
                   WHERE entity_type = 'work_orders' AND entity_sync_id = ?1 AND operation = 'upsert' \
-                    AND apply_status = 'applied') \
-              ORDER BY row_version DESC LIMIT 1) \
-         UPDATE work_orders SET \
-                root_cause_summary = (SELECT json_extract(p, '$.root_cause_summary') FROM agreed), \
-                corrective_action_summary = (SELECT json_extract(p, '$.corrective_action_summary') FROM agreed), \
-                rca_changed_by_id = (SELECT u.id FROM agreed JOIN user_accounts u \
-                                       ON u.entity_sync_id = json_extract(p, '$.rca_changed_by_sync_id')) \
-          WHERE entity_sync_id = ?1 AND EXISTS (SELECT 1 FROM agreed)",
-        [order.sync_id.as_str().into()],
+                 UNION ALL \
+                 SELECT inbound_row_version, inbound_payload_json, NULL FROM sync_conflicts \
+                  WHERE entity_type = 'work_orders' AND entity_sync_id = ?1 \
+                    AND inbound_payload_json IS NOT NULL) v ON v.n = e.synced_row_version \
+              WHERE e.entity_type = 'work_orders' AND e.entity_sync_id = ?1 \
+              ORDER BY LOWER(v.h) = LOWER(e.synced_payload_hash) DESC LIMIT 1",
+            [wo_sync.into()],
+        ))
+        .await?;
+    let Some(row) = row else {
+        return Ok(None);
+    };
+    let payload: String = row.try_get("", "p").map_err(sync_err)?;
+    Ok(serde_json::from_str(&payload).ok())
+}
+
+/// Keeps on the notice what the order holds now, just before it is replaced: the person may have gone
+/// on writing since they were told, while the server's version could not be taken. A text kept before is
+/// never replaced by an empty one, and an order that already is the agreed version (nothing written
+/// here since) leaves the notice as it is.
+async fn refresh_notice(
+    conn: &impl ConnectionTrait,
+    order: &RefusedOrder,
+    change: &OwnChange,
+    kind: &str,
+    server: &SyncConflictRecord,
+    agreed: Option<&Payload>,
+) -> AppResult<()> {
+    let Some(mut mine) = local_wire(conn, "work_orders", &order.sync_id).await? else {
+        return Ok(());
+    };
+    let written = field(&mine, "updated_at");
+    if written.is_some_and(|at| same_instant(agreed.and_then(|a| field(a, "updated_at")), at)) {
+        return Ok(());
+    }
+    let kept = conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT local_payload_json AS p FROM sync_conflicts \
+              WHERE entity_type = 'wo_state_transition_log' AND entity_sync_id = ? AND conflict_type = ?",
+            [change.sync_id.as_str().into(), kind.into()],
+        ))
+        .await?
+        .map(|r| r.try_get::<Option<String>>("", "p").map_err(sync_err))
+        .transpose()?
+        .flatten()
+        .and_then(|p| serde_json::from_str::<Payload>(&p).ok())
+        .unwrap_or_default();
+    for key in KEPT_TEXTS {
+        if field(&mine, key).is_none() && field(&kept, key).is_some() {
+            if let Some(text) = kept.get(key) {
+                mine.insert(key.to_string(), text.clone());
+            }
+        }
+    }
+    conn.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "UPDATE sync_conflicts SET local_payload_json = ?, \
+                inbound_payload_json = COALESCE(?, inbound_payload_json) \
+          WHERE entity_type = 'wo_state_transition_log' AND entity_sync_id = ? AND conflict_type = ?",
+        [
+            serde_json::to_string(&mine)?.into(),
+            server.inbound_payload_json.clone().into(),
+            change.sync_id.as_str().into(),
+            kind.into(),
+        ],
+    ))
+    .await?;
+    Ok(())
+}
+
+/// Puts back the root cause and the corrective action, with their author, as in the `agreed` version
+/// ([`agreed_version`]), before the server's version is judged. What the person wrote since was refused
+/// with their start and stays on the notice ([`refresh_notice`]). Left here, its absence from the
+/// server's version would be judged as someone clearing it without a name
+/// (`wo::lines_sync_check::inbound_rca_check`), and the order would never be replaced. That check is
+/// not relaxed: a change made on the server since the agreed version is judged by it as any other.
+async fn put_back_root_cause(conn: &impl ConnectionTrait, order: &RefusedOrder, agreed: &Payload) -> AppResult<()> {
+    let text = |key: &str| agreed.get(key).and_then(|v| v.as_str()).map(str::to_string);
+    conn.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "UPDATE work_orders SET root_cause_summary = ?, corrective_action_summary = ?, \
+                rca_changed_by_id = (SELECT id FROM user_accounts WHERE entity_sync_id = ?) \
+          WHERE id = ?",
+        [
+            text("root_cause_summary").into(),
+            text("corrective_action_summary").into(),
+            text("rca_changed_by_sync_id").into(),
+            order.id.into(),
+        ],
     ))
     .await?;
     Ok(())
@@ -518,7 +599,11 @@ async fn take_server_version(
         ))
         .await?;
     }
-    put_back_root_cause(&txn, order).await?;
+    let agreed = agreed_version(&txn, &order.sync_id).await?;
+    refresh_notice(&txn, order, change, kind, newest, agreed.as_ref()).await?;
+    if let Some(agreed) = &agreed {
+        put_back_root_cause(&txn, order, agreed).await?;
+    }
     crate::sync::conflicts::take_remote_version(&txn, newest).await?;
     for conflict in conflicts {
         if conflict.id != newest.id {

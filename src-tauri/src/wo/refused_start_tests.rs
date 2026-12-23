@@ -431,13 +431,19 @@ async fn start_timer(db: &DatabaseConnection, wo_id: i64, intervener_id: i64, at
 }
 
 /// The root cause as `actor_id` writes it on the screen: it names them.
-async fn write_root_cause(db: &DatabaseConnection, wo_id: i64, actor_id: i64, text: &str) {
+async fn write_root_cause(
+    db: &DatabaseConnection,
+    wo_id: i64,
+    actor_id: i64,
+    root_cause: &str,
+    corrective_action: Option<&str>,
+) {
     update_wo_rca_by(
         db,
         UpdateWoRcaInput {
             wo_id,
-            root_cause_summary: Some(text.to_string()),
-            corrective_action_summary: None,
+            root_cause_summary: Some(root_cause.to_string()),
+            corrective_action_summary: corrective_action.map(str::to_string),
             expected_row_version: row_version(db, wo_id).await,
         },
         Some(actor_id),
@@ -548,7 +554,7 @@ async fn a_start_refused_because_the_order_was_reassigned() {
 
     let at = start(&p.phone, p.wo, me, 60).await;
     start_timer(&p.phone, p.wo, me, &at).await;
-    write_root_cause(&p.phone, p.wo, me, "Worn pulley").await;
+    write_root_cause(&p.phone, p.wo, me, "Worn pulley", None).await;
     exec(
         &p.phone,
         "UPDATE work_orders SET conclusion = 'Belt changed', parts_actuals_confirmed = 1 WHERE id = ?",
@@ -624,17 +630,20 @@ async fn a_start_refused_because_the_order_was_reassigned() {
 }
 
 /// A root cause both sides had, cleared on the PC without a name: the server's version is refused on the
-/// phone as on any device, refused start or not. The person is told all the same.
+/// phone as on any device, refused start or not. The person is told all the same. What they write until
+/// a version that can be taken arrives is kept too.
 #[tokio::test]
-async fn a_refused_start_does_not_let_a_root_cause_be_cleared_without_a_name() {
+async fn what_is_written_until_the_server_version_can_be_taken_stays_readable() {
     let mut p = plant(None).await;
     let me = admin_id(&p.phone).await;
-    write_root_cause(&p.phone, p.wo, me, "Worn pulley").await;
+    write_root_cause(&p.phone, p.wo, me, "Worn pulley", None).await;
     p.server.exchange("PHONE", &p.phone).await;
     p.server.exchange("PC", &p.pc).await;
     assert_eq!(root_causes(&p.pc).await, 1);
     change_on_pc(&mut p, "root_cause_summary = NULL, rca_changed_by_id = NULL").await;
     start(&p.phone, p.wo, me, 60).await;
+    let conclude = "UPDATE work_orders SET conclusion = ? WHERE id = ?";
+    exec(&p.phone, conclude, vec!["Belt changed".into(), p.wo.into()]).await;
     p.server.exchange("PHONE", &p.phone).await;
 
     assert_eq!(
@@ -647,6 +656,31 @@ async fn a_refused_start_does_not_let_a_root_cause_be_cleared_without_a_name() {
     assert_eq!(status(&p.phone, p.wo).await, "in_progress");
     assert_eq!(root_causes(&p.phone).await, 1);
     assert_eq!(notices(&p.phone, me).await.len(), 1);
+
+    // Still open on the phone: they go on writing. An emptied text does not empty what was kept.
+    write_root_cause(&p.phone, p.wo, me, "Seized bearing", Some("Bearing replaced")).await;
+    exec(&p.phone, conclude, vec![None::<String>.into(), p.wo.into()]).await;
+    change_on_pc(
+        &mut p,
+        "root_cause_summary = 'Worn pulley', \
+         rca_changed_by_id = (SELECT id FROM user_accounts WHERE username = 'admin')",
+    )
+    .await;
+    p.server.exchange("PHONE", &p.phone).await;
+    assert_eq!(phone_sweep(&p.phone).await, PhoneSweepReport::default());
+
+    assert_eq!(status(&p.phone, p.wo).await, "ready");
+    assert_eq!(open_order_conflicts(&p.phone).await, 0);
+    let on_order = "SELECT root_cause_summary FROM work_orders WHERE id = ?";
+    assert_eq!(
+        scalar_opt_text(&p.phone, on_order, vec![p.wo.into()]).await.as_deref(),
+        Some("Worn pulley")
+    );
+    let told = notices(&p.phone, me).await;
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert_eq!(told[0].root_cause.as_deref(), Some("Seized bearing"));
+    assert_eq!(told[0].corrective_action.as_deref(), Some("Bearing replaced"));
+    assert_eq!(told[0].conclusion.as_deref(), Some("Belt changed"));
 }
 
 /// The order only edited on the PC: still the technician's. Started again, it has one labour line,
