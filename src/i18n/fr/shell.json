@@ -100,7 +100,7 @@
     },
     "resumeNotAccepted": {
       "title": "Reprise refusée : {{code}}, {{name}}",
-      "text": "{{name}} a repris {{code}} hors ligne le {{time}}, mais l'OT avait été modifié. Appelez cette personne. Si l'OT est en cours et lui est toujours affecté, vérifiez qu'elle a lu la modification ; le travail peut continuer et sa ligne de main-d'œuvre reste ouverte. Sinon, vérifiez que le travail est arrêté et la machine en sécurité, demandez l'heure réelle d'arrêt et, si sa ligne apparaît encore ouverte, arrêtez son pointage avec cette heure (bouton « Arrêter », onglet Exécution) ; n'ajoutez pas de deuxième ligne. Si elle n'apparaît jamais, notez les heures dans le motif. Si elle a aussi fait une pause hors ligne, notez les heures de pause dans le motif."
+      "text": "{{name}} a repris {{code}} hors ligne le {{time}}, mais l'OT avait été modifié. Appelez cette personne. Si l'OT est en cours et lui est toujours affecté, vérifiez qu'elle a lu la modification ; le travail peut continuer et, si sa ligne de main-d'œuvre est encore ouverte, elle le reste. Sinon, vérifiez que le travail est arrêté et la machine en sécurité, demandez l'heure réelle d'arrêt. Quand sa ligne apparaît, si elle est encore ouverte, arrêtez son pointage avec cette heure (bouton « Arrêter », onglet Exécution) ; n'ajoutez pas de deuxième ligne. Si elle n'apparaît jamais, notez les heures dans le motif. Si elle a aussi fait une pause hors ligne, notez les heures de pause dans le motif."
     },
     "executionRight": {
       "endedSince": "Action faite par {{name}} le {{actedAt}}, alors que cette personne en avait encore le droit. Fin de ce droit : {{endedAt}} ({{what}}). Appliquée. Vérifiez l'OT, puis « Ignorer » avec le motif.",

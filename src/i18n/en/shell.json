@@ -100,7 +100,7 @@
     },
     "resumeNotAccepted": {
       "title": "Resume refused: {{code}}, {{name}}",
-      "text": "{{name}} resumed {{code}} offline on {{time}}, but the order had been changed. Call them. If the order is in progress and still theirs, check they have read the change; work may continue and their open labour line stays open. Otherwise, check that work has stopped and the machine is safe, ask for the real stop time, and if their labour line appears still open, end it with that time (“End” button, Execution tab); do not add a second line. If it never appears, write the times in the reason. If they also paused offline, write the pause times in the reason."
+      "text": "{{name}} resumed {{code}} offline on {{time}}, but the order had been changed. Call them. If the order is in progress and still theirs, check they have read the change; work may continue, and a labour line that is still open stays open. Otherwise, check that work has stopped and the machine is safe, and ask for the real stop time. When their labour line appears, if it is still open, end it with that time (“End” button, Execution tab); do not add a second line. If it never appears, write the times in the reason. If they also paused offline, write the pause times in the reason."
     },
     "executionRight": {
       "endedSince": "Action made by {{name}} on {{actedAt}}, while they still had the right. It ended on {{endedAt}} ({{what}}). Applied. Check the order, then dismiss with the reason.",
