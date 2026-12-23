@@ -65,7 +65,7 @@ pub struct JobRequirement {
 impl JobRequirement {
     /// Key of what is required (two sources asking for the same thing share it), the same on every
     /// device: an override stores it and travels by synchronisation. Without a sync id, a key of
-    /// this device only, which no override covers ([`covers`]).
+    /// this device only, which no override covers ([`accepted_gaps`]).
     pub fn key(&self) -> String {
         let sync_id = self.qualification_sync_id.as_deref().map_or("", str::trim);
         match (self.certification_type_id, self.skill_reference_value_id) {
@@ -90,16 +90,23 @@ impl JobRequirement {
 const CERTIFICATION_KEY: &str = "certification@";
 const SKILL_KEY: &str = "skill@";
 
-/// The requirements an override covers, by key. Overrides recorded before 0.9.5 name them by local
-/// numbers (`cert:5`): on another device that number is another certification, and nothing says
-/// which device numbered it. They cover nothing, on any device: the supervisor records it again.
-/// An unreadable override covers nothing either (fails closed).
-fn covers(gaps_json: &str) -> impl Iterator<Item = String> {
-    serde_json::from_str::<Vec<QualificationGap>>(gaps_json)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|g| g.requirement_key)
-        .filter(|key| key.starts_with(CERTIFICATION_KEY) || key.starts_with(SKILL_KEY))
+/// The gaps an override accepted. Overrides recorded before 0.9.5 name them by local numbers
+/// (`cert:5`): on another device that number is another certification, and nothing says which device
+/// numbered it. They cover nothing, on any device: the supervisor records it again. An unreadable
+/// override covers nothing either (fails closed).
+fn accepted_gaps(gaps_json: &str) -> Vec<QualificationGap> {
+    let mut gaps = serde_json::from_str::<Vec<QualificationGap>>(gaps_json).unwrap_or_default();
+    gaps.retain(|g| g.requirement_key.starts_with(CERTIFICATION_KEY) || g.requirement_key.starts_with(SKILL_KEY));
+    gaps
+}
+
+/// Do the accepted gaps cover this requirement at the level asked now? Up to the level asked when the
+/// override was given, never above: the supervisor accepted a known gap, not a larger one (CMMS
+/// Advisor decision of 2026-12-23). No level is below any level.
+fn covered(accepted: &[QualificationGap], requirement_key: &str, level: Option<i64>) -> bool {
+    accepted
+        .iter()
+        .any(|g| g.requirement_key == requirement_key && g.required_level >= level)
 }
 
 /// What a person lacks for one requirement.
@@ -858,12 +865,14 @@ enum OverrideContext<'a> {
     PermitRole { permit_id: i64, role: &'a str },
 }
 
-/// Latest override that counts for the person on this job, and every gap key the overrides cover.
+/// The override that lets the person do this job despite `gaps`: the latest one that covers any of
+/// them, once the overrides together cover them all.
 async fn overrides_for(
     db: &impl ConnectionTrait,
     personnel_id: i64,
     context: &OverrideContext<'_>,
-) -> AppResult<(Option<QualificationOverrideInfo>, BTreeSet<String>)> {
+    gaps: &[QualificationGap],
+) -> AppResult<Option<QualificationOverrideInfo>> {
     let (where_sql, values): (&str, Vec<sea_orm::Value>) = match context {
         OverrideContext::WorkOrder(wo_id) => (
             "qo.context_kind = 'work_order' AND qo.work_order_id = ?",
@@ -888,13 +897,17 @@ async fn overrides_for(
             values,
         ))
         .await?;
-    let mut covered = BTreeSet::new();
+    let mut accepted = Vec::new();
     let mut latest = None;
     for row in rows {
         let gaps_json: String = row.try_get("", "gaps_json").map_err(|e| decode_err("gaps_json", e))?;
-        let keys: Vec<String> = covers(&gaps_json).collect();
-        // The supervisor named is the one whose override counts.
-        if latest.is_none() && !keys.is_empty() {
+        let here = accepted_gaps(&gaps_json);
+        // The supervisor named is one whose override counts.
+        if latest.is_none()
+            && gaps
+                .iter()
+                .any(|g| covered(&here, &g.requirement_key, g.required_level))
+        {
             latest = Some(QualificationOverrideInfo {
                 id: row.try_get("", "id").map_err(|e| decode_err("id", e))?,
                 reason: row.try_get("", "reason").map_err(|e| decode_err("reason", e))?,
@@ -907,9 +920,12 @@ async fn overrides_for(
                     .map_err(|e| decode_err("approved_at", e))?,
             });
         }
-        covered.extend(keys);
+        accepted.extend(here);
     }
-    Ok((latest, covered))
+    let all = gaps
+        .iter()
+        .all(|g| covered(&accepted, &g.requirement_key, g.required_level));
+    Ok(latest.filter(|_| all))
 }
 
 async fn check_person(
@@ -923,19 +939,18 @@ async fn check_person(
     let (full_name, employee_code) = person_identity(db, personnel_id).await?;
     let held = load_holdings(db, personnel_id).await?;
     let (gaps, warnings) = person_gaps(requirements, &held, work_day);
-    let (override_info, covered) = if gaps.is_empty() {
-        (None, BTreeSet::new())
+    let override_info = if gaps.is_empty() {
+        None
     } else {
-        overrides_for(db, personnel_id, context).await?
+        overrides_for(db, personnel_id, context, &gaps).await?
     };
-    let overridden = !gaps.is_empty() && gaps.iter().all(|g| covered.contains(&g.requirement_key));
     Ok(PersonQualificationCheck {
         personnel_id,
         full_name,
         employee_code,
         roles,
-        qualified: gaps.is_empty() || overridden,
-        override_info: if overridden { override_info } else { None },
+        qualified: gaps.is_empty() || override_info.is_some(),
+        override_info,
         gaps,
         warnings,
     })
@@ -1521,7 +1536,7 @@ fn unverifiable_gaps(requirements: &[JobRequirement]) -> Vec<QualificationGap> {
 }
 
 /// A recorded override lets this login (no personnel record) work on the work order: it covers
-/// every current requirement (an unreadable override covers nothing).
+/// every current requirement, at the level asked now (an unreadable override covers nothing).
 async fn account_overridden(
     db: &impl ConnectionTrait,
     user_id: i64,
@@ -1539,12 +1554,14 @@ async fn account_overridden(
             [user_id.into(), wo_id.into()],
         ))
         .await?;
-    let mut covered = BTreeSet::new();
+    let mut accepted = Vec::new();
     for row in rows {
         let gaps_json: String = row.try_get("", "gaps_json").map_err(|e| decode_err("gaps_json", e))?;
-        covered.extend(covers(&gaps_json));
+        accepted.extend(accepted_gaps(&gaps_json));
     }
-    Ok(requirements.iter().all(|r| covered.contains(&r.key())))
+    Ok(requirements
+        .iter()
+        .all(|r| covered(&accepted, &r.key(), r.min_proficiency_level)))
 }
 
 async fn write_override(
