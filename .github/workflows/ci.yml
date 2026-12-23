@@ -5,7 +5,17 @@ env:
   SQLX_OFFLINE: "true"
 jobs:
   repro:
-    name: Quick check
+    name: Quick check (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: permit
+            filters: "permit::"
+          - part: sync
+            filters: "sync:: settings:: notifications::"
+          - part: work
+            filters: "planning:: wo:: inventory:: reliability::study"
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     env:
@@ -64,7 +74,7 @@ jobs:
         env:
           CARGO_BUILD_JOBS: "2"
         run: |
-          cargo test --lib -- permit:: sync:: planning:: settings:: notifications:: wo:: inventory:: reliability::study
+          cargo test --lib -- ${{ matrix.filters }}
 
   lint-and-format:
     name: Lint and Format

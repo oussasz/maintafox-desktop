@@ -329,6 +329,10 @@ pub struct ResolveSyncConflictInput {
     /// to keep this PC's version of a lock another device recorded as taken off.
     #[serde(default)]
     pub lock_checked_on_site: bool,
+    /// The other cards of the same lock the person was shown (`LockRemovalCard::other_reports`): the
+    /// check on site settles them too. A report received since is not in it, and stays open.
+    #[serde(default)]
+    pub other_lock_reports: Vec<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

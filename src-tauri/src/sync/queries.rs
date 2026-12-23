@@ -2131,26 +2131,21 @@ async fn lock_removal_card(
     conn: &impl ConnectionTrait,
     conflict: &SyncConflictRecord,
 ) -> AppResult<Option<LockRemovalCard>> {
-    crate::permit::unsettled_removal::removal_card(
-        conn,
-        &conflict.entity_type,
-        &conflict.entity_sync_id,
-        conflict.inbound_payload_json.as_deref(),
-    )
-    .await
+    crate::permit::unsettled_removal::removal_card(conn, conflict).await
 }
 
 /// A lock another device recorded as taken off, not off here (`permit::unsettled_removal`, CMMS
 /// Advisor decision of 2026-12-22): "dismiss" would hide it and let the work start, so it is refused
 /// until this PC records the lock off too or its permit has ended here; "keep mine" is refused when
 /// this PC does not hold the lock (nothing to keep), and otherwise needs the lock checked on site
-/// ([`ensure_lock_checked_on_site`]). "Take theirs", "retry later" and "escalate" are unchanged.
+/// ([`ensure_lock_checked_on_site`]). "Take theirs" is refused for a version older than the one applied
+/// here. "Retry later" and "escalate" are unchanged.
 async fn ensure_lock_removal_settled_by(
     conn: &impl ConnectionTrait,
     conflict: &SyncConflictRecord,
     action: &str,
 ) -> AppResult<()> {
-    if !matches!(action, "dismiss" | "accept_local") {
+    if !matches!(action, "dismiss" | "accept_local" | "accept_remote") {
         return Ok(());
     }
     let Some(card) = lock_removal_card(conn, conflict).await? else {
@@ -2160,10 +2155,11 @@ async fn ensure_lock_removal_settled_by(
         return Err(AppError::ValidationFailed(vec![format!(
             "GATE_SYNC_CONFLICT_LOCK_REMOVAL_OPEN: Le conflit {} signale le retrait du cadenas {} : il ne peut pas \
              être ignoré tant que le permis n'est pas terminé ici. Contrôlez le cadenas sur place, puis gardez votre \
-             version s'il est posé, ou enregistrez son retrait ; sinon annulez le permis et refaites-en un. \
+             version s'il est posé, ou enregistrez son retrait sur le permis ; si c'est refusé, annulez le permis, \
+             enregistrez-y le retrait, puis refaites un permis. \
              (Conflict {} reports that lock {} was taken off: it cannot be dismissed until the permit has ended \
-             here. Check the lock on site, then keep your version if it is fitted, or record its removal; otherwise \
-             cancel the permit and issue a new one.)",
+             here. Check the lock on site, then keep your version if it is fitted, or record its removal on the \
+             permit; if that is refused, cancel the permit, record the removal on it, then issue a new one.)",
             conflict.id, card.lock, conflict.id, card.lock
         )]));
     }
@@ -2176,7 +2172,52 @@ async fn ensure_lock_removal_settled_by(
             conflict.id, card.lock, conflict.id, card.lock
         )]));
     }
+    if action == "accept_remote" && card.outdated {
+        return Err(AppError::ValidationFailed(vec![format!(
+            "GATE_SYNC_CONFLICT_LOCK_REPORT_OUTDATED: Conflit {} : une version plus récente du cadenas {} est déjà \
+             appliquée ici ; celle-ci ne la remplace pas. Contrôlez le cadenas sur place. (Conflict {}: a newer \
+             version of lock {} is already applied here; this one does not replace it. Check the lock on site.)",
+            conflict.id, card.lock, conflict.id, card.lock
+        )]));
+    }
     Ok(())
+}
+
+/// The cards settled with `conflict` by the same check on site: the other open reports of the lock
+/// (`card.other_reports`) the person was shown (`shown`), each open to the same choice. None when this
+/// PC records the lock off: there is then no check to share.
+async fn lock_reports_settled_with(
+    conn: &impl ConnectionTrait,
+    card: &LockRemovalCard,
+    shown: &[i64],
+    user_id: i64,
+) -> AppResult<Vec<SyncConflictRecord>> {
+    let mut reports = Vec::new();
+    if card.off_here {
+        return Ok(reports);
+    }
+    for id in card.other_reports.iter().filter(|id| shown.contains(id)) {
+        let report = conflict_by_id(conn, *id).await?;
+        ensure_conflict_action_allowed(conn, &report, "accept_local").await?;
+        ensure_not_own_change(conn, &report, user_id).await?;
+        reports.push(report);
+    }
+    Ok(reports)
+}
+
+async fn conflict_by_id(conn: &impl ConnectionTrait, id: i64) -> AppResult<SyncConflictRecord> {
+    let row = conn
+        .query_one(Statement::from_sql_and_values(
+            DatabaseBackend::Sqlite,
+            format!("SELECT {CONFLICT_COLUMNS} FROM sync_conflicts WHERE id = ?"),
+            [id.into()],
+        ))
+        .await?
+        .ok_or_else(|| AppError::NotFound {
+            entity: "sync_conflict".to_string(),
+            id: id.to_string(),
+        })?;
+    to_sync_conflict(&row)
 }
 
 /// "Keep mine" says that the lock is on the machine although another device recorded it as taken off:
@@ -2369,19 +2410,7 @@ pub async fn resolve_sync_conflict(
     let reason = reason.unwrap_or_default();
 
     let tx = db.begin().await?;
-    let sql = format!("SELECT {CONFLICT_COLUMNS} FROM sync_conflicts WHERE id = ?");
-    let current = tx
-        .query_one(Statement::from_sql_and_values(
-            DatabaseBackend::Sqlite,
-            &sql,
-            [input.conflict_id.into()],
-        ))
-        .await?
-        .ok_or_else(|| AppError::NotFound {
-            entity: "sync_conflict".to_string(),
-            id: input.conflict_id.to_string(),
-        })?;
-    let conflict = to_sync_conflict(&current)?;
+    let conflict = conflict_by_id(&tx, input.conflict_id).await?;
     if conflict.row_version != input.expected_row_version {
         return Err(AppError::ValidationFailed(vec![
             "GATE_RECORD_CHANGED_ELSEWHERE: Sync conflict was modified elsewhere (stale row_version).".to_string(),
@@ -2396,6 +2425,12 @@ pub async fn resolve_sync_conflict(
         &input.action,
         input.lock_checked_on_site,
     )?;
+    let settled_with = match lock_removal.as_ref() {
+        Some(card) if input.action == "accept_local" => {
+            lock_reports_settled_with(&tx, card, &input.other_lock_reports, user_id).await?
+        }
+        _ => Vec::new(),
+    };
 
     // The person's choice is applied to the data in the same transaction as the status change.
     let mut renumbered = None;
@@ -2423,7 +2458,12 @@ pub async fn resolve_sync_conflict(
                 crate::reliability::study::decision_sync::keep_this_pc_decision(&tx, &conflict, user_id, &reason)
                     .await?;
             }
-            crate::sync::conflicts::keep_local_version(&tx, &conflict).await?
+            if lock_removal.is_some() {
+                let reports: Vec<&SyncConflictRecord> = std::iter::once(&conflict).chain(&settled_with).collect();
+                crate::sync::conflicts::keep_local_lock(&tx, &reports).await?;
+            } else {
+                crate::sync::conflicts::keep_local_version(&tx, &conflict).await?;
+            }
         }
         "accept_remote" => crate::sync::conflicts::take_remote_version(&tx, &conflict).await?,
         "renumber_local" => renumbered = crate::sync::code_clash::renumber_local_record(&tx, &conflict).await?,
@@ -2473,6 +2513,25 @@ pub async fn resolve_sync_conflict(
             input.conflict_id
         )));
     }
+    for report in &settled_with {
+        tx.execute(Statement::from_sql_and_values(
+            DatabaseBackend::Sqlite,
+            "UPDATE sync_conflicts
+             SET status = ?, resolution_action = ?, resolution_note = ?, resolved_by_id = ?,
+                 resolved_at = strftime('%Y-%m-%dT%H:%M:%SZ','now'),
+                 row_version = row_version + 1,
+                 updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now')
+             WHERE id = ?",
+            [
+                next_status.to_string().into(),
+                input.action.clone().into(),
+                reason.clone().into(),
+                user_id.into(),
+                report.id.into(),
+            ],
+        ))
+        .await?;
+    }
     // Who chose what, on which record and why: written with the choice, or neither is kept.
     let mut details = serde_json::json!({
         "conflict_type": conflict.conflict_type,
@@ -2483,12 +2542,16 @@ pub async fn resolve_sync_conflict(
         "status_after": next_status,
         "reason": reason,
     });
-    // A lock taken off elsewhere: which one, under which permit, and whether the person confirmed that
-    // they checked it on site.
+    // A lock taken off elsewhere: which one, under which permit, whether the person confirmed that they
+    // checked it on site, and every received version that check settled.
     if let Some(card) = lock_removal {
         details["lock"] = card.lock.into();
         details["permit"] = card.permit.into();
         details["lock_checked_on_site"] = (input.action == "accept_local" && input.lock_checked_on_site).into();
+        details["reports"] = std::iter::once(&conflict)
+            .chain(&settled_with)
+            .map(|c| serde_json::json!({ "conflict": c.id, "version": c.inbound_row_version }))
+            .collect();
     }
     crate::audit::writer::write_audit_event_in(
         &tx,
@@ -2533,18 +2596,7 @@ pub async fn resolve_sync_conflict(
         .await?;
     }
 
-    let row = db
-        .query_one(Statement::from_sql_and_values(
-            DatabaseBackend::Sqlite,
-            &sql,
-            [input.conflict_id.into()],
-        ))
-        .await?
-        .ok_or_else(|| AppError::NotFound {
-            entity: "sync_conflict".to_string(),
-            id: input.conflict_id.to_string(),
-        })?;
-    with_count_hold(db, to_sync_conflict(&row)?).await
+    with_count_hold(db, conflict_by_id(db, input.conflict_id).await?).await
 }
 
 pub async fn replay_sync_failures(

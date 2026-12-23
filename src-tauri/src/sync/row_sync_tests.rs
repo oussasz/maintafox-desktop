@@ -1032,6 +1032,7 @@ async fn stage_failure_reopens_and_keeps_the_operator_choice() {
             action: "accept_local".into(),
             resolution_note: Some("scope corrected".into()),
             lock_checked_on_site: false,
+            other_lock_reports: Vec::new(),
         },
     )
     .await

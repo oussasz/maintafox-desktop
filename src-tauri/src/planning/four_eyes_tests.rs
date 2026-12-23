@@ -1309,6 +1309,7 @@ async fn resolve(
             action: action.to_string(),
             resolution_note: Some("Re-planned here with a fresh signed break-in".to_string()),
             lock_checked_on_site: false,
+            other_lock_reports: Vec::new(),
         },
     )
     .await
@@ -2003,6 +2004,7 @@ async fn keeping_the_plan_after_a_refused_break_in_converges_on_both_pcs() {
             action: "accept_local".to_string(),
             resolution_note: Some("Approver has no right at this site here".to_string()),
             lock_checked_on_site: false,
+            other_lock_reports: Vec::new(),
         },
     )
     .await
@@ -2110,6 +2112,7 @@ async fn a_change_made_before_the_freeze_reached_its_pc_converges_once_kept() {
             action: "accept_local".to_string(),
             resolution_note: Some("Week frozen here before this change".to_string()),
             lock_checked_on_site: false,
+            other_lock_reports: Vec::new(),
         },
     )
     .await
@@ -2639,6 +2642,7 @@ async fn a_move_inside_the_week_made_before_the_freeze_reached_its_pc_converges_
                 action: "accept_local".to_string(),
                 resolution_note: Some("Moved here before the freeze arrived".to_string()),
                 lock_checked_on_site: false,
+                other_lock_reports: Vec::new(),
             },
         )
         .await
@@ -2659,6 +2663,7 @@ async fn a_move_inside_the_week_made_before_the_freeze_reached_its_pc_converges_
             action: "accept_local".to_string(),
             resolution_note: Some("Week frozen here before this change".to_string()),
             lock_checked_on_site: false,
+            other_lock_reports: Vec::new(),
         },
     )
     .await

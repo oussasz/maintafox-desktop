@@ -1,0 +1,114 @@
+name: Startup Time Gate
+
+on:
+  push:
+    branches: [main, develop]
+  # Every PR, whatever its target (stacked PRs such as Phase 6 -> phase0/security-hardening included).
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_BACKTRACE: 1
+  CARGO_TERM_COLOR: always
+  SQLX_OFFLINE: "true"
+
+jobs:
+  startup-timing:
+    name: Cold start < 4s
+    # Pinned: `ubuntu-latest` is moving to Ubuntu 26, and this job was losing its runner (exit 143).
+    runs-on: ubuntu-24.04
+    # Skip PRs from forks (no secrets / display available)
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    env:
+      # Same build settings as the Rust Quality job (see ci.yml): line tables instead of full debug info,
+      # no incremental compilation.
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_PROFILE_TEST_DEBUG: line-tables-only
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The debug test build of the one large crate nearly fills the runner's disk (the linker
+      # crashed with a bus error when it filled). Removes preinstalled tools this job never uses.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # Safety net against an out-of-memory kill during the test build. On the runner's temporary disk.
+      - name: Add swap
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 8G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+          # Runners of a private repository have about 7 GB of RAM: the test build of the one large
+          # crate needs more, so a second swap file on the root disk (freed above).
+          sudo fallocate -l 10G /swapfile2
+          sudo chmod 600 /swapfile2
+          sudo mkswap /swapfile2
+          sudo swapon /swapfile2
+          free -m
+          df -h / /mnt
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install system dependencies (Linux)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -q -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libsqlite3-dev \
+            libssl-dev
+
+      - name: Cache Cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: cargo-${{ runner.os }}-timing-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-timing-
+
+      # `--lib`: every startup test lives in the library crate (src/startup_tests.rs). Without it cargo also
+      # builds and links the five integration-test executables, the binary and the doc tests, none of which
+      # contain a startup test, and that is where this job lost its runner.
+      - name: Run startup timing unit tests
+        working-directory: src-tauri
+        env:
+          CARGO_BUILD_JOBS: "2"
+        run: |
+          # Memory and disk every 30 s, so a lost runner leaves its last readings in the log.
+          ( while true; do echo "[mon] $(date +%H:%M:%S) mem_used_mb=$(free -m | awk 'NR==2{print $3}') swap_used_mb=$(free -m | awk 'NR==3{print $3}') disk_free=$(df -h / | awk 'NR==2{print $4}')"; sleep 30; done ) &
+          MON=$!
+          trap 'kill "$MON" 2>/dev/null || true' EXIT
+          cargo test --lib startup_tests
+
+      # A normal start (second launch, nothing to migrate) of an encrypted database file the size of a real
+      # site (~34,000 synchronised rows): the time and the commits of each database phase of the startup,
+      # printed in this log. The phases that only re-apply the system data must commit once each.
+      - name: Measure a normal start on a site-size database
+        timeout-minutes: 20
+        working-directory: src-tauri
+        env:
+          CARGO_BUILD_JOBS: "2"
+        run: cargo test --lib normal_start_of_a_site_size_database -- --ignored --nocapture
+
+      # Note: Full integration-level startup time measurement (launching Tauri,
+      # reading tracing logs, asserting < 4s) requires a display server and
+      # Tauri's `test` feature. The unit tests for validate_startup_duration
+      # provide the fast-feedback proxy for now. Integration timing is planned
+      # for Sub-phase 06 CI upgrade.
+      - name: Verify startup time tests passed
+        run: echo "Startup timing unit tests passed."

@@ -461,6 +461,8 @@ describe("a lock recorded as taken off elsewhere", () => {
       off_here: false,
       unknown_here: false,
       permit_ended_here: false,
+      outdated: false,
+      other_reports: [],
     },
   };
 
@@ -499,6 +501,7 @@ describe("a lock recorded as taken off elsewhere", () => {
         action: "accept_local",
         resolution_note: "Cadenas vu sur place, bien posé",
         lock_checked_on_site: true,
+        other_lock_reports: [],
       }),
     );
 
@@ -533,5 +536,45 @@ describe("a lock recorded as taken off elsewhere", () => {
     expect(screen.queryByRole("button", { name: /accept_local/ })).toBeNull();
     // A choice that is not offered is not recommended either.
     expect(screen.queryByText("sync.panel.recommended")).toBeNull();
+  });
+
+  it("is never recommended to be kept while it may be off", async () => {
+    inbox = [{ ...card, conflict_type: "STALE_INBOUND", recommended_action: "accept_local" }];
+    mockRefresh.mockResolvedValue(undefined);
+    render(<SyncConflictList />);
+    await screen.findByTestId("conflict-lock-removal");
+    // Offered, without the mark of a recommended choice.
+    expect(screen.getByRole("button", { name: "sync.panel.action.accept_local" })).toBeEnabled();
+    expect(screen.queryByText("sync.panel.recommended")).toBeNull();
+  });
+
+  it("is settled with the other reports shown, and says so", async () => {
+    inbox = [{ ...card, lock_removal: { ...card.lock_removal, other_reports: [8, 9] } }];
+    mockRefresh.mockResolvedValue(undefined);
+    mockResolve.mockResolvedValue(undefined);
+    render(<SyncConflictList />);
+    const keep = () => screen.getAllByRole("button", { name: "sync.panel.action.accept_local" });
+    await screen.findByTestId("conflict-lock-removal");
+    fireEvent.click(keep()[0] as HTMLElement);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "sync.confirm.lockChecked" }));
+    expect(screen.getByText("sync.confirm.lockOtherReports")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox", { name: /sync.reason.label/ }), {
+      target: { value: "Cadenas vu sur place, bien posé" },
+    });
+    fireEvent.click(keep().at(-1) as HTMLElement);
+    await waitFor(() =>
+      expect(mockResolve).toHaveBeenCalledWith(
+        expect.objectContaining({ lock_checked_on_site: true, other_lock_reports: [8, 9] }),
+      ),
+    );
+  });
+
+  it("says that nothing is sent when a newer version is applied here", async () => {
+    inbox = [{ ...card, lock_removal: { ...card.lock_removal, outdated: true } }];
+    mockRefresh.mockResolvedValue(undefined);
+    render(<SyncConflictList />);
+    expect(await screen.findByText("sync.confirm.lockKeptHere")).toBeInTheDocument();
+    expect(screen.queryByText("sync.actionHelp.accept_local")).toBeNull();
+    expect(screen.queryByRole("button", { name: /accept_remote/ })).toBeNull();
   });
 });

@@ -1672,6 +1672,7 @@ async fn resolve_as(
             action: action.into(),
             resolution_note: Some("Settled by a test".into()),
             lock_checked_on_site: false,
+            other_lock_reports: Vec::new(),
         },
     )
     .await

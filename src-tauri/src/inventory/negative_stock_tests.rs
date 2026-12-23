@@ -4009,6 +4009,7 @@ async fn a_self_approved_count_is_held_with_its_movement_until_its_second_approv
                 action: action.into(),
                 resolution_note: Some("Choix de la version de ce poste".into()),
                 lock_checked_on_site: false,
+                other_lock_reports: Vec::new(),
             },
         )
         .await
@@ -6019,6 +6020,7 @@ async fn a_count_adjustment_is_released_only_if_it_is_the_one_of_its_line() {
                 action: action.into(),
                 resolution_note: Some("Choix fait sur ce poste".into()),
                 lock_checked_on_site: false,
+                other_lock_reports: Vec::new(),
             },
         )
     };
@@ -6194,6 +6196,7 @@ async fn a_held_adjustment_waits_for_its_line_conflict_and_is_released_once_it_i
                     action: "accept_remote".into(),
                     resolution_note: Some("Mouvement corrigé reçu depuis".into()),
                     lock_checked_on_site: false,
+                    other_lock_reports: Vec::new(),
                 },
             )
             .await
@@ -6505,6 +6508,7 @@ async fn resolve_conflict(
             action: action.into(),
             resolution_note: Some("Décision prise après examen".into()),
             lock_checked_on_site: false,
+            other_lock_reports: Vec::new(),
         },
     )
     .await

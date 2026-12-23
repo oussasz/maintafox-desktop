@@ -407,6 +407,7 @@ async fn take_theirs_applies_the_server_version() {
             action: "accept_remote".into(),
             resolution_note: Some("Remote name confirmed by the team lead".into()),
             lock_checked_on_site: false,
+            other_lock_reports: Vec::new(),
         },
     )
     .await
@@ -462,6 +463,7 @@ fn resolve_input(
         action: action.into(),
         resolution_note: note.map(str::to_string),
         lock_checked_on_site: false,
+        other_lock_reports: Vec::new(),
     }
 }
 
@@ -604,6 +606,7 @@ async fn keep_mine_restages_the_local_row_on_the_server_version() {
             action: "accept_local".into(),
             resolution_note: Some("Local name is the one in use on site".into()),
             lock_checked_on_site: false,
+            other_lock_reports: Vec::new(),
         },
     )
     .await

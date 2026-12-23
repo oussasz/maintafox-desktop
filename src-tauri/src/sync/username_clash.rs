@@ -293,6 +293,7 @@ mod tests {
                 action: "accept_remote".into(),
                 resolution_note: Some("Account renamed on this PC; the other one is taken".into()),
                 lock_checked_on_site: false,
+                other_lock_reports: Vec::new(),
             },
         )
         .await
@@ -334,6 +335,7 @@ mod tests {
                 action: "accept_remote".into(),
                 resolution_note: Some("Trying before any rename was made".into()),
                 lock_checked_on_site: false,
+                other_lock_reports: Vec::new(),
             },
         )
         .await
