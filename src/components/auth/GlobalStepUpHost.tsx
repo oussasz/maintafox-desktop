@@ -20,14 +20,16 @@ export function GlobalStepUpHost() {
   }, []);
 
   useEffect(() => {
-    registerStepUpRequester(
-      () =>
-        new Promise<boolean>((resolve) => {
-          // Several refused commands at once share one dialog.
-          waitingRef.current.push(resolve);
-          setOpen(true);
-        }),
-    );
+    registerStepUpRequester(() => {
+      // A refusal that arrives after a lock or a sign-out opens nothing.
+      const info = useSessionStore.getState().info;
+      if (info && (info.is_locked || !info.is_authenticated)) return Promise.resolve(false);
+      return new Promise<boolean>((resolve) => {
+        // Several refused commands at once share one dialog.
+        waitingRef.current.push(resolve);
+        setOpen(true);
+      });
+    });
     return () => {
       registerStepUpRequester(null);
       // Never leave a caller waiting (or a store stuck on "saving") when the host goes away.

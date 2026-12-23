@@ -157,7 +157,7 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
   /** The refusal of a licence update that has waited too long for someone who can apply it. */
   const [overdueRefusal, setOverdueRefusal] = useState<string | null>(null);
   const [overdueRefusalHidden, setOverdueRefusalHidden] = useState(false);
-  const { withStepUp, StepUpDialogElement } = useStepUp();
+  const { withStepUp, cancelStepUp, StepUpDialogElement } = useStepUp();
   /**
    * The session as the app sees it. The licence commands count a session that must change its
    * password, or that is idle-locked, as signed out; the screens that clear those states live
@@ -781,6 +781,13 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
         ? "password"
         : null;
 
+  // Nothing of the session is seen or used over the lock screen: an open identity check ends with
+  // the lock, and the notices below are not drawn until the session is unlocked.
+  const sessionLocked = sessionInterrupt === "locked";
+  useEffect(() => {
+    if (sessionLocked) cancelStepUp();
+  }, [sessionLocked, cancelStepUp]);
+
   /** After the password change or the unlock, the licence check runs again with the session. */
   const onForcedPasswordChange = async (newPassword: string) => {
     await session.changePassword(newPassword);
@@ -939,7 +946,7 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
       {children}
       {/* A licence update refused in the background while the app is open (renewal, upgrade):
           offered here so it is applied before the licence locks the plant. */}
-      {stepUpRetry && warning ? (
+      {sessionLocked ? null : stepUpRetry && warning ? (
         <div className="fixed bottom-4 right-4 z-50 w-[min(28rem,calc(100vw-2rem))] space-y-2">
           {/* Why the check run after "Confirm identity" failed. */}
           {errorBlock}

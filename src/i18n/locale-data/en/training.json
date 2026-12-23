@@ -100,6 +100,7 @@
     "unverifiable": "Cannot be checked"
   },
   "gap": {
+    "withLevel": "{{qualification}} (level {{level}} required)",
     "missing": "{{qualification}} is not held.",
     "expired": "{{qualification}} expired on {{expiresAt}}.",
     "expires_before_work": "{{qualification}} expires on {{expiresAt}}, before the planned work.",
@@ -530,6 +531,8 @@
     "PERMIT_TWO_PERSON_REMOVAL": "Two-person rule: the person who applied an isolation cannot verify its removal.",
     "PERMIT_THREE_PERSON_REMOVAL": "Three-person rule for this permit type: a third person, different from the isolation verifier, must verify the lock removal.",
     "PERMIT_REMOVAL_LOCK_NOT_REMOVED": "The lock has not been taken off yet: its applier records “I removed my lock” (or a forced removal is recorded) before the removal is verified.",
+    "PERMIT_REMOVAL_CLOCK_BEHIND": "The lock removal is dated {{removed_at}}, more than 10 minutes after this PC's time. Correct whichever PC's time is wrong, or wait, then try again.",
+    "PERMIT_PLACEMENT_CLOCK_BEHIND": "The padlock's placement is dated {{placed_at}}, more than 10 minutes after this PC's time. Correct whichever PC's time is wrong, or wait, then try again.",
     "PERMIT_REMOVAL_VERIFIER_IS_REMOVER": "The person who took the lock off cannot verify its removal.",
     "PERMIT_LOCK_REMOVAL_NOT_APPLIER": "Only the person who fitted this lock records that they took it off. If they are absent, record a forced removal.",
     "PERMIT_LOCK_ALREADY_REMOVED": "This lock is already recorded as taken off.",

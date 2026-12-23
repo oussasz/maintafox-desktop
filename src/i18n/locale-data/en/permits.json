@@ -424,6 +424,18 @@
     "loadError": "Your forced lock removals could not be read. Try again: the app stays blocked until they can be checked.",
     "retry": "Try again"
   },
+  "clockBehind": {
+    "removal": {
+      "title": "Recorded at {{time}}, the time the lock was taken off.",
+      "titleDay": "Recorded on {{time}}, the time the lock was taken off.",
+      "detail": "This PC's time is at least {{minutes}} min behind the PC that recorded the removal. Check the time on both PCs."
+    },
+    "placement": {
+      "title": "Recorded at {{time}}, the time the padlock was placed.",
+      "titleDay": "Recorded on {{time}}, the time the padlock was placed.",
+      "detail": "This PC's time is at least {{minutes}} min behind the PC that recorded the placement. Check the time on both PCs."
+    }
+  },
   "review": {
     "title": "Forced removals to follow up ({{count}})",
     "hint": "Locks taken off while their worker was absent: the worker must be told (at their next sign-in, or record it here).",
