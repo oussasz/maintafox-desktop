@@ -1195,6 +1195,11 @@ impl SyncWorker {
         // Decisions sealed by the upgrade are sent once more by the PC whose version the server
         // holds, now that this PC knows it (migration 264, review R2-S8).
         crate::reliability::study::decision_sync::resend_sealed_after_complete_pull(&self.db).await?;
+        // Starts and resumes made offline that the server did not accept: raised for a supervisor, on
+        // the PCs (`wo::refused_start`; the phone tells its own user). Never fails the cycle.
+        if !self.phone {
+            crate::wo::refused_start::review_sweep(&self.db).await;
+        }
         let Some(tenant_id) = pulled_for else {
             return Ok(());
         };

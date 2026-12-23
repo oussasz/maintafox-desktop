@@ -16,7 +16,7 @@ import {
   recentDays,
   toLocalInput,
 } from "../../lib/execution";
-import { formatDuration } from "../../lib/format";
+import { formatDateTime, formatDuration } from "../../lib/format";
 import { formatDay, formatClock } from "../../lib/schedule";
 import { Actions, Button, PickerRow, Row, Section, Sheet, TextCell } from "../../ui/kit";
 
@@ -44,6 +44,7 @@ export function MyTimeSection({
   labor,
   now,
   canRecord,
+  leftOpen = null,
   run,
   busy,
   refusal,
@@ -54,6 +55,8 @@ export function MyTimeSection({
   labor: WoIntervener[];
   now: number;
   canRecord: boolean;
+  /** Their start or resume was not accepted: what an entry without an end, not running, says. */
+  leftOpen?: string | null;
   run: RunAction;
   busy: boolean;
   refusal: string[] | null;
@@ -145,6 +148,11 @@ export function MyTimeSection({
     const day = formatDay(new Date(entry.started_at), language, t, now);
     const begin = formatClock(entry.started_at, language) ?? "";
     const finish = formatClock(entry.ended_at, language);
+    if (leftOpen && isOpen(entry)) {
+      return t(leftOpen, {
+        time: formatDateTime(entry.started_at, language) ?? "",
+      });
+    }
     return finish
       ? t("exec.timeRange", { day, from: begin, to: finish })
       : t("exec.timeSince", { day, from: begin });
@@ -158,9 +166,11 @@ export function MyTimeSection({
             key={entry.id}
             title={label(entry)}
             subtitle={
-              !isOpen(entry) || !entry.started_at
-                ? formatDuration(entryMillis(entry, now), language, t)
-                : t("exec.running")
+              leftOpen && isOpen(entry)
+                ? undefined
+                : !isOpen(entry) || !entry.started_at
+                  ? formatDuration(entryMillis(entry, now), language, t)
+                  : t("exec.running")
             }
             accessory={
               canRecord ? <Pencil size={20} aria-hidden style={{ flex: "none" }} /> : undefined

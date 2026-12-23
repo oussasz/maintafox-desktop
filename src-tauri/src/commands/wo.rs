@@ -17,6 +17,7 @@
 //!   ot.edit    — set_wo_breakdown_at, join_wo (own labour only; the joiner is not an execution actor)
 //!   ot.approve — validate_depannage_wo (never by the dépannage's starter)
 //!   ot.view    — get_depannage_times
+//!   session    — list_refused_wo_changes, mark_refused_wo_change_read (the signed-in person's own only)
 //!
 //! Site scope (step 6, `docs/SITE_SCOPED_ROLES.md`): every work order is checked at its org node
 //! `work_orders.entity_id` (`wo::access`), with the same permission as before; what belongs to a
@@ -35,7 +36,7 @@ use crate::state::AppState;
 use crate::wo::types;
 use crate::wo::{
     access, analytics, attachments, audit, closeout, costs, delay, depannage, execution, execution_actor, labor, parts,
-    queries, stats, statuses, tasks,
+    queries, refused_start, stats, statuses, tasks,
 };
 use crate::{require_permission, require_session};
 
@@ -255,6 +256,24 @@ pub async fn get_wo_execution_standing(
     let user = require_session!(state);
     require_on_wo(&state, user.user_id, crate::rbac::permissions::OT_VIEW, wo_id).await?;
     execution_actor::standing_of(&state.db, &state.permission_cache, user.user_id, wo_id).await
+}
+
+/// The starts, resumes, pauses and finishes of the signed-in person that the server did not accept, with what
+/// only this phone holds of them (`wo::refused_start`). Session only: their own changes, and they are
+/// told to stop working also when the order, or their right to see it, was taken from them.
+#[tauri::command]
+pub async fn list_refused_wo_changes(state: State<'_, AppState>) -> AppResult<Vec<refused_start::RefusedChange>> {
+    let user = require_session!(state);
+    let map = crate::auth::scope::access_map_cached(&state.db, &state.permission_cache, user.user_id).await?;
+    refused_start::notices_of(&state.db, &map, i64::from(user.user_id)).await
+}
+
+/// "Understood" on one of them: read, nothing else changes. Session only: their own.
+#[tauri::command]
+pub async fn mark_refused_wo_change_read(id: i64, state: State<'_, AppState>) -> AppResult<()> {
+    let user = require_session!(state);
+    let map = crate::auth::scope::access_map_cached(&state.db, &state.permission_cache, user.user_id).await?;
+    refused_start::mark_read(&state.db, &map, i64::from(user.user_id), id).await
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════

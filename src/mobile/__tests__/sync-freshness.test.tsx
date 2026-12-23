@@ -91,6 +91,7 @@ describe("Mes OT", () => {
   function handlers(onList: () => void) {
     return ipcAnswering({
       get_sync_worker_status: () => status(),
+      list_refused_wo_changes: () => [],
       list_wo: (args) => {
         if (isListRead(args)) onList();
         return { items: [], total: 0, hidden_outside_scope: 0, hidden_without_site: 0 };
@@ -113,6 +114,7 @@ describe("Mes OT", () => {
     mockInvoke.mockImplementation(
       ipcAnswering({
         get_sync_worker_status: () => status({ last_success_at: null }),
+        list_refused_wo_changes: () => [],
         list_wo: () => ({ items: [], total: 0, hidden_outside_scope: 0, hidden_without_site: 0 }),
       }),
     );
@@ -190,6 +192,7 @@ describe("failed and interrupted reads", () => {
     mockInvoke.mockImplementation(
       ipcAnswering({
         get_sync_worker_status: () => status(),
+        list_refused_wo_changes: () => [],
         list_wo: (args) => {
           if (!isListRead(args)) return EMPTY_PAGE;
           calls += 1;
@@ -214,6 +217,7 @@ describe("failed and interrupted reads", () => {
     mockInvoke.mockImplementation(
       ipcAnswering({
         get_sync_worker_status: () => status(),
+        list_refused_wo_changes: () => [],
         list_wo: () => new Promise((resolve) => (release = resolve)),
       }),
     );
@@ -232,6 +236,7 @@ describe("failed and interrupted reads", () => {
     mockInvoke.mockImplementation(
       ipcAnswering({
         get_sync_worker_status: () => status({ last_success_at: null }),
+        list_refused_wo_changes: () => [],
         list_wo: (args) => {
           if (isListRead(args)) lists += 1;
           return EMPTY_PAGE;

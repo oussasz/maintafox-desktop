@@ -986,6 +986,8 @@ pub fn run() {
         commands::wo::list_retired_equipment_reviews,
         commands::wo::get_wo,
         commands::wo::get_wo_execution_standing,
+        commands::wo::list_refused_wo_changes,
+        commands::wo::mark_refused_wo_change_read,
         commands::wo::create_wo,
         commands::wo::update_wo_draft,
         commands::wo::cancel_wo,

@@ -85,6 +85,8 @@ describe("sync conflict kinds", () => {
       "WO_EXECUTION_AUTHOR_UNKNOWN",
       "WO_EXECUTION_UNAUTHORISED_APPLIED",
       "WO_EXECUTION_RIGHT_ENDED_SINCE",
+      "WO_START_NOT_ACCEPTED",
+      "WO_RESUME_NOT_ACCEPTED",
       "PM_CHANGE_UNAUTHORISED",
       "PM_CHANGE_AUTHOR_UNKNOWN",
       "PERMIT_ENDED_BEFORE_START",
@@ -146,6 +148,8 @@ describe("sync conflict kinds", () => {
       "PERMIT_ENDED_DURING_WORK",
       "WO_EXECUTION_UNAUTHORISED_APPLIED",
       "WO_EXECUTION_RIGHT_ENDED_SINCE",
+      "WO_START_NOT_ACCEPTED",
+      "WO_RESUME_NOT_ACCEPTED",
     ]) {
       expect(REVIEW_ONLY_CONFLICT_KINDS.has(kind)).toBe(true);
       for (const triage of [false, true]) {

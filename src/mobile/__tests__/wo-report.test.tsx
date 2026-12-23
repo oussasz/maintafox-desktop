@@ -29,6 +29,7 @@ async function open(conclusion: string | null) {
   mockInvoke.mockImplementation(
     ipcAnswering({
       get_sync_worker_status: () => null,
+      list_refused_wo_changes: () => [],
       list_wo: (args) => {
         const late = (args?.["filter"] as { overdue_only?: boolean }).overdue_only;
         return {
