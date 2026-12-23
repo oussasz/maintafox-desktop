@@ -50,6 +50,8 @@ vi.mock("@/lib/app-error", async (importOriginal) => ({
     ((e.code && lookup(enTraining, `errors.${e.code}`)) || "unknown").replace(/\{\{\w+\}\}/g, ""),
 }));
 
+const notice = vi.hoisted(() => ({ noticeClockBehind: vi.fn() }));
+vi.mock("@/components/permits/clock-behind", () => notice);
 vi.mock("@/components/permits/loto-card-print", () => ({ printLotoCard: vi.fn() }));
 
 const svc = vi.hoisted(() => ({
@@ -311,6 +313,8 @@ describe("PermitDetailPanel — lock removal with a third person", () => {
   });
 
   it("asks for a confirmation naming the point, who applied it and who verified it", async () => {
+    const at = "2026-12-23T10:03:00Z";
+    svc.verifyPermitIsolationRemoval.mockResolvedValue({ removal_verified_at: at, removed_at: at });
     const row = await renderPanel();
     fireEvent.click(removalButton(row));
     const dialog = await screen.findByRole("dialog");
@@ -325,6 +329,8 @@ describe("PermitDetailPanel — lock removal with a third person", () => {
     expect(svc.verifyPermitIsolationRemoval).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: confirmName }));
     await waitFor(() => expect(svc.verifyPermitIsolationRemoval).toHaveBeenCalledTimes(1));
+    // Told when it was dated at the removal because this PC's clock is behind.
+    await waitFor(() => expect(notice.noticeClockBehind).toHaveBeenCalledWith(at, at, "removal"));
   });
 
   it("records nothing when the confirmation is cancelled", async () => {

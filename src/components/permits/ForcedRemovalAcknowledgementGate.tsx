@@ -26,6 +26,7 @@ import {
 } from "@/services/permit-service";
 import { formatDateTime } from "@/utils/format-date";
 
+import { noticeClockBehind } from "./clock-behind";
 import { PERMIT_REFUSAL_NAMESPACES } from "./permit-rules";
 
 const FOCUSABLE =
@@ -140,7 +141,8 @@ export function ForcedRemovalAcknowledgementGate({
     setBusyId(isolationId);
     setError(null);
     try {
-      await acknowledgeForcedLockRemoval(isolationId);
+      const saved = await acknowledgeForcedLockRemoval(isolationId);
+      noticeClockBehind(saved.informed_at, saved.removed_at, "removal");
       setItems((current) => current.filter((i) => i.isolation.id !== isolationId));
     } catch (err) {
       setError(appErrorReason(err));
