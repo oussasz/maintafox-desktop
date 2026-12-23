@@ -530,6 +530,8 @@
     "PERMIT_TWO_PERSON_REMOVAL": "Règle des deux personnes : la personne qui a posé une isolation ne peut pas vérifier son retrait.",
     "PERMIT_THREE_PERSON_REMOVAL": "Règle des trois personnes pour ce type de permis : une troisième personne, différente de celle qui a vérifié l'isolation, doit vérifier le retrait du cadenas.",
     "PERMIT_REMOVAL_LOCK_NOT_REMOVED": "Le cadenas n’a pas encore été retiré : la personne qui l’a posé indique « J’ai retiré mon cadenas » (ou un retrait forcé est enregistré) avant la vérification du retrait.",
+    "PERMIT_REMOVAL_CLOCK_BEHIND": "Le retrait du cadenas est daté du {{removed_at}}, plus de 10 minutes après l’heure de ce poste. Corrigez l’heure du poste qui est fausse, ou attendez, puis recommencez.",
+    "PERMIT_PLACEMENT_CLOCK_BEHIND": "La pose du cadenas est datée du {{placed_at}}, plus de 10 minutes après l’heure de ce poste. Corrigez l’heure du poste qui est fausse, ou attendez, puis recommencez.",
     "PERMIT_REMOVAL_VERIFIER_IS_REMOVER": "La personne qui a retiré le cadenas ne peut pas vérifier son retrait.",
     "PERMIT_LOCK_REMOVAL_NOT_APPLIER": "Seule la personne qui a posé ce cadenas indique qu’elle l’a retiré. Si elle est absente, enregistrez un retrait forcé.",
     "PERMIT_LOCK_ALREADY_REMOVED": "Ce cadenas est déjà enregistré comme retiré.",

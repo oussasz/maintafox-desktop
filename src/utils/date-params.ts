@@ -20,8 +20,10 @@ export const DATE_TIME_PARAMS: ReadonlySet<string> = new Set([
   "last",
   // When a safety rule received from another PC was changed there (notifications).
   "changed_at",
-  // When a lock was taken off by a forced removal (notifications).
+  // When a lock was taken off (forced removal notifications, PERMIT_REMOVAL_CLOCK_BEHIND).
   "removed_at",
+  // When a padlock was placed (PERMIT_PLACEMENT_CLOCK_BEHIND).
+  "placed_at",
   // When a location's current shortage began (stock to reconcile, notifications).
   "opened_at",
   // When two concurrent versions of a PM plan were created (notifications).

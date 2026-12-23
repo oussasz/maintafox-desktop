@@ -52,6 +52,8 @@ vi.mock("@/services/permit-service", () => ({
   listPermitLockRemovers: vi.fn(),
 }));
 vi.mock("@/services/permit-workers-service", () => svc);
+const notice = vi.hoisted(() => ({ noticeClockBehind: vi.fn() }));
+vi.mock("../clock-behind", () => notice);
 vi.mock("@/services/personnel-service", () => ({
   listPersonnel: vi.fn().mockResolvedValue({ items: [], total: 0 }),
   listExternalCompanies: vi.fn().mockResolvedValue([]),
@@ -189,7 +191,11 @@ describe("PermitWorkersPanel", () => {
       row_version: 2,
     };
     svc.listPermitWorkers.mockResolvedValue({ ...view([worker()]), locks: [forced] });
-    svc.acknowledgeForcedPadlockRemoval.mockResolvedValue(view([worker()]));
+    // Dated at the removal when this PC's clock is behind: the person is told.
+    svc.acknowledgeForcedPadlockRemoval.mockResolvedValue({
+      ...view([worker()]),
+      locks: [{ ...forced, informed_at: forced.removed_at }],
+    });
     render(
       <PermitWorkersPanel
         permit={PERMIT}
@@ -202,5 +208,48 @@ describe("PermitWorkersPanel", () => {
     await screen.findByTestId("permit-lock-untold");
     fireEvent.click(screen.getByRole("button", { name: enPermits.workers.told.acknowledge }));
     await waitFor(() => expect(svc.acknowledgeForcedPadlockRemoval).toHaveBeenCalledWith(9));
+    await waitFor(() =>
+      expect(notice.noticeClockBehind).toHaveBeenCalledWith(
+        forced.removed_at,
+        forced.removed_at,
+        "removal",
+      ),
+    );
+  });
+
+  it("compares a padlock taken off with its placement", async () => {
+    const mine = {
+      id: 9,
+      lock_number: "C-12",
+      placed_at: "2026-11-11T08:00:00Z",
+      removed_at: null,
+      forced_removal: false,
+      row_version: 1,
+    } as unknown as PermitPersonalLock;
+    svc.listPermitWorkers.mockResolvedValue({
+      ...view([worker({ open_lock: mine })]),
+      locks: [mine],
+    });
+    svc.removeMyPermitLock.mockResolvedValue({
+      ...view([worker()]),
+      locks: [{ ...mine, removed_at: mine.placed_at }],
+    });
+    render(
+      <PermitWorkersPanel
+        permit={PERMIT}
+        canIssue={false}
+        canClose={false}
+        canLockOwn
+        onChanged={vi.fn()}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: enPermits.workers.myLock.remove }));
+    await waitFor(() =>
+      expect(notice.noticeClockBehind).toHaveBeenCalledWith(
+        mine.placed_at,
+        mine.placed_at,
+        "placement",
+      ),
+    );
   });
 });

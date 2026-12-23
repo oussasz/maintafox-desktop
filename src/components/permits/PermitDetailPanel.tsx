@@ -72,6 +72,7 @@ import { PermitSafetyContentPanel } from "./PermitSafetyContentPanel";
 import { PermitNoSiteBadge, usePermitAccess } from "./PermitSiteScope";
 import { PermitWorkersPanel } from "./PermitWorkersPanel";
 import { WorkerInformedDialog } from "./WorkerInformedDialog";
+import { noticeClockBehind } from "./clock-behind";
 import { printLotoCard, printPermitLotoSheet } from "./loto-card-print";
 import {
   APPROVED_ON_STATUSES,
@@ -1443,7 +1444,14 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
           const iso = removalConfirm;
           if (!iso) return;
           // A refusal is shown on the permit (translated); the dialog closes so it is visible.
-          await isolationAction(iso, verifyPermitIsolationRemoval);
+          await run(async () => {
+            const saved = await verifyPermitIsolationRemoval({
+              isolation_id: iso.id,
+              expected_row_version: iso.row_version,
+              lock_number: null,
+            });
+            noticeClockBehind(saved.removal_verified_at, saved.removed_at, "removal");
+          });
         }}
       />
 
