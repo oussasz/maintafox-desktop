@@ -1639,6 +1639,446 @@ async fn a_suspension_lifted_elsewhere_while_the_work_ran_here_is_raised_for_rev
     assert!(suspension_conflicts(&db, &sync).await.is_empty());
 }
 
+/// The history of a change not applied here, refused for its author or by a gate
+/// (`wo::execution_actor_sync::HISTORY_REFUSED`, `HISTORY_AHEAD`), never hides work: such a hold does
+/// not say that the work had stopped, such a start still counts.
+#[tokio::test]
+async fn a_refused_change_never_hides_work_under_a_suspension_lifted_elsewhere() {
+    use crate::permit::ended_under_work::codes::{ENDED_BEFORE_START, ENDED_DURING_WORK};
+    use crate::wo::execution_actor_sync::{HISTORY_AHEAD, HISTORY_REFUSED};
+    for (tag, mark, held, status, from, expected) in [
+        (
+            "RF-1",
+            HISTORY_REFUSED,
+            true,
+            "on_hold",
+            in_minutes(1),
+            ENDED_DURING_WORK,
+        ),
+        (
+            "RF-2",
+            HISTORY_REFUSED,
+            false,
+            "in_progress",
+            ago(10),
+            ENDED_BEFORE_START,
+        ),
+        ("RF-3", HISTORY_AHEAD, true, "on_hold", in_minutes(1), ENDED_DURING_WORK),
+    ] {
+        let db = setup().await;
+        let (wo_id, wp) = running_work(&db, &format!("EQ-{tag}")).await;
+        if held {
+            pause(&db, wo_id).await;
+        }
+        for sql in [
+            format!(
+                "UPDATE wo_state_transition_log SET entity_sync_id = 'refused-{tag}' \
+                 WHERE wo_id = {wo_id} AND to_status = '{status}'"
+            ),
+            format!(
+                "INSERT INTO sync_inbox (server_batch_id, checkpoint_token, entity_type, entity_sync_id, operation, \
+                 row_version, payload_json, payload_hash, apply_status, rejection_code) VALUES ('b-{tag}', 'c1', \
+                 'wo_state_transition_log', 'refused-{tag}', 'upsert', 1, '{{}}', 'h-{tag}', 'applied', '{mark}')"
+            ),
+            format!(
+                "UPDATE work_orders SET status_id = (SELECT id FROM work_order_statuses WHERE code = 'in_progress') \
+                 WHERE id = {wo_id}"
+            ),
+        ] {
+            db.execute_unprepared(&sql).await.expect("refused change");
+        }
+        let (sync, lifted) = lifted_suspension(&db, &wp, tag, &from, &in_minutes(5)).await;
+        let outcome = apply(&db, "permit_suspensions", &sync, &lifted).await;
+        assert!(matches!(outcome, ApplyOutcome::Applied), "{tag}: {outcome:?}");
+        assert_eq!(
+            suspension_conflicts(&db, &sync).await,
+            vec![(expected.to_string(), "new".to_string())],
+            "{tag}"
+        );
+    }
+}
+
+/// A pause received together with its resume (one version of the work order, no status change here)
+/// keeps `HISTORY_AHEAD` on both rows, but the work did stop: a permit suspended meanwhile raises
+/// nothing, once that version is accepted or while it is being written (its inbox row still waits: the
+/// suspension is applied with a received start). Without that proof a stop not applied here never
+/// counts: its version refused here or by the server, another pause's resume, a cancellation.
+#[tokio::test]
+async fn a_stop_not_applied_here_counts_only_with_its_accepted_version() {
+    use crate::permit::ended_under_work::codes::ENDED_DURING_WORK;
+    use crate::wo::execution_actor_sync::HISTORY_AHEAD;
+    /// (from, to, action), minutes ago, received (not applied here).
+    type Row = ((&'static str, &'static str, &'static str), i64, bool);
+    const HOLD: (&str, &str, &str) = ("in_progress", "on_hold", "hold");
+    const RESUME: (&str, &str, &str) = ("on_hold", "in_progress", "resume");
+    const CANCEL: (&str, &str, &str) = ("on_hold", "cancelled", "cancel");
+    const FINISH: (&str, &str, &str) = ("in_progress", "completed", "complete");
+    const PAIR: &[Row] = &[(HOLD, 30, true), (RESUME, 10, true)];
+    const FINISHED: &[Row] = &[(FINISH, 30, true)];
+    // The rows; the versions of the work order received (inbox status, minutes ago); the time of the
+    // work order held here (minutes ago); whether a review is raised.
+    let cases: [(&str, &[Row], &[(&str, i64)], i64, bool); 15] = [
+        ("accepted", PAIR, &[("applied", 10)], 10, false),
+        (
+            "accepted, then a later one refused",
+            PAIR,
+            &[("applied", 10), ("conflict", 5)],
+            10,
+            false,
+        ),
+        ("being written", PAIR, &[("pending", 10)], 10, false),
+        ("being written, finished since", PAIR, &[("deferred", 5)], 5, false),
+        ("refused here", PAIR, &[("conflict", 10)], 80, true),
+        (
+            "refused here, then another accepted",
+            PAIR,
+            &[("conflict", 10), ("applied", 5)],
+            5,
+            true,
+        ),
+        ("kept mine", PAIR, &[("superseded", 10)], 80, true),
+        ("refused by the server", PAIR, &[("applied", 60)], 5, true),
+        ("nothing received", PAIR, &[], 5, true),
+        (
+            "a pause made here is resumed",
+            &[(HOLD, 30, true), (HOLD, 12, false), (RESUME, 10, false)],
+            &[("applied", 10)],
+            10,
+            true,
+        ),
+        (
+            "resumed here",
+            &[(HOLD, 30, true), (RESUME, 10, false)],
+            &[("applied", 10)],
+            10,
+            true,
+        ),
+        (
+            "cancelled in a version refused here",
+            &[(HOLD, 30, true), (CANCEL, 10, true)],
+            &[("conflict", 10)],
+            80,
+            true,
+        ),
+        ("finish being written", FINISHED, &[("pending", 30)], 30, false),
+        ("finish refused here", FINISHED, &[("conflict", 30)], 80, true),
+        ("finish refused by the server", FINISHED, &[("applied", 5)], 5, true),
+    ];
+    for (n, (name, rows, versions, held, review)) in cases.into_iter().enumerate() {
+        let tag = format!("RF-S{n}");
+        // One clock for the case: equal times below are equal to the second.
+        let base = chrono::Utc::now();
+        let before = |minutes: i64| {
+            (base - chrono::Duration::minutes(minutes))
+                .format("%Y-%m-%dT%H:%M:%SZ")
+                .to_string()
+        };
+        let db = setup().await;
+        let (wo_id, wp) = running_work(&db, &format!("EQ-{tag}")).await;
+        let admin = admin_id(&db).await;
+        let (sync, lifted) = lifted_suspension(&db, &wp, &tag, &before(25), &before(15)).await;
+        let mut statements = vec![
+            format!(
+                "UPDATE wo_state_transition_log SET acted_at = '{}' WHERE wo_id = {wo_id}",
+                before(90)
+            ),
+            format!(
+                "UPDATE work_orders SET updated_at = '{}' WHERE id = {wo_id}",
+                before(held)
+            ),
+        ];
+        for (k, ((from, to, action), minutes, received)) in rows.iter().enumerate() {
+            let at = before(*minutes);
+            statements.push(format!(
+                "INSERT INTO wo_state_transition_log (entity_sync_id, wo_id, from_status, to_status, action, \
+                 actor_id, acted_at) VALUES ('{tag}-{k}', {wo_id}, '{from}', '{to}', '{action}', {admin}, '{at}')"
+            ));
+            if *received {
+                statements.push(format!(
+                    "INSERT INTO sync_inbox (server_batch_id, checkpoint_token, entity_type, entity_sync_id, \
+                     operation, row_version, payload_json, payload_hash, apply_status, rejection_code) VALUES \
+                     ('b-{tag}', 'c1', 'wo_state_transition_log', '{tag}-{k}', 'upsert', 1, '{{}}', 'h-{tag}-{k}', \
+                      'applied', '{HISTORY_AHEAD}')"
+                ));
+            }
+        }
+        for (k, (status, minutes)) in versions.iter().enumerate() {
+            statements.push(format!(
+                "INSERT INTO sync_inbox (server_batch_id, checkpoint_token, entity_type, entity_sync_id, operation, \
+                 row_version, payload_json, payload_hash, apply_status) \
+                 SELECT 'b-{tag}-{k}', 'c1', 'work_orders', entity_sync_id, 'upsert', {}, \
+                        json_object('updated_at', '{}'), 'h-{tag}-wo-{k}', '{status}' \
+                   FROM work_orders WHERE id = {wo_id}",
+                90 + k,
+                before(*minutes)
+            ));
+        }
+        for sql in statements {
+            db.execute_unprepared(&sql).await.expect("received history");
+        }
+        let outcome = apply(&db, "permit_suspensions", &sync, &lifted).await;
+        assert!(matches!(outcome, ApplyOutcome::Applied), "{name}: {outcome:?}");
+        let expected = if review {
+            vec![(ENDED_DURING_WORK.to_string(), "new".to_string())]
+        } else {
+            Vec::new()
+        };
+        assert_eq!(suspension_conflicts(&db, &sync).await, expected, "{name}");
+    }
+}
+
+/// A received start applies its status changes before the suspensions of its permits, so a pause that
+/// covers a suspension made and lifted elsewhere raises nothing. Work that ran during the window is
+/// raised even when the row of its start or reopening has not been received, or is dated by a slower clock than its
+/// preparation; the start of an earlier run does not count once a later start is known.
+#[tokio::test]
+async fn a_received_start_judges_a_lifted_suspension_on_its_own_status_changes() {
+    use crate::permit::ended_under_work::codes::{ENDED_BEFORE_START, ENDED_DURING_WORK};
+    // (from, to, action, minutes ago), received with the start. The window: 25 to 15 minutes ago.
+    type Row = (&'static str, &'static str, &'static str, i64);
+    const START: Row = ("ready", "in_progress", "start", 90);
+    const PAUSE_AROUND: Row = ("in_progress", "on_hold", "hold", 30);
+    const PAUSE_AFTER: Row = ("in_progress", "on_hold", "hold", 10);
+    const RESUME: Row = ("on_hold", "in_progress", "resume", 0);
+    // An earlier run, finished, then reopened to planning and prepared again.
+    const FIRST_START: Row = ("ready", "in_progress", "start", 200);
+    const FINISH: Row = ("in_progress", "completed", "complete", 150);
+    const REOPEN: Row = ("completed", "planning", "reopen", 100);
+    const READY: Row = ("planning", "ready", "mark_ready", 80);
+    const START_AGAIN: Row = ("ready", "in_progress", "start", 0);
+    // Whether earlier status changes are held here; the actual start (minutes ago); the rows; whether
+    // a review is raised.
+    let cases: [(&str, bool, i64, &[Row], bool); 12] = [
+        ("paused around", true, 90, &[START, PAUSE_AROUND, RESUME], false),
+        (
+            "paused around, nothing held",
+            false,
+            90,
+            &[START, PAUSE_AROUND, RESUME],
+            false,
+        ),
+        ("paused after", true, 90, &[START, PAUSE_AFTER, RESUME], true),
+        ("start not received", true, 90, &[PAUSE_AFTER, RESUME], true),
+        (
+            "start not received, nothing held",
+            false,
+            90,
+            &[PAUSE_AFTER, RESUME],
+            true,
+        ),
+        (
+            "started inside the window, start not received",
+            true,
+            20,
+            &[PAUSE_AFTER, RESUME],
+            true,
+        ),
+        (
+            "second start not received",
+            false,
+            200,
+            &[FIRST_START, FINISH, REOPEN, READY, PAUSE_AFTER, RESUME],
+            true,
+        ),
+        (
+            "started again after the window",
+            false,
+            200,
+            &[FIRST_START, FINISH, REOPEN, READY, START_AGAIN],
+            false,
+        ),
+        (
+            "direct reopening not received",
+            false,
+            200,
+            &[FIRST_START, FINISH, PAUSE_AFTER, RESUME],
+            true,
+        ),
+        (
+            "closed in the window, its reopening not received",
+            false,
+            200,
+            &[
+                FIRST_START,
+                FINISH,
+                ("completed", "closed", "close", 20),
+                PAUSE_AFTER,
+                RESUME,
+            ],
+            true,
+        ),
+        (
+            "reopened after the window",
+            false,
+            200,
+            &[FIRST_START, FINISH, ("completed", "in_progress", "reopen", 0)],
+            false,
+        ),
+        (
+            "start dated before its preparation by a slower clock",
+            false,
+            90,
+            &[("planning", "ready", "mark_ready", 87), START, PAUSE_AFTER, RESUME],
+            true,
+        ),
+    ];
+    for (n, (name, held_here, actual_start, rows, review)) in cases.into_iter().enumerate() {
+        let tag = format!("GRP-S{n}");
+        let db = setup().await;
+        let asset = insert_equipment(&db, &format!("EQ-{tag}")).await;
+        let (wo_id, _) = assigned_wo_requiring_permit(&db, asset).await;
+        let order = wo_sync(&db, wo_id).await;
+        let wp = advance_to_issued(&db, create_from_wo(&db, "hot_work", wo_id).await.expect("permit")).await;
+        let wp = set_status(&db, &wp, "active").await.expect("active");
+        // One clock for the case, read once everything here is written.
+        let base = chrono::Utc::now();
+        let before = |minutes: i64| {
+            (base - chrono::Duration::minutes(minutes))
+                .format("%Y-%m-%dT%H:%M:%SZ")
+                .to_string()
+        };
+        let (suspension, lifted) = lifted_suspension(&db, &wp, &tag, &before(25), &before(15)).await;
+        // The capture triggers, not installed here, give each status change its sync identity.
+        db.execute_unprepared(&format!(
+            "UPDATE wo_state_transition_log SET entity_sync_id = '{tag}-held-' || id \
+             WHERE wo_id = {wo_id} AND entity_sync_id IS NULL"
+        ))
+        .await
+        .expect("sync identity");
+        let model = db
+            .query_one(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                "SELECT entity_sync_id FROM wo_state_transition_log WHERE wo_id = ? ORDER BY id DESC LIMIT 1",
+                [wo_id.into()],
+            ))
+            .await
+            .expect("query")
+            .expect("a status change")
+            .try_get_by_index::<String>(0)
+            .expect("sync id");
+        let model = wire(&db, "wo_state_transition_log", &model).await;
+        for sql in [
+            format!(
+                "UPDATE work_permits SET activated_at = '{}' WHERE id = {}",
+                before(210),
+                wp.id
+            ),
+            if held_here {
+                format!(
+                    "UPDATE wo_state_transition_log SET acted_at = '{}' WHERE wo_id = {wo_id}",
+                    before(100)
+                )
+            } else {
+                format!("DELETE FROM wo_state_transition_log WHERE wo_id = {wo_id}")
+            },
+        ] {
+            db.execute_unprepared(&sql).await.expect("as on the other PC");
+        }
+        let started = with(
+            wire(&db, "work_orders", &order).await,
+            &[
+                ("status_sync_id", json!(status_sync(&db, "in_progress").await)),
+                ("actual_start", json!(before(actual_start))),
+                ("planned_end", json!(before(-60))),
+                ("updated_at", json!(before(0))),
+            ],
+        );
+        let mut waiting = vec![
+            ("work_orders", order.clone(), started.clone()),
+            ("permit_suspensions", suspension.clone(), lifted),
+        ];
+        for (k, (from, to, action, minutes)) in rows.iter().enumerate() {
+            let sync = format!("{tag}-{k}");
+            let mut changes = vec![
+                ("from_status", json!(from)),
+                ("to_status", json!(to)),
+                ("action", json!(action)),
+                ("acted_at", json!(before(*minutes))),
+            ];
+            if model.contains_key("entity_sync_id") {
+                changes.push(("entity_sync_id", json!(sync)));
+            }
+            waiting.push(("wo_state_transition_log", sync.clone(), with(model.clone(), &changes)));
+        }
+        for (entity_type, sync, payload) in waiting {
+            db.execute(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                "INSERT INTO sync_inbox (server_batch_id, checkpoint_token, entity_type, entity_sync_id, operation, \
+                 row_version, payload_json, payload_hash, apply_status) VALUES (?, 'c1', ?, ?, 'upsert', 90, ?, ?, \
+                 'pending')",
+                [
+                    format!("b-{sync}").into(),
+                    entity_type.into(),
+                    sync.clone().into(),
+                    serde_json::to_string(&payload).expect("json").into(),
+                    format!("h-{sync}").into(),
+                ],
+            ))
+            .await
+            .expect("inbox");
+        }
+
+        let outcome = apply(&db, "work_orders", &order, &started).await;
+        assert!(matches!(outcome, ApplyOutcome::Applied), "{name}: {outcome:?}");
+        assert_eq!(wo_status(&db, wo_id).await, "in_progress", "{name}");
+        let applied = scalar_i64(
+            &db,
+            "SELECT COUNT(*) FROM sync_inbox WHERE apply_status = 'applied' \
+             AND entity_type IN ('permit_suspensions', 'wo_state_transition_log')",
+        )
+        .await;
+        assert_eq!(applied, rows.len() as i64 + 1, "{name}: applied with the start");
+        let expected = if review {
+            let code = if actual_start < 25 {
+                ENDED_BEFORE_START
+            } else {
+                ENDED_DURING_WORK
+            };
+            vec![(code.to_string(), "new".to_string())]
+        } else {
+            Vec::new()
+        };
+        assert_eq!(suspension_conflicts(&db, &suspension).await, expected, "{name}");
+    }
+}
+
+/// A finish recorded before the window says that the work had stopped while the work order is still
+/// completed here; when it runs again, its reopening is not received yet: raised.
+#[tokio::test]
+async fn a_finish_followed_by_nothing_counts_while_the_work_order_is_completed() {
+    use crate::permit::ended_under_work::codes::ENDED_DURING_WORK;
+    for (status, review) in [("completed", false), ("in_progress", true)] {
+        let db = setup().await;
+        let (wo_id, wp) = running_work(&db, &format!("EQ-FIN-{status}")).await;
+        let admin = admin_id(&db).await;
+        let (sync, lifted) = lifted_suspension(&db, &wp, &format!("FIN-{status}"), &ago(25), &ago(15)).await;
+        let started = ago(200);
+        for sql in [
+            format!("UPDATE wo_state_transition_log SET acted_at = '{started}' WHERE wo_id = {wo_id}"),
+            format!(
+                "INSERT INTO wo_state_transition_log (entity_sync_id, wo_id, from_status, to_status, action, \
+                 actor_id, acted_at) VALUES ('fin-{status}', {wo_id}, 'in_progress', 'completed', 'complete', \
+                 {admin}, '{}')",
+                ago(150)
+            ),
+            format!(
+                "UPDATE work_orders SET actual_start = '{started}', \
+                 status_id = (SELECT id FROM work_order_statuses WHERE code = '{status}') WHERE id = {wo_id}"
+            ),
+        ] {
+            db.execute_unprepared(&sql).await.expect("history");
+        }
+        let outcome = apply(&db, "permit_suspensions", &sync, &lifted).await;
+        assert!(matches!(outcome, ApplyOutcome::Applied), "{status}: {outcome:?}");
+        let expected = if review {
+            vec![(ENDED_DURING_WORK.to_string(), "new".to_string())]
+        } else {
+            Vec::new()
+        };
+        assert_eq!(suspension_conflicts(&db, &sync).await, expected, "{status}");
+    }
+}
+
 /// G4: each lifted window has its own review: a second window, received after the first was
 /// dismissed, is a new open conflict.
 #[tokio::test]
@@ -1774,11 +2214,12 @@ async fn two_pcs_holding_the_same_work_order_for_the_same_permit_end_converge() 
     // Both receive the closure and hold the work order, PC1 some minutes before PC2 (its own
     // clock: the two holds differ by their times).
     server.exchange("PC1", &pc1).await;
+    let held = ago(7);
     for sql in [
-        format!("UPDATE work_orders SET updated_at = '{}' WHERE id = {wo1}", ago(7)),
+        format!("UPDATE work_orders SET updated_at = '{held}' WHERE id = {wo1}"),
         format!(
-            "UPDATE work_order_delay_segments SET started_at = '{}' WHERE work_order_id = {wo1} AND ended_at IS NULL",
-            ago(7)
+            "UPDATE work_order_delay_segments SET started_at = '{held}' \
+             WHERE work_order_id = {wo1} AND ended_at IS NULL"
         ),
     ] {
         pc1.execute_unprepared(&sql).await.expect("PC1's clock");
@@ -1849,6 +2290,96 @@ async fn two_pcs_holding_the_same_work_order_for_the_same_permit_end_converge() 
     }
 }
 
+/// Work done offline and sent through the real capture, outbox and exchange (start, then pauses and
+/// resumes), received by another PC with everything together, then with the history a batch after the
+/// work order: applied each time, without a conflict; recorded as unauthored only while the
+/// history is missing, then checked. (The history a batch before: `wo::execution_actor_sync_tests`.)
+#[tokio::test]
+async fn offline_work_keeps_its_author_whatever_the_order_it_arrives_in() {
+    use crate::sync::test_support::TestServer;
+    use crate::wo::execution_actor_sync::{AUTHOR_NOT_RECEIVED, AUTHOR_RECEIVED_LATE};
+    let phone = device_with_verifier().await;
+    let pc = crate::sync::test_support::started_device_db().await;
+    let mut server = TestServer::new();
+    for (case, history_late) in [false, true].into_iter().enumerate() {
+        let asset = insert_equipment(&phone, &format!("EQ-OFF-{case}")).await;
+        let (wo, rv) = assigned_wo_requiring_permit(&phone, asset).await;
+        let wp = advance_to_issued(&phone, create_from_wo(&phone, "hot_work", wo).await.expect("permit")).await;
+        set_status(&phone, &wp, "active").await.expect("active");
+        let sync = wo_sync(&phone, wo).await;
+        server.exchange("PHONE", &phone).await;
+        server.exchange("PC", &pc).await;
+        let wo_pc = id_of(&pc, "work_orders", &sync).await;
+        assert_eq!(wo_status(&pc, wo_pc).await, "ready", "history late: {history_late}");
+        let known = scalar_i64(&phone, "SELECT MAX(id) FROM wo_state_transition_log").await;
+
+        // Offline on the phone.
+        start(&phone, wo, rv).await.expect("started");
+        for _ in 0..3 {
+            pause(&phone, wo).await;
+            crate::wo::execution::resume_wo(
+                &phone,
+                crate::wo::execution::WoResumeInput {
+                    wo_id: wo,
+                    actor_id: admin_id(&phone).await,
+                    expected_row_version: wo_row_version(&phone, wo).await,
+                    estimated_remaining_hours: None,
+                },
+            )
+            .await
+            .expect("resume");
+        }
+        server.exchange("PHONE", &phone).await;
+        let history: Vec<String> = phone
+            .query_all(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                "SELECT entity_sync_id FROM wo_state_transition_log WHERE wo_id = ? AND id > ? ORDER BY id",
+                [wo.into(), known.into()],
+            ))
+            .await
+            .expect("history")
+            .iter()
+            .map(|r| r.try_get_by_index::<String>(0).expect("sync id"))
+            .collect();
+        assert_eq!(history.len(), 7, "a start, three pauses, three resumes");
+        if history_late {
+            for h in &history {
+                server.hold_back("PC", h);
+            }
+        }
+
+        server.exchange("PC", &pc).await;
+        server.release("PC");
+        server.exchange("PC", &pc).await;
+        assert_eq!(
+            wo_status(&pc, wo_pc).await,
+            "in_progress",
+            "history late: {history_late}"
+        );
+        assert_eq!(
+            open_conflict_kinds(&pc).await,
+            Vec::<String>::new(),
+            "history late: {history_late}"
+        );
+        let audits = |code: &str| {
+            format!(
+                "SELECT COUNT(*) FROM audit_events WHERE action_code = '{code}' AND target_type = 'work_order' \
+                 AND target_id = '{wo_pc}'"
+            )
+        };
+        // The start and the resumes are the changes into the status applied without its history.
+        let expected = if history_late { (1, 4) } else { (0, 0) };
+        assert_eq!(
+            (
+                scalar_i64(&pc, &audits(AUTHOR_NOT_RECEIVED)).await,
+                scalar_i64(&pc, &audits(AUTHOR_RECEIVED_LATE)).await
+            ),
+            expected,
+            "history late: {history_late}"
+        );
+    }
+}
+
 /// Puts `payload` in the inbox (this PC's unsent changes kept) and applies it.
 async fn receive_keeping_own(db: &DatabaseConnection, entity_type: &str, sync_id: &str, payload: &Payload) {
     db.execute(Statement::from_sql_and_values(
@@ -1890,16 +2421,17 @@ async fn the_same_hold_received_while_this_pcs_own_is_unsent_is_settled_without_
 
         let wo_sync_id = wo_sync(&db, wo_id).await;
         let (_, _, segment_sync) = open_hold(&db, wo_id).await;
+        let held = ago(7);
         let mut theirs = with(
             wire(&db, "work_orders", &wo_sync_id).await,
-            &[("updated_at", json!(ago(7)))],
+            &[("updated_at", json!(held))],
         );
         if !same {
             theirs = with(theirs, &[("title", json!("Titre changé sur l'autre poste"))]);
         }
         let their_segment = with(
             wire(&db, "work_order_delay_segments", &segment_sync).await,
-            &[("started_at", json!(ago(7)))],
+            &[("started_at", json!(held))],
         );
         receive_keeping_own(&db, "work_order_delay_segments", &segment_sync, &their_segment).await;
         receive_keeping_own(&db, "work_orders", &wo_sync_id, &theirs).await;

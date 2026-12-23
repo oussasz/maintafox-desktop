@@ -24,6 +24,16 @@ export function fieldAssistState(
   return canUse ? "unavailable" : "hidden";
 }
 
+/**
+ * The failure-coding proposal is switched off on both models. Tried on eight work order texts,
+ * neither reached the bar set for it (Standard: 27 of the 42 values shown were right, 30 needed;
+ * 14 wrong or made up, 8 allowed), and a wrong failure code distorts the reliability figures.
+ * Switch it on again only after a new measurement.
+ */
+export function canProposeCoding(): boolean {
+  return false;
+}
+
 export function hasAssistableText(text: string): boolean {
   return text.trim().length >= MIN_ASSIST_CHARS;
 }

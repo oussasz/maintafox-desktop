@@ -89,6 +89,13 @@
     "usernameClash": "Le même identifiant « {{username}} » a été créé sur deux PC. Renommez l'un des deux comptes (Utilisateurs) sur le PC qui l'a créé, puis synchronisez. Si vous avez renommé le compte de ce PC, prenez ensuite le compte reçu.",
     "countHeldRecord": "Comptage {{session}} — compté et approuvé par {{counter}}, passé en stock le {{postedAt}}",
     "countSettledAtOrigin": "À régler sur le poste d'origine du comptage (celui où il est appliqué) : seconde approbation par une autre personne, ou annulation (contre-passation) du comptage. Ce conflit se ferme de lui-même quand l'une ou l'autre arrive ici.",
+    "executionRight": {
+      "endedSince": "Action faite par {{name}} le {{actedAt}}, alors que cette personne en avait encore le droit. Fin de ce droit : {{endedAt}} ({{what}}). Appliquée. Vérifiez l'OT, puis « Ignorer » avec le motif.",
+      "endedBefore": "Action faite par {{name}} le {{actedAt}}, après la fin de son droit le {{endedAt}} ({{what}}). Vérifiez d'abord si quelqu'un travaille sur l'équipement.",
+      "never": "Action faite par {{name}} le {{actedAt}}, qui n'a jamais eu le droit d'exécuter cet OT. Vérifiez d'abord si quelqu'un travaille sur l'équipement.",
+      "dateNotRecorded": "date non enregistrée ici",
+      "what": { "role": "rôle", "crew": "équipe", "account": "compte" }
+    },
     "planningTimes": {
       "changedAt": "Modifié sur l'autre poste (son horloge)",
       "frozenAt": "Semaine gelée ici",
@@ -180,8 +187,10 @@
       "WO_COMPLETION_GATE": "Un OT terminé sur un autre poste ne passe pas ici les contrôles de fin (tâches obligatoires, main-d'œuvre, pièces, arrêts, codification) — vérifiez, puis gardez la version qui est juste",
       "WO_CLOSE_GATE": "Un OT clôturé sur un autre poste ne passe pas ici les contrôles de clôture",
       "WO_CANCEL_PERMIT_GATE": "Un OT annulé sur un autre poste a encore ici un permis ouvert ou un cadenas posé",
-      "WO_EXECUTION_UNAUTHORISED": "Une action d'exécution d'OT (démarrage, mise en attente, reprise, résultat de tâche, fin, clôture, annulation) faite sur un autre poste par une personne qui n'exécute pas cet OT, ou qui n'a plus le droit ici — non appliquée ; si elle était voulue, une personne autorisée la refait",
+      "WO_EXECUTION_UNAUTHORISED": "Une action d'exécution d'OT (démarrage, mise en attente, reprise, résultat de tâche, fin, clôture, annulation) faite sur un autre poste par une personne qui n'exécutait pas cet OT, ou n'en avait pas le droit, quand elle l'a faite — non appliquée ; vérifiez d'abord si quelqu'un travaille sur l'équipement ; si elle était voulue, une personne autorisée la refait",
       "WO_EXECUTION_AUTHOR_UNKNOWN": "Une action d'exécution d'OT reçue sans dire qui l'a faite — non appliquée ; une personne autorisée la refait",
+      "WO_EXECUTION_UNAUTHORISED_APPLIED": "Une action d'exécution d'OT (démarrage, mise en attente, reprise, fin, clôture, annulation) déjà appliquée ici, dont l'auteur, reçu après elle, n'exécutait pas cet OT ou n'en avait pas le droit quand il l'a faite — vérifiez l'OT (une personne autorisée corrige son statut si besoin), puis « Ignorer » avec le motif (ou « Escalader »)",
+      "WO_EXECUTION_RIGHT_ENDED_SINCE": "Une action d'exécution d'OT (démarrage, mise en attente, reprise, fin, clôture, annulation) faite alors que son auteur en avait encore le droit, qui a pris fin depuis — appliquée ; une autre personne que son auteur vérifie l'OT, puis « Ignorer » avec le motif (ou « Escalader »)",
       "PM_CHANGE_UNAUTHORISED": "Une modification de plan préventif ou de version (création, modification, changement de statut, approbation, publication de version, suppression) faite sur un autre poste par une personne qui n'a pas le droit PM ici, une approbation ou publication sans second regard là où il s'applique ici, un changement de statut que personne ne peut faire (retour en arrière, approbation sautée), ou la suppression d'un plan ou d'une version qui n'est plus un brouillon ou qui a déjà des occurrences ici — non appliquée ; si elle était voulue, une personne autorisée la refait",
       "PM_CHANGE_AUTHOR_UNKNOWN": "Une modification, une approbation de plan préventif ou une publication de version reçue sans dire qui l'a faite — non appliquée ; une personne autorisée la refait",
       "PERMIT_ENDED_BEFORE_START": "Un permis clôturé, annulé ou suspendu sur un autre poste avant que le travail de son OT commence ici — appliqué ; arrêtez le travail, puis « Ignorer » avec le motif (ou « Escalader »)",
@@ -433,6 +442,7 @@
       "work_order_tasks": "Tâche d'OT",
       "work_order_parts": "Pièce d'OT",
       "work_order_attachments": "Pièce jointe d'OT",
+      "wo_state_transition_log": "Historique de statut d'OT",
       "di_attachments": "Pièce jointe de DI",
       "pm_plans": "Plan préventif",
       "pm_plan_versions": "Version de plan préventif",

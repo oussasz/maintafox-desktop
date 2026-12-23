@@ -58,13 +58,14 @@ import {
 } from "@/components/wo/WoCompletionGatesChecklist";
 import { WoRemainingHoursField, parseRemainingHours } from "@/components/wo/WoRemainingHoursField";
 import { useWoAccess } from "@/components/wo/WoSiteScope";
+import { WoStartQualificationCard } from "@/components/wo/WoStartQualificationCard";
 import { useWoExecutionStanding } from "@/components/wo/use-wo-execution-standing";
 import { hasWoAnalytics } from "@/components/wo/wo-recording-status";
 import { PERMIT_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useSession } from "@/hooks/use-session";
 import { useStepUp } from "@/hooks/use-step-up";
-import { type RefusalReason, describeAppError } from "@/lib/app-error";
+import { type RefusalReason, appErrorReason, describeAppError } from "@/lib/app-error";
 import { formatPersonLabel } from "@/lib/display";
 import { usePermissionText } from "@/lib/permission-labels";
 import { type CodingField, type CodingProposal, noteAcceptedCoding } from "@/services/ai-service";
@@ -750,7 +751,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
         setReopenRemaining("");
         await refreshActiveWo();
       })
-      .catch((err: unknown) => setReopenError(describeAppError(err).title))
+      .catch((err: unknown) => setReopenError(appErrorReason(err)))
       .finally(() => setReopening(false));
   }, [
     canEdit,
@@ -1547,6 +1548,12 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
                 />
               )}
             </div>
+            {reopenTarget === "in_progress" ? (
+              <WoStartQualificationCard
+                workOrderId={currentWo.id}
+                refreshKey={currentWo.row_version}
+              />
+            ) : null}
             {reopenError && <ErrorBanner message={reopenError} />}
             <Button
               variant="outline"

@@ -11,7 +11,7 @@ import {
   proposableFields,
   suggestionsFor,
 } from "@/components/ai/coding-suggestions";
-import { fieldAssistState } from "@/components/ai/field-assist";
+import { canProposeCoding, fieldAssistState } from "@/components/ai/field-assist";
 import { ReferenceCombobox } from "@/components/reference/ReferenceCombobox";
 import type { ReferenceTypeId } from "@/components/reference/reference-types";
 import { Button } from "@/components/ui/button";
@@ -83,7 +83,8 @@ type Proposal =
  * command (the work order stays closed; audited).
  *
  * Shown only when the AI is ready, the person has `ia.use` and the work order edit right, and the
- * equipment has lines to structure.
+ * equipment has lines to structure. While the proposal is switched off (`canProposeCoding`), the
+ * queue codes by hand only: no "Proposer".
  */
 export function HistoryStructureQueue({
   assetId,
@@ -103,6 +104,7 @@ export function HistoryStructureQueue({
   const visible =
     fieldAssistState(status, permissions?.can(P.IA_USE) ?? false, false) === "ready" &&
     (permissions?.can(P.OT_EDIT) ?? false);
+  const canPropose = canProposeCoding();
 
   const [queue, setQueue] = useState<HistoryQueue | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -397,14 +399,16 @@ export function HistoryStructureQueue({
       data-testid="history-structure-queue"
     >
       <div className="flex flex-wrap items-center gap-x-f8 gap-y-f5 px-f13 py-f8">
-        <AiMark className="!h-f13 !w-f13" />
+        {canPropose ? <AiMark className="!h-f13 !w-f13" /> : null}
         <h3 className="whitespace-nowrap text-sm font-semibold">{t("history.structure.title")}</h3>
         <StatusChip
           tone="attention"
           label={t("history.structure.count", { count: queue.total })}
           className="whitespace-nowrap"
         />
-        <HelpHint label={t("history.structure.title")}>{t("history.structure.help")}</HelpHint>
+        <HelpHint label={t("history.structure.title")}>
+          {t(canPropose ? "history.structure.help" : "history.structure.helpByHand")}
+        </HelpHint>
         <Button
           variant={open ? "ghost" : "outline"}
           size="compact"
@@ -516,7 +520,7 @@ export function HistoryStructureQueue({
                   {t("history.structure.stop")}
                 </Button>
               </>
-            ) : (
+            ) : canPropose ? (
               <Button
                 type="button"
                 variant="outline"
@@ -529,7 +533,7 @@ export function HistoryStructureQueue({
                 <AiMark className="!h-f13 !w-f13" />
                 {t("history.structure.propose")}
               </Button>
-            )}
+            ) : null}
             {/* Always mounted, so a screen reader announces the notice when its text arrives. */}
             <span className="min-w-0 text-xs text-muted-foreground empty:hidden" role="status">
               {notice ?? ""}

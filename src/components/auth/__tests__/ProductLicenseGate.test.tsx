@@ -61,6 +61,7 @@ vi.mock("react-i18next", () => {
       "activation.activateCta": "Activate this device",
       "stepUp.submit": "Confirm identity",
       "stepUp.passwordLabel": "Password",
+      "activation.identityNeeded": "Confirm your identity to update this PC's license.",
     };
     return map[key] ?? key;
   };
@@ -1505,6 +1506,143 @@ describe("ProductLicenseGate", () => {
       });
     });
     expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+
+  // A background check needing the administrator's identity: offered in the app, never recorded as
+  // an unreachable server (that stops sync), and still offered after the password dialog is closed.
+  it("offers the identity check in the open app, and keeps offering it when it is closed", async () => {
+    setUpDueActiveDevice();
+    mockedGetSessionInfo.mockResolvedValue(adminSession);
+    mockedRefreshProductActivationPolicy.mockRejectedValue({
+      code: "STEP_UP_REQUIRED",
+      message: "Step-up required",
+    });
+
+    renderWithRouter(
+      <ProductLicenseGate>
+        <div>app content</div>
+      </ProductLicenseGate>,
+    );
+
+    const confirm = await screen.findByRole("button", { name: "Confirm identity" });
+    // The notice says what it is about, in the app's language, never the engine's own sentence.
+    expect(screen.getByText("Confirm your identity to update this PC's license.")).toBeVisible();
+    expect(screen.queryByText("Step-up required")).not.toBeInTheDocument();
+    fireEvent.click(confirm);
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "stepUp.cancel" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("app content")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm identity" })).toBeInTheDocument();
+    expect(mockedApplyProductLicenseReconciliation).not.toHaveBeenCalled();
+  });
+
+  /** A background check refused until the administrator confirms; `after` answers it then. */
+  async function confirmIdentityThenTheRefreshFails(failure: unknown) {
+    setUpDueActiveDevice();
+    mockedGetSessionInfo.mockResolvedValue(adminSession);
+    let verified = false;
+    mockedVerifyStepUp.mockImplementation(async () => {
+      verified = true;
+      return { success: true, expires_at: new Date(Date.now() + 5 * 60_000).toISOString() };
+    });
+    mockedRefreshProductActivationPolicy.mockImplementation(async () => {
+      if (!verified) throw { code: "STEP_UP_REQUIRED", message: "Step-up required" };
+      throw failure;
+    });
+
+    renderWithRouter(
+      <ProductLicenseGate>
+        <div>app content</div>
+      </ProductLicenseGate>,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm identity" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Password"), {
+      target: { value: "not-a-real-password" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Confirm identity" }));
+  }
+
+  it("records a denial that follows the identity confirmation, as on any check", async () => {
+    mockedApplyProductLicenseReconciliation.mockResolvedValue({
+      complete: true,
+      status: "denied_revoked",
+      pending_online_validation: false,
+      tenant_id: "ten_test",
+    });
+
+    await confirmIdentityThenTheRefreshFails(
+      Object.assign(new Error("Device revoked"), { code: "activation_revoked", status: 403 }),
+    );
+
+    await waitFor(() => {
+      expect(mockedApplyProductLicenseReconciliation).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "denied", error_code: "activation_revoked" }),
+      );
+    });
+    expect(await screen.findByText("activation.denied.revokedTitle")).toBeInTheDocument();
+  });
+
+  it("says so in the open app when the check fails after the identity confirmation", async () => {
+    mockedApplyProductLicenseReconciliation.mockResolvedValue({
+      complete: true,
+      status: "degraded_api_unavailable",
+      pending_online_validation: true,
+      tenant_id: "ten_test",
+    });
+
+    await confirmIdentityThenTheRefreshFails(
+      Object.assign(new Error("Service unavailable"), { code: "vps_unavailable", status: 503 }),
+    );
+
+    // The offer stays, with the reason the confirmed check failed beside it.
+    await waitFor(() => {
+      expect(screen.getAllByRole("alert")).toHaveLength(2);
+    });
+    expect(screen.getByText("app content")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm identity" })).toBeInTheDocument();
+  });
+
+  it("claims again when the token is found unusable after the identity confirmation", async () => {
+    await confirmIdentityThenTheRefreshFails(
+      Object.assign(new Error("Token superseded"), { code: "token_superseded", status: 401 }),
+    );
+
+    await waitFor(() => {
+      expect(mockedReclaimProductActivation).toHaveBeenCalled();
+    });
+  });
+
+  it("locks when the offline grace ended while the identity check stays unanswered", async () => {
+    setUpDueActiveDevice();
+    mockedGetSessionInfo.mockResolvedValue(adminSession);
+    mockedRefreshProductActivationPolicy.mockRejectedValue({
+      code: "STEP_UP_REQUIRED",
+      message: "Step-up required",
+    });
+    // Rust works the grace out when the state is read: it ended by the time of the refusal.
+    mockedGetProductLicenseOnboardingState.mockImplementation(async () => ({
+      complete: true,
+      status: mockedRefreshProductActivationPolicy.mock.calls.length
+        ? "denied_offline_grace_expired"
+        : "active",
+      pending_online_validation: false,
+      tenant_id: "ten_test",
+    }));
+
+    renderWithRouter(
+      <ProductLicenseGate>
+        <div>app content</div>
+      </ProductLicenseGate>,
+    );
+
+    expect(await screen.findByText("activation.denied.offlineGraceTitle")).toBeInTheDocument();
+    expect(screen.queryByText("app content")).not.toBeInTheDocument();
   });
 
   it("never records licence data this PC refused as malformed as a network failure", async () => {

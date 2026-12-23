@@ -146,6 +146,8 @@ pub struct WorkOrder {
     pub technically_verified_at: Option<String>,
     pub closed_at: Option<String>,
     pub cancelled_at: Option<String>,
+    /// The report written at mechanical completion.
+    pub conclusion: Option<String>,
     // Duration accumulators
     pub expected_duration_hours: Option<f64>,
     /// People the job takes (planned on the OT); planning books duration × crew size.
@@ -533,6 +535,9 @@ pub fn map_work_order(row: &QueryResult) -> AppResult<WorkOrder> {
         cancelled_at: row
             .try_get::<Option<String>>("", "cancelled_at")
             .map_err(|e| decode_err("cancelled_at", e))?,
+        conclusion: row
+            .try_get::<Option<String>>("", "conclusion")
+            .map_err(|e| decode_err("conclusion", e))?,
         expected_duration_hours: row
             .try_get::<Option<f64>>("", "expected_duration_hours")
             .map_err(|e| decode_err("expected_duration_hours", e))?,

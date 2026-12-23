@@ -204,7 +204,11 @@
     "overrideDescription": "Only for a justified case (supervision on site, renewal in progress…). The override, its reason and your name are recorded and audited. Your identity is checked again.",
     "overrideReason": "Reason",
     "overrideReasonHint": "At least {{min}} characters.",
-    "overrideConfirm": "Record the override"
+    "overrideConfirm": "Record the override",
+    "accountBlocked": "The account of {{name}} is not linked to a personnel record: its qualifications cannot be checked.",
+    "accountHowTo": "Link this account to a personnel record, or record an override with its reason (it is kept in the audit log).",
+    "startTitle": "Qualifications to start, resume or reopen the work order",
+    "startLoadFailed": "The crew's qualifications could not be read: {{reason}}"
   },
   "catalog": {
     "intro": "Certifications and authorisations the plant tracks, how long they are valid and how early renewal is flagged.",
@@ -375,7 +379,7 @@
     "SKILL_EXPIRED": "{{person}}: the skill {{qualification}} is no longer valid.",
     "SKILL_LEVEL_TOO_LOW": "{{person}}: {{qualification}} level {{requiredLevel}} required, level {{heldLevel}} held.",
     "SKILL_UNVALIDATED": "{{person}}: the skill {{qualification}} is not validated by a manager.",
-    "QUALIFICATION_GATE_BLOCKED": "{{person}} cannot be assigned: record the missing qualifications, or have an authorised supervisor override with a reason.",
+    "QUALIFICATION_GATE_BLOCKED": "{{person}} cannot be assigned to this work or do it: record the missing qualifications, or have an authorised supervisor override with a reason.",
     "QUALIFICATION_OVERRIDE_REASON_SHORT": "Explain the override (at least {{min}} characters).",
     "QUALIFICATION_OVERRIDE_NOT_NEEDED": "{{person}} already meets the requirements; no override is needed.",
     "REQUIREMENT_TARGET_REQUIRED": "Choose what the requirement applies to.",

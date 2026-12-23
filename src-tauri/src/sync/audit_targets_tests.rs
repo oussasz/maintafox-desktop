@@ -105,6 +105,8 @@ const DYNAMIC_SITES: &[(&str, &str)] = &[
 const KEPT_BY_ACTION: &[(&str, &str)] = &[
     ("notification", "notification.safety_notice_acknowledged"),
     ("work_order", "WO_EXECUTION_AUTHOR_NOT_RECEIVED"),
+    ("work_order", "WO_EXECUTION_AUTHOR_RECEIVED_LATE"),
+    ("work_order", "WO_EXECUTION_RIGHT_ENDED_SINCE"),
     ("work_order_task", "WO_EXECUTION_AUTHOR_NOT_RECEIVED"),
     ("pm_plan", "PM_CHANGE_AUTHOR_NOT_RECEIVED"),
     ("pm_plan_version", "PM_CHANGE_AUTHOR_NOT_RECEIVED"),

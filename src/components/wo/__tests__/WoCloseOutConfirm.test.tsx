@@ -150,6 +150,21 @@ describe("WoCloseOutPanel close confirmation", () => {
     expect(onClosed).not.toHaveBeenCalled();
   });
 
+  it("says why a reopening is refused, not only that it is", async () => {
+    stepUp.withStepUp.mockImplementation((fn: () => Promise<unknown>) => fn());
+    closeout.reopenWo.mockRejectedValue({
+      code: "VALIDATION_FAILED",
+      message: "Validation failed.",
+      details: [{ message: "Samir Benali does not hold Electrical authorisation B1V." }],
+    });
+    render(<WoCloseOutPanel wo={WO} canEdit onClosed={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText(new RegExp(enOt.closeout.reopenReason)), {
+      target: { value: "Seal leaking again after the restart." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: enOt.closeout.reopenSubmit }));
+    expect(await screen.findByText(/Samir Benali/)).toBeInTheDocument();
+  });
+
   const CONFLICT = {
     code: "VALIDATION_FAILED",
     message:

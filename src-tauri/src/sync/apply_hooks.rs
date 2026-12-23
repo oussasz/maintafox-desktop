@@ -96,9 +96,13 @@
 //!   (`wo::closeout_sync`); snapshot history is applied, not judged;
 //! - `work_orders` (a start, hold, resume, "Terminé", close or cancellation) / `work_order_tasks` (a
 //!   task result): after those gates, the author of the change (its status-history row, the task's
-//!   `completed_by`) must hold the action's right at the work order's site here now and carry the
-//!   work order out (assignee, team, planner, approver; `wo::execution_actor`), otherwise a
+//!   `completed_by`) must hold the action's right at the work order's site here now, or have held it
+//!   when they made it (then applied, recorded and reviewed), and carry the work order out
+//!   (assignee, team, planner, approver; `wo::execution_actor`), otherwise a
 //!   `WO_EXECUTION_UNAUTHORISED` conflict (`wo::execution_actor_sync`, L5-08c);
+//! - `wo_state_transition_log`: a history row received after the status change it belongs to (applied
+//!   and audited without its author) has its author judged then; refused, it is raised for review
+//!   (`WO_EXECUTION_UNAUTHORISED_APPLIED`, `wo::execution_actor_sync::judge_late_history`);
 //! - `work_order_parts` / `work_order_tools` / `work_order_downtime_segments` /
 //!   `work_order_interveners` / `work_order_failure_details` / `work_orders` (root cause and
 //!   corrective action): after those checks, a line new or changed, judged with its author
@@ -696,8 +700,21 @@ pub(crate) async fn after_upsert_group(
         return Ok(Some(outcome));
     }
     // Who made the execution change (start, hold, resume, completion, close, cancellation), with
-    // the rights they hold here now (L5-08c, `wo::execution_actor_sync`).
+    // the rights they hold here now, else those they held then (L5-08c, `wo::execution_actor_sync`).
     crate::wo::execution_actor_sync::judge_received_transition(conn, &entry).await
+}
+
+/// Checks of a received row new here, after it was written; `Some` makes the caller roll it back
+/// with that outcome.
+pub(crate) async fn after_insert_checked(
+    conn: &impl ConnectionTrait,
+    layout: &EntityLayout,
+    entity_sync_id: &str,
+) -> AppResult<Option<crate::sync::materialize::ApplyOutcome>> {
+    match layout.def.entity_type {
+        "wo_state_transition_log" => crate::wo::execution_actor_sync::judge_late_history(conn, entity_sync_id).await,
+        _ => Ok(None),
+    }
 }
 
 /// Checks of an inbound delete before it is applied; `Some` stops it with that outcome. A permit

@@ -18,6 +18,7 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 
 ### Changed
 
+- The Inter font ships with the PC app (SIL OFL 1.1) instead of relying on a font installed on the PC.
 - Version set to `0.9.5` in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and
   `src-tauri/tauri.conf.json`.
 - Every PC of a site must be updated to 0.9.5 together: older versions are refused when they send
@@ -34,7 +35,9 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 - The per-site self-approval rule now names everything it covers: reliability decisions, work permits,
   maintenance plans and stock counts (these only when there is a single planning site). The rule itself
   did not change.
-- Release notes corrected for what merged after the version was set (#486 to #512), below.
+- The local assistant's failure-coding proposal (close-out and the "À structurer" queue) is switched
+  off: its measured results were not good enough (#516, #517). It was in the 0.9.4 test build only.
+- Release notes corrected for what merged after the version was set (#486 to #519), below.
 
 ### Fixed
 
@@ -62,6 +65,14 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
   close-out, close-out blocking reasons and history wording, pause reasons and interruptions shown
   on the PC, choosing an urgency no longer stops the screen (#497, #499, #502, #512).
 - Old chart components and the unused charting library removed (#486).
+- Work orders: the technician's qualification is checked again when work starts, resumes or is
+  reopened (#513).
+- Synchronisation: the author of a start, finish, close or cancellation received from another device
+  is checked again (#511).
+- Licence: the background check no longer opens the password dialog by itself; the finishing report
+  is shown on the order, the printed sheet and the phone (#514).
+- Permits: lifting a permit requirement needs the right to read the work order; fewer false safety
+  reviews for suspensions lifted elsewhere (#518, #519).
 
 ---
 

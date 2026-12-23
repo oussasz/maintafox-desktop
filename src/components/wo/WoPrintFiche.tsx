@@ -260,6 +260,15 @@ function buildHtml(
   }
 
   ${
+    wo.conclusion?.trim()
+      ? `<div class="section">
+    <h2>${esc(t("completion.report"))}</h2>
+    <div class="desc">${esc(wo.conclusion)}</div>
+  </div>`
+      : ""
+  }
+
+  ${
     verifications.length > 0
       ? `<div class="section">
     <h2>${esc(t("print.verification"))}</h2>

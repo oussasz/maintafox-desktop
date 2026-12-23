@@ -1,5 +1,6 @@
 //! The qualification gate wired into the jobs: labour booking (people without a login
-//! included), WO readiness, responsible assignment, planning commitments and LOTO roles.
+//! included), WO readiness, responsible assignment, start and resume by the person doing the
+//! work, planning commitments and LOTO roles.
 //! Each hook is refused without an override and allowed once a supervisor override is
 //! recorded (with its audit row).
 
@@ -730,4 +731,395 @@ async fn an_account_without_a_personnel_card_can_be_overridden_on_a_work_order()
         .await
         .expect_err("new requirement");
     assert_eq!(codes(refused), vec!["QUALIFICATION_PERSON_UNKNOWN".to_string()]);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Start and resume (CMMS Advisor 2026-12-22)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/// A work order ready to start, assigned by `assignment` (the SET list of its people columns).
+async fn ready_work_order(db: &DatabaseConnection, assignment: &str) -> i64 {
+    let wo = work_order(db).await;
+    exec(
+        db,
+        &format!(
+            "UPDATE work_orders SET status_id = (SELECT id FROM work_order_statuses WHERE code = 'ready'), \
+             {assignment} WHERE id = {}",
+            wo.id
+        ),
+    )
+    .await;
+    wo.id
+}
+
+/// A crew with the technician of `setup` as a member.
+async fn crew_of_the_technician(db: &DatabaseConnection) -> i64 {
+    exec(
+        db,
+        "INSERT INTO teams (entity_sync_id, code, name, team_type, status, created_at, updated_at) \
+         VALUES ('hook-crew', 'EQ-S', 'Équipe de jour', 'maintenance', 'active', datetime('now'), datetime('now'))",
+    )
+    .await;
+    let team = scalar_i64(db, "SELECT id FROM teams WHERE code = 'EQ-S'").await;
+    let tech = person(db, "H-1").await;
+    exec(
+        db,
+        &format!(
+            "INSERT INTO personnel_team_assignments (personnel_id, team_id, valid_from) \
+             VALUES ({tech}, {team}, '2020-01-01')"
+        ),
+    )
+    .await;
+    team
+}
+
+/// The technician's verified certificate, valid until `days` from today (negative: expired).
+async fn set_certificate(db: &DatabaseConnection, ct: i64, days: i64) -> String {
+    let expires = (chrono::Utc::now().date_naive() + chrono::Duration::days(days)).to_string();
+    let tech = person(db, "H-1").await;
+    exec(
+        db,
+        &format!("DELETE FROM personnel_certifications WHERE personnel_id = {tech} AND certification_type_id = {ct}"),
+    )
+    .await;
+    exec(
+        db,
+        &format!(
+            "INSERT INTO personnel_certifications (entity_sync_id, personnel_id, certification_type_id, issued_at, \
+             expires_at, verification_status, row_version) \
+             VALUES ('{}', {tech}, {ct}, '2020-01-01', '{expires}', 'verified', 1)",
+            uuid::Uuid::new_v4()
+        ),
+    )
+    .await;
+    expires
+}
+
+async fn row_version(db: &DatabaseConnection, wo: i64) -> i64 {
+    scalar_i64(db, &format!("SELECT row_version FROM work_orders WHERE id = {wo}")).await
+}
+
+async fn start(db: &DatabaseConnection, wo: i64, actor: i64) -> Result<crate::wo::domain::WorkOrder, AppError> {
+    crate::wo::execution::start_wo(
+        db,
+        crate::wo::execution::WoStartInput {
+            wo_id: wo,
+            actor_id: actor,
+            expected_row_version: row_version(db, wo).await,
+        },
+    )
+    .await
+}
+
+async fn pause(db: &DatabaseConnection, wo: i64, actor: i64) {
+    crate::wo::execution::pause_wo(
+        db,
+        crate::wo::execution::WoPauseInput {
+            wo_id: wo,
+            actor_id: actor,
+            expected_row_version: row_version(db, wo).await,
+            delay_reason_id: scalar_i64(
+                db,
+                "SELECT rv.id FROM reference_values rv JOIN reference_sets rs ON rs.id = rv.set_id \
+                 JOIN reference_domains rd ON rd.id = rs.domain_id WHERE UPPER(rd.code) = 'WORK.DELAY_REASONS' \
+                 AND rs.status = 'published' AND rv.code = 'no_parts'",
+            )
+            .await,
+            comment: None,
+        },
+    )
+    .await
+    .expect("pause");
+}
+
+async fn resume(db: &DatabaseConnection, wo: i64, actor: i64) -> Result<crate::wo::domain::WorkOrder, AppError> {
+    crate::wo::execution::resume_wo(
+        db,
+        crate::wo::execution::WoResumeInput {
+            wo_id: wo,
+            actor_id: actor,
+            expected_row_version: row_version(db, wo).await,
+            estimated_remaining_hours: None,
+        },
+    )
+    .await
+}
+
+/// What a start or a resume writes: the work order's status, version and start, its waits, its
+/// transition log and its events.
+async fn written(db: &DatabaseConnection, wo: i64) -> Vec<i64> {
+    let mut out = Vec::new();
+    for sql in [
+        format!("SELECT status_id FROM work_orders WHERE id = {wo}"),
+        format!("SELECT row_version FROM work_orders WHERE id = {wo}"),
+        format!("SELECT COUNT(actual_start) FROM work_orders WHERE id = {wo}"),
+        format!("SELECT COUNT(*) FROM work_order_delay_segments WHERE work_order_id = {wo} AND ended_at IS NULL"),
+        "SELECT COUNT(*) FROM wo_state_transition_log".to_string(),
+        "SELECT COUNT(*) FROM wo_action_events".to_string(),
+    ] {
+        out.push(scalar_i64(db, &sql).await);
+    }
+    out
+}
+
+/// Assigned to a crew only, nobody was checked at the assignment: a member who lacks the
+/// qualification is refused when they start, nothing is written, and they start once they hold it.
+#[tokio::test]
+async fn a_crew_member_without_the_qualification_does_not_start_a_crew_work_order() {
+    let db = setup().await;
+    let hab = cert(&db, "HAB-T").await;
+    let team = crew_of_the_technician(&db).await;
+    let wo = ready_work_order(&db, &format!("assigned_team_id = {team}")).await;
+    require_on_wo(&db, wo, hab).await;
+
+    let before = written(&db, wo).await;
+    let refused = start(&db, wo, TECH_USER).await.expect_err("unqualified crew member");
+    assert_eq!(
+        codes(refused),
+        vec![
+            "QUALIFICATION_MISSING".to_string(),
+            "QUALIFICATION_GATE_BLOCKED".to_string()
+        ]
+    );
+    assert_eq!(written(&db, wo).await, before, "nothing written");
+
+    set_certificate(&db, hab, 30).await;
+    let started = start(&db, wo, TECH_USER).await.expect("qualified crew member");
+    assert_eq!(started.status_code.as_deref(), Some("in_progress"));
+}
+
+/// A certificate valid at the assignment and expired since: refused at the start and at the
+/// resume, with its expiry date, nothing written; renewed, both pass.
+#[tokio::test]
+async fn a_certificate_expired_since_the_assignment_refuses_the_start_and_the_resume() {
+    let db = setup().await;
+    let hab = cert(&db, "HAB-T").await;
+    let wo = ready_work_order(&db, &format!("primary_responsible_id = {TECH_USER}")).await;
+    require_on_wo(&db, wo, hab).await;
+    set_certificate(&db, hab, 30).await;
+    crate::qualification::gate::enforce_user_on_work_order(&db, TECH_USER, wo)
+        .await
+        .expect("qualified at the assignment");
+
+    let expired_on = set_certificate(&db, hab, -1).await;
+    let before = written(&db, wo).await;
+    match start(&db, wo, TECH_USER).await.expect_err("expired at the start") {
+        AppError::OrgValidationFailed(issues) => {
+            assert_eq!(issues[0].code, "QUALIFICATION_EXPIRED");
+            assert_eq!(
+                issues[0].params.get("qualification").map(String::as_str),
+                Some("Habilitation BR")
+            );
+            assert_eq!(issues[0].params.get("expiresAt"), Some(&expired_on));
+        }
+        other => panic!("expected coded issues, got {other:?}"),
+    }
+    assert_eq!(written(&db, wo).await, before, "nothing written at the start");
+
+    set_certificate(&db, hab, 30).await;
+    start(&db, wo, TECH_USER).await.expect("renewed: started");
+    pause(&db, wo, TECH_USER).await;
+
+    set_certificate(&db, hab, -1).await;
+    let before = written(&db, wo).await;
+    let refused = resume(&db, wo, TECH_USER).await.expect_err("expired at the resume");
+    assert_eq!(codes(refused)[0], "QUALIFICATION_EXPIRED");
+    assert_eq!(written(&db, wo).await, before, "nothing written at the resume");
+
+    set_certificate(&db, hab, 30).await;
+    let resumed = resume(&db, wo, TECH_USER).await.expect("renewed: resumed");
+    assert_eq!(resumed.status_code.as_deref(), Some("in_progress"));
+}
+
+/// The supervisor's override recorded on the work order covers the start and the resume.
+#[tokio::test]
+async fn an_override_lets_the_assignee_start_and_resume() {
+    let db = setup().await;
+    let tech = person(&db, "H-1").await;
+    let wo = ready_work_order(&db, &format!("primary_responsible_id = {TECH_USER}")).await;
+    require_on_wo(&db, wo, cert(&db, "HAB-T").await).await;
+    start(&db, wo, TECH_USER).await.expect_err("no override yet");
+
+    override_on_wo(&db, tech, wo).await;
+    start(&db, wo, TECH_USER).await.expect("started under the override");
+    pause(&db, wo, TECH_USER).await;
+    resume(&db, wo, TECH_USER).await.expect("resumed under the override");
+    assert_eq!(audit_overrides(&db).await, 1, "one override, recorded once");
+}
+
+/// No requirement set by the plant: nothing changes, for a person with no certificate and for a
+/// login with no personnel record.
+#[tokio::test]
+async fn without_a_requirement_the_start_and_the_resume_are_unchanged() {
+    let db = setup().await;
+    for user in [TECH_USER, admin(&db).await] {
+        let wo = ready_work_order(&db, &format!("primary_responsible_id = {user}")).await;
+        start(&db, wo, user).await.expect("started");
+        pause(&db, wo, user).await;
+        resume(&db, wo, user).await.expect("resumed");
+    }
+}
+
+/// A planner starting and resuming the work of others is not checked (they are when hours are
+/// booked); the same planner, when also a member of the crew, does the work and is checked.
+#[tokio::test]
+async fn a_planner_starts_for_others_but_is_checked_as_a_crew_member() {
+    let db = setup().await;
+    let hab = cert(&db, "HAB-T").await;
+    let planner = admin(&db).await;
+    let wo = ready_work_order(
+        &db,
+        &format!("primary_responsible_id = {TECH_USER}, planner_id = {planner}"),
+    )
+    .await;
+    require_on_wo(&db, wo, hab).await;
+    start(&db, wo, planner).await.expect("started for the assignee");
+    pause(&db, wo, planner).await;
+    resume(&db, wo, planner).await.expect("resumed for the assignee");
+
+    let team = crew_of_the_technician(&db).await;
+    let wo = ready_work_order(&db, &format!("assigned_team_id = {team}, planner_id = {TECH_USER}")).await;
+    require_on_wo(&db, wo, hab).await;
+    let refused = start(&db, wo, TECH_USER).await.expect_err("planner and crew member");
+    assert_eq!(codes(refused)[0], "QUALIFICATION_MISSING");
+}
+
+/// An assignee whose login has no personnel record cannot be checked: refused where the work order
+/// requires qualifications.
+#[tokio::test]
+async fn an_assignee_without_a_personnel_card_does_not_start_where_qualifications_are_required() {
+    let db = setup().await;
+    let assignee = admin(&db).await;
+    let wo = ready_work_order(&db, &format!("primary_responsible_id = {assignee}")).await;
+    require_on_wo(&db, wo, cert(&db, "HAB-T").await).await;
+    let refused = start(&db, wo, assignee).await.expect_err("unlinked login");
+    assert_eq!(codes(refused), vec!["QUALIFICATION_PERSON_UNKNOWN".to_string()]);
+}
+
+async fn reopen(
+    db: &DatabaseConnection,
+    wo: i64,
+    actor: i64,
+    target: &str,
+) -> Result<crate::wo::domain::WorkOrder, AppError> {
+    crate::wo::closeout::reopen_wo(
+        db,
+        crate::wo::closeout::WoReopenInput {
+            wo_id: wo,
+            actor_id: actor,
+            expected_row_version: row_version(db, wo).await,
+            reason: "La fuite est revenue".into(),
+            target_status: Some(target.into()),
+            estimated_remaining_hours: None,
+        },
+    )
+    .await
+}
+
+/// A completed work order assigned to the technician, who lacks what it requires.
+async fn completed_work_order(db: &DatabaseConnection) -> i64 {
+    let wo = ready_work_order(db, &format!("primary_responsible_id = {TECH_USER}")).await;
+    require_on_wo(db, wo, cert(db, "HAB-T").await).await;
+    exec(
+        db,
+        &format!(
+            "UPDATE work_orders SET status_id = (SELECT id FROM work_order_statuses WHERE code = 'completed') \
+             WHERE id = {wo}"
+        ),
+    )
+    .await;
+    wo
+}
+
+/// Reopening to in progress restarts the work: the assignee is judged as at the start, and passes
+/// under the supervisor's override.
+#[tokio::test]
+async fn an_unqualified_assignee_reopens_to_in_progress_only_under_an_override() {
+    let db = setup().await;
+    let wo = completed_work_order(&db).await;
+    let before = written(&db, wo).await;
+    let refused = reopen(&db, wo, TECH_USER, "in_progress")
+        .await
+        .expect_err("unqualified assignee");
+    assert_eq!(codes(refused)[0], "QUALIFICATION_MISSING");
+    assert_eq!(written(&db, wo).await, before, "nothing written");
+
+    override_on_wo(&db, person(&db, "H-1").await, wo).await;
+    let reopened = reopen(&db, wo, TECH_USER, "in_progress")
+        .await
+        .expect("under the override");
+    assert_eq!(reopened.status_code.as_deref(), Some("in_progress"));
+}
+
+/// A supervisor reopening the work of others is not checked, nor is a reopening to planning.
+#[tokio::test]
+async fn a_reopening_for_others_or_to_planning_is_not_checked() {
+    let db = setup().await;
+    let wo = completed_work_order(&db).await;
+    reopen(&db, wo, admin(&db).await, "in_progress")
+        .await
+        .expect("for the assignee");
+    let wo = completed_work_order(&db).await;
+    reopen(&db, wo, TECH_USER, "planning").await.expect("to planning");
+}
+
+/// What the supervisor reads before the start is what the start judges: the crew member it would
+/// refuse, then nobody blocked once the override is recorded; nothing without a requirement.
+#[tokio::test]
+async fn the_people_a_start_would_refuse_are_shown_to_the_supervisor() {
+    use crate::qualification::gate::{people_starting_work_order, record_account_work_order_override};
+
+    let db = setup().await;
+    let tech = person(&db, "H-1").await;
+    let team = crew_of_the_technician(&db).await;
+    let assignee = admin(&db).await;
+    let wo = ready_work_order(
+        &db,
+        &format!("assigned_team_id = {team}, primary_responsible_id = {assignee}"),
+    )
+    .await;
+    let shown = people_starting_work_order(&db, wo).await.expect("no requirement");
+    assert!(shown.people.is_empty() && shown.unidentified.is_empty(), "{shown:?}");
+
+    require_on_wo(&db, wo, cert(&db, "HAB-T").await).await;
+    let shown = people_starting_work_order(&db, wo).await.expect("shown");
+    assert_eq!(shown.people.len(), 1);
+    assert_eq!(shown.people[0].personnel_id, tech);
+    assert!(!shown.people[0].qualified);
+    assert_eq!(shown.people[0].gaps[0].status, "missing");
+    let accounts: Vec<i64> = shown.unidentified.iter().map(|u| u.user_id).collect();
+    assert_eq!(accounts, vec![assignee], "the assignee has no personnel card");
+
+    override_on_wo(&db, tech, wo).await;
+    record_account_work_order_override(
+        &db,
+        assignee,
+        wo,
+        &QualificationOverrideInput {
+            reason: "Encadré sur place par le chef d'équipe".into(),
+            approved_by_id: TECH_USER,
+        },
+    )
+    .await
+    .expect("account override");
+    let shown = people_starting_work_order(&db, wo).await.expect("shown");
+    assert!(shown.people[0].qualified && shown.people[0].override_info.is_some());
+    assert!(shown.unidentified.is_empty());
+    start(&db, wo, assignee).await.expect("started under the override");
+}
+
+/// The permit gate speaks first: a missing permit is never hidden by the qualification refusal.
+#[tokio::test]
+async fn a_missing_permit_is_said_before_the_qualification() {
+    let db = setup().await;
+    let wo = ready_work_order(
+        &db,
+        &format!("primary_responsible_id = {TECH_USER}, requires_permit = 1"),
+    )
+    .await;
+    require_on_wo(&db, wo, cert(&db, "HAB-T").await).await;
+    let refused = start(&db, wo, TECH_USER)
+        .await
+        .expect_err("no permit, no qualification");
+    assert_eq!(codes(refused), vec!["PERMIT_REQUIRED_TO_START".to_string()]);
 }

@@ -1195,6 +1195,11 @@ pub(crate) async fn apply_row(
             return Ok(outcome);
         }
     }
+    if inserted {
+        if let Some(outcome) = crate::sync::apply_hooks::after_insert_checked(conn, layout, entity_sync_id).await? {
+            return Ok(outcome);
+        }
+    }
     Ok(ApplyOutcome::Applied)
 }
 

@@ -327,30 +327,68 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
    * Shows why this PC refused a licence change; when the refusal only asks for an identity check,
    * keeps `retry` (the same change) for the "confirm identity" action. True when it was a refusal.
    */
-  const showLicenceRefusal = useCallback((err: unknown, retry: () => Promise<void>) => {
-    const refusal = licenceChangeRefusal(err);
-    if (!refusal) return false;
-    setWarning(refusal);
-    const stepUp = isStepUpRequiredError(err);
-    setStepUpRetry(stepUp ? { run: retry } : null);
-    // Moves only when the licence was applied (or denied, shown full screen).
-    const appliedAt = Date.parse(stateRef.current?.last_reconciled_at ?? "");
-    const waitedTooLong = !(Date.now() - appliedAt < REFUSED_UPDATE_NOTICE_AFTER_MS);
-    setOverdueRefusal(!stepUp && waitedTooLong ? refusal : null);
-    // Refused as signed out while a session is held here: it may have been idle-locked or be
-    // waiting for a password change since it was last read. Read it again, so the gate offers
-    // the unlock or password-change screen (then the refused change is retried).
-    // Once per session state: a session read again that is still usable (a signed-in user who
-    // may not administer) is not read again until it changes (sign-in, unlock, password change).
-    const held = useSessionStore.getState();
-    if (!stepUp && held.info?.user_id != null && held.info !== recheckedSessionRef.current) {
-      recheckedSessionRef.current = held.info;
-      void held.refresh().then(() => {
-        recheckedSessionRef.current = useSessionStore.getState().info;
-      });
-    }
-    return true;
-  }, []);
+  const showLicenceRefusal = useCallback(
+    (err: unknown, retry: () => Promise<void>) => {
+      const refusal = licenceChangeRefusal(err);
+      if (!refusal) return false;
+      const stepUp = isStepUpRequiredError(err);
+      // The engine's identity-check sentence is English and does not say what it is about.
+      setWarning(stepUp ? t("activation.identityNeeded") : refusal);
+      setStepUpRetry(stepUp ? { run: retry } : null);
+      // A new offer: an earlier failure shown beside it would be about another attempt.
+      setError(null);
+      // Moves only when the licence was applied (or denied, shown full screen).
+      const appliedAt = Date.parse(stateRef.current?.last_reconciled_at ?? "");
+      const waitedTooLong = !(Date.now() - appliedAt < REFUSED_UPDATE_NOTICE_AFTER_MS);
+      setOverdueRefusal(!stepUp && waitedTooLong ? refusal : null);
+      // Refused as signed out while a session is held here: it may have been idle-locked or be
+      // waiting for a password change since it was last read. Read it again, so the gate offers
+      // the unlock or password-change screen (then the refused change is retried).
+      // Once per session state: a session read again that is still usable (a signed-in user who
+      // may not administer) is not read again until it changes (sign-in, unlock, password change).
+      const held = useSessionStore.getState();
+      if (!stepUp && held.info?.user_id != null && held.info !== recheckedSessionRef.current) {
+        recheckedSessionRef.current = held.info;
+        void held.refresh().then(() => {
+          recheckedSessionRef.current = useSessionStore.getState().info;
+        });
+      }
+      return true;
+    },
+    [t],
+  );
+
+  /** Records why a licence check failed: a denial, an HTTP error, or no answer. */
+  const recordCheckFailure = useCallback(
+    async (err: unknown) => {
+      const e = err as Error & { code?: string; status?: number };
+      const code = e.code;
+      const status = e.status;
+      const message = e.message || "Activation reconciliation failed.";
+      // Only the licence server's denial codes are a denial (an administrator then lifts it);
+      // any other 4xx or 5xx is an HTTP error, retried, never needing an administrator.
+      if (code !== undefined && LICENCE_DENIAL_CODES.has(code)) {
+        await recordOutcomeSafely({
+          kind: "denied",
+          error_code: code,
+          error_message: message,
+        });
+      } else if (typeof status === "number") {
+        await recordOutcomeSafely({
+          kind: "http_error",
+          error_code: code ?? `http_${status}`,
+          error_message: message,
+        });
+      } else {
+        await recordOutcomeSafely({
+          kind: "network_error",
+          error_code: code ?? "network_unreachable",
+          error_message: message,
+        });
+      }
+    },
+    [recordOutcomeSafely],
+  );
 
   const attemptReconciliation = useCallback(
     async (origin: ReconcileOrigin) => {
@@ -410,46 +448,39 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
         // administrator confirms their identity, the same call runs again (Rust applies its
         // answer): the re-claim, or the policy refresh.
         const reapply = async () => {
-          if (reclaimed) {
-            await reclaimActivation();
-          } else {
-            await refreshPolicy();
+          try {
+            if (reclaimed) {
+              await reclaimActivation();
+            } else {
+              await refreshPolicy();
+            }
+          } catch (retryErr) {
+            // A refusal (the identity is still to be confirmed) records nothing, as above.
+            if (licenceChangeRefusal(retryErr)) throw retryErr;
+            const retryCode = (retryErr as { code?: string }).code;
+            if (!reclaimed && retryCode && CLAIM_FALLBACK_TOKEN_ERRORS.has(retryCode)) {
+              // The token is unusable: run the check again, which claims with the stored key.
+              window.dispatchEvent(new Event(LICENSE_RECHECK_REQUESTED_EVENT));
+              return;
+            }
+            await recordCheckFailure(retryErr);
+            throw retryErr;
           }
         };
         if (showLicenceRefusal(err, reapply)) {
+          // Nothing is recorded, but the offline grace is worked out when the state is read.
+          await getProductLicenseOnboardingState()
+            .then(setState)
+            .catch(() => undefined);
           return;
         }
-        const e = err as Error & { code?: string; status?: number };
-        const code = e.code;
-        const status = e.status;
-        const message = e.message || "Activation reconciliation failed.";
-        // Only the licence server's denial codes are a denial (an administrator then lifts it);
-        // any other 4xx or 5xx is an HTTP error, retried, never needing an administrator.
-        if (code !== undefined && LICENCE_DENIAL_CODES.has(code)) {
-          await recordOutcomeSafely({
-            kind: "denied",
-            error_code: code,
-            error_message: message,
-          });
-        } else if (typeof status === "number") {
-          await recordOutcomeSafely({
-            kind: "http_error",
-            error_code: code ?? `http_${status}`,
-            error_message: message,
-          });
-        } else {
-          await recordOutcomeSafely({
-            kind: "network_error",
-            error_code: code ?? "network_unreachable",
-            error_message: message,
-          });
-        }
+        await recordCheckFailure(err);
       } finally {
         reconcilingRef.current = false;
         setReconciling(false);
       }
     },
-    [reclaimActivation, recordOutcomeSafely, refreshPolicy, showLicenceRefusal, t],
+    [reclaimActivation, recordCheckFailure, refreshPolicy, showLicenceRefusal, t],
   );
 
   const reconcileProductLicense = useCallback(async () => {
@@ -726,6 +757,7 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
     const pending = stepUpRetry;
     if (!pending) return;
     setConfirmingIdentity(true);
+    setError(null);
     try {
       // The change itself records the new licence state (and its entitlements), as on any path.
       await withStepUp(pending.run);
@@ -908,7 +940,9 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
       {/* A licence update refused in the background while the app is open (renewal, upgrade):
           offered here so it is applied before the licence locks the plant. */}
       {stepUpRetry && warning ? (
-        <div className="fixed bottom-4 right-4 z-50 w-[min(28rem,calc(100vw-2rem))]">
+        <div className="fixed bottom-4 right-4 z-50 w-[min(28rem,calc(100vw-2rem))] space-y-2">
+          {/* Why the check run after "Confirm identity" failed. */}
+          {errorBlock}
           {licenceRefusalBlock}
         </div>
       ) : overdueRefusal && !overdueRefusalHidden ? (

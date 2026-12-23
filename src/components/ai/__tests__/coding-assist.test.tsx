@@ -13,6 +13,7 @@ import {
   suggestionsFor,
   toConfirm,
 } from "@/components/ai/coding-suggestions";
+import type * as FieldAssist from "@/components/ai/field-assist";
 import { WoCodingAssist } from "@/components/wo/WoCodingAssist";
 import { PermissionContext, type PermissionContextValue } from "@/contexts/PermissionContext";
 import type { AiStatus, CodingProposal } from "@/services/ai-service";
@@ -31,6 +32,12 @@ const svc = vi.hoisted(() => ({ structureWorkOrder: vi.fn(), cancelAnswer: vi.fn
 vi.mock("@/services/ai-service", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...svc,
+}));
+
+const coding = vi.hoisted(() => ({ offered: true }));
+vi.mock("@/components/ai/field-assist", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  canProposeCoding: () => coding.offered,
 }));
 
 const STATUS: AiStatus = {
@@ -137,6 +144,7 @@ describe("WoCodingAssist", () => {
     svc.structureWorkOrder.mockReset();
     svc.cancelAnswer.mockReset().mockResolvedValue(undefined);
     useAiStore.setState({ status: STATUS });
+    coding.offered = true;
   });
 
   it("is hidden without the AI right", () => {
@@ -203,6 +211,19 @@ describe("WoCodingAssist", () => {
     expect(other).not.toHaveBeenCalled();
     // The question asked for the previous work order was stopped.
     expect(svc.cancelAnswer).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not shown while the proposal is switched off, as it ships", async () => {
+    const real = await vi.importActual<typeof FieldAssist>("@/components/ai/field-assist");
+    expect(real.canProposeCoding()).toBe(false);
+
+    coding.offered = false;
+    render(
+      <PermissionContext.Provider value={permissions([P.IA_USE])}>
+        <WoCodingAssist woId={7} text={() => "fuite"} onProposal={() => 0} />
+      </PermissionContext.Provider>,
+    );
+    expect(screen.queryByTestId("wo-coding-assist")).toBeNull();
   });
 
   it("cannot be used when the close-out is locked", () => {

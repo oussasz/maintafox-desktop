@@ -89,6 +89,13 @@
     "usernameClash": "The same username “{{username}}” was created on two PCs. Rename one of the two accounts (Users) on the PC that created it, then synchronise. If you renamed this PC’s account, then take the received account.",
     "countHeldRecord": "Count {{session}} — counted and approved by {{counter}}, posted on {{postedAt}}",
     "countSettledAtOrigin": "To settle on the PC where the count was made (where it is applied): a second approval by another person, or the count's cancellation (reversal). This conflict closes by itself when either arrives here.",
+    "executionRight": {
+      "endedSince": "Action made by {{name}} on {{actedAt}}, while they still had the right. It ended on {{endedAt}} ({{what}}). Applied. Check the order, then dismiss with the reason.",
+      "endedBefore": "Action made by {{name}} on {{actedAt}}, after their right had ended on {{endedAt}} ({{what}}). First check whether someone is working on the equipment.",
+      "never": "Action made by {{name}} on {{actedAt}}, who never had the right to carry out this work order. First check whether someone is working on the equipment.",
+      "dateNotRecorded": "a date not recorded here",
+      "what": { "role": "role", "crew": "crew", "account": "account" }
+    },
     "planningTimes": {
       "changedAt": "Changed on the other PC (its clock)",
       "frozenAt": "Week frozen here",
@@ -180,8 +187,10 @@
       "WO_COMPLETION_GATE": "A work order completed on another PC fails the completion checks here — check, then keep the correct version",
       "WO_CLOSE_GATE": "A work order closed on another PC fails the close-out checks here",
       "WO_CANCEL_PERMIT_GATE": "A work order cancelled on another PC still has an open permit or a fitted lock here",
-      "WO_EXECUTION_UNAUTHORISED": "A work-order execution action (start, hold, resume, task result, completion, close, cancellation) made on another PC by someone who does not carry out this work order, or no longer holds the right here — not applied; if it was intended, an authorised person makes it again",
+      "WO_EXECUTION_UNAUTHORISED": "A work-order execution action (start, hold, resume, task result, completion, close, cancellation) made on another PC by someone who did not carry out this work order, or did not hold the right, when they made it — not applied; first check whether someone is working on the equipment; if it was intended, an authorised person makes it again",
       "WO_EXECUTION_AUTHOR_UNKNOWN": "A work-order execution action received without saying who made it — not applied; an authorised person makes it again",
+      "WO_EXECUTION_UNAUTHORISED_APPLIED": "A work-order execution action (start, hold, resume, completion, close, cancellation) already applied here, whose author, received after it, did not carry out this work order or did not hold the right when they made it — check the work order (an authorised person corrects its status if needed), then dismiss with the reason (or escalate)",
+      "WO_EXECUTION_RIGHT_ENDED_SINCE": "A work-order execution action (start, hold, resume, completion, close, cancellation) made while its author still had the right, which ended since — applied; someone else than its author checks the work order, then dismisses with the reason (or escalates)",
       "PM_CHANGE_UNAUTHORISED": "A preventive plan or version change (creation, edit, status change, approval, version publish, delete) made on another PC by someone who does not hold the PM right here, an approval or publish without a second person where four-eyes applies here, a status change no one can make (a step back, an approval skipped), or the delete of a plan or version that is no longer a draft or already has occurrences here — not applied; if it was intended, an authorised person makes it again",
       "PM_CHANGE_AUTHOR_UNKNOWN": "A preventive plan or version change, approval or version publish received without saying who made it — not applied; an authorised person makes it again",
       "PERMIT_ENDED_BEFORE_START": "A permit closed, cancelled or suspended on another PC before its work order's work started here — applied; stop the work, then dismiss with the reason (or escalate)",
@@ -433,6 +442,7 @@
       "work_order_tasks": "Work order task",
       "work_order_parts": "Work order part",
       "work_order_attachments": "Work order attachment",
+      "wo_state_transition_log": "Work-order status history",
       "di_attachments": "Request attachment",
       "pm_plans": "PM plan",
       "pm_plan_versions": "PM plan version",

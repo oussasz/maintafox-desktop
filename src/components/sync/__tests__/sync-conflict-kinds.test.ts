@@ -82,6 +82,8 @@ describe("sync conflict kinds", () => {
       "WO_CANCEL_PERMIT_GATE",
       "WO_EXECUTION_UNAUTHORISED",
       "WO_EXECUTION_AUTHOR_UNKNOWN",
+      "WO_EXECUTION_UNAUTHORISED_APPLIED",
+      "WO_EXECUTION_RIGHT_ENDED_SINCE",
       "PM_CHANGE_UNAUTHORISED",
       "PM_CHANGE_AUTHOR_UNKNOWN",
       "PERMIT_ENDED_BEFORE_START",
@@ -138,7 +140,12 @@ describe("sync conflict kinds", () => {
   });
 
   it("offer only escalate and dismiss on a review-only conflict (the server refuses the others)", () => {
-    for (const kind of ["PERMIT_ENDED_BEFORE_START", "PERMIT_ENDED_DURING_WORK"]) {
+    for (const kind of [
+      "PERMIT_ENDED_BEFORE_START",
+      "PERMIT_ENDED_DURING_WORK",
+      "WO_EXECUTION_UNAUTHORISED_APPLIED",
+      "WO_EXECUTION_RIGHT_ENDED_SINCE",
+    ]) {
       expect(REVIEW_ONLY_CONFLICT_KINDS.has(kind)).toBe(true);
       for (const triage of [false, true]) {
         expect(conflictActions(kind, triage, "work_orders", null)).toEqual(["escalate", "dismiss"]);

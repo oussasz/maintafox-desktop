@@ -20,7 +20,7 @@ use tokio::sync::RwLock;
 use crate::auth::scope::{self, AccessMap, AccessScope, Anchor};
 use crate::errors::{AppError, AppResult};
 use crate::rbac::cache::PermissionCache;
-use crate::rbac::permissions::{OT_CREATE, OT_EDIT, OT_EMERGENCY_ASSIGN};
+use crate::rbac::permissions::{OT_CREATE, OT_EDIT, OT_EMERGENCY_ASSIGN, OT_VIEW, PTW_ISSUE};
 
 /// The anchor column of a work order (alias `wo`).
 pub const WO_ANCHOR_SQL: &str = "wo.entity_id";
@@ -238,6 +238,15 @@ pub async fn check_on_wo(
     Ok(anchor)
 }
 
+/// Lifting a protected permit requirement of the work order `wo_id`: `ptw.issue` at its site, and
+/// `ot.view` there too, as opening the work order: the command returns the whole work order, and the
+/// permit-issue right alone (it does not include `ot.view`) must not read it.
+pub async fn check_permit_rule_clear(db: &impl ConnectionTrait, map: &AccessMap, wo_id: i64) -> AppResult<()> {
+    check_on_wo(db, map, PTW_ISSUE, wo_id).await?;
+    check_on_wo(db, map, OT_VIEW, wo_id).await?;
+    Ok(())
+}
+
 /// Like [`check_on_wo`] for the reads of what belongs to a work order (labour, parts, tasks,
 /// history, costs…): a work order that does not exist (or no longer exists) has no site, so only
 /// a plant-wide user reads what is left of it, as before (an empty list, or orphan rows).
@@ -403,6 +412,18 @@ pub async fn require_on_wo(
     let anchor = check_on_wo(db, &access_map(db, cache, user_id).await?, permission, wo_id).await?;
     enforce(db, user_id, permission).await?;
     Ok(anchor)
+}
+
+/// [`check_permit_rule_clear`], then entitlement and licence for both rights.
+pub async fn require_permit_rule_clear(
+    db: &DatabaseConnection,
+    cache: &RwLock<PermissionCache>,
+    user_id: i32,
+    wo_id: i64,
+) -> AppResult<()> {
+    check_permit_rule_clear(db, &access_map(db, cache, user_id).await?, wo_id).await?;
+    enforce(db, user_id, PTW_ISSUE).await?;
+    enforce(db, user_id, OT_VIEW).await
 }
 
 /// [`check_on_wo_records`], then entitlement and licence.

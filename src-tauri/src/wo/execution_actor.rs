@@ -171,17 +171,28 @@ async fn wo_people(db: &impl ConnectionTrait, wo_id: i64) -> AppResult<WoPeople>
 }
 
 /// Whether the login `user_id` (active) is a member of `team_id` now: a crew assignment in force
-/// (the assignment table holds both plain dates and full timestamps, `personnel::queries`).
-async fn is_team_member(db: &impl ConnectionTrait, user_id: i64, team_id: i64) -> AppResult<bool> {
+/// (the assignment table holds both plain dates and full timestamps, `personnel::queries`). With
+/// `crew_at` ([`check_execution_at`]): in force at that instant, the account apart.
+async fn is_team_member(
+    db: &impl ConnectionTrait,
+    user_id: i64,
+    team_id: i64,
+    crew_at: Option<&str>,
+) -> AppResult<bool> {
+    let account = if crew_at.is_none() {
+        "AND ua.is_active = 1 AND ua.deleted_at IS NULL"
+    } else {
+        ""
+    };
+    let in_force = in_force_sql(crew_at);
     Ok(db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             format!(
                 "SELECT 1 AS x FROM personnel_team_assignments x \
                    JOIN user_accounts ua ON ua.personnel_id = x.personnel_id \
-                  WHERE ua.id = ? AND x.team_id = ? \
-                    AND ua.is_active = 1 AND ua.deleted_at IS NULL \
-                    AND {IN_FORCE_NOW_SQL} \
+                  WHERE ua.id = ? AND x.team_id = ? {account} \
+                    AND {in_force} \
                   LIMIT 1"
             ),
             [user_id.into(), team_id.into()],
@@ -200,6 +211,49 @@ const IN_FORCE_NOW_SQL: &str = "(x.valid_from IS NULL OR TRIM(x.valid_from) = ''
    AND (x.valid_to IS NULL OR TRIM(x.valid_to) = '' \
        OR (LENGTH(TRIM(x.valid_to)) <= 10 AND date(x.valid_to) >= date('now')) \
        OR (LENGTH(TRIM(x.valid_to)) > 10 AND julianday(x.valid_to) >= julianday('now')))";
+
+/// [`IN_FORCE_NOW_SQL`], at the instant `at` when given (written by the caller from a parsed time,
+/// `YYYY-MM-DDTHH:MM:SSZ`, never a received text).
+fn in_force_sql(at: Option<&str>) -> String {
+    match at {
+        None => IN_FORCE_NOW_SQL.to_string(),
+        Some(at) => IN_FORCE_NOW_SQL.replace("'now'", &format!("'{at}'")),
+    }
+}
+
+/// When `user_id` left the team of work order `wo_id`: the last end of a crew assignment that was in
+/// force at `at` and is not now (`held_then`), or that had ended by `at`.
+pub(crate) async fn crew_end(
+    db: &impl ConnectionTrait,
+    user_id: i64,
+    wo_id: i64,
+    at: &str,
+    held_then: bool,
+) -> AppResult<Option<String>> {
+    let (then, now) = (in_force_sql(Some(at)), in_force_sql(None));
+    let period = if held_then {
+        format!("({then}) AND NOT ({now})")
+    } else {
+        format!("NOT ({then}) AND julianday(x.valid_to) <= julianday('{at}')")
+    };
+    let row = db
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!(
+                "SELECT x.valid_to FROM personnel_team_assignments x \
+                   JOIN user_accounts ua ON ua.personnel_id = x.personnel_id \
+                   JOIN work_orders w ON w.assigned_team_id = x.team_id \
+                  WHERE ua.id = ? AND w.id = ? AND {period} \
+                  ORDER BY julianday(x.valid_to) DESC LIMIT 1"
+            ),
+            [user_id.into(), wo_id.into()],
+        ))
+        .await?;
+    match row {
+        Some(r) => Ok(r.try_get("", "valid_to")?),
+        None => Ok(None),
+    }
+}
 
 /// Whether `scope` covers the anchor (the site rule of `scope::check_anchor`, as a yes / no).
 async fn scope_covers(db: &impl ConnectionTrait, scope: &AccessScope, anchor: Anchor) -> AppResult<bool> {
@@ -220,18 +274,20 @@ pub async fn standing(
     user_id: i64,
     wo_id: i64,
 ) -> AppResult<ExecutionStanding> {
-    standing_at(db, map, user_id, wo_id, None).await
+    standing_at(db, map, user_id, wo_id, None, None).await
 }
 
 /// [`standing`], the creator's draft exception judged on `released_from` when given: the status the
 /// work order had before a change already written (a cancellation received by synchronisation,
-/// `wo::execution_actor_sync`); an unknown status counts as released (fail safe).
+/// `wo::execution_actor_sync`); an unknown status counts as released (fail safe). `crew_at`: see
+/// [`check_execution_at`].
 async fn standing_at(
     db: &impl ConnectionTrait,
     map: &AccessMap,
     user_id: i64,
     wo_id: i64,
     released_from: Option<&str>,
+    crew_at: Option<&str>,
 ) -> AppResult<ExecutionStanding> {
     let mut wo = wo_people(db, wo_id).await?;
     if let Some(code) = released_from {
@@ -250,7 +306,7 @@ async fn standing_at(
         return Ok(allowed(ActorRole::Planner));
     }
     if let Some(team) = wo.team {
-        if is_team_member(db, user_id, team).await? {
+        if is_team_member(db, user_id, team, crew_at).await? {
             return Ok(allowed(ActorRole::TeamMember));
         }
     }
@@ -283,6 +339,48 @@ async fn standing_at(
     })
 }
 
+/// Whether the user is one of those the work order is assigned to: its assignee, or a member of its
+/// team now, by the same rules as [`standing`] — even when they are its planner or an approver too
+/// ([`standing`] gives the first reason only). A planner or approver who is neither acts for others.
+pub(crate) async fn does_the_work(db: &impl ConnectionTrait, user_id: i64, wo_id: i64) -> AppResult<bool> {
+    let wo = wo_people(db, wo_id).await?;
+    if wo.responsible == Some(user_id) {
+        return Ok(true);
+    }
+    match wo.team {
+        Some(team) => is_team_member(db, user_id, team, None).await,
+        None => Ok(false),
+    }
+}
+
+/// The logins [`does_the_work`] is true for: the assignee, then the members of the team now.
+pub(crate) async fn who_does_the_work(db: &impl ConnectionTrait, wo_id: i64) -> AppResult<Vec<i64>> {
+    let wo = wo_people(db, wo_id).await?;
+    let mut users: Vec<i64> = wo.responsible.into_iter().collect();
+    if let Some(team) = wo.team {
+        let rows = db
+            .query_all(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                format!(
+                    "SELECT DISTINCT ua.id AS user_id FROM personnel_team_assignments x \
+                       JOIN user_accounts ua ON ua.personnel_id = x.personnel_id \
+                      WHERE x.team_id = ? AND ua.is_active = 1 AND ua.deleted_at IS NULL \
+                        AND {IN_FORCE_NOW_SQL} \
+                      ORDER BY ua.id"
+                ),
+                [team.into()],
+            ))
+            .await?;
+        for row in &rows {
+            let user_id: i64 = row.try_get("", "user_id")?;
+            if !users.contains(&user_id) {
+                users.push(user_id);
+            }
+        }
+    }
+    Ok(users)
+}
+
 /// Refuses unless the user is an execution actor of the work order.
 pub async fn check_actor(db: &impl ConnectionTrait, map: &AccessMap, user_id: i64, wo_id: i64) -> AppResult<()> {
     match standing(db, map, user_id, wo_id).await?.refusal {
@@ -300,8 +398,26 @@ pub async fn check_execution_on_wo(
     permission: &str,
     wo_id: i64,
 ) -> AppResult<()> {
+    check_execution_at(db, map, user_id, permission, wo_id, None).await
+}
+
+/// [`check_execution_on_wo`] of an action already made (received by synchronisation,
+/// `wo::execution_actor_sync`): with `crew_at` (that instant), `map` is the rights held then, and the
+/// team's members are those of then, whatever the account is now. The people named on the work order
+/// are the ones written here.
+pub(crate) async fn check_execution_at(
+    db: &impl ConnectionTrait,
+    map: &AccessMap,
+    user_id: i64,
+    permission: &str,
+    wo_id: i64,
+    crew_at: Option<&str>,
+) -> AppResult<()> {
     access::check_on_wo(db, map, permission, wo_id).await?;
-    check_actor(db, map, user_id, wo_id).await
+    match standing_at(db, map, user_id, wo_id, None, crew_at).await?.refusal {
+        Some(refusal) => Err(refusal.into_error()),
+        None => Ok(()),
+    }
 }
 
 /// Cancelling the work order: `permission` there (`wo::access::check_on_wo`), then the actor
@@ -313,11 +429,12 @@ pub async fn check_cancel(
     permission: &str,
     wo_id: i64,
 ) -> AppResult<()> {
-    cancel_rule(db, map, user_id, permission, wo_id, None).await
+    cancel_rule(db, map, user_id, permission, wo_id, None, None).await
 }
 
 /// [`check_cancel`] of a cancellation already written (received by synchronisation): the creator's
 /// draft exception is judged on `from_status`, the status the work order was cancelled from.
+/// `crew_at`: see [`check_execution_at`].
 pub(crate) async fn check_cancel_from(
     db: &impl ConnectionTrait,
     map: &AccessMap,
@@ -325,8 +442,9 @@ pub(crate) async fn check_cancel_from(
     permission: &str,
     wo_id: i64,
     from_status: &str,
+    crew_at: Option<&str>,
 ) -> AppResult<()> {
-    cancel_rule(db, map, user_id, permission, wo_id, Some(from_status)).await
+    cancel_rule(db, map, user_id, permission, wo_id, Some(from_status), crew_at).await
 }
 
 async fn cancel_rule(
@@ -336,9 +454,10 @@ async fn cancel_rule(
     permission: &str,
     wo_id: i64,
     released_from: Option<&str>,
+    crew_at: Option<&str>,
 ) -> AppResult<()> {
     access::check_on_wo(db, map, permission, wo_id).await?;
-    let standing = standing_at(db, map, user_id, wo_id, released_from).await?;
+    let standing = standing_at(db, map, user_id, wo_id, released_from, crew_at).await?;
     match standing.refusal {
         Some(refusal) if !standing.own_draft => Err(refusal.into_error()),
         _ => Ok(()),
@@ -373,7 +492,20 @@ pub async fn check_labor_for(
     booked_user: Option<i64>,
     booked_personnel: Option<i64>,
 ) -> AppResult<()> {
-    let standing = standing(db, map, user_id, wo_id).await?;
+    check_labor_at(db, map, user_id, wo_id, booked_user, booked_personnel, None).await
+}
+
+/// [`check_labor_for`] of an entry already made; `crew_at`: see [`check_execution_at`].
+pub(crate) async fn check_labor_at(
+    db: &impl ConnectionTrait,
+    map: &AccessMap,
+    user_id: i64,
+    wo_id: i64,
+    booked_user: Option<i64>,
+    booked_personnel: Option<i64>,
+    crew_at: Option<&str>,
+) -> AppResult<()> {
+    let standing = standing_at(db, map, user_id, wo_id, None, crew_at).await?;
     let Some(refusal) = standing.refusal else {
         return Ok(());
     };

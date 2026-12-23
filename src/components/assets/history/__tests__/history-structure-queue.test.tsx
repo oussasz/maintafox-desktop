@@ -74,6 +74,12 @@ vi.mock("@/services/wo-closeout-service", () => ({
   completeClosedWoCoding: svc.completeClosedWoCoding,
 }));
 
+const coding = vi.hoisted(() => ({ offered: true }));
+vi.mock("@/components/ai/field-assist", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  canProposeCoding: () => coding.offered,
+}));
+
 const STATUS: AiStatus = {
   supported: true,
   totalRamGb: 16,
@@ -164,6 +170,7 @@ describe("HistoryStructureQueue", () => {
     vi.clearAllMocks();
     svc.cancelAnswer.mockResolvedValue(undefined);
     useAiStore.setState({ status: STATUS });
+    coding.offered = true;
   });
 
   it("shows the count and is hidden without lines, without the AI or without the rights", async () => {
@@ -183,6 +190,26 @@ describe("HistoryStructureQueue", () => {
     useAiStore.setState({ status: STATUS });
     const noEdit = show({ total: 2, lines: [line(1)] }, [P.IA_USE]);
     expect(noEdit.container).toBeEmptyDOMElement();
+  });
+
+  it("with the proposal switched off, offers none and saves a coding chosen by hand", async () => {
+    coding.offered = false;
+    svc.saveWoHistoryCoding.mockResolvedValue({ record_id: 1, row_version: 4 });
+    show({ total: 1, lines: [line(1)] });
+    await openQueue();
+    expect(screen.queryByTestId("history-structure-propose")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "ds.help.open" }));
+    expect(await screen.findByText("history.structure.helpByHand")).toBeInTheDocument();
+    expect(screen.queryByText("history.structure.help")).toBeNull();
+
+    fireEvent.change(field("mode"), { target: { value: "11" } });
+    fireEvent.click(screen.getByTestId("history-structure-save"));
+    await waitFor(() =>
+      expect(svc.saveWoHistoryCoding).toHaveBeenCalledWith(
+        expect.objectContaining({ record_id: 1, failure_mode_id: 11 }),
+      ),
+    );
+    expect(svc.proposeHistoryCoding).not.toHaveBeenCalled();
   });
 
   it("fills the empty fields with the proposal, never the cause or mechanism, and saves through the history command", async () => {

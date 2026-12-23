@@ -1,11 +1,15 @@
 # Training TEST installer (owner request 2026-12-10): builds the Windows NSIS installer from the
 # branch chosen in "Use workflow from", so it can be installed on a Windows PC and tried before a
-# release. It is a test build, not a release:
+# release, and (owner request 2026-12-22) a Linux test app from the SAME commit, so the same version
+# can be tried on Linux. It is a test build, not a release:
 # - run it by hand (Actions > Test installer (Windows) > Run workflow), choosing the branch;
 # - the installer is UNSIGNED (no Authenticode, no updater signature: createUpdaterArtifacts is
 #   turned off for this build), so Windows SmartScreen warns when it is run;
-# - no secrets, no environment, no upload to the control API, no GitHub release: the only output
-#   is the workflow artifact `maintafox-test-installer`, kept 7 days;
+# - no secrets, no environment, no upload to the control API, no GitHub release: the only outputs
+#   are the workflow artifacts `maintafox-test-installer-<commit>` and
+#   `maintafox-linux-test-<commit>`, each with a COMMIT.txt, kept 7 days;
+# - the Linux app is meant to be started with its `start-test.sh`, which hides the home folder and
+#   the login keyring from it (scripts/linux/test-run/);
 # - it talks to the production control server (shared/control-plane.json): use a test licence and
 #   test data only.
 #
@@ -96,13 +100,137 @@ jobs:
           $installer = $found[0]
           $sha = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           $mb = [math]::Round($installer.Length / 1MB, 1)
-          "path=$($installer.FullName)" >> $env:GITHUB_OUTPUT
-          "## Test installer (UNSIGNED)`n`n- File: ``$($installer.Name)`` ($mb MB)`n- SHA-256: ``$sha```n`nNot code-signed: Windows SmartScreen will warn (More info > Run anyway). It uses the production control server: test licence and test data only. Kept 7 days." >> $env:GITHUB_STEP_SUMMARY
+          New-Item -ItemType Directory -Force dist-windows | Out-Null
+          Copy-Item -LiteralPath $installer.FullName -Destination dist-windows
+          Set-Content -Path dist-windows/COMMIT.txt -Value $env:GITHUB_SHA -Encoding ascii
+          "short=$($env:GITHUB_SHA.Substring(0, 8))" >> $env:GITHUB_OUTPUT
+          "## Test installer (UNSIGNED)`n`n- Commit: ``$env:GITHUB_SHA```n- File: ``$($installer.Name)`` ($mb MB)`n- SHA-256: ``$sha```n`nNot code-signed: Windows SmartScreen will warn (More info > Run anyway). It uses the production control server: test licence and test data only. Kept 7 days." >> $env:GITHUB_STEP_SUMMARY
 
       - name: Keep the installer as a workflow artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: maintafox-test-installer
-          path: ${{ steps.installer.outputs.path }}
+          name: maintafox-test-installer-${{ steps.installer.outputs.short }}
+          path: dist-windows/
+          if-no-files-found: error
+          retention-days: 7
+
+  linux:
+    name: Build the Linux test app (same commit)
+    # Pinned like the other Linux builds: the app needs glibc 2.39+ (Ubuntu 24.04 and newer).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      # The release build of the one large crate needs memory; at most two links at a time.
+      CARGO_BUILD_JOBS: "2"
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # The engine build nearly fills the runner's disk. Removes preinstalled tools this job never uses.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/lib/android \
+            /usr/share/swift /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google
+          df -h /
+
+      - name: Add swap
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 8G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+
+      - name: Install system libraries (WebKitGTK, GTK, AppImage tools)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl wget file libwebkit2gtk-4.1-dev libgtk-3-dev \
+            libayatana-appindicator3-dev librsvg2-dev libsqlite3-dev libssl-dev libxdo-dev
+
+      - name: Read the Rust toolchain
+        id: rust
+        run: echo "toolchain=$(sed -n 's/^channel = "\(.*\)"/\1/p' src-tauri/rust-toolchain.toml | head -n 1)" >> "$GITHUB_OUTPUT"
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master 2026-10-09 (input handling fix)
+        with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Same pinned llama.cpp release as the Windows job, checked by SHA-256.
+      - name: Fetch the bundled llama.cpp server
+        run: pnpm fetch:llama
+
+      - name: Build the AppImage
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ""
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: |
+          set -euo pipefail
+          conf="$RUNNER_TEMP/test.conf.json"
+          printf '%s\n' '{"bundle":{"createUpdaterArtifacts":false}}' > "$conf"
+          pnpm tauri build --bundles appimage --config "$conf"
+          # Without its bundled libwayland, so the window is not blank on newer Linux (the script says why).
+          for f in src-tauri/target/release/bundle/appimage/*.AppImage; do scripts/linux/drop-bundled-wayland.sh "$f"; done
+
+      # The repack above must not lose or break the engine: every fetched file is there (also the CPU
+      # plugins it loads by name), and it starts.
+      - name: Check the AI engine inside the package
+        run: |
+          set -euo pipefail
+          pkg=("$PWD"/src-tauri/target/release/bundle/appimage/*.AppImage)
+          fetched="$PWD/src-tauri/llama"
+          mkdir -p "$RUNNER_TEMP/unpacked"
+          cd "$RUNNER_TEMP/unpacked"
+          "${pkg[0]}" --appimage-extract >/dev/null
+          engine="$(find "$PWD/squashfs-root" -type f -name maintafox-ai-engine | head -n 1)"
+          [ -n "$engine" ] || { echo "::error::No AI engine in the package."; exit 1; }
+          cd "$(dirname "$engine")"
+          diff <(ls -A "$fetched" | LC_ALL=C sort) <(ls -A . | LC_ALL=C sort) ||
+            { echo "::error::The AI engine files in the package differ from the fetched ones."; exit 1; }
+          cmp "$fetched/VERSION" VERSION
+          ls libggml-cpu-*.so >/dev/null
+          ./maintafox-ai-engine --version
+          rm -rf "$RUNNER_TEMP/unpacked"
+
+      # The app file is not named *.AppImage and there is no .deb: started directly, it would use the
+      # data and keys of an installed Maintafox. start-test.sh is the way to start it.
+      - name: Collect the test package
+        id: package
+        run: |
+          set -euo pipefail
+          mkdir -p dist-linux
+          found=(src-tauri/target/release/bundle/appimage/*.AppImage)
+          [ "${#found[@]}" -eq 1 ] || { echo "::error::Expected exactly one AppImage, found ${#found[@]}."; exit 1; }
+          cp "${found[0]}" dist-linux/maintafox-test-app.bin
+          cp scripts/linux/test-run/start-test.sh scripts/linux/test-run/test-keyring.py scripts/linux/test-run/README.md dist-linux/
+          echo "$GITHUB_SHA" > dist-linux/COMMIT.txt
+          ( cd dist-linux && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt && ls -l )
+          echo "short=${GITHUB_SHA:0:8}" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Linux test app"
+            echo
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Start with \`bash start-test.sh\` (see README.md). Production server: test licence and test data only."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the test package
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: maintafox-linux-test-${{ steps.package.outputs.short }}
+          path: dist-linux/
           if-no-files-found: error
           retention-days: 7

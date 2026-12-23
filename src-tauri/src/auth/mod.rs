@@ -19,6 +19,7 @@ pub mod phone_binding;
 pub mod pin;
 pub mod rbac;
 pub mod recovery_code;
+pub(crate) mod rights_at;
 pub mod scope;
 pub(crate) mod second_signer;
 pub mod session_manager;

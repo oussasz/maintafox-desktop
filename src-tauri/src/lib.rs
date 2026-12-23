@@ -1358,6 +1358,7 @@ pub fn run() {
         commands::qualification::list_qualification_requirements,
         commands::qualification::upsert_qualification_requirement,
         commands::qualification::get_wo_qualification_assessment,
+        commands::qualification::get_wo_start_qualifications,
         commands::qualification::check_person_for_work_order,
         commands::qualification::check_person_for_permit_role,
         commands::qualification::record_qualification_override,

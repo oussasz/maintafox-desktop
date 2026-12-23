@@ -239,6 +239,8 @@
       "wo__held_permit_ended_elsewhere": "OT mis en attente : permis terminé ailleurs",
       "wo__held_permit_expired": "OT mis en attente : permis expiré",
       "WO_EXECUTION_AUTHOR_NOT_RECEIVED": "Action d'exécution d'OT reçue sans son auteur : appliquée, à vérifier",
+      "WO_EXECUTION_AUTHOR_RECEIVED_LATE": "Auteur d'une action d'exécution d'OT reçu après elle : vérifié",
+      "WO_EXECUTION_RIGHT_ENDED_SINCE": "Action d'exécution d'OT faite avant que son auteur perde le droit : appliquée",
       "PM_CHANGE_AUTHOR_NOT_RECEIVED": "Modification de plan préventif reçue sans son auteur : appliquée, à vérifier",
       "wo__updated": "OT modifié",
       "wo__planned": "OT planifié",

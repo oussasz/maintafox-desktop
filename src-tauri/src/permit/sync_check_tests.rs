@@ -813,13 +813,15 @@ async fn an_isolation_never_changes_after_its_permit_protects_the_work() {
     let verifier = user_sync(&db, VERIFIER).await;
 
     // Lock removal verified while the permit is only issued: refused.
+    // One time for both: a removal verified before the lock was taken off is refused.
+    let removed_at = now();
     let removal_early = with(
         wire(&db, "permit_isolations", &first.entity_sync_id).await,
         &[
             ("removal_verified_by_sync_id", json!(verifier)),
-            ("removal_verified_at", json!(now())),
+            ("removal_verified_at", json!(removed_at)),
             ("removed_by_sync_id", json!(applier)),
-            ("removed_at", json!(now())),
+            ("removed_at", json!(removed_at)),
         ],
     );
     let outcome = apply(&db, "permit_isolations", &first.entity_sync_id, &removal_early).await;
@@ -856,13 +858,15 @@ async fn an_isolation_never_changes_after_its_permit_protects_the_work() {
 
     // Lock taken off by its applier, its removal verified by a second person while the permit is
     // active: applied.
+    // One time for both: a removal verified before the lock was taken off is refused.
+    let removed_at = now();
     let removal = with(
         wire(&db, "permit_isolations", &first.entity_sync_id).await,
         &[
             ("removal_verified_by_sync_id", json!(verifier)),
-            ("removal_verified_at", json!(now())),
+            ("removal_verified_at", json!(removed_at)),
             ("removed_by_sync_id", json!(applier)),
-            ("removed_at", json!(now())),
+            ("removed_at", json!(removed_at)),
         ],
     );
     let outcome = apply(&db, "permit_isolations", &first.entity_sync_id, &removal).await;
@@ -961,13 +965,15 @@ async fn hand_back_suspension_and_revalidation_are_rechecked() {
         &format!("UPDATE work_permits SET status = 'active' WHERE id = {}", wp.id),
     )
     .await;
+    // One time for both: a removal verified before the lock was taken off is refused.
+    let removed_at = now();
     let removed = with(
         wire(&db, "permit_isolations", &iso.entity_sync_id).await,
         &[
             ("removal_verified_by_sync_id", json!(user_sync(&db, VERIFIER).await)),
-            ("removal_verified_at", json!(now())),
+            ("removal_verified_at", json!(removed_at)),
             ("removed_by_sync_id", json!(user_sync(&db, APPLIER).await)),
-            ("removed_at", json!(now())),
+            ("removed_at", json!(removed_at)),
         ],
     );
     let outcome = apply(&db, "permit_isolations", &iso.entity_sync_id, &removed).await;
@@ -2021,13 +2027,15 @@ async fn a_received_removal_keeps_the_three_person_chain_of_its_permit_type() {
         let iso = apply_and_verify(&db, &add_isolation(&db, wp.id, "MCC-26 breaker").await).await;
         set_status(&db, &wp, "active").await.expect("activate");
         let verifier = user_sync(&db, VERIFIER).await;
+        // One time for both: a removal verified before the lock was taken off is refused.
+        let removed_at = now();
         let removal = with(
             wire(&db, "permit_isolations", &iso.entity_sync_id).await,
             &[
                 ("removal_verified_by_sync_id", json!(verifier)),
-                ("removal_verified_at", json!(now())),
+                ("removal_verified_at", json!(removed_at)),
                 ("removed_by_sync_id", json!(user_sync(&db, APPLIER).await)),
-                ("removed_at", json!(now())),
+                ("removed_at", json!(removed_at)),
             ],
         );
         let outcome = apply(&db, "permit_isolations", &iso.entity_sync_id, &removal).await;
