@@ -794,6 +794,32 @@ pub fn last_startup_event() -> Option<StartupEvent> {
     LAST_STARTUP_EVENT.lock().ok().and_then(|last| last.clone())
 }
 
+/// What to tell the screens when startup ended without saying how (an error returned with no
+/// event, or a panic). `None` when they already know.
+pub(crate) fn unfinished_startup_event(last: Option<&StartupEvent>, reason: &str) -> Option<StartupEvent> {
+    match last {
+        Some(
+            StartupEvent::Ready
+            | StartupEvent::Failed { .. }
+            | StartupEvent::DatabaseKeyRequired { .. }
+            | StartupEvent::UpdateRollbackRequired { .. },
+        ) => None,
+        _ => Some(StartupEvent::Failed {
+            reason: reason.to_string(),
+        }),
+    }
+}
+
+/// Reports a startup that ended without saying so, so that no screen waits for ever.
+pub(crate) fn report_unfinished_startup(app: &AppHandle, reason: &str) {
+    if let Some(event) = unfinished_startup_event(last_startup_event().as_ref(), reason) {
+        emit_event(app, event);
+        if let Some(window) = app.get_webview_window("main") {
+            window.show().ok();
+        }
+    }
+}
+
 fn emit_event(app: &AppHandle, event: StartupEvent) {
     if let Ok(mut last) = LAST_STARTUP_EVENT.lock() {
         *last = Some(event.clone());

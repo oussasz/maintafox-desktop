@@ -729,6 +729,8 @@ async fn an_ordinary_conflict_on_a_lock_is_dismissed_or_kept_as_before() {
 async fn running_work_is_told_once_that_a_lock_may_be_off() {
     use crate::auth::scope_tests::{assign, node, role, user};
     let db = setup().await;
+    let (wo_id, rv, _, lock) = protected_work(&db, "EQ-UNS-13").await;
+    // After the equipment, which creates its site under a fixed number: the first site would be that one.
     let elsewhere_site = node(&db, "UNS-OTHER", None).await;
     let closer = role(&db, "uns closer", &[crate::rbac::permissions::PTW_CLOSE]).await;
     let here = user(&db, "uns_closer_here").await;
@@ -737,9 +739,9 @@ async fn running_work_is_told_once_that_a_lock_may_be_off() {
     assign(&db, elsewhere, closer, "org_node", Some(elsewhere_site)).await;
     let (here, elsewhere) = (i64::from(here), i64::from(elsewhere));
     let responsible = admin_id(&db).await;
+    assert_ne!(elsewhere_site, 1, "another site than the permit's");
 
     // Work running under a permit without such an item: nobody is told.
-    let (wo_id, rv, _, lock) = protected_work(&db, "EQ-UNS-13").await;
     start(&db, wo_id, rv).await.expect("started");
     assert_eq!(crate::permit::ended_hold::sweep(&db).await.removal_notices, 0);
     assert_eq!(removal_notices_to(&db, responsible).await, 0);

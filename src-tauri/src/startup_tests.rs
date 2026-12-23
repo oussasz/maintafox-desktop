@@ -1,7 +1,45 @@
 #[cfg(test)]
 mod startup_tests {
-    use crate::startup::{format_startup_message, validate_startup_duration, StartupEvent};
+    use crate::startup::{format_startup_message, unfinished_startup_event, validate_startup_duration, StartupEvent};
     use std::time::Instant;
+
+    // ── A startup that ends without saying so ───────────────────────────
+
+    #[test]
+    fn a_startup_that_ended_without_saying_so_is_reported_failed() {
+        let unsettled = [
+            None,
+            Some(StartupEvent::DbReady),
+            Some(StartupEvent::MigrationsComplete { applied: 0 }),
+            Some(StartupEvent::EntitlementCacheLoaded),
+        ];
+        for last in unsettled {
+            let event = unfinished_startup_event(last.as_ref(), "disk full");
+            assert!(matches!(event, Some(StartupEvent::Failed { reason }) if reason == "disk full"));
+        }
+    }
+
+    #[test]
+    fn a_startup_whose_end_was_said_is_left_as_said() {
+        let settled = [
+            StartupEvent::Ready,
+            StartupEvent::Failed {
+                reason: "first reason".to_string(),
+            },
+            StartupEvent::DatabaseKeyRequired {
+                reason: "no key".to_string(),
+            },
+            StartupEvent::UpdateRollbackRequired {
+                from_version: "0.9.4".to_string(),
+                to_version: "0.9.5".to_string(),
+                reason: "migration".to_string(),
+                backup_refusal: None,
+            },
+        ];
+        for last in settled {
+            assert!(unfinished_startup_event(Some(&last), "later error").is_none());
+        }
+    }
 
     // ── StartupEvent serialization ──────────────────────────────────────
 
