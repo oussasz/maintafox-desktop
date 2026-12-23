@@ -997,3 +997,131 @@ async fn a_withdrawn_worker_still_sees_an_untold_forced_removal_in_my_padlocks()
         "withdrawn and told: nothing left to do on it"
     );
 }
+
+// ── This PC's clock behind the PC that recorded the padlock ──────────────────────────────────────
+
+/// A time as it is stored, `minutes` after this PC's clock.
+fn from_now(minutes: i64) -> String {
+    (chrono::Utc::now() + chrono::Duration::minutes(minutes))
+        .format("%Y-%m-%dT%H:%M:%SZ")
+        .to_string()
+}
+
+/// `column` of the padlock, dated by another PC at `at`.
+async fn dated_elsewhere(db: &DatabaseConnection, lock_id: i64, column: &str, at: &str) {
+    exec(
+        db,
+        &format!("UPDATE permit_personal_locks SET {column} = '{at}' WHERE id = {lock_id}"),
+    )
+    .await;
+}
+
+fn lock_in(view: &workers::PermitWorkersView, lock_id: i64) -> workers::PermitPersonalLock {
+    view.locks.iter().find(|l| l.id == lock_id).expect("kept").clone()
+}
+
+/// What another PC judges the padlock's row on, as this PC would send it.
+async fn padlock_refused_elsewhere(
+    db: &DatabaseConnection,
+    lock: &workers::PermitPersonalLock,
+) -> Option<&'static str> {
+    let row = wire_of(db, "permit_personal_locks", &lock.entity_sync_id).await;
+    super::workers_sync::personal_lock_breach(&row, &lock.entity_sync_id).map(|(code, _)| code)
+}
+
+async fn last_padlock_audit(db: &DatabaseConnection, action_code: &str) -> Value {
+    let details = scalar_text(
+        db,
+        &format!(
+            "SELECT details_json AS v FROM audit_events WHERE action_code = '{action_code}' ORDER BY id DESC LIMIT 1"
+        ),
+    )
+    .await;
+    serde_json::from_str(&details).expect("readable details")
+}
+
+/// A padlock placed on one PC and taken off on another whose clock is behind comes off at the time it
+/// was placed, and the other PCs take it.
+#[tokio::test]
+async fn a_padlock_taken_off_on_a_pc_whose_clock_is_behind_comes_off_at_its_placement() {
+    let db = setup().await;
+    let (_, _, lock) = padlock_on(&db, "EQ-CLK-P1").await;
+    dated_elsewhere(&db, lock.id, "placed_at", &from_now(12)).await;
+    assert_eq!(
+        codes(&remove(&db, &lock, VERIFIER).await.expect_err("a clock is wrong")),
+        vec!["PERMIT_PLACEMENT_CLOCK_BEHIND"]
+    );
+
+    let placed_at = from_now(3);
+    dated_elsewhere(&db, lock.id, "placed_at", &placed_at).await;
+    let off = lock_in(&remove(&db, &lock, VERIFIER).await.expect("off"), lock.id);
+    assert_eq!(off.removed_at.as_deref(), Some(placed_at.as_str()));
+    assert_eq!(padlock_refused_elsewhere(&db, &off).await, None);
+    let audit = last_padlock_audit(&db, "permit.personal_lock_removed").await;
+    assert_eq!(audit["removed_at"], placed_at.as_str());
+    assert!(audit["pc_clock"].as_str().expect("this PC's clock") < placed_at.as_str());
+}
+
+/// The same for a padlock taken off by force, then for its owner told (recorded or acknowledged).
+#[tokio::test]
+async fn a_padlock_forced_off_and_its_owner_told_follow_the_record_when_the_clock_is_behind() {
+    let db = setup().await;
+    for (n, acknowledged) in [(1, false), (2, true)] {
+        let tag = format!("clkp2{n}");
+        let (_, _, lock) = padlock_on(&db, &format!("EQ-CLK-P2{n}")).await;
+        let placed_at = from_now(2);
+        dated_elsewhere(&db, lock.id, "placed_at", &placed_at).await;
+        force_off(&db, &lock, &tag).await;
+        let row = wire_of(&db, "permit_personal_locks", &lock.entity_sync_id).await;
+        assert_eq!(row["removed_at"], placed_at.as_str());
+
+        let teller = user_with(&db, &format!("{tag}-teller"), &[PTW_CLOSE]).await;
+        let input = |at: Option<String>| workers::PersonalLockInformedInput {
+            lock_id: lock.id,
+            expected_row_version: lock.row_version + 1,
+            method: String::new(),
+            informed_at: at,
+        };
+        let told_by = |mut input: workers::PersonalLockInformedInput| {
+            let db = &db;
+            async move {
+                input.method = contact_attempt(db).await.method;
+                workers::record_padlock_worker_informed(db, input, teller).await
+            }
+        };
+        dated_elsewhere(&db, lock.id, "removed_at", &from_now(45)).await;
+        assert_eq!(
+            codes(&told_by(input(None)).await.expect_err("a clock is wrong")),
+            vec!["PERMIT_REMOVAL_CLOCK_BEHIND"]
+        );
+        if acknowledged {
+            // Never refused for a clock.
+            let removed_at = scalar_text(
+                &db,
+                &format!(
+                    "SELECT removed_at AS v FROM permit_personal_locks WHERE id = {}",
+                    lock.id
+                ),
+            )
+            .await;
+            let view = workers::acknowledge_forced_padlock_removal(&db, lock.id, VERIFIER)
+                .await
+                .expect("acknowledged");
+            assert_eq!(lock_in(&view, lock.id).informed_at, Some(removed_at));
+            continue;
+        }
+        let removed_at = from_now(3);
+        dated_elsewhere(&db, lock.id, "removed_at", &removed_at).await;
+        assert_eq!(
+            codes(
+                &told_by(input(Some(from_now(0))))
+                    .await
+                    .expect_err("entered before the removal")
+            ),
+            vec![workers::CODE_LOCK_INFORMED_TIME_INVALID]
+        );
+        let told = lock_in(&told_by(input(None)).await.expect("told"), lock.id);
+        assert_eq!(told.informed_at.as_deref(), Some(removed_at.as_str()));
+        assert_eq!(padlock_refused_elsewhere(&db, &told).await, None);
+    }
+}

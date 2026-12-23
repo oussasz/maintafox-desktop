@@ -2699,6 +2699,29 @@ async fn the_downtime_waits_for_the_last_lock_of_every_permit_of_the_work_order(
     assert!(!deisolation_pending(&db, wo_id).await);
 }
 
+/// The last removal verified on a PC whose clock is behind the one that recorded it: the downtime ends
+/// at the time of the removal, never before it.
+#[tokio::test]
+async fn the_downtime_does_not_end_before_the_removal_when_this_pcs_clock_is_behind() {
+    let db = setup().await;
+    let (wo_id, locks) = running_loto_work(&db, "EQ-CLK-D1", &["MCC-CLK-1"]).await;
+    let segment = open_downtime(&db, wo_id).await;
+    complete(&db, wo_id).await.expect("completed with the lock fitted");
+    let off = take_off(&db, &locks[0]).await;
+    let removed_at = ago(-3);
+    db.execute_unprepared(&format!(
+        "UPDATE permit_isolations SET removed_at = '{removed_at}' WHERE id = {}",
+        off.id
+    ))
+    .await
+    .expect("dated by the other PC");
+    queries::verify_permit_isolation_removal(&db, action(&off), VERIFIER)
+        .await
+        .expect("removal verified");
+    assert_eq!(segment_end(&db, segment).await.as_deref(), Some(removed_at.as_str()));
+    assert!(!deisolation_pending(&db, wo_id).await);
+}
+
 // ── Follow-ups of #155 (check 3): N2, N3, N4 ─────────────────────────────────────────
 
 /// N2: work held here because its permit ended elsewhere, then resumed under a second live permit:

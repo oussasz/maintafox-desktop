@@ -91,9 +91,22 @@ describe("AppShell with the forced removal acknowledgement screen", () => {
     expect(invoke).toHaveBeenCalledWith("set_window_mode", { mode: "main" });
   });
 
+  it("leaves the page area without a tabindex, so the scrolling keys reach the page", () => {
+    svc.listMyForcedLockRemovals.mockResolvedValue([]);
+    render(
+      <AppShell>
+        <p>page</p>
+      </AppShell>,
+    );
+    expect(screen.getByRole("main")).not.toHaveAttribute("tabindex");
+  });
+
   it("makes the shell inert and hidden while the screen shows, and restores it after", async () => {
     svc.listMyForcedLockRemovals.mockResolvedValue([item]);
-    svc.acknowledgeForcedLockRemoval.mockResolvedValue(undefined);
+    svc.acknowledgeForcedLockRemoval.mockResolvedValue({
+      ...item.isolation,
+      informed_at: "2026-10-11T07:00:00Z",
+    });
     render(
       <AppShell>
         <p>page</p>

@@ -389,3 +389,80 @@ async fn an_override_in_the_old_form_covers_nothing_and_is_recorded_again() {
         assert!(shown.approved_at.as_str() < "2099", "{kind:?}: {shown:?}");
     }
 }
+
+/// The level the job asks of the skill now, on the work order and in the LOTO role.
+async fn require_level(db: &DatabaseConnection, level: Option<i64>) {
+    let level = level.map_or("NULL".to_string(), |l| l.to_string());
+    exec(
+        db,
+        &format!("UPDATE qualification_requirements SET min_proficiency_level = {level}"),
+    )
+    .await;
+}
+
+/// The supervisor accepted a known gap, not a larger one (CMMS Advisor decision of 2026-12-23): an
+/// override counts up to the level that was asked when it was given.
+#[tokio::test]
+async fn an_override_covers_a_skill_up_to_the_level_it_was_given_for() {
+    let all = |yes: bool| (yes, yes, yes);
+    let (skill, _) = Kind::Skill.pair();
+    let db = device(false).await;
+    require_only(&db, Kind::Skill, skill).await;
+    require_level(&db, Some(3)).await;
+    assert_eq!(let_through(&db).await, all(false), "nothing approved yet");
+    override_all(&db).await;
+    for (level, counts) in [
+        (Some(3), true),
+        (Some(2), true),
+        (None, true),
+        (Some(4), false),
+        (Some(5), false),
+    ] {
+        require_level(&db, level).await;
+        assert_eq!(let_through(&db).await, all(counts), "given for 3, now {level:?}");
+    }
+
+    // Recorded again for level 5: the highest level given counts.
+    override_all(&db).await;
+    for level in [Some(5), Some(4), Some(3)] {
+        require_level(&db, level).await;
+        assert_eq!(let_through(&db).await, all(true), "given for 3 and 5, now {level:?}");
+    }
+
+    // The supervisor shown is one whose override counts at this level, not the latest one.
+    exec(
+        &db,
+        "UPDATE qualification_overrides SET approved_at = '2099-01-01T00:00:00Z' \
+         WHERE json_extract(gaps_json, '$[0].required_level') = 3",
+    )
+    .await;
+    let person = id(&db, "personnel", PERSON).await;
+    let wo = id(&db, "work_orders", WORK_ORDER).await;
+    for (level, latest_counts) in [(3, true), (5, false)] {
+        require_level(&db, Some(level)).await;
+        let shown = check_person_for_work_order(&db, person, wo)
+            .await
+            .expect("check")
+            .override_info
+            .expect("override shown");
+        assert_eq!(
+            shown.approved_at.starts_with("2099"),
+            latest_counts,
+            "level {level}: {shown:?}"
+        );
+    }
+}
+
+/// Given when the job asked for the skill at no particular level: a level asked since is not covered.
+#[tokio::test]
+async fn an_override_given_without_a_level_does_not_cover_a_level_asked_since() {
+    let (skill, _) = Kind::Skill.pair();
+    let db = device(false).await;
+    require_only(&db, Kind::Skill, skill).await;
+    override_all(&db).await;
+    assert_eq!(let_through(&db).await, (true, true, true), "no level asked");
+    require_level(&db, Some(1)).await;
+    assert_eq!(let_through(&db).await, (false, false, false), "level 1 asked since");
+    override_all(&db).await;
+    assert_eq!(let_through(&db).await, (true, true, true), "recorded again");
+}

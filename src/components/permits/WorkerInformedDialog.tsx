@@ -34,6 +34,7 @@ import {
 } from "@/services/permit-service";
 import type { PermitHandoverRoleOption } from "@shared/ipc-types";
 
+import { noticeClockBehind } from "./clock-behind";
 import { localInputToIso, toLocalInputValue } from "./permit-rules";
 
 interface WorkerInformedDialogProps {
@@ -52,6 +53,8 @@ export function WorkerInformedDialog({
   const [methodsError, setMethodsError] = useState<unknown>(null);
   const [method, setMethod] = useState("");
   const [at, setAt] = useState(toLocalInputValue(new Date()));
+  // The time shown was entered by the person; else the worker is told now, by the server's clock.
+  const [entered, setEntered] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +64,7 @@ export function WorkerInformedDialog({
     if (isolationId == null) return;
     setMethod("");
     setAt(toLocalInputValue(new Date()));
+    setEntered(false);
     setSubmitted(false);
     setError(null);
     let cancelled = false;
@@ -88,8 +92,9 @@ export function WorkerInformedDialog({
         isolation_id: isolation.id,
         expected_row_version: isolation.row_version,
         method,
-        informed_at: informedAt,
+        informed_at: entered ? informedAt : null,
       });
+      noticeClockBehind(saved.informed_at, saved.removed_at, "removal");
       onRecorded(saved);
       onOpenChange(false);
     } catch (err) {
@@ -138,7 +143,14 @@ export function WorkerInformedDialog({
             required
             error={submitted && localInputToIso(at) == null ? t("errors.required") : undefined}
           >
-            <DateTimeField id="informed-at" value={at} onChange={(v) => setAt(v)} />
+            <DateTimeField
+              id="informed-at"
+              value={at}
+              onChange={(v) => {
+                setAt(v);
+                setEntered(true);
+              }}
+            />
           </FormField>
           <p className="text-xs text-text-muted">{t("informed.hint")}</p>
           {error ? (

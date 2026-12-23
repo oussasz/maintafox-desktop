@@ -18,6 +18,13 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 
 ### Changed
 
+- Qualification overrides recorded before this version must be recorded again by the supervisor:
+  synchronise every device, then upgrade them together (#529).
+- Permits: a PC showing a reported lock removal it could not accept starts, resumes and activates
+  nothing under that permit until the lock is checked on site and settled in the sync centre (#528).
+- The licence notice and its password window no longer show over the lock screen; the log records
+  the start and end of each unlock (#531).
+- The Inter font ships with the PC app (SIL OFL 1.1) instead of relying on a font installed on the PC.
 - Version set to `0.9.5` in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and
   `src-tauri/tauri.conf.json`.
 - Every PC of a site must be updated to 0.9.5 together: older versions are refused when they send
@@ -34,6 +41,44 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 - The per-site self-approval rule now names everything it covers: reliability decisions, work permits,
   maintenance plans and stock counts (these only when there is a single planning site). The rule itself
   did not change.
+- The local assistant's failure-coding proposal (close-out and the "À structurer" queue) is switched
+  off: its measured results were not good enough (#516, #517). It was in the 0.9.4 test build only.
+- Release notes corrected for what merged after the version was set (#486 to #519), below.
+
+### Fixed
+
+- Phone: a work order photo taken or refused is kept until the app is closed, another person signs
+  in, the phone is erased or it is deleted, and photos are never attached or shown under another
+  person; the phone stays open while it is used and is unlocked in place; a session that reaches its
+  maximum length asks for the password over the open screens (#487, #488).
+- Phone: the licence is checked and the access renewed by itself; tabs, permit names, Android bars,
+  the article name of a part and the quantity message are corrected (#512).
+- Walk-through corrections on the PC: completion dialog, permit to-do list, work order list and
+  board, numbers and notices (#490, #495); inspection answers, required fields of a new plan, issue
+  counter (#496).
+- Sessions and signing: the session ends at sign-out and at the next start, a new page on change of
+  person, last changes signed before a session ends, a new signing key after a password change
+  (#493, #494, #495, #500).
+- Licence and synchronisation: the sign-in licence check stays quiet for people who cannot act on
+  it, a licence update waiting over a day is shown to whoever is signed in, and a failed check
+  within the offline period no longer stops synchronisation (#491, #512).
+- Permits: live permits listed by type name when there are several or a required one is missing, the
+  card never green while a required permit is missing, safety notices kept inside the window; a
+  released permit can no longer be cancelled (#498, #503, #504).
+- Inspections: a finding's danger to people is asked, its equipment can be chosen; no invented
+  symptom on requests created by the system (#498, #501, #512).
+- Planning and work orders: rest days and holidays from the site calendar, unknown cause at
+  close-out, close-out blocking reasons and history wording, pause reasons and interruptions shown
+  on the PC, choosing an urgency no longer stops the screen (#497, #499, #502, #512).
+- Old chart components and the unused charting library removed (#486).
+- Work orders: the technician's qualification is checked again when work starts, resumes or is
+  reopened (#513).
+- Synchronisation: the author of a start, finish, close or cancellation received from another device
+  is checked again (#511).
+- Licence: the background check no longer opens the password dialog by itself; the finishing report
+  is shown on the order, the printed sheet and the phone (#514).
+- Permits: lifting a permit requirement needs the right to read the work order; fewer false safety
+  reviews for suspensions lifted elsewhere (#518, #519).
 
 ---
 

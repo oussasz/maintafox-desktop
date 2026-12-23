@@ -424,6 +424,18 @@
     "loadError": "Vos retraits forcés de cadenas n'ont pas pu être lus. Réessayez : l'application reste bloquée tant qu'ils ne peuvent pas être vérifiés.",
     "retry": "Réessayer"
   },
+  "clockBehind": {
+    "removal": {
+      "title": "Enregistré à {{time}}, heure du retrait du cadenas.",
+      "titleDay": "Enregistré le {{time}}, heure du retrait du cadenas.",
+      "detail": "L'heure de ce poste a au moins {{minutes}} min de retard sur celle du poste qui a enregistré le retrait. Vérifiez l'heure des deux postes."
+    },
+    "placement": {
+      "title": "Enregistré à {{time}}, heure de la pose du cadenas.",
+      "titleDay": "Enregistré le {{time}}, heure de la pose du cadenas.",
+      "detail": "L'heure de ce poste a au moins {{minutes}} min de retard sur celle du poste qui a enregistré la pose. Vérifiez l'heure des deux postes."
+    }
+  },
   "review": {
     "title": "Retraits forcés à suivre ({{count}})",
     "hint": "Cadenas retirés en l'absence de leur travailleur : le travailleur doit en être informé (à sa prochaine connexion, ou enregistrez-le ici).",

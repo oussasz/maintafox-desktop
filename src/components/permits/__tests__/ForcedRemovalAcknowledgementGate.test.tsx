@@ -106,7 +106,7 @@ describe("ForcedRemovalAcknowledgementGate", () => {
 
   it("blocks the app at sign-in until the worker acknowledges each forced removal", async () => {
     svc.listMyForcedLockRemovals.mockResolvedValue([item(1), item(2)]);
-    svc.acknowledgeForcedLockRemoval.mockResolvedValue(undefined);
+    svc.acknowledgeForcedLockRemoval.mockResolvedValue(isolation(1));
     render(<ForcedRemovalAcknowledgementGate sessionUserId={7} />);
     const gate = await screen.findByRole("alertdialog");
     expect(gate).toHaveAttribute("aria-modal", "true");
@@ -143,7 +143,7 @@ describe("ForcedRemovalAcknowledgementGate", () => {
 
   it("tells the shell it is active, keeps the focus inside, and sits above the popovers", async () => {
     svc.listMyForcedLockRemovals.mockResolvedValue([item(1)]);
-    svc.acknowledgeForcedLockRemoval.mockResolvedValue(undefined);
+    svc.acknowledgeForcedLockRemoval.mockResolvedValue(isolation(1));
     const onActiveChange = vi.fn();
     render(
       <>

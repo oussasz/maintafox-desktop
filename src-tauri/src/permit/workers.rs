@@ -34,6 +34,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::errors::{AppError, AppResult, AppValidationIssue};
+use crate::permit::action_time::ActionTime;
 use crate::permit::safety_content::IssueBlocker;
 
 /// Statuses in which workers are added, withdrawn and inducted (every status before the permit ends).
@@ -1185,15 +1186,16 @@ pub(crate) async fn remove_my_personal_lock_in(
         "GATE_PERMIT_PERSONAL_LOCK_WRONG_STATUS",
         "Removing a padlock",
     )?;
-    let now = now_ts();
+    // The placement is recorded here, so it came first (`permit::action_time`).
+    let time = ActionTime::after_placement(&lock.placed_at)?;
     let affected = db
         .execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "UPDATE permit_personal_locks SET removed_by_id = ?, removed_at = ?, row_version = row_version + 1, updated_at = ? WHERE id = ? AND row_version = ? AND removed_at IS NULL",
             [
                 actor_id.into(),
-                now.clone().into(),
-                now.into(),
+                time.at.clone().into(),
+                now_ts().into(),
                 lock.id.into(),
                 lock.row_version.into(),
             ],
@@ -1207,7 +1209,13 @@ pub(crate) async fn remove_my_personal_lock_in(
         "permit.personal_lock_removed",
         permit.id,
         actor_id,
-        serde_json::json!({ "code": permit.code, "worker": worker_label(&worker), "lock_number": lock.lock_number }),
+        time.audited(serde_json::json!({
+            "code": permit.code,
+            "worker": worker_label(&worker),
+            "lock_number": lock.lock_number,
+            "placed_at": lock.placed_at,
+            "removed_at": time.at,
+        })),
     )
     .await?;
     list_permit_workers(db, permit.id, actor_id).await
@@ -1308,7 +1316,8 @@ pub(crate) async fn force_remove_personal_lock_in(
             &[],
         ));
     }
-    let now = now_ts();
+    let time = ActionTime::after_placement(&lock.placed_at)?;
+    let removed_at = time.at.clone();
     let attempts_json = serde_json::to_string(&attempts)?;
     let affected = db
         .execute(Statement::from_sql_and_values(
@@ -1316,11 +1325,11 @@ pub(crate) async fn force_remove_personal_lock_in(
             "UPDATE permit_personal_locks SET removed_by_id = ?, removed_at = ?, forced_removal = 1, forced_reason = ?, forced_authorized_by_id = ?, forced_worker_absent = 1, forced_contact_attempts_json = ?, row_version = row_version + 1, updated_at = ? WHERE id = ? AND row_version = ? AND removed_at IS NULL",
             [
                 input.removed_by_id.into(),
-                now.clone().into(),
+                removed_at.clone().into(),
                 reason.clone().into(),
                 actor_id.into(),
                 attempts_json.into(),
-                now.clone().into(),
+                now_ts().into(),
                 lock.id.into(),
                 lock.row_version.into(),
             ],
@@ -1335,20 +1344,21 @@ pub(crate) async fn force_remove_personal_lock_in(
         "permit.personal_lock_forced_removal",
         permit.id,
         actor_id,
-        serde_json::json!({
+        time.audited(serde_json::json!({
             "code": permit.code,
             "worker": label.clone(),
             "lock_number": lock.lock_number,
             "placed_by_id": owner,
             "removed_by_id": input.removed_by_id,
-            "removed_at": now,
+            "placed_at": lock.placed_at,
+            "removed_at": removed_at,
             "authorized_by_id": actor_id,
             "reason": reason,
             "worker_absent_attested": true,
             "contact_attempts": attempts,
             "permit_status": permit.status,
             "step_up": true,
-        }),
+        })),
     )
     .await?;
     crate::settings::received_notice::announce_padlock_forced_removal(
@@ -1360,7 +1370,7 @@ pub(crate) async fn force_remove_personal_lock_in(
         Some(label),
         input.removed_by_id,
         actor_id,
-        &now,
+        &removed_at,
         &reason,
     )
     .await?;
@@ -1421,15 +1431,17 @@ pub(crate) async fn acknowledge_forced_padlock_removal_in(
             &[("permit", permit.code.clone()), ("lock", lock.lock_number.clone())],
         ));
     }
-    let now = now_ts();
+    // Never refused for a clock, as for an isolation lock.
+    let time = ActionTime::after(lock.removed_at.as_deref());
+    let informed_at = time.at.clone();
     let affected = db
         .execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "UPDATE permit_personal_locks SET informed_by_id = ?, informed_at = ?, informed_method = NULL, informed_in_app = 1, row_version = row_version + 1, updated_at = ? WHERE id = ? AND row_version = ? AND informed_at IS NULL",
             [
                 actor_id.into(),
-                now.clone().into(),
-                now.clone().into(),
+                informed_at.clone().into(),
+                now_ts().into(),
                 lock.id.into(),
                 lock.row_version.into(),
             ],
@@ -1443,13 +1455,13 @@ pub(crate) async fn acknowledge_forced_padlock_removal_in(
         "permit.personal_lock_forced_removal_acknowledged",
         permit.id,
         actor_id,
-        serde_json::json!({
+        time.audited(serde_json::json!({
             "code": permit.code,
             "lock_number": lock.lock_number,
             "removed_at": lock.removed_at,
-            "informed_at": now,
+            "informed_at": informed_at,
             "method": "in_app_acknowledgement",
-        }),
+        })),
     )
     .await?;
     list_permit_workers(db, permit.id, actor_id).await
@@ -1457,7 +1469,8 @@ pub(crate) async fn acknowledge_forced_padlock_removal_in(
 
 /// A `ptw.close` holder at the permit's site (`actor_id`, the session user) records that the owner
 /// of a padlock removed by force was told: how (a method of the plant's list) and when (not before
-/// the removal nor in the future; now when omitted). Not the owner themselves (they acknowledge).
+/// the removal nor in the future; when omitted, now, never before the removal). Not the owner
+/// themselves (they acknowledge).
 pub async fn record_padlock_worker_informed(
     db: &DatabaseConnection,
     input: PersonalLockInformedInput,
@@ -1503,9 +1516,11 @@ pub(crate) async fn record_padlock_worker_informed_in(
             &[("lock", lock.lock_number.clone())],
         )
     };
-    let informed_at = match input.informed_at.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+    let now = ActionTime::after_removal(lock.removed_at.as_deref())?;
+    let entered = input.informed_at.as_deref().map(str::trim).filter(|v| !v.is_empty());
+    let informed_at = match entered {
         Some(raw) => q::normalize_ts("informed_at", raw).map_err(|_| invalid())?,
-        None => now_ts(),
+        None => now.at.clone(),
     };
     let removed_at = lock.removed_at.clone().unwrap_or_default();
     if informed_at < removed_at || informed_at > q::latest_accepted_ts() {
@@ -1528,19 +1543,24 @@ pub(crate) async fn record_padlock_worker_informed_in(
     if affected.rows_affected() == 0 {
         return Err(changed_elsewhere("permit_personal_locks"));
     }
+    let details = serde_json::json!({
+        "code": permit.code,
+        "lock_number": lock.lock_number,
+        "placed_by_id": owner,
+        "removed_at": lock.removed_at,
+        "informed_at": informed_at,
+        "method": method,
+    });
     audit(
         db,
         "permit.personal_lock_worker_informed",
         permit.id,
         actor_id,
-        serde_json::json!({
-            "code": permit.code,
-            "lock_number": lock.lock_number,
-            "placed_by_id": owner,
-            "removed_at": lock.removed_at,
-            "informed_at": informed_at,
-            "method": method,
-        }),
+        if entered.is_none() {
+            now.audited(details)
+        } else {
+            details
+        },
     )
     .await?;
     list_permit_workers(db, permit.id, actor_id).await

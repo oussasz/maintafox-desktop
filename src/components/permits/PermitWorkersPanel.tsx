@@ -50,6 +50,7 @@ import type { ExternalCompany, PermitHandoverRoleOption, Personnel } from "@shar
 
 import { ForcedLockRemovalDialog } from "./ForcedRemovalDialog";
 import { useIssueBlockerText } from "./PermitSafetyContentPanel";
+import { noticeClockBehind } from "./clock-behind";
 
 /** `permit::workers::WORKER_EDIT_STATUSES`. */
 const WORKER_EDIT_STATUSES: ReadonlySet<string> = new Set([
@@ -89,6 +90,18 @@ interface PermitWorkersPanelProps {
 
 function workerName(w: PermitWorker): string {
   return w.personnel_name ?? w.external_name ?? String(w.id);
+}
+
+/** The padlock just taken off, dated at its placement when this PC's clock is behind. */
+function noticeRemoval(view: PermitWorkersView, lockId: number): void {
+  const lock = view.locks.find((l) => l.id === lockId);
+  if (lock) noticeClockBehind(lock.removed_at, lock.placed_at, "placement");
+}
+
+/** Its owner just told, dated at the removal when this PC's clock is behind. */
+function noticeTold(view: PermitWorkersView, lockId: number): void {
+  const lock = view.locks.find((l) => l.id === lockId);
+  if (lock) noticeClockBehind(lock.informed_at, lock.removed_at, "removal");
 }
 
 function nowIso(): string {
@@ -287,12 +300,14 @@ export function PermitWorkersPanel({
                     onClick={() => {
                       const lock = w.open_lock;
                       if (lock == null) return;
-                      void run(() =>
-                        removeMyPermitLock({
+                      void run(async () => {
+                        const saved = await removeMyPermitLock({
                           lock_id: lock.id,
                           expected_row_version: lock.row_version,
-                        }),
-                      );
+                        });
+                        noticeRemoval(saved, lock.id);
+                        return saved;
+                      });
                     }}
                   >
                     {t("workers.myLock.remove")}
@@ -381,6 +396,7 @@ export function PermitWorkersPanel({
             expected_row_version: forcing.row_version,
             ...payload,
           });
+          noticeRemoval(saved, forcing.id);
           setView(saved);
           onChanged();
         }}
@@ -407,7 +423,13 @@ export function PermitWorkersPanel({
                   <Button
                     size="sm"
                     disabled={busy}
-                    onClick={() => void run(() => acknowledgeForcedPadlockRemoval(l.id))}
+                    onClick={() =>
+                      void run(async () => {
+                        const saved = await acknowledgeForcedPadlockRemoval(l.id);
+                        noticeTold(saved, l.id);
+                        return saved;
+                      })
+                    }
                   >
                     {t("workers.told.acknowledge")}
                   </Button>
@@ -434,14 +456,16 @@ export function PermitWorkersPanel({
                       variant="outline"
                       disabled={busy || informMethod === ""}
                       onClick={() =>
-                        void run(() =>
-                          recordPadlockWorkerInformed({
+                        void run(async () => {
+                          const saved = await recordPadlockWorkerInformed({
                             lock_id: l.id,
                             expected_row_version: l.row_version,
                             method: informMethod,
                             informed_at: null,
-                          }),
-                        ).then((ok) => {
+                          });
+                          noticeTold(saved, l.id);
+                          return saved;
+                        }).then((ok) => {
                           if (ok) setInformMethod("");
                         })
                       }
