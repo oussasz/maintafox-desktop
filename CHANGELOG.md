@@ -18,6 +18,8 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 
 ### Changed
 
+- Qualification overrides recorded before this version must be recorded again by the supervisor:
+  synchronise every device, then upgrade them together (#529).
 - The Inter font ships with the PC app (SIL OFL 1.1) instead of relying on a font installed on the PC.
 - Version set to `0.9.5` in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and
   `src-tauri/tauri.conf.json`.
