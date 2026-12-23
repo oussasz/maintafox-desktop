@@ -2,6 +2,7 @@ import { type ReactElement, useCallback, useRef, useState } from "react";
 
 import { StepUpDialog } from "@/components/auth/StepUpDialog";
 import { STEP_UP_CANCELLED_MESSAGE, trackLocalStepUp } from "@/lib/step-up-bridge";
+import { useSessionStore } from "@/store/session-store";
 import { isStepUpRequiredError } from "@/utils/errors";
 
 export { STEP_UP_CANCELLED_MESSAGE };
@@ -14,6 +15,8 @@ export function isStepUpCancelled(err: unknown): boolean {
 interface UseStepUpReturn {
   /** Wraps an async action that may need step-up. Shows dialog if backend returns StepUpRequired. */
   withStepUp: <T>(action: () => Promise<T>) => Promise<T>;
+  /** Closes an open dialog as if the user had cancelled it (nothing is sent). */
+  cancelStepUp: () => void;
   /** The dialog element to render (place once in page layout) */
   StepUpDialogElement: ReactElement;
 }
@@ -41,7 +44,8 @@ export function useStepUp(): UseStepUpReturn {
       trackLocalStepUp(action)
         .then(resolve)
         .catch((err: unknown) => {
-          if (isStepUpRequiredError(err)) {
+          // A refusal that arrives after a lock opens nothing: it stays a refusal.
+          if (isStepUpRequiredError(err) && !useSessionStore.getState().info?.is_locked) {
             // Store pending action and open dialog
             pendingRef.current = {
               action: action as () => Promise<unknown>,
@@ -79,5 +83,5 @@ export function useStepUp(): UseStepUpReturn {
     <StepUpDialog open={open} onVerified={handleVerified} onCancel={handleCancel} />
   );
 
-  return { withStepUp, StepUpDialogElement };
+  return { withStepUp, cancelStepUp: handleCancel, StepUpDialogElement };
 }
