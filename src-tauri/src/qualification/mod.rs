@@ -17,6 +17,8 @@ mod gate_tests;
 #[cfg(test)]
 mod hook_tests;
 #[cfg(test)]
+mod override_identity_tests;
+#[cfg(test)]
 mod tests;
 
 use std::collections::HashMap;

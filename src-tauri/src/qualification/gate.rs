@@ -14,7 +14,8 @@
 //!
 //! A blocked person can still be assigned when an authorised supervisor records an override
 //! (`qualification_overrides`, append-only, plus an `audit_events` row). An override covers the
-//! gaps it listed; a new gap (another requirement added later) blocks again.
+//! gaps it listed; a new gap (another requirement added later) blocks again. It names them by sync
+//! id, so it says the same thing on every device that receives it.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -48,6 +49,10 @@ pub struct JobRequirement {
     pub source_code: Option<String>,
     pub certification_type_id: Option<i64>,
     pub skill_reference_value_id: Option<i64>,
+    /// Sync id of the certification type or skill: what is asked, the same on every device (the ids
+    /// above are this device's own numbers, and a code can be renamed).
+    #[serde(skip)]
+    pub qualification_sync_id: Option<String>,
     /// Certification type code or skill code.
     pub code: Option<String>,
     /// Certification type name or skill label.
@@ -58,9 +63,14 @@ pub struct JobRequirement {
 }
 
 impl JobRequirement {
-    /// Stable key of what is required (two sources asking for the same thing share it).
+    /// Key of what is required (two sources asking for the same thing share it), the same on every
+    /// device: an override stores it and travels by synchronisation. Without a sync id, a key of
+    /// this device only, which no override covers ([`covers`]).
     pub fn key(&self) -> String {
+        let sync_id = self.qualification_sync_id.as_deref().map_or("", str::trim);
         match (self.certification_type_id, self.skill_reference_value_id) {
+            (Some(_), _) if !sync_id.is_empty() => format!("{CERTIFICATION_KEY}{sync_id}"),
+            (None, Some(_)) if !sync_id.is_empty() => format!("{SKILL_KEY}{sync_id}"),
             (Some(ct), _) => format!("cert:{ct}"),
             (None, Some(skill)) => format!("skill:{skill}"),
             (None, None) => "unknown".to_string(),
@@ -74,6 +84,22 @@ impl JobRequirement {
             "skill"
         }
     }
+}
+
+/// Start of the keys an override can cover: followed by the sync id of what is required.
+const CERTIFICATION_KEY: &str = "certification@";
+const SKILL_KEY: &str = "skill@";
+
+/// The requirements an override covers, by key. Overrides recorded before 0.9.5 name them by local
+/// numbers (`cert:5`): on another device that number is another certification, and nothing says
+/// which device numbered it. They cover nothing, on any device: the supervisor records it again.
+/// An unreadable override covers nothing either (fails closed).
+fn covers(gaps_json: &str) -> impl Iterator<Item = String> {
+    serde_json::from_str::<Vec<QualificationGap>>(gaps_json)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|g| g.requirement_key)
+        .filter(|key| key.starts_with(CERTIFICATION_KEY) || key.starts_with(SKILL_KEY))
 }
 
 /// What a person lacks for one requirement.
@@ -332,7 +358,9 @@ const REQUIREMENT_SELECT: &str = "SELECT qr.id, qr.target_kind, \
      CASE qr.target_kind WHEN 'work_order_type' THEN wot.code WHEN 'permit_type' THEN pt.code \
          ELSE qr.target_code END AS target_code, qr.certification_type_id, \
      qr.skill_reference_value_id, qr.min_proficiency_level, qr.coverage, \
-     ct.code AS cert_code, ct.name AS cert_name, rv.code AS skill_code, rv.label AS skill_label \
+     ct.code AS cert_code, ct.name AS cert_name, rv.code AS skill_code, rv.label AS skill_label, \
+     CASE WHEN qr.certification_type_id IS NOT NULL THEN ct.entity_sync_id ELSE rv.entity_sync_id END \
+         AS qualification_sync_id \
      FROM qualification_requirements qr \
      LEFT JOIN reference_values wot ON wot.id = qr.work_order_type_id \
      LEFT JOIN permit_types pt ON pt.id = qr.permit_type_id \
@@ -363,6 +391,7 @@ fn map_requirement(row: &sea_orm::QueryResult) -> AppResult<JobRequirement> {
         skill_reference_value_id: row
             .try_get("", "skill_reference_value_id")
             .map_err(|e| decode_err("skill_reference_value_id", e))?,
+        qualification_sync_id: qualification_sync_id(row)?,
         code,
         label,
         min_proficiency_level: row
@@ -370,6 +399,11 @@ fn map_requirement(row: &sea_orm::QueryResult) -> AppResult<JobRequirement> {
             .map_err(|e| decode_err("min_proficiency_level", e))?,
         coverage: row.try_get("", "coverage").map_err(|e| decode_err("coverage", e))?,
     })
+}
+
+fn qualification_sync_id(row: &sea_orm::QueryResult) -> AppResult<Option<String>> {
+    row.try_get("", "qualification_sync_id")
+        .map_err(|e| decode_err("qualification_sync_id", e))
 }
 
 fn unreadable_profile(name: &str, err: impl std::fmt::Display) -> AppError {
@@ -419,7 +453,7 @@ async fn permit_profile_requirements(
             let ct = db
                 .query_one(Statement::from_sql_and_values(
                     DbBackend::Sqlite,
-                    "SELECT code, name FROM certification_types WHERE id = ?",
+                    "SELECT code, name, entity_sync_id AS qualification_sync_id FROM certification_types WHERE id = ?",
                     [ct_id.into()],
                 ))
                 .await?
@@ -430,6 +464,7 @@ async fn permit_profile_requirements(
                 source_code: Some(format!("{name} ({matched})")),
                 certification_type_id: Some(ct_id),
                 skill_reference_value_id: None,
+                qualification_sync_id: qualification_sync_id(&ct)?,
                 code: ct.try_get::<String>("", "code").ok(),
                 label: ct.try_get::<String>("", "name").map_err(|e| decode_err("name", e))?,
                 min_proficiency_level: None,
@@ -440,7 +475,8 @@ async fn permit_profile_requirements(
         let skills = db
             .query_all(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
-                "SELECT qps.reference_value_id, qps.min_proficiency_level, rv.code, rv.label \
+                "SELECT qps.reference_value_id, qps.min_proficiency_level, rv.code, rv.label, \
+                        rv.entity_sync_id AS qualification_sync_id \
                  FROM qualification_profile_skills qps \
                  JOIN reference_values rv ON rv.id = qps.reference_value_id \
                  WHERE qps.profile_id = ? AND qps.is_required = 1",
@@ -457,6 +493,7 @@ async fn permit_profile_requirements(
                     s.try_get("", "reference_value_id")
                         .map_err(|e| decode_err("reference_value_id", e))?,
                 ),
+                qualification_sync_id: qualification_sync_id(&s)?,
                 code: s.try_get("", "code").ok(),
                 label: s.try_get("", "label").map_err(|e| decode_err("label", e))?,
                 min_proficiency_level: s.try_get("", "min_proficiency_level").ok(),
@@ -538,7 +575,7 @@ pub async fn skill_code_requirements(
         let row = db
             .query_one(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
-                "SELECT rv.id, rv.label FROM reference_values rv \
+                "SELECT rv.id, rv.label, rv.entity_sync_id AS qualification_sync_id FROM reference_values rv \
                    JOIN reference_sets rs ON rs.id = rv.set_id AND rs.status = 'published' \
                    JOIN reference_domains rd ON rd.id = rs.domain_id \
                   WHERE rd.code = 'PERSONNEL.SKILLS' AND rv.code = ? \
@@ -546,12 +583,13 @@ pub async fn skill_code_requirements(
                 [code.clone().into()],
             ))
             .await?;
-        let (id, label) = match row {
+        let (id, sync_id, label) = match row {
             Some(r) => (
                 Some(r.try_get::<i64>("", "id").map_err(|e| decode_err("id", e))?),
+                qualification_sync_id(&r)?,
                 r.try_get::<String>("", "label").map_err(|e| decode_err("label", e))?,
             ),
-            None => (None, code.clone()),
+            None => (None, None, code.clone()),
         };
         out.push(JobRequirement {
             requirement_id: None,
@@ -559,6 +597,7 @@ pub async fn skill_code_requirements(
             source_code: source_code.map(str::to_string),
             certification_type_id: None,
             skill_reference_value_id: id,
+            qualification_sync_id: sync_id,
             code: Some(code.clone()),
             label,
             min_proficiency_level: None,
@@ -819,7 +858,7 @@ enum OverrideContext<'a> {
     PermitRole { permit_id: i64, role: &'a str },
 }
 
-/// Latest override for the person on this job and every gap key the overrides listed.
+/// Latest override that counts for the person on this job, and every gap key the overrides cover.
 async fn overrides_for(
     db: &impl ConnectionTrait,
     personnel_id: i64,
@@ -853,10 +892,9 @@ async fn overrides_for(
     let mut latest = None;
     for row in rows {
         let gaps_json: String = row.try_get("", "gaps_json").map_err(|e| decode_err("gaps_json", e))?;
-        // An unreadable override covers nothing (fail closed).
-        let gaps: Vec<QualificationGap> = serde_json::from_str(&gaps_json).unwrap_or_default();
-        covered.extend(gaps.into_iter().map(|g| g.requirement_key));
-        if latest.is_none() {
+        let keys: Vec<String> = covers(&gaps_json).collect();
+        // The supervisor named is the one whose override counts.
+        if latest.is_none() && !keys.is_empty() {
             latest = Some(QualificationOverrideInfo {
                 id: row.try_get("", "id").map_err(|e| decode_err("id", e))?,
                 reason: row.try_get("", "reason").map_err(|e| decode_err("reason", e))?,
@@ -869,6 +907,7 @@ async fn overrides_for(
                     .map_err(|e| decode_err("approved_at", e))?,
             });
         }
+        covered.extend(keys);
     }
     Ok((latest, covered))
 }
@@ -1503,8 +1542,7 @@ async fn account_overridden(
     let mut covered = BTreeSet::new();
     for row in rows {
         let gaps_json: String = row.try_get("", "gaps_json").map_err(|e| decode_err("gaps_json", e))?;
-        let gaps: Vec<QualificationGap> = serde_json::from_str(&gaps_json).unwrap_or_default();
-        covered.extend(gaps.into_iter().map(|g| g.requirement_key));
+        covered.extend(covers(&gaps_json));
     }
     Ok(requirements.iter().all(|r| covered.contains(&r.key())))
 }
