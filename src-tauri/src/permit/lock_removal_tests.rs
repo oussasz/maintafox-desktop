@@ -3,7 +3,7 @@
 //! worker's acknowledgement at sign-in, the path without an account, the block on new locks, a
 //! permit closing with the item still open, and the three-person rule kept.
 
-use sea_orm::DatabaseConnection;
+use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 
 use super::tests::{
     action, add_isolation, advance_to_issued, apply_and_verify, create_permit, insert_equipment, scalar_i64,
@@ -405,4 +405,186 @@ async fn a_lock_taken_off_blocks_reactivation() {
         .expect("revalidation");
     let err = set_status(&db, &wp, "active").await.expect_err("lock off");
     assert_eq!(code(err), "LOTO_ISOLATION_REMOVED");
+}
+
+// ── This PC's clock behind the PC that recorded the removal ─────────────────────────────────────
+
+const CLOCK_BEHIND: &str = "PERMIT_REMOVAL_CLOCK_BEHIND";
+
+/// A time as it is stored, `minutes` after this PC's clock (before it when negative).
+fn from_now(minutes: i64) -> String {
+    (chrono::Utc::now() + chrono::Duration::minutes(minutes))
+        .format("%Y-%m-%dT%H:%M:%SZ")
+        .to_string()
+}
+
+/// The recorded removal of the lock, dated by another PC at `at`.
+async fn removed_elsewhere_at(db: &DatabaseConnection, iso: &PermitIsolation, at: &str) {
+    db.execute_unprepared(&format!(
+        "UPDATE permit_isolations SET removed_at = '{at}' WHERE id = {}",
+        iso.id
+    ))
+    .await
+    .expect("dated by the other PC");
+}
+
+/// What another PC judges the lock's row on, as this PC would send it.
+async fn refused_elsewhere(db: &DatabaseConnection, iso: &PermitIsolation) -> Option<&'static str> {
+    let row = super::sync_check::local_wire(db, "permit_isolations", &iso.entity_sync_id)
+        .await
+        .expect("payload")
+        .expect("lock");
+    super::sync_check::removal_record_breach(&row, "lock", "applied_by_sync_id", "applied_at").map(|(code, _)| code)
+}
+
+async fn last_audit(db: &DatabaseConnection, action_code: &str) -> serde_json::Value {
+    let row = db
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT details_json FROM audit_events WHERE action_code = ? ORDER BY id DESC LIMIT 1",
+            [action_code.into()],
+        ))
+        .await
+        .expect("query")
+        .expect("an audit event");
+    serde_json::from_str(&row.try_get_by_index::<String>(0).expect("details")).expect("readable details")
+}
+
+/// The removal is recorded here, so it came first: verified on a PC whose clock is behind, the
+/// verification carries the time of the removal, and the other PCs take it. The audit keeps what this
+/// PC's clock read.
+#[tokio::test]
+async fn a_removal_verified_on_a_pc_whose_clock_is_behind_is_dated_at_the_removal() {
+    let db = setup().await;
+    let (_, iso, _, _) = active_lock(&db, "EQ-CLK-1").await;
+    let off = take_off(&db, &iso).await;
+    let removed_at = from_now(3);
+    removed_elsewhere_at(&db, &off, &removed_at).await;
+
+    let verified = queries::verify_permit_isolation_removal(&db, action(&off), VERIFIER)
+        .await
+        .expect("verified");
+    assert_eq!(verified.removal_verified_at.as_deref(), Some(removed_at.as_str()));
+    assert_eq!(verified.removed_at.as_deref(), Some(removed_at.as_str()));
+    assert_eq!(refused_elsewhere(&db, &verified).await, None);
+
+    let audit = last_audit(&db, queries::AUDIT_LOCK_REMOVAL_VERIFIED).await;
+    assert_eq!(audit["removal_verified_at"], removed_at.as_str());
+    assert_eq!(audit["removed_at"], removed_at.as_str());
+    let clock = audit["pc_clock"].as_str().expect("this PC's clock");
+    assert!(clock < removed_at.as_str(), "{clock}");
+    let behind = audit["pc_clock_behind_seconds"].as_i64().expect("the gap");
+    assert!((170..=180).contains(&behind), "{behind}");
+}
+
+/// A clock that is not behind is written as it reads, with nothing more in the audit.
+#[tokio::test]
+async fn a_removal_verified_after_it_was_recorded_is_dated_now() {
+    let db = setup().await;
+    let (_, iso, _, _) = active_lock(&db, "EQ-CLK-2").await;
+    let off = take_off(&db, &iso).await;
+    removed_elsewhere_at(&db, &off, &from_now(-3)).await;
+    let before = from_now(0);
+    let verified = queries::verify_permit_isolation_removal(&db, action(&off), VERIFIER)
+        .await
+        .expect("verified");
+    let at = verified.removal_verified_at.clone().expect("at");
+    assert!(at >= before && at <= from_now(0), "{at}");
+    assert_eq!(refused_elsewhere(&db, &verified).await, None);
+    let audit = last_audit(&db, queries::AUDIT_LOCK_REMOVAL_VERIFIED).await;
+    assert!(audit.get("pc_clock").is_none() && audit.get("pc_clock_behind_seconds").is_none());
+}
+
+/// Beyond the tolerated difference one of the two clocks is wrong: the verification is refused, with
+/// the time of the removal, and accepted once the clocks agree.
+#[tokio::test]
+async fn a_removal_dated_far_after_this_pcs_clock_is_not_verified() {
+    let db = setup().await;
+    let (_, iso, _, _) = active_lock(&db, "EQ-CLK-3").await;
+    let off = take_off(&db, &iso).await;
+    let removed_at = from_now(12);
+    removed_elsewhere_at(&db, &off, &removed_at).await;
+    let err = queries::verify_permit_isolation_removal(&db, action(&off), VERIFIER)
+        .await
+        .expect_err("a clock is wrong");
+    let AppError::OrgValidationFailed(issues) = &err else {
+        panic!("{err:?}");
+    };
+    assert_eq!(issues[0].code, CLOCK_BEHIND);
+    assert_eq!(issues[0].params.get("removed"), Some(&removed_at));
+    assert_eq!(audits(&db, queries::AUDIT_LOCK_REMOVAL_VERIFIED).await, 0);
+
+    removed_elsewhere_at(&db, &off, &from_now(0)).await;
+    queries::verify_permit_isolation_removal(&db, action(&off), VERIFIER)
+        .await
+        .expect("once the clocks agree");
+}
+
+/// A lock whose removal is not recorded here is never verified, whatever the clocks.
+#[tokio::test]
+async fn a_verification_never_stands_for_a_removal_not_received() {
+    let db = setup().await;
+    let (_, iso, _, _) = active_lock(&db, "EQ-CLK-4").await;
+    let err = queries::verify_permit_isolation_removal(&db, action(&iso), VERIFIER)
+        .await
+        .expect_err("still on");
+    assert_eq!(code(err), queries::CODE_LOCK_NOT_REMOVED);
+}
+
+/// The worker told "now" on a PC whose clock is behind: told at the time of the removal. A time
+/// entered by the person before the removal stays refused.
+#[tokio::test]
+async fn a_worker_told_on_a_pc_whose_clock_is_behind_is_told_at_the_removal() {
+    let db = setup().await;
+    let (_, iso, authoriser, remover) = active_lock(&db, "EQ-CLK-5").await;
+    let m = method(&db).await;
+    let off = queries::force_permit_isolation_removal(&db, forced(&iso, remover, vec![attempt(&db).await]), authoriser)
+        .await
+        .expect("forced removal");
+    let input = |at: Option<String>| PermitWorkerInformedInput {
+        isolation_id: off.id,
+        expected_row_version: off.row_version,
+        method: m.clone(),
+        informed_at: at,
+    };
+
+    removed_elsewhere_at(&db, &off, &from_now(12)).await;
+    let err = queries::record_worker_informed(&db, input(None), authoriser)
+        .await
+        .expect_err("a clock is wrong");
+    assert_eq!(code(err), CLOCK_BEHIND);
+
+    let removed_at = from_now(3);
+    removed_elsewhere_at(&db, &off, &removed_at).await;
+    let err = queries::record_worker_informed(&db, input(Some(from_now(0))), authoriser)
+        .await
+        .expect_err("entered before the removal");
+    assert_eq!(code(err), queries::CODE_INFORMED_TIME_INVALID);
+
+    let told = queries::record_worker_informed(&db, input(None), authoriser)
+        .await
+        .expect("told");
+    assert_eq!(told.informed_at.as_deref(), Some(removed_at.as_str()));
+    assert_eq!(refused_elsewhere(&db, &told).await, None);
+    assert!(last_audit(&db, queries::AUDIT_WORKER_INFORMED).await["pc_clock"].is_string());
+}
+
+/// The screen at sign-in holds the whole app until the worker acknowledges: never refused for a clock.
+#[tokio::test]
+async fn a_worker_acknowledges_whatever_the_difference_between_the_clocks() {
+    let db = setup().await;
+    for (n, minutes) in [(1, 3), (2, 45)] {
+        let (_, iso, authoriser, remover) = active_lock(&db, &format!("EQ-CLK-6{n}")).await;
+        let off =
+            queries::force_permit_isolation_removal(&db, forced(&iso, remover, vec![attempt(&db).await]), authoriser)
+                .await
+                .expect("forced removal");
+        let removed_at = from_now(minutes);
+        removed_elsewhere_at(&db, &off, &removed_at).await;
+        let told = queries::acknowledge_forced_removal(&db, off.id, APPLIER)
+            .await
+            .expect("acknowledged");
+        assert_eq!(told.informed_at.as_deref(), Some(removed_at.as_str()), "case {n}");
+        assert!(last_audit(&db, queries::AUDIT_WORKER_ACKNOWLEDGED).await["pc_clock"].is_string());
+    }
 }
