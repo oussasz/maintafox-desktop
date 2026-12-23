@@ -541,6 +541,11 @@ async fn materialize_pass(
     // here like a stamp made during the apply (`permit::requirement_rules::catch_up`, audit finding
     // AU-04 R2-S2); a failure is logged and retried by the next pass.
     crate::permit::requirement_rules::catch_up(db).await;
+    // On a phone: the starts, pauses and finishes the server did not accept
+    // (`wo::refused_start`); a failure is logged and retried by the next pass.
+    if cfg!(target_os = "android") {
+        crate::wo::refused_start::phone_sweep(db).await;
+    }
 
     Ok(result)
 }

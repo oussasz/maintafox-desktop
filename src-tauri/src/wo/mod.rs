@@ -27,6 +27,7 @@ pub mod permissions;
 pub mod plan_adherence;
 pub mod post_close_coding;
 pub mod queries;
+pub mod refused_start;
 pub mod retired_equipment_review;
 pub mod shifts;
 pub mod stats;
@@ -80,6 +81,8 @@ mod part_lines_tests;
 mod parts_to_issue_tests;
 #[cfg(test)]
 mod post_close_coding_tests;
+#[cfg(test)]
+mod refused_start_tests;
 #[cfg(test)]
 mod retired_equipment_review_tests;
 #[cfg(test)]

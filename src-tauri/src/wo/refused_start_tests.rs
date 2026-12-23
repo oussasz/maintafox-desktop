@@ -1,0 +1,723 @@
+//! A start, pause or finish made offline that the server does not accept (`wo::refused_start`): two
+//! devices and the in-process server (`sync::test_support`), through the real capture, outbox,
+//! exchange and apply. The sweeps are called as the worker does after each exchange (the phone's only
+//! runs by itself on Android).
+
+use sea_orm::DatabaseConnection;
+
+use super::closeout_tests::tests::{admin_id, seed_rams_for_complete, seed_test_equipment};
+use crate::auth::scope_tests::{assign, role, user};
+use crate::errors::AppError;
+use crate::rbac::permissions::OT_EDIT;
+use crate::sync::domain::ResolveSyncConflictInput;
+use crate::sync::queries::{get_sync_state_summary, resolve_sync_conflict};
+use crate::sync::test_support::{exec, scalar_i64, scalar_opt_text, started_device_db, TestServer};
+use crate::wo::domain::{WoCancelInput, WoCreateInput};
+use crate::wo::execution::{self, WoAssignInput, WoMechCompleteInput, WoPauseInput, WoPlanInput, WoStartInput};
+use crate::wo::execution_actor_sync::{codes::START_NOT_ACCEPTED, ExecutionRight};
+use crate::wo::labor::{add_labor_entry, AddLaborInput};
+use crate::wo::queries;
+use crate::wo::refused_start::{
+    mark_read, notices_of, phone_sweep, review_sweep, PhoneSweepReport, RefusedAction, RefusedChange,
+    ReviewSweepReport, Situation,
+};
+use crate::wo::workflow::actions::mark_ready::{mark_wo_ready, WoMarkReadyInput};
+use crate::wo::workflow::actions::submit::{submit_wo, WoSubmitInput};
+
+fn ago(minutes: i64) -> String {
+    (chrono::Utc::now() - chrono::Duration::minutes(minutes))
+        .format("%Y-%m-%dT%H:%M:%SZ")
+        .to_string()
+}
+
+/// A work order ready to start, assigned to the administrator.
+async fn ready_order(db: &DatabaseConnection) -> i64 {
+    seed_test_equipment(db).await;
+    let actor_id = admin_id(db).await;
+    let wo = queries::create_work_order(
+        db,
+        WoCreateInput {
+            type_code: "corrective".into(),
+            equipment_id: Some(1),
+            location_id: None,
+            source_di_id: None,
+            source_inspection_anomaly_id: None,
+            source_ram_ishikawa_diagram_id: None,
+            source_ishikawa_flow_node_id: None,
+            source_rca_cause_text: None,
+            entity_id: None,
+            planner_id: None,
+            urgency_code: Some("normal".into()),
+            subtype_code: None,
+            title: "Replace the belt".into(),
+            description: Some("First instructions".into()),
+            notes: None,
+            planned_start: None,
+            planned_end: None,
+            shift: None,
+            expected_duration_hours: Some(8.0),
+            creator_id: actor_id,
+            requires_permit: None,
+        },
+    )
+    .await
+    .expect("create");
+    let wo_id = wo.id;
+    let wo = submit_wo(
+        db,
+        WoSubmitInput {
+            wo_id,
+            actor_id,
+            expected_row_version: wo.row_version,
+        },
+    )
+    .await
+    .expect("submit");
+    let wo = execution::plan_wo(
+        db,
+        WoPlanInput {
+            wo_id,
+            actor_id,
+            expected_row_version: wo.row_version,
+            planner_id: Some(actor_id),
+            planned_start: Some("2026-04-10T08:00:00Z".to_string()),
+            planned_end: Some("2026-04-10T16:00:00Z".to_string()),
+            shift: None,
+            shift_class_version_id: None,
+            clear_shift: false,
+            expected_duration_hours: Some(8.0),
+            planned_crew_size: None,
+            clear_crew_size: false,
+            planned_downtime_hours: None,
+            urgency_code: None,
+        },
+    )
+    .await
+    .expect("plan");
+    let wo = execution::assign_wo(
+        db,
+        WoAssignInput {
+            wo_id,
+            actor_id,
+            expected_row_version: wo.row_version,
+            assigned_team_id: None,
+            primary_responsible_id: Some(actor_id),
+            scheduled_at: None,
+            override_reason: "test".to_string(),
+        },
+    )
+    .await
+    .expect("assign");
+    mark_wo_ready(
+        db,
+        WoMarkReadyInput {
+            wo_id,
+            actor_id,
+            expected_row_version: wo.row_version,
+        },
+    )
+    .await
+    .expect("ready");
+    wo_id
+}
+
+struct Plant {
+    phone: DatabaseConnection,
+    pc: DatabaseConnection,
+    server: TestServer,
+    /// The order on the phone, and on the PC.
+    wo: i64,
+    wo_pc: i64,
+}
+
+/// The same ready order on a phone and a PC, assigned to `assignee` (a login made on the phone with
+/// the right to carry out work orders) or to the administrator.
+async fn plant(assignee: Option<&str>) -> Plant {
+    let phone = started_device_db().await;
+    let pc = started_device_db().await;
+    let mut server = TestServer::new();
+    let wo = ready_order(&phone).await;
+    if let Some(name) = assignee {
+        let id = user(&phone, name).await;
+        let editor = role(&phone, "refused_start_editor", &[OT_EDIT]).await;
+        assign(&phone, id, editor, "tenant", None).await;
+        exec(
+            &phone,
+            "UPDATE work_orders SET primary_responsible_id = ?, planner_id = NULL WHERE id = ?",
+            vec![i64::from(id).into(), wo.into()],
+        )
+        .await;
+    }
+    user(&phone, "samir").await;
+    // Prepared long before the starts, which the tests date back.
+    exec(
+        &phone,
+        "UPDATE work_orders SET updated_at = ? WHERE id = ?",
+        vec![ago(600).into(), wo.into()],
+    )
+    .await;
+    server.exchange("PHONE", &phone).await;
+    server.exchange("PC", &pc).await;
+    let sync = scalar_opt_text(
+        &phone,
+        "SELECT entity_sync_id FROM work_orders WHERE id = ?",
+        vec![wo.into()],
+    )
+    .await
+    .expect("sync id");
+    let wo_pc = scalar_i64(
+        &pc,
+        "SELECT id FROM work_orders WHERE entity_sync_id = ?",
+        vec![sync.into()],
+    )
+    .await;
+    assert_eq!(status(&pc, wo_pc).await, "ready");
+    Plant {
+        phone,
+        pc,
+        server,
+        wo,
+        wo_pc,
+    }
+}
+
+async fn status(db: &DatabaseConnection, wo_id: i64) -> String {
+    scalar_opt_text(
+        db,
+        "SELECT s.code FROM work_orders w JOIN work_order_statuses s ON s.id = w.status_id WHERE w.id = ?",
+        vec![wo_id.into()],
+    )
+    .await
+    .expect("status")
+}
+
+async fn row_version(db: &DatabaseConnection, wo_id: i64) -> i64 {
+    scalar_i64(
+        db,
+        "SELECT row_version FROM work_orders WHERE id = ?",
+        vec![wo_id.into()],
+    )
+    .await
+}
+
+async fn user_id(db: &DatabaseConnection, name: &str) -> i64 {
+    scalar_i64(db, "SELECT id FROM user_accounts WHERE username = ?", vec![name.into()]).await
+}
+
+/// The start as `actor_id` makes it `minutes` ago (the clock of the services cannot be set).
+async fn start(db: &DatabaseConnection, wo_id: i64, actor_id: i64, minutes: i64) -> String {
+    execution::start_wo(
+        db,
+        WoStartInput {
+            wo_id,
+            actor_id,
+            expected_row_version: row_version(db, wo_id).await,
+        },
+    )
+    .await
+    .expect("start");
+    let at = ago(minutes);
+    exec(
+        db,
+        "UPDATE wo_state_transition_log SET acted_at = ? \
+          WHERE id = (SELECT MAX(id) FROM wo_state_transition_log WHERE wo_id = ? AND action = 'start')",
+        vec![at.clone().into(), wo_id.into()],
+    )
+    .await;
+    exec(
+        db,
+        "UPDATE work_orders SET actual_start = ?1, updated_at = ?1 WHERE id = ?2",
+        vec![at.clone().into(), wo_id.into()],
+    )
+    .await;
+    at
+}
+
+/// The person's timer, as the phone starts it with the order.
+async fn start_timer(db: &DatabaseConnection, wo_id: i64, intervener_id: i64, at: &str) {
+    add_labor_entry(
+        db,
+        AddLaborInput {
+            wo_id,
+            intervener_id,
+            skill_id: None,
+            started_at: Some(at.to_string()),
+            ended_at: None,
+            hours_worked: None,
+            hourly_rate: None,
+            notes: None,
+        },
+    )
+    .await
+    .expect("timer");
+}
+
+/// Another person changes the order on the PC (`set`: SQL assignments), and it reaches the server.
+async fn change_on_pc(p: &mut Plant, set: &str) {
+    exec(
+        &p.pc,
+        &format!("UPDATE work_orders SET {set}, updated_at = ?, row_version = row_version + 1 WHERE id = ?"),
+        vec![ago(5).into(), p.wo_pc.into()],
+    )
+    .await;
+    p.server.exchange("PC", &p.pc).await;
+}
+
+async fn notices(db: &DatabaseConnection, user_id: i64) -> Vec<RefusedChange> {
+    let map = crate::auth::scope::access_map_now(db, i32::try_from(user_id).expect("id"))
+        .await
+        .expect("rights");
+    notices_of(db, &map, user_id).await.expect("notices")
+}
+
+async fn open_order_conflicts(db: &DatabaseConnection) -> i64 {
+    scalar_i64(
+        db,
+        "SELECT COUNT(*) FROM sync_conflicts WHERE entity_type = 'work_orders' \
+           AND status IN ('new', 'triaged', 'escalated')",
+        vec![],
+    )
+    .await
+}
+
+async fn unsent_orders(db: &DatabaseConnection) -> i64 {
+    scalar_i64(
+        db,
+        "SELECT COUNT(*) FROM sync_outbox WHERE entity_type = 'work_orders' \
+           AND status IN ('pending', 'in_flight', 'conflict')",
+        vec![],
+    )
+    .await
+}
+
+/// The only labour line of the order: its start, and whether it is still open.
+async fn only_labour_line(db: &DatabaseConnection, wo_id: i64) -> (Option<String>, bool) {
+    assert_eq!(
+        scalar_i64(
+            db,
+            "SELECT COUNT(*) FROM work_order_interveners WHERE work_order_id = ?",
+            vec![wo_id.into()],
+        )
+        .await,
+        1,
+        "one labour line"
+    );
+    let line = "FROM work_order_interveners WHERE work_order_id = ?";
+    (
+        scalar_opt_text(db, &format!("SELECT started_at {line}"), vec![wo_id.into()]).await,
+        scalar_opt_text(db, &format!("SELECT ended_at {line}"), vec![wo_id.into()])
+            .await
+            .is_none(),
+    )
+}
+
+/// The reviews of refused starts on a PC: how many are open, how many in all.
+async fn reviews(db: &DatabaseConnection) -> (i64, i64) {
+    let count = "SELECT COUNT(*) FROM sync_conflicts WHERE conflict_type = ?";
+    (
+        scalar_i64(
+            db,
+            &format!("{count} AND status IN ('new', 'triaged', 'escalated')"),
+            vec![START_NOT_ACCEPTED.into()],
+        )
+        .await,
+        scalar_i64(db, count, vec![START_NOT_ACCEPTED.into()]).await,
+    )
+}
+
+/// The order given to someone else on the PC while the technician starts it offline: the phone takes
+/// the PC's version, keeps the hours and the entries, and tells the technician, once.
+#[tokio::test]
+async fn a_start_refused_because_the_order_was_reassigned() {
+    let mut p = plant(Some("yacine")).await;
+    let me = user_id(&p.phone, "yacine").await;
+    change_on_pc(
+        &mut p,
+        "primary_responsible_id = (SELECT id FROM user_accounts WHERE username = 'samir')",
+    )
+    .await;
+
+    let at = start(&p.phone, p.wo, me, 60).await;
+    start_timer(&p.phone, p.wo, me, &at).await;
+    exec(
+        &p.phone,
+        "UPDATE work_orders SET conclusion = 'Belt changed', root_cause_summary = 'Worn pulley', \
+                parts_actuals_confirmed = 1 WHERE id = ?",
+        vec![p.wo.into()],
+    )
+    .await;
+    p.server.exchange("PHONE", &p.phone).await;
+    assert_eq!(
+        status(&p.phone, p.wo).await,
+        "in_progress",
+        "as the phone was left before"
+    );
+
+    let report = phone_sweep(&p.phone).await;
+    assert_eq!(
+        report,
+        PhoneSweepReport {
+            starts_refused: 1,
+            ..PhoneSweepReport::default()
+        }
+    );
+    assert_eq!(status(&p.phone, p.wo).await, "ready");
+    assert_eq!(only_labour_line(&p.phone, p.wo).await, (Some(at.clone()), true));
+    assert_eq!(open_order_conflicts(&p.phone).await, 0);
+    assert_eq!(unsent_orders(&p.phone).await, 0);
+    assert_eq!(
+        get_sync_state_summary(&p.phone)
+            .await
+            .expect("summary")
+            .unresolved_conflict_count,
+        0,
+        "nothing for the phone to settle"
+    );
+
+    let told = notices(&p.phone, me).await;
+    assert_eq!(told.len(), 1, "{told:?}");
+    let notice = &told[0];
+    assert_eq!(notice.action, RefusedAction::Start);
+    assert_eq!(notice.situation, Some(Situation::Reassigned));
+    assert_eq!(notice.assigned_to.as_deref(), Some("samir"));
+    assert_eq!(notice.acted_at, at);
+    assert_eq!(notice.time_open_since, Some(at.clone()), "no invented end");
+    assert_eq!(notice.conclusion.as_deref(), Some("Belt changed"));
+    assert_eq!(notice.root_cause.as_deref(), Some("Worn pulley"));
+    assert!(notice.no_parts_used && notice.current && !notice.read);
+
+    // Nothing more at the next pass; read by its author only; what it keeps stays readable.
+    assert_eq!(phone_sweep(&p.phone).await, PhoneSweepReport::default());
+    let other = user_id(&p.phone, "samir").await;
+    assert!(notices(&p.phone, other).await.is_empty());
+    assert!(matches!(
+        mark_read(&p.phone, other, notice.id).await,
+        Err(AppError::NotFound { .. })
+    ));
+    mark_read(&p.phone, me, notice.id).await.expect("read");
+    let told = notices(&p.phone, me).await;
+    assert!(told[0].read && told[0].current);
+    assert_eq!(told[0].conclusion.as_deref(), Some("Belt changed"));
+
+    // Nobody assigned any more: no name. The later changes of the PC arrive without a conflict.
+    change_on_pc(&mut p, "primary_responsible_id = NULL").await;
+    p.server.exchange("PHONE", &p.phone).await;
+    assert_eq!(phone_sweep(&p.phone).await, PhoneSweepReport::default());
+    assert_eq!(open_order_conflicts(&p.phone).await, 0);
+    let told = notices(&p.phone, me).await;
+    assert_eq!(
+        (told.len(), told[0].situation, told[0].assigned_to.clone()),
+        (1, Some(Situation::Reassigned), None)
+    );
+}
+
+/// The order only edited on the PC: still the technician's. Started again, it has one labour line,
+/// which keeps the first start time; the review on the PC stays until someone else settles it.
+#[tokio::test]
+async fn a_refused_start_made_again_keeps_one_labour_line_from_the_first_start() {
+    let mut p = plant(None).await;
+    let me = admin_id(&p.phone).await;
+    change_on_pc(&mut p, "description = 'New instructions'").await;
+    let first = start(&p.phone, p.wo, me, 60).await;
+    start_timer(&p.phone, p.wo, me, &first).await;
+    p.server.exchange("PHONE", &p.phone).await;
+    phone_sweep(&p.phone).await;
+
+    let told = notices(&p.phone, me).await;
+    assert_eq!(told[0].situation, Some(Situation::StillYours));
+    assert_eq!(told[0].assigned_to, None, "never the person themselves");
+    assert_eq!(status(&p.phone, p.wo).await, "ready");
+    assert_eq!(
+        scalar_opt_text(
+            &p.phone,
+            "SELECT description FROM work_orders WHERE id = ?",
+            vec![p.wo.into()]
+        )
+        .await
+        .as_deref(),
+        Some("New instructions")
+    );
+
+    // The PC: raised once, whatever the number of pulls; the hours wait.
+    p.server.exchange("PC", &p.pc).await;
+    assert_eq!(status(&p.pc, p.wo_pc).await, "ready");
+    assert_eq!(
+        review_sweep(&p.pc).await,
+        ReviewSweepReport {
+            raised: 1,
+            ..ReviewSweepReport::default()
+        }
+    );
+    p.server.exchange("PC", &p.pc).await;
+    assert_eq!(review_sweep(&p.pc).await, ReviewSweepReport::default());
+    assert_eq!(reviews(&p.pc).await, (1, 1));
+    assert_eq!(
+        scalar_i64(
+            &p.pc,
+            "SELECT COUNT(*) FROM work_order_interveners WHERE work_order_id = ?",
+            vec![p.wo_pc.into()]
+        )
+        .await,
+        0
+    );
+    let detail = scalar_opt_text(
+        &p.pc,
+        "SELECT detail_message FROM sync_conflicts WHERE conflict_type = ?",
+        vec![START_NOT_ACCEPTED.into()],
+    )
+    .await;
+    let right = ExecutionRight::of(START_NOT_ACCEPTED, detail.as_deref()).expect("who and when");
+    assert_eq!(right.acted_at, first);
+
+    // Started again on the phone (its timer still runs: the screen adds no second line).
+    let again = start(&p.phone, p.wo, me, 10).await;
+    assert_eq!(only_labour_line(&p.phone, p.wo).await, (Some(first.clone()), true));
+    let told = notices(&p.phone, me).await;
+    assert!(told.len() == 1 && !told[0].current, "{told:?}");
+    p.server.exchange("PHONE", &p.phone).await;
+    assert_eq!(phone_sweep(&p.phone).await, PhoneSweepReport::default());
+    p.server.exchange("PC", &p.pc).await;
+    assert_eq!(status(&p.pc, p.wo_pc).await, "in_progress");
+    assert_eq!(only_labour_line(&p.pc, p.wo_pc).await, (Some(first), true));
+    assert_eq!(
+        scalar_opt_text(
+            &p.pc,
+            "SELECT actual_start FROM work_orders WHERE id = ?",
+            vec![p.wo_pc.into()]
+        )
+        .await,
+        Some(again),
+        "the order runs from the accepted start"
+    );
+    assert_eq!(review_sweep(&p.pc).await, ReviewSweepReport::default());
+    assert_eq!(reviews(&p.pc).await, (1, 1));
+
+    // Settled by someone else than the technician, and only read: nothing to keep or take.
+    let conflict_id = scalar_i64(
+        &p.pc,
+        "SELECT id FROM sync_conflicts WHERE conflict_type = ?",
+        vec![START_NOT_ACCEPTED.into()],
+    )
+    .await;
+    let settle = |action: &str, version: i64| ResolveSyncConflictInput {
+        conflict_id,
+        expected_row_version: version,
+        action: action.to_string(),
+        resolution_note: Some("Called him, machine is safe".to_string()),
+        lock_checked_on_site: false,
+        other_lock_reports: Vec::new(),
+    };
+    let version = scalar_i64(
+        &p.pc,
+        "SELECT row_version FROM sync_conflicts WHERE id = ?",
+        vec![conflict_id.into()],
+    )
+    .await;
+    let supervisor = user_id(&p.pc, "samir").await;
+    let own = admin_id(&p.pc).await;
+    assert!(resolve_sync_conflict(&p.pc, own, settle("dismiss", version))
+        .await
+        .is_err());
+    for refused in ["accept_local", "accept_remote", "retry_later"] {
+        assert!(
+            resolve_sync_conflict(&p.pc, supervisor, settle(refused, version))
+                .await
+                .is_err(),
+            "{refused}"
+        );
+    }
+    resolve_sync_conflict(&p.pc, supervisor, settle("dismiss", version))
+        .await
+        .expect("dismissed");
+    assert_eq!(review_sweep(&p.pc).await, ReviewSweepReport::default());
+    assert_eq!(reviews(&p.pc).await, (0, 1), "not raised again");
+}
+
+/// The order cancelled on the PC. The history of a first join raises nothing; a start accepted after
+/// all closes its review.
+#[tokio::test]
+async fn a_start_refused_because_the_order_was_cancelled() {
+    let mut p = plant(None).await;
+    let me = admin_id(&p.phone).await;
+    queries::cancel_work_order(
+        &p.pc,
+        WoCancelInput {
+            id: p.wo_pc,
+            expected_row_version: row_version(&p.pc, p.wo_pc).await,
+            actor_id: admin_id(&p.pc).await,
+            cancel_reason: "No longer needed".to_string(),
+        },
+    )
+    .await
+    .expect("cancelled");
+    p.server.exchange("PC", &p.pc).await;
+    let at = start(&p.phone, p.wo, me, 60).await;
+    p.server.exchange("PHONE", &p.phone).await;
+    assert_eq!(phone_sweep(&p.phone).await.starts_refused, 1);
+    assert_eq!(status(&p.phone, p.wo).await, "cancelled");
+    assert_eq!(
+        notices(&p.phone, me).await[0].situation,
+        Some(Situation::NotReady),
+        "also for the assignee"
+    );
+
+    p.server.exchange("PC", &p.pc).await;
+    let batch = |name: &str| {
+        format!("UPDATE sync_inbox SET server_batch_id = '{name}' WHERE entity_type = 'wo_state_transition_log'")
+    };
+    exec(&p.pc, &batch("snapshot-1"), vec![]).await;
+    assert_eq!(review_sweep(&p.pc).await, ReviewSweepReport::default());
+    exec(&p.pc, &batch("batch-1"), vec![]).await;
+    assert_eq!(review_sweep(&p.pc).await.raised, 1);
+
+    exec(
+        &p.pc,
+        "UPDATE work_orders SET actual_start = ? WHERE id = ?",
+        vec![at.into(), p.wo_pc.into()],
+    )
+    .await;
+    assert_eq!(
+        review_sweep(&p.pc).await,
+        ReviewSweepReport {
+            closed: 1,
+            ..ReviewSweepReport::default()
+        }
+    );
+    assert_eq!(reviews(&p.pc).await, (0, 1));
+}
+
+/// Someone else started the order on the PC first: the phone's own start is refused all the same.
+#[tokio::test]
+async fn a_start_refused_because_someone_else_had_started() {
+    let mut p = plant(Some("yacine")).await;
+    let me = user_id(&p.phone, "yacine").await;
+    let supervisor = admin_id(&p.pc).await;
+    let theirs = start(&p.pc, p.wo_pc, supervisor, 120).await;
+    p.server.exchange("PC", &p.pc).await;
+    start(&p.phone, p.wo, me, 60).await;
+    p.server.exchange("PHONE", &p.phone).await;
+
+    assert_eq!(phone_sweep(&p.phone).await.starts_refused, 1);
+    assert_eq!(status(&p.phone, p.wo).await, "in_progress");
+    assert_eq!(
+        scalar_opt_text(
+            &p.phone,
+            "SELECT actual_start FROM work_orders WHERE id = ?",
+            vec![p.wo.into()]
+        )
+        .await,
+        Some(theirs)
+    );
+    let told = notices(&p.phone, me).await;
+    assert_eq!((told.len(), told[0].situation), (1, Some(Situation::NotReady)));
+    assert!(told[0].current);
+
+    p.server.exchange("PC", &p.pc).await;
+    assert_eq!(review_sweep(&p.pc).await.raised, 1);
+}
+
+/// An accepted start raises nothing on the PC; a pause, then a finish, refused after it are told, and
+/// the phone keeps its version.
+#[tokio::test]
+async fn a_pause_and_a_finish_refused_after_an_accepted_start() {
+    for finish in [false, true] {
+        let mut p = plant(None).await;
+        let me = admin_id(&p.phone).await;
+        let at = start(&p.phone, p.wo, me, 60).await;
+        p.server.exchange("PHONE", &p.phone).await;
+        p.server.exchange("PC", &p.pc).await;
+        assert_eq!(status(&p.pc, p.wo_pc).await, "in_progress");
+        assert_eq!(review_sweep(&p.pc).await, ReviewSweepReport::default(), "accepted");
+        change_on_pc(&mut p, "description = 'New instructions'").await;
+
+        if finish {
+            add_labor_entry(
+                &p.phone,
+                AddLaborInput {
+                    wo_id: p.wo,
+                    intervener_id: me,
+                    skill_id: None,
+                    started_at: Some(at),
+                    ended_at: Some(ago(5)),
+                    hours_worked: None,
+                    hourly_rate: None,
+                    notes: None,
+                },
+            )
+            .await
+            .expect("labour");
+            crate::wo::parts::confirm_no_parts_used(&p.phone, p.wo, me)
+                .await
+                .expect("no parts");
+            seed_rams_for_complete(&p.phone, p.wo).await;
+            execution::complete_wo_mechanically(
+                &p.phone,
+                WoMechCompleteInput {
+                    wo_id: p.wo,
+                    actor_id: me,
+                    expected_row_version: row_version(&p.phone, p.wo).await,
+                    actual_end: None,
+                    actual_duration_hours: None,
+                    conclusion: Some("Belt changed".to_string()),
+                },
+            )
+            .await
+            .expect("finish");
+        } else {
+            let reason = scalar_i64(
+                &p.phone,
+                "SELECT rv.id FROM reference_values rv JOIN reference_sets rs ON rs.id = rv.set_id \
+                 JOIN reference_domains rd ON rd.id = rs.domain_id \
+                 WHERE UPPER(TRIM(rd.code)) = 'WORK.DELAY_REASONS' AND rv.code = 'other' \
+                   AND rs.status = 'published' LIMIT 1",
+                vec![],
+            )
+            .await;
+            execution::pause_wo(
+                &p.phone,
+                WoPauseInput {
+                    wo_id: p.wo,
+                    actor_id: me,
+                    expected_row_version: row_version(&p.phone, p.wo).await,
+                    delay_reason_id: reason,
+                    comment: None,
+                },
+            )
+            .await
+            .expect("pause");
+        }
+        p.server.exchange("PHONE", &p.phone).await;
+
+        assert_eq!(
+            phone_sweep(&p.phone).await,
+            PhoneSweepReport {
+                actions_refused: 1,
+                ..PhoneSweepReport::default()
+            },
+            "finish: {finish}"
+        );
+        assert_eq!(phone_sweep(&p.phone).await, PhoneSweepReport::default());
+        let (action, kept) = if finish {
+            (RefusedAction::Finish, "completed")
+        } else {
+            (RefusedAction::Pause, "on_hold")
+        };
+        assert_eq!(
+            status(&p.phone, p.wo).await,
+            kept,
+            "the phone's version is not replaced"
+        );
+        assert!(open_order_conflicts(&p.phone).await > 0);
+        let told = notices(&p.phone, me).await;
+        assert_eq!(
+            (told.len(), told[0].action, told[0].situation),
+            (1, action, None),
+            "{told:?}"
+        );
+        assert_eq!(told[0].conclusion.as_deref(), finish.then_some("Belt changed"));
+
+        // Never raised on the PC: only the phone says it.
+        p.server.exchange("PC", &p.pc).await;
+        assert_eq!(review_sweep(&p.pc).await, ReviewSweepReport::default());
+    }
+}
