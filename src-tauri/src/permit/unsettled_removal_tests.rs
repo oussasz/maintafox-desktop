@@ -561,6 +561,29 @@ async fn one_check_on_site_settles_every_report_shown() {
         start(&db, wo_id, rv).await.expect("checked on site");
     }
 
+    // The version applied lies between the two reports: the newer one is the base, and this PC's
+    // version is sent, even from the older card.
+    let (wo_id, rv, _, lock) = protected_work(&db, "EQ-UNS-165").await;
+    let older = refused_removal(&db, &lock).await;
+    let fitted = super::sync_check::local_wire(&db, "permit_isolations", &lock.entity_sync_id)
+        .await
+        .expect("payload")
+        .expect("lock");
+    deliver(&db, &lock, 9001, &fitted).await;
+    apply_inbox(&db).await;
+    let again = taken_off_and_verified(&db, &lock, Some(ago(1)), ago(3)).await;
+    deliver(&db, &lock, 9002, &again).await;
+    apply_inbox(&db).await;
+    let card = listed(&db, older).await.lock_removal.expect("a card");
+    assert!(card.outdated);
+    assert_eq!(card.other_reports.len(), 1);
+    choose_with(&db, older, "accept_local", true, &card.other_reports)
+        .await
+        .expect("checked on site");
+    assert_eq!(applied_version(&db, &lock).await, 9002);
+    assert_eq!(waiting_to_be_sent(&db, &lock).await, 1);
+    start(&db, wo_id, rv).await.expect("checked on site");
+
     // The second report arrived after the person read the screen.
     let (wo_id, rv, _, lock) = protected_work(&db, "EQ-UNS-163").await;
     let first = refused_removal(&db, &lock).await;

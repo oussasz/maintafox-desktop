@@ -41,6 +41,7 @@ import {
   conflictRecordIdentity,
   humaniseFieldName,
   keepsAppliedLock,
+  lockReportsSettledWith,
   needsLockCheck,
 } from "./sync-conflict-display";
 
@@ -86,6 +87,8 @@ export function SyncConflictList({
   const [pending, setPending] = useState<{
     conflict: SyncConflictRecord;
     action: ConflictAction;
+    /** The other reports of the same lock on the screen when the choice was opened. */
+    lockReports: SyncConflictRecord[];
   } | null>(null);
   const [reason, setReason] = useState("");
   const reasonOk = serverTextLength(reason) >= CONFLICT_REASON_MIN;
@@ -113,7 +116,12 @@ export function SyncConflictList({
   const actionLabel = (action: string) =>
     t(`sync.panel.action.${KNOWN_ACTIONS.has(action) ? action : "review"}`);
 
-  const run = async (c: SyncConflictRecord, action: ConflictAction, why: string) => {
+  const run = async (
+    c: SyncConflictRecord,
+    action: ConflictAction,
+    why: string,
+    lockReports: SyncConflictRecord[],
+  ) => {
     setBusyId(c.id);
     setErrorById((prev) => {
       const next = { ...prev };
@@ -129,7 +137,7 @@ export function SyncConflictList({
         ...(needsLockCheck(c, action)
           ? {
               lock_checked_on_site: lockChecked,
-              other_lock_reports: c.lock_removal?.other_reports ?? [],
+              other_lock_reports: lockReports.map((r) => r.id),
             }
           : {}),
       });
@@ -144,7 +152,11 @@ export function SyncConflictList({
   const choose = (c: SyncConflictRecord, action: ConflictAction) => {
     setReason("");
     setLockChecked(false);
-    setPending({ conflict: c, action });
+    setPending({
+      conflict: c,
+      action,
+      lockReports: lockReportsSettledWith(c, action, conflictInbox),
+    });
   };
 
   const kindOf = (c: SyncConflictRecord) =>
@@ -213,7 +225,9 @@ export function SyncConflictList({
     if (!pending) return "";
     const id = conflictRecordIdentity(pending.conflict);
     const record = id.code ?? id.name ?? entityOf(pending.conflict);
-    if (keepsAppliedLock(pending.conflict, pending.action)) return t("sync.confirm.lockKeptHere");
+    if (keepsAppliedLock(pending.conflict, pending.action, pending.lockReports)) {
+      return t("sync.confirm.lockKeptHere");
+    }
     return t(`sync.confirm.${pending.action}`, { record });
   })();
 
@@ -436,7 +450,11 @@ export function SyncConflictList({
                             ? t("sync.actionDisabledRemote")
                             : KNOWN_ACTIONS.has(action)
                               ? t(
-                                  keepsAppliedLock(c, action)
+                                  keepsAppliedLock(
+                                    c,
+                                    action,
+                                    lockReportsSettledWith(c, action, conflictInbox),
+                                  )
                                     ? "sync.confirm.lockKeptHere"
                                     : `sync.actionHelp.${action}`,
                                 )
@@ -487,7 +505,9 @@ export function SyncConflictList({
         destructive={pending?.action === "dismiss" || pending?.action === "accept_remote"}
         confirmDisabled={!canConfirm}
         onConfirm={async () => {
-          if (pending && canConfirm) await run(pending.conflict, pending.action, reason);
+          if (pending && canConfirm) {
+            await run(pending.conflict, pending.action, reason, pending.lockReports);
+          }
         }}
       >
         {pending?.action === "dismiss" ? (
@@ -503,7 +523,7 @@ export function SyncConflictList({
             </span>
           </label>
         ) : null}
-        {lockCheckAsked && pending.conflict.lock_removal?.other_reports.length ? (
+        {lockCheckAsked && pending.lockReports.length > 0 ? (
           <p className="mb-f8 text-xs text-text-secondary">{t("sync.confirm.lockOtherReports")}</p>
         ) : null}
         <label className="grid gap-f5 text-sm">

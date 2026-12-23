@@ -548,13 +548,17 @@ describe("a lock recorded as taken off elsewhere", () => {
     expect(screen.queryByText("sync.panel.recommended")).toBeNull();
   });
 
-  it("is settled with the other reports shown, and says so", async () => {
-    inbox = [{ ...card, lock_removal: { ...card.lock_removal, other_reports: [8, 9] } }];
+  it("is settled with the other reports on the screen only, and says so", async () => {
+    // Report 9 is open, but not in the list.
+    inbox = [
+      { ...card, lock_removal: { ...card.lock_removal, other_reports: [8, 9] } },
+      { ...card, id: 8, lock_removal: { ...card.lock_removal, other_reports: [3, 9] } },
+    ];
     mockRefresh.mockResolvedValue(undefined);
     mockResolve.mockResolvedValue(undefined);
     render(<SyncConflictList />);
     const keep = () => screen.getAllByRole("button", { name: "sync.panel.action.accept_local" });
-    await screen.findByTestId("conflict-lock-removal");
+    expect(await screen.findAllByTestId("conflict-lock-removal")).toHaveLength(2);
     fireEvent.click(keep()[0] as HTMLElement);
     fireEvent.click(await screen.findByRole("checkbox", { name: "sync.confirm.lockChecked" }));
     expect(screen.getByText("sync.confirm.lockOtherReports")).toBeInTheDocument();
@@ -564,9 +568,35 @@ describe("a lock recorded as taken off elsewhere", () => {
     fireEvent.click(keep().at(-1) as HTMLElement);
     await waitFor(() =>
       expect(mockResolve).toHaveBeenCalledWith(
-        expect.objectContaining({ lock_checked_on_site: true, other_lock_reports: [8, 9] }),
+        expect.objectContaining({ lock_checked_on_site: true, other_lock_reports: [8] }),
       ),
     );
+  });
+
+  it("mentions no other report when none is on the screen", async () => {
+    inbox = [{ ...card, lock_removal: { ...card.lock_removal, other_reports: [9] } }];
+    mockRefresh.mockResolvedValue(undefined);
+    render(<SyncConflictList />);
+    fireEvent.click(await screen.findByRole("button", { name: "sync.panel.action.accept_local" }));
+    expect(await screen.findByRole("checkbox")).toBeInTheDocument();
+    expect(screen.queryByText("sync.confirm.lockOtherReports")).toBeNull();
+  });
+
+  it("does not say that nothing is sent when a newer report is settled with it", async () => {
+    inbox = [
+      { ...card, lock_removal: { ...card.lock_removal, outdated: true, other_reports: [8] } },
+      { ...card, id: 8, lock_removal: { ...card.lock_removal, other_reports: [3] } },
+    ];
+    mockRefresh.mockResolvedValue(undefined);
+    render(<SyncConflictList />);
+    expect(await screen.findAllByText("sync.actionHelp.accept_local")).toHaveLength(2);
+    fireEvent.click(
+      screen.getAllByRole("button", {
+        name: "sync.panel.action.accept_local",
+      })[0] as HTMLElement,
+    );
+    expect(await screen.findByText(/^sync\.confirm\.accept_local::/)).toBeInTheDocument();
+    expect(screen.queryByText("sync.confirm.lockKeptHere")).toBeNull();
   });
 
   it("says that nothing is sent when a newer version is applied here", async () => {
