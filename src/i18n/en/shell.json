@@ -94,6 +94,10 @@
       "permitUnknown": "Lock {{lock}}: removal reported by another device; this PC knows neither this lock nor its permit. Escalate this item."
     },
     "countSettledAtOrigin": "To settle on the PC where the count was made (where it is applied): a second approval by another person, or the count's cancellation (reversal). This conflict closes by itself when either arrives here.",
+    "startNotAccepted": {
+      "title": "Start refused: {{code}}, {{name}}",
+      "text": "{{name}} started {{code}} offline at {{time}}, but the order had been changed. Call them: check that work has stopped and the machine is safe, and ask for the real stop time. Their hours wait until the order is started on the PC. Then end their open labour line with the real time; do not add a second line. If the order will not be started, write their start and stop times in the reason."
+    },
     "executionRight": {
       "endedSince": "Action made by {{name}} on {{actedAt}}, while they still had the right. It ended on {{endedAt}} ({{what}}). Applied. Check the order, then dismiss with the reason.",
       "endedBefore": "Action made by {{name}} on {{actedAt}}, after their right had ended on {{endedAt}} ({{what}}). First check whether someone is working on the equipment.",
@@ -195,6 +199,7 @@
       "WO_EXECUTION_UNAUTHORISED": "A work-order execution action (start, hold, resume, task result, completion, close, cancellation) made on another PC by someone who did not carry out this work order, or did not hold the right, when they made it — not applied; first check whether someone is working on the equipment; if it was intended, an authorised person makes it again",
       "WO_EXECUTION_AUTHOR_UNKNOWN": "A work-order execution action received without saying who made it — not applied; an authorised person makes it again",
       "WO_EXECUTION_UNAUTHORISED_APPLIED": "A work-order execution action (start, hold, resume, completion, close, cancellation) already applied here, whose author, received after it, did not carry out this work order or did not hold the right when they made it — check the work order (an authorised person corrects its status if needed), then dismiss with the reason (or escalate)",
+      "WO_START_NOT_ACCEPTED": "A start made offline that was not accepted, because the order had been changed: call the person, then dismiss with the reason (or escalate)",
       "WO_EXECUTION_RIGHT_ENDED_SINCE": "A work-order execution action (start, hold, resume, completion, close, cancellation) made while its author still had the right, which ended since — applied; someone else than its author checks the work order, then dismisses with the reason (or escalates)",
       "PM_CHANGE_UNAUTHORISED": "A preventive plan or version change (creation, edit, status change, approval, version publish, delete) made on another PC by someone who does not hold the PM right here, an approval or publish without a second person where four-eyes applies here, a status change no one can make (a step back, an approval skipped), or the delete of a plan or version that is no longer a draft or already has occurrences here — not applied; if it was intended, an authorised person makes it again",
       "PM_CHANGE_AUTHOR_UNKNOWN": "A preventive plan or version change, approval or version publish received without saying who made it — not applied; an authorised person makes it again",

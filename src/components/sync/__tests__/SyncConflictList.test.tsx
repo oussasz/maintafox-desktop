@@ -363,6 +363,44 @@ describe("SyncConflictList", () => {
   });
 });
 
+describe("a start the server did not accept", () => {
+  it("says whom to call, on which order, and only offers to dismiss", async () => {
+    inbox = [
+      {
+        ...conflict,
+        entity_type: "wo_state_transition_log",
+        inbound_payload_json: null,
+        conflict_type: "WO_START_NOT_ACCEPTED",
+        recommended_action: "dismiss",
+        execution_right: {
+          author: "Yacine",
+          acted_at: "2026-12-23T08:10:00Z",
+          ended: "not_accepted",
+          ended_at: null,
+          before: false,
+        },
+      },
+    ];
+    mockRefresh.mockResolvedValue(undefined);
+    render(<SyncConflictList />);
+
+    expect(await screen.findByText("sync.startNotAccepted.title")).toBeInTheDocument();
+    const text = screen.getByText("sync.startNotAccepted.text");
+    expect(text.closest("details")).toBeNull();
+    expect(screen.queryByText(/sync\.executionRight/)).toBeNull();
+    expect(screen.getByRole("button", { name: /dismiss/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /accept_/ })).toBeNull();
+    for (const lang of ["fr", "en"]) {
+      const shell = JSON.parse(readFileSync(`src/i18n/${lang}/shell.json`, "utf8")) as {
+        sync: { startNotAccepted: { title: string; text: string } };
+      };
+      const { title, text: body } = shell.sync.startNotAccepted;
+      expect(title.match(/\{\{\w+\}\}/g)).toEqual(["{{code}}", "{{name}}"]);
+      expect(body.match(/\{\{\w+\}\}/g)).toEqual(["{{name}}", "{{code}}", "{{time}}"]);
+    }
+  });
+});
+
 describe("send again on the conflict itself (AU-44)", () => {
   it("is offered only in diagnostics, on a conflict holding an outgoing change, with sync.replay", async () => {
     inbox = [{ ...conflict, linked_outbox_id: 501 }];
