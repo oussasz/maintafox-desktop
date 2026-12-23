@@ -22,6 +22,8 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
   synchronise every device, then upgrade them together (#529).
 - Permits: a PC showing a reported lock removal it could not accept starts, resumes and activates
   nothing under that permit until the lock is checked on site and settled in the sync centre (#528).
+- The licence notice and its password window no longer show over the lock screen; the log records
+  the start and end of each unlock (#531).
 - The Inter font ships with the PC app (SIL OFL 1.1) instead of relying on a font installed on the PC.
 - Version set to `0.9.5` in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and
   `src-tauri/tauri.conf.json`.
