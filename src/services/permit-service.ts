@@ -188,6 +188,8 @@ const PermitIsolationSchema = z.object({
   informed_at: z.string().nullable(),
   informed_method: z.string().nullable(),
   informed_in_app: z.boolean(),
+  /** Another device recorded this lock as taken off, not settled here: to check on site. */
+  removal_unsettled: z.boolean(),
 });
 
 /** A forced removal whose worker was not told yet (review list, blocking screen at sign-in). */
@@ -215,6 +217,8 @@ const LotoCardViewSchema = z.object({
   forced_authorized_by: z.string().nullable(),
   forced_removed_at: z.string().nullable(),
   forced_reason: z.string().nullable(),
+  /** Another device recorded this lock as taken off, not settled here: printed on the card. */
+  removal_unsettled: z.boolean(),
 });
 
 const LotoCardPrintJobSchema = z.object({

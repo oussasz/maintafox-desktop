@@ -76,6 +76,8 @@ export const MESSAGE_KEYS = [
   "permit_ended_during_work_untimed",
   "permit_suspended_around_start",
   "permit_suspended_during_work",
+  // A lock of the permit recorded as taken off elsewhere, not settled here, while its work runs.
+  "permit_lock_removal_under_work",
   // A work order received started without its plant permit rule (permit issuers of its site).
   "wo_permit_rule_missing_on_arrival",
   // The same, received with another rule or a weaker permit type (both named).

@@ -88,6 +88,7 @@ const isolation = (id: number): PermitIsolationRecord => ({
   informed_at: null,
   informed_method: null,
   informed_in_app: false,
+  removal_unsettled: false,
 });
 
 const item = (id: number): ForcedRemovalItem => ({

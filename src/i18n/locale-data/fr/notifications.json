@@ -215,7 +215,7 @@
     "loto_forced_removal": "Cadenas retiré par un retrait forcé",
     "pm_concurrent_versions": "Versions concurrentes d’un plan préventif",
     "permit_suspended_work_held": "OT mis en attente par la suspension de son permis",
-    "permit_ended_under_work": "Permis terminé sur un autre poste pendant ou avant le travail",
+    "permit_ended_under_work": "Permis terminé, ou cadenas peut-être retiré, sur un autre poste pendant ou avant le travail",
     "wo_permit_rule_missing": "OT reçu démarré sans sa règle de permis de l'usine",
     "insp_anomaly_origin_cancelled": "Anomalie d'inspection d'origine annulée",
     "di_safety_alert": "Signalement sécurité sur une demande",
@@ -429,6 +429,10 @@
     "permit_suspended_around_start": {
       "title": "Travail commencé pendant une suspension du permis {{permit}} (OT {{work_order}})",
       "body": "Reçu par synchronisation : le permis {{permit}} a été suspendu sur un autre poste du {{end_at}} au {{reinstated_at}}, et le travail de l’OT {{work_order}} a commencé ici le {{start_at}}, pendant cette suspension. Le permis est de nouveau en vigueur : examinez le conflit de synchronisation."
+    },
+    "permit_lock_removal_under_work": {
+      "title": "Cadenas peut-être retiré pendant le travail : {{lock}} (OT {{work_order}})",
+      "body": "Un autre poste a enregistré le retrait du cadenas {{lock}} (permis {{permit}}) alors que le travail de l’OT {{work_order}} est en cours ici. Arrêtez le travail, contrôlez le cadenas sur place, puis réglez le point ouvert dans le centre de synchronisation."
     },
     "pm_duplicate_occurrence": {
       "title": "Deux versions concurrentes du plan {{plan}} — échéance planifiée deux fois",

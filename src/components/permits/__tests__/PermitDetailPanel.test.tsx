@@ -12,6 +12,7 @@ import type {
 import { P } from "@shared/rbac/permissions.generated";
 
 import { PermitDetailPanel } from "../PermitDetailPanel";
+import { activationBlocker } from "../permit-rules";
 
 // Keys resolve against the real English catalogue so a missing key fails the test.
 function lookup(catalog: unknown, key: string): string | undefined {
@@ -245,6 +246,7 @@ const VERIFIED_ISOLATION: PermitIsolationRecord = {
   informed_at: null,
   informed_method: null,
   informed_in_app: false,
+  removal_unsettled: false,
 };
 
 /** The same lock still on (not taken off yet). */
@@ -441,6 +443,29 @@ describe("PermitDetailPanel — taking a lock off", () => {
     const row = await renderPanel(permit({ permit_type_requires_three_person_removal: false }));
     expect(removalButton(row)).toBeDisabled();
     expect(removalButton(row)).toHaveAttribute("title", enPermits.isolation.removerBlocked);
+  });
+
+  it("never shows as simply fitted a lock another device recorded as taken off", async () => {
+    session.userId = 10;
+    const fitted = {
+      ...VERIFIED_ISOLATION,
+      removed_by_id: null,
+      removed_by_name: null,
+      removed_at: null,
+    };
+    svc.listPermitIsolations.mockResolvedValue([{ ...fitted, removal_unsettled: true }]);
+    const row = await renderPanel();
+    expect(row).toHaveTextContent(enPermits.isolation.removalReported);
+    expect(within(row).queryByText(enPermits.isolation.state.verified)).toBeNull();
+  });
+
+  it("names the reported removal as what blocks the activation", () => {
+    const lock = { ...VERIFIED_ISOLATION, removed_at: null };
+    const toActivate = permit({ status: "issued" });
+    expect(activationBlocker(toActivate, [lock])).toBeNull();
+    expect(activationBlocker(toActivate, [{ ...lock, removal_unsettled: true }])).toBe(
+      "gate.removalReported",
+    );
   });
 
   it("shows a forced removal with who authorised it, why, the attempts, and lets a holder record the worker told", async () => {

@@ -200,6 +200,21 @@ describe("the engine's refusals", () => {
     }
   });
 
+  it("names the lock that may be off and its permit, in each language", () => {
+    const params = { permit: "PTW-2026-000041", lock: "MCC-1 (L-12)" };
+    for (const language of ["fr", "en", "ar"] as const) {
+      const i18n = createMobileI18n(language);
+      const text = reasonText(
+        { code: "PERMIT_LOCK_REMOVAL_UNSETTLED", params },
+        i18n.t.bind(i18n) as never,
+        language,
+      );
+      expect(text).toContain("PTW-2026-000041");
+      expect(text).toContain("MCC-1 (L-12)");
+      expect(text).not.toContain("{{");
+    }
+  });
+
   it("falls back to the permit sentence, and to nothing for an unknown code", () => {
     const i18n = createMobileI18n("fr");
     const t = i18n.t.bind(i18n) as never;

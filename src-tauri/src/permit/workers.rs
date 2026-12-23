@@ -1119,7 +1119,7 @@ async fn ensure_box_protects(db: &impl ConnectionTrait, permit: &PermitFacts) ->
         None => (0, 0, 0),
     };
     if n > 0 && unverified == 0 && removed == 0 {
-        return Ok(());
+        return crate::permit::unsettled_removal::ensure_removals_settled(db, permit.id, &permit.code).await;
     }
     Err(refused(
         CODE_LOCK_NOTHING_PROTECTED,

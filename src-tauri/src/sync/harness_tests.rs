@@ -204,6 +204,8 @@ impl Device {
                 expected_row_version: conflict.row_version,
                 action: action.to_string(),
                 resolution_note: Some(format!("sync harness: {action}")),
+                lock_checked_on_site: false,
+                other_lock_reports: Vec::new(),
             },
         )
         .await

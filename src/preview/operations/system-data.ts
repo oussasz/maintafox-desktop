@@ -56,6 +56,7 @@ function isolation(id: number, point: string, by: string, reason: string) {
     informed_at: null,
     informed_method: null,
     informed_in_app: false,
+    removal_unsettled: false,
   };
 }
 

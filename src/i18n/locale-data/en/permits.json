@@ -143,6 +143,7 @@
     "noIsolation": "This permit type requires at least one energy isolation before activation.",
     "unverified": "Every isolation must be applied and verified by a second person before activation.",
     "removed": "A lock has already been removed; this permit can no longer protect work.",
+    "removalReported": "Another device reported that a lock was taken off: check it on site, then settle the open item in the sync centre.",
     "expired": "This permit has expired.",
     "pendingRemoval": "Every lock removal must be verified before the permit can be closed.",
     "handoverRequired": "Record a handover before handing back.",
@@ -172,6 +173,7 @@
     "verifyCancel": "Cancel",
     "zeroEnergyShown": "Zero-energy test: {{note}}",
     "zeroEnergyNotRecorded": "Zero-energy test: not recorded",
+    "removalReported": "Removal reported by another device, check on site",
     "state": {
       "pending": "Not applied",
       "applied": "Lock on — zero-energy test pending",
@@ -228,6 +230,7 @@
     "printSheet": "Print the permit's LOTO sheet",
     "doNotOperate": "DANGER — DO NOT OPERATE. Equipment locked out.",
     "signature": "Worker signature",
+    "state": "Status",
     "forcedRemoval": "Forced removal",
     "forcedRemovalYes": "Yes — worker absent",
     "forcedAuthorisedBy": "Authorised by",

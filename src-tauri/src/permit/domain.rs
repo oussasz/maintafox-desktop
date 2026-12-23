@@ -232,6 +232,10 @@ pub struct PermitIsolation {
     pub informed_method: Option<String>,
     #[serde(default)]
     pub informed_in_app: bool,
+    /// Another device recorded that this lock was taken off, and that record is not applied here
+    /// (`permit::unsettled_removal`): to check on site, never shown as simply fitted.
+    #[serde(default)]
+    pub removal_unsettled: bool,
 }
 
 /// One attempt to reach an absent worker before a forced lock removal (stored as JSON on the
@@ -491,6 +495,9 @@ pub struct LotoCardView {
     pub forced_removed_at: Option<String>,
     #[serde(default)]
     pub forced_reason: Option<String>,
+    /// Another device recorded that this lock was taken off, not settled here: said on the card.
+    #[serde(default)]
+    pub removal_unsettled: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

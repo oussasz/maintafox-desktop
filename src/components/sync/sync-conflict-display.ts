@@ -443,9 +443,71 @@ export const COUNT_HISTORY_ENTITY_TYPES = new Set([
  * The choices offered on a conflict, in order. `withTriage`: also "retry later" and "escalate"
  * (Settings → sync diagnostics); a review-only conflict always offers "escalate". `entityType`
  * and `historyRowHeld`: the conflict's record type and whether its refused history row is held here
- * (`SyncConflictRecord.entity_type`, `.history_row_held`).
+ * (`SyncConflictRecord.entity_type`, `.history_row_held`). `lockRemoval`: the lock the received
+ * version records as taken off (`.lock_removal`).
  */
 export function conflictActions(
+  conflictType: string,
+  withTriage: boolean,
+  entityType: string,
+  historyRowHeld: boolean | null | undefined,
+  lockRemoval?: SyncConflictRecord["lock_removal"],
+): ResolveSyncConflictInput["action"][] {
+  const actions = kindActions(conflictType, withTriage, entityType, historyRowHeld);
+  if (!lockRemoval) return actions;
+  // The server refuses these three (`sync::queries::ensure_lock_removal_settled_by`): "dismiss" while
+  // the lock may be off under a live permit, "keep mine" for a lock this PC does not hold, "take
+  // theirs" for a version older than the one applied here.
+  const settledHere = lockRemoval.off_here || lockRemoval.permit_ended_here;
+  const accepted = actions.filter(
+    (a) =>
+      !(a === "dismiss" && !settledHere) &&
+      !(a === "accept_local" && lockRemoval.unknown_here) &&
+      !(a === "accept_remote" && lockRemoval.outdated),
+  );
+  if (accepted.length === actions.length || accepted.includes("escalate")) return accepted;
+  // One choice fewer: the item can always be passed on to someone else.
+  const at = accepted.indexOf("dismiss");
+  accepted.splice(at === -1 ? accepted.length : at, 0, "escalate");
+  return accepted;
+}
+
+/** Whether "keep mine" needs the person's confirmation that the lock was checked on site. */
+export function needsLockCheck(
+  c: SyncConflictRecord,
+  action: ResolveSyncConflictInput["action"],
+): boolean {
+  return action === "accept_local" && c.lock_removal != null && !c.lock_removal.off_here;
+}
+
+/**
+ * The other reports of the lock's removal settled by the same check on site: those on the screen
+ * (`listed`), never one the person was not shown.
+ */
+export function lockReportsSettledWith(
+  c: SyncConflictRecord,
+  action: ResolveSyncConflictInput["action"],
+  listed: SyncConflictRecord[],
+): SyncConflictRecord[] {
+  if (!needsLockCheck(c, action)) return [];
+  return listed.filter((other) => c.lock_removal?.other_reports.includes(other.id));
+}
+
+/**
+ * Whether "keep mine" sends nothing: a version of the lock newer than this report, and than those
+ * settled with it (`reports`), is already applied here.
+ */
+export function keepsAppliedLock(
+  c: SyncConflictRecord,
+  action: ResolveSyncConflictInput["action"],
+  reports: SyncConflictRecord[],
+): boolean {
+  return (
+    action === "accept_local" && [c, ...reports].every((r) => r.lock_removal?.outdated === true)
+  );
+}
+
+function kindActions(
   conflictType: string,
   withTriage: boolean,
   entityType: string,

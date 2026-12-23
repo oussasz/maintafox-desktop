@@ -143,6 +143,7 @@
     "noIsolation": "Ce type de permis exige au moins une isolation d’énergie avant activation.",
     "unverified": "Chaque isolation doit être posée puis vérifiée par une seconde personne avant activation.",
     "removed": "Un cadenas a déjà été retiré : ce permis ne protège plus l'intervention.",
+    "removalReported": "Un autre poste a signalé le retrait d’un cadenas : contrôlez-le sur place, puis réglez le point ouvert dans le centre de synchronisation.",
     "expired": "Ce permis a expiré.",
     "pendingRemoval": "Chaque retrait de cadenas doit être vérifié avant de clôturer le permis.",
     "handoverRequired": "Enregistrez une passation avant la mainlevée.",
@@ -172,6 +173,7 @@
     "verifyCancel": "Annuler",
     "zeroEnergyShown": "Test d'énergie zéro : {{note}}",
     "zeroEnergyNotRecorded": "Test d'énergie zéro : test non enregistré",
+    "removalReported": "Retrait signalé par un autre poste, à contrôler sur place",
     "state": {
       "pending": "Non posée",
       "applied": "Cadenas posé — énergie zéro à vérifier",
@@ -228,6 +230,7 @@
     "printSheet": "Imprimer la fiche LOTO du permis",
     "doNotOperate": "DANGER — NE PAS MANŒUVRER. Équipement consigné.",
     "signature": "Signature de l'intervenant",
+    "state": "État",
     "forcedRemoval": "Retrait forcé",
     "forcedRemovalYes": "Oui — travailleur absent",
     "forcedAuthorisedBy": "Autorisé par",

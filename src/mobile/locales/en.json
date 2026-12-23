@@ -637,6 +637,7 @@
     "PERMIT_SUSPENDED": "Permit {{permit}} is suspended. Stop and see the person who issues permits.",
     "PERMIT_NOT_ACTIVE": "Permit {{permit}} is not active.",
     "PERMIT_EXPIRED": "Permit {{permit}} has expired.",
+    "PERMIT_LOCK_REMOVAL_UNSETTLED": "Do not start: lock {{lock}} may be off (permit {{permit}}). Tell your supervisor.",
     "PERMIT_EXPIRES_BEFORE_PLANNED_END": "Permit {{permit}} expires ({{expires_at}}) before the planned end of the work.",
     "PERMIT_EXPIRES_BEFORE_ESTIMATED_END": "Permit {{permit}} expires before the estimated end of the work.",
     "QUALIFICATION_GATE_BLOCKED": "{{person}} does not hold the qualifications this work requires. See your supervisor. If it is already settled on the PC, synchronise, then try again.",

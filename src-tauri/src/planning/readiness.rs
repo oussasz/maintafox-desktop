@@ -3,7 +3,8 @@
 //! permit), explained finding by finding.
 //!
 //! - Permit: whether the job needs one (the work order's `requires_permit`, the PM plan's), and
-//!   the state of the live permit linked to the work order and its isolations (LOTO).
+//!   the state of the live permit linked to the work order and its isolations (LOTO). A lock another
+//!   device recorded as taken off, not settled here, is reported and not counted as verified.
 //! - Parts: each planned line with an article, in stock units (`work_order_parts` quantities are
 //!   kept in the article's stock unit; a PM version lists quantities in stock units), against what
 //!   is reserved for it and what is available in stock. Lines not used are not counted; a line
@@ -161,6 +162,7 @@ async fn one_permit_findings(
             }
             Err(err) => return Err(err),
         };
+    let removed_elsewhere = crate::permit::unsettled_removal::unsettled_removal(db, permit.id).await?;
     let row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -169,15 +171,19 @@ async fn one_permit_findings(
                 "SELECT (SELECT COUNT(*) FROM permit_isolations pi WHERE pi.permit_id = ? AND {counted}) AS isolations, \
                         (SELECT COUNT(*) FROM permit_isolations pi WHERE pi.permit_id = ? AND {counted} \
                             AND pi.verified_at IS NOT NULL AND pi.removal_verified_at IS NULL \
-                            AND pi.removed_at IS NULL) AS verified",
+                            AND pi.removed_at IS NULL) AS verified, \
+                        (SELECT COUNT(*) FROM permit_isolations pi WHERE pi.permit_id = ? AND {counted} \
+                            AND pi.verified_at IS NOT NULL AND {unsettled}) AS to_check",
                 counted = crate::permit::queries::COUNTED_ISOLATION_SQL,
+                unsettled = crate::permit::unsettled_removal::unsettled_lock_sql(),
             ),
-            [permit.id.into(), permit.id.into()],
+            [permit.id.into(), permit.id.into(), permit.id.into()],
         ))
         .await?
         .ok_or_else(|| AppError::Internal(anyhow::anyhow!("permit {} isolation counts missing", permit.id)))?;
     let isolations: i64 = row.try_get("", "isolations").map_err(|e| decode_err("isolations", e))?;
     let verified: i64 = row.try_get("", "verified").map_err(|e| decode_err("verified", e))?;
+    let to_check: i64 = row.try_get("", "to_check").map_err(|e| decode_err("to_check", e))?;
     if (requires_isolation && isolations == 0) || verified < isolations {
         out.push(Finding {
             conflict_type: "permit_not_ready",
@@ -186,7 +192,20 @@ async fn one_permit_findings(
                 "permit_id": permit.id,
                 "permit_code": permit.code,
                 "isolations": isolations,
-                "verified": verified,
+                "verified": verified - to_check,
+            }),
+        });
+    }
+    // Verified here, but another device recorded it as taken off: the start is refused
+    // (`permit::queries::activation_ready`) until someone has checked it on site.
+    if let Some(lock) = removed_elsewhere {
+        out.push(Finding {
+            conflict_type: "permit_not_ready",
+            reason_code: crate::permit::unsettled_removal::CODE_LOCK_REMOVAL_UNSETTLED,
+            details: json!({
+                "permit_id": permit.id,
+                "permit_code": permit.code,
+                "lock": lock,
             }),
         });
     }
