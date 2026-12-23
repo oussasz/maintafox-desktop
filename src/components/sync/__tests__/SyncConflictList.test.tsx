@@ -595,7 +595,7 @@ describe("a lock recorded as taken off elsewhere", () => {
         name: "sync.panel.action.accept_local",
       })[0] as HTMLElement,
     );
-    expect(await screen.findByText("sync.confirm.accept_local")).toBeInTheDocument();
+    expect(await screen.findByText(/^sync\.confirm\.accept_local::/)).toBeInTheDocument();
     expect(screen.queryByText("sync.confirm.lockKeptHere")).toBeNull();
   });
 
