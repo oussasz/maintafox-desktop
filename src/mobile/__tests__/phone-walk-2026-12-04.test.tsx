@@ -136,6 +136,7 @@ function permit(overrides: Partial<RequiredPermitView>): RequiredPermitView {
 function workOrderHandlers(wo: WorkOrder, permits: RequiredPermitView[]) {
   return ipcAnswering({
     get_sync_worker_status: () => status(),
+    list_refused_wo_changes: () => [],
     list_wo: () => ({ items: [wo], total: 1, hidden_outside_scope: 0, hidden_without_site: 0 }),
     get_wo: () => ({ wo: { ...wo, required_permits: permits }, transitions: [] }),
     get_wo_execution_standing: () => ({ actor: "assignee", refusal: null, own_draft: false }),
@@ -249,6 +250,7 @@ describe("required permits by their reference-data name", () => {
     mockInvoke.mockImplementation(
       ipcAnswering({
         get_sync_worker_status: () => status(),
+        list_refused_wo_changes: () => [],
         list_wo: () => ({
           items: [makeWo()],
           total: 1,
@@ -314,6 +316,7 @@ const SESSION = {
 function fieldHandlers(overrides: Partial<SyncWorkerStatus> = {}) {
   return ipcAnswering({
     get_sync_worker_status: () => status(overrides),
+    list_refused_wo_changes: () => [],
     list_wo: () => ({ items: [], total: 0, hidden_outside_scope: 0, hidden_without_site: 0 }),
     get_app_info: () => ({
       version: "0.4.0",

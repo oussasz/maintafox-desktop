@@ -155,6 +155,7 @@ export function signedInAnswers(): Answers {
     unlock_session: () => session(true),
     logout: () => null,
     ...workOrderAnswers(SAMPLE_WORK_ORDERS, SAMPLE_LATE_IDS),
+    list_refused_wo_changes: () => [],
     get_wo_execution_standing: () => ({ actor: "assignee", refusal: null, own_draft: false }),
     list_tasks: (args) => (args?.["woId"] === 1 ? SAMPLE_TASKS : []),
     list_labor: () => [],

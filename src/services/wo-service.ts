@@ -10,6 +10,8 @@ import { z } from "zod";
 import { i18n } from "@/i18n/config";
 import { type InvokeOptions, invoke } from "@/lib/ipc-invoke";
 import type {
+  DepannageTimes,
+  RefusedWoChange,
   SetWorkOrderTypeNatureInput,
   UpdateWorkOrderStatusInput,
   WoApprovePlanningInput,
@@ -17,9 +19,6 @@ import type {
   WoBacklogHeatmap,
   WoBacklogHeatmapInput,
   WoBreakdownAtInput,
-  WoDepannageValidateInput,
-  WoFailureFlagInput,
-  DepannageTimes,
   WoCancelInput,
   WoCompletionGate,
   WoCostSummary,
@@ -27,10 +26,12 @@ import type {
   WoDepannageInput,
   WoDepannageResult,
   WoDepannageStartResult,
+  WoDepannageValidateInput,
   WoDraftUpdateInput,
   WoEmergencyReassignInput,
   WoEvaluateReadinessInput,
   WoExecutionStanding,
+  WoFailureFlagInput,
   WoGetResponse,
   WoHoldInput,
   WoListFilter,
@@ -406,6 +407,35 @@ const WoExecutionStandingSchema = z.object({
 export async function getWoExecutionStanding(woId: number): Promise<WoExecutionStanding> {
   const raw = await invoke<unknown>("get_wo_execution_standing", { woId });
   return WoExecutionStandingSchema.parse(raw) as WoExecutionStanding;
+}
+
+const RefusedWoChangeSchema = z.object({
+  id: z.number(),
+  wo_id: z.number(),
+  wo_code: z.string(),
+  wo_title: z.string(),
+  action: z.enum(["start", "pause", "finish"]),
+  acted_at: z.string(),
+  read: z.boolean(),
+  current: z.boolean(),
+  situation: z.enum(["reassigned", "still_yours", "not_ready"]).nullable(),
+  assigned_to: z.string().nullable(),
+  time_open_since: z.string().nullable(),
+  conclusion: z.string().nullable(),
+  root_cause: z.string().nullable(),
+  corrective_action: z.string().nullable(),
+  no_parts_used: z.boolean(),
+});
+
+/** The signed-in person's starts, pauses and finishes the server did not accept, latest first. */
+export async function listRefusedWoChanges(): Promise<RefusedWoChange[]> {
+  const raw = await invoke<unknown>("list_refused_wo_changes");
+  return z.array(RefusedWoChangeSchema).parse(raw);
+}
+
+/** "Understood" on one of them: read, nothing else changes. */
+export async function markRefusedWoChangeRead(id: number): Promise<void> {
+  await invoke<unknown>("mark_refused_wo_change_read", { id });
 }
 
 const WorkOrderTypeToReviewSchema = z.object({

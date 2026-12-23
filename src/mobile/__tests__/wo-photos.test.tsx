@@ -36,6 +36,7 @@ const ORDER = {
 function engine(extra: IpcHandlers = {}): IpcHandlers {
   return {
     get_sync_worker_status: () => null,
+    list_refused_wo_changes: () => [],
     list_wo: (args) => {
       const late = (args?.["filter"] as { overdue_only?: boolean }).overdue_only;
       return {
@@ -236,6 +237,7 @@ describe("a photo not added yet", () => {
     const base = engine({ upload_wo_attachment: refuseLocked });
     await open({
       ...base,
+      list_refused_wo_changes: () => [],
       list_wo: (args) =>
         closed
           ? { items: [], total: 0, hidden_outside_scope: 0, hidden_without_site: 0 }

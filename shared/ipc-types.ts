@@ -11470,13 +11470,43 @@ export interface SyncConflictLockRemoval {
 }
 
 /**
+ * A start, pause or finish of the signed-in person that the server did not accept
+ * (`wo::refused_start::RefusedChange`), with what only this phone holds of it.
+ */
+export interface RefusedWoChange {
+  id: number;
+  wo_id: number;
+  wo_code: string;
+  wo_title: string;
+  action: "start" | "pause" | "finish";
+  acted_at: string;
+  /** They said they have read it; nothing else changes with it. */
+  read: boolean;
+  /** No later notice on this order, and not started again by them since. */
+  current: boolean;
+  /** For a start only: the order as it is now for this person. */
+  situation: "reassigned" | "still_yours" | "not_ready" | null;
+  /** The person, else the team; null when it is nobody or themselves. */
+  assigned_to: string | null;
+  /** Start of their time still recorded without an end on this order. */
+  time_open_since: string | null;
+  conclusion: string | null;
+  root_cause: string | null;
+  corrective_action: string | null;
+  no_parts_used: boolean;
+}
+
+/**
  * What a `WO_EXECUTION_*` conflict says of its author's right (`wo::execution_actor_sync`), as it
  * was when the action was judged.
  */
 export interface SyncConflictExecutionRight {
   author: string;
   acted_at: string;
-  /** `role`, `crew`, `account`, or `never` (not held at the time of the action either). */
+  /**
+   * `role`, `crew`, `account`, or `never` (not held at the time of the action either);
+   * `not_accepted` for a start the server did not accept (`WO_START_NOT_ACCEPTED`).
+   */
   ended: string;
   /** `null`: never held, or not recorded here. */
   ended_at: string | null;

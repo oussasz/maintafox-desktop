@@ -133,6 +133,7 @@ function delayReasons(values: Array<[string, string]>): IpcHandlers {
 function engine(wo: WorkOrder, extra: IpcHandlers = {}): IpcHandlers {
   return {
     get_sync_worker_status: () => SYNC,
+    list_refused_wo_changes: () => [],
     list_wo: (args) => {
       const late = (args?.["filter"] as { overdue_only?: boolean }).overdue_only;
       return { items: late ? [] : [wo], total: 1, hidden_outside_scope: 0, hidden_without_site: 0 };

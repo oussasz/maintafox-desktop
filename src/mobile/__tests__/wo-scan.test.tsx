@@ -32,6 +32,7 @@ function engine(over: IpcHandlers = {}): IpcHandlers {
     search_assets: () => [PUMP],
     get_asset_by_id: () => sampleAsset(PUMP.id),
     get_equipment_taxonomy_catalog: () => SAMPLE_CATALOG,
+    list_refused_wo_changes: () => [],
     list_wo: () => NONE,
     list_di: () => NONE,
     list_asset_history_events: () => SAMPLE_HISTORY,

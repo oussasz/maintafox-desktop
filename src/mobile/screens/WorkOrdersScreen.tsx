@@ -13,8 +13,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listWos } from "@/services/wo-service";
 import type { WorkOrder } from "@shared/ipc-types";
 
+import { KeptEntriesSection, RefusedChangeBanner } from "../components/RefusedChanges";
 import { SyncFreshness } from "../components/SyncFreshness";
 import { SyncProblemBanner } from "../components/SyncStatus";
+import { useRefusedChanges } from "../hooks/use-refused-changes";
 import { useAfterBackgroundSync, useNow, useSyncStatus } from "../hooks/use-sync-status";
 import { useMobileT } from "../i18n";
 import { useBackStep } from "../lib/back-steps";
@@ -111,6 +113,7 @@ export function WorkOrdersScreen({
   const [opened, setOpened] = useState<WorkOrder | null>(null);
 
   const { status } = useSyncStatus();
+  const refused = useRefusedChanges(status, active && opened === null);
 
   // `background`: a sync just finished, so the list is replaced in place without the spinner.
   // Only the latest read may update the screen (an older or unmounted one is ignored).
@@ -217,6 +220,13 @@ export function WorkOrdersScreen({
       }
     >
       <SyncProblemBanner />
+      {refused.changes
+        .filter((change) => change.current && !change.read)
+        .map((change) => (
+          <RefusedChangeBanner key={change.id} change={change} onRead={refused.markRead} />
+        ))}
+      {refused.error ? <ErrorBanner error={refused.error} /> : null}
+      <KeptEntriesSection changes={refused.changes} />
       {/* Opened from what was kept: a work order closed meanwhile is no longer in the list. */}
       {waitingPhotos.length > 0 ? (
         <Section list>

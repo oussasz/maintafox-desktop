@@ -18,7 +18,9 @@ import { addLabor, closeLabor, joinWo, listLabor } from "@/services/wo-execution
 import { resumeWo, startWo } from "@/services/wo-service";
 import type { WorkOrder } from "@shared/ipc-types";
 
+import { KeptEntriesSection, RefusedChangeBanner } from "../../components/RefusedChanges";
 import { waitingCount } from "../../components/SyncStatus";
+import { useRefusedChanges } from "../../hooks/use-refused-changes";
 import { useAfterBackgroundSync, useNow, useSyncStatus } from "../../hooks/use-sync-status";
 import { useMobileT } from "../../i18n";
 import { useBackStep } from "../../lib/back-steps";
@@ -124,7 +126,15 @@ export function WorkOrderDetail({
   }, [reload, active]);
   useAfterBackgroundSync(sync, () => void reload());
 
-  const running = data ? runningEntry(data.labor, userId) : null;
+  // A start of theirs the server did not accept: told, and no timer runs for it. The entry keeps no
+  // end until it is recorded (never invented), or the work is started again.
+  const refused = useRefusedChanges(sync, active);
+  const refusedHere = refused.changes.filter((change) => change.wo_id === woId);
+  const refusedStart = refusedHere.find((c) => c.current && c.action === "start") ?? null;
+  const openEntry = data ? runningEntry(data.labor, userId) : null;
+  const running = refusedStart ? null : openEntry;
+  /** Nothing is recorded on the refused start before it is read and its time is ended. */
+  const stopped = refusedStart !== null && (!refusedStart.read || openEntry !== null);
   /** The permit types the work order requires: a refusal names them as this screen does. */
   const required = data?.wo.required_permits ?? [];
   const now = useNow(running ? TIMER_TICK_MS : undefined);
@@ -141,7 +151,7 @@ export function WorkOrderDetail({
       setRefusal(refusalLines(err, where, t, language, required));
       return false;
     } finally {
-      await reload();
+      await Promise.all([reload(), refused.reload()]);
       await refreshSync();
       setBusy(false);
     }
@@ -159,7 +169,7 @@ export function WorkOrderDetail({
   const wo = data?.wo ?? listed;
   const code = wo.status_code ?? "";
   const isActor = data?.standing.actor != null;
-  const recording = RECORDING.has(code);
+  const recording = RECORDING.has(code) && !stopped;
   const whyNot = data?.standing.refusal
     ? reasonText(data.standing.refusal, t, language, required)
     : null;
@@ -232,6 +242,18 @@ export function WorkOrderDetail({
           {type ? <Pill>{type}</Pill> : null}
         </div>
       </div>
+
+      {refusedHere
+        .filter(
+          (change) =>
+            change.current &&
+            (!change.read ||
+              (change.action === "start" && (stopped || change.situation === "still_yours"))),
+        )
+        .map((change) => (
+          <RefusedChangeBanner key={change.id} change={change} onRead={refused.markRead} />
+        ))}
+      {refused.error ? <ErrorBanner error={refused.error} /> : null}
 
       {wo.requires_permit || wo.requires_shutdown ? (
         <Banner tone="safety" icon={<HardHat size={24} aria-hidden />} title={t("wo.safetyTitle")}>
@@ -333,7 +355,7 @@ export function WorkOrderDetail({
               </Button>
             </Actions>
           ) : null}
-          {code === "on_hold" && isActor ? (
+          {code === "on_hold" && isActor && !stopped ? (
             <Actions>
               <Button
                 variant="go"
@@ -345,7 +367,7 @@ export function WorkOrderDetail({
               </Button>
             </Actions>
           ) : null}
-          {code === "in_progress" ? (
+          {code === "in_progress" && !stopped ? (
             <Actions>
               {!running ? (
                 <Button
@@ -433,6 +455,7 @@ export function WorkOrderDetail({
             labor={data.labor}
             now={now}
             canRecord={recording}
+            stopped={refusedStart !== null}
             run={run}
             busy={busy}
             refusal={refusal}
@@ -445,7 +468,7 @@ export function WorkOrderDetail({
             </Banner>
           ) : null}
 
-          {code === "in_progress" && isActor ? (
+          {code === "in_progress" && isActor && !stopped ? (
             <Actions>
               <Button variant="attention" disabled={busy} onClick={() => openSheet("finish")}>
                 <CheckCircle2 size={20} aria-hidden />
@@ -523,6 +546,8 @@ export function WorkOrderDetail({
           </div>
         </Section>
       ) : null}
+
+      <KeptEntriesSection changes={refusedHere} />
 
       {toast ? <Toast onDone={() => setToast(false)}>{t("exec.finished")}</Toast> : null}
     </Screen>

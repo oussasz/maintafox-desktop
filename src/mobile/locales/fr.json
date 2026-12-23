@@ -436,6 +436,18 @@
       "permit_ended": "Permis clos depuis un autre poste"
     }
   },
+  "refusedChange": {
+    "reassigned": "{{code}} : votre démarrage de {{time}} n'a pas été accepté. L'OT est maintenant affecté à {{name}}. Arrêtez le travail, mettez la machine en sécurité et appelez votre responsable. Si vous avez posé un cadenas, laissez-le jusqu'à son accord. Vos saisies sont conservées.",
+    "reassignedNobody": "{{code}} : votre démarrage de {{time}} n'a pas été accepté. Arrêtez le travail, mettez la machine en sécurité et appelez votre responsable. Si vous avez posé un cadenas, laissez-le jusqu'à son accord. Vos saisies sont conservées.",
+    "stillYours": "{{code}} : votre démarrage de {{time}} n'a pas été accepté, car l'OT a été modifié. Il vous est toujours affecté. Arrêtez, mettez la machine en sécurité, relisez l'OT, puis appuyez sur « Démarrer l'intervention ».",
+    "notReady": "{{code}} : votre démarrage de {{time}} n'a pas été accepté. Cet OT est annulé ou n'est plus prêt à démarrer. Arrêtez le travail, mettez la machine en sécurité et appelez votre responsable. Si vous avez posé un cadenas, laissez-le jusqu'à son accord. Vos saisies sont conservées.",
+    "pause": "{{code}} : votre pause de {{time}} n'a pas été acceptée, car l'OT a été modifié. Gardez la machine en sécurité et appelez votre responsable avant de continuer.",
+    "finish": "{{code}} : votre fin de travail de {{time}} n'a pas été acceptée, car l'OT a été modifié. Appelez votre responsable. Ne remettez pas la machine en service sans son accord.",
+    "timeOpen": "Début {{time}}, fin non enregistrée",
+    "understood": "Compris",
+    "kept": "Vos saisies conservées sur ce téléphone",
+    "correctiveAction": "Action corrective"
+  },
   "scan": {
     "title": "Scanner",
     "scan": "Scanner le QR code",
