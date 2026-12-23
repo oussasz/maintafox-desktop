@@ -12,6 +12,7 @@ use crate::rbac::permissions::OT_EDIT;
 use crate::sync::domain::ResolveSyncConflictInput;
 use crate::sync::queries::{get_sync_state_summary, resolve_sync_conflict};
 use crate::sync::test_support::{exec, scalar_i64, scalar_opt_text, started_device_db, TestServer};
+use crate::wo::closeout::{update_wo_rca_by, UpdateWoRcaInput};
 use crate::wo::domain::{WoCancelInput, WoCreateInput};
 use crate::wo::execution::{
     self, WoAssignInput, WoMechCompleteInput, WoPauseInput, WoPlanInput, WoResumeInput, WoStartInput,
@@ -146,6 +147,15 @@ async fn plant(assignee: Option<&str>) -> Plant {
         let id = user(&phone, name).await;
         let editor = role(&phone, "refused_start_editor", &[OT_EDIT]).await;
         assign(&phone, id, editor, "tenant", None).await;
+        // Given by the administrator, as the application writes it: a PC refuses a right given by nobody
+        // (`sync::grant_check`), and would then refuse what this person does.
+        let admin = admin_id(&phone).await;
+        for given in [
+            "UPDATE role_permissions SET granted_by_id = ? WHERE role_id = ?",
+            "UPDATE user_scope_assignments SET assigned_by_id = ? WHERE role_id = ?",
+        ] {
+            exec(&phone, given, vec![admin.into(), editor.into()]).await;
+        }
         exec(
             &phone,
             "UPDATE work_orders SET primary_responsible_id = ?, planner_id = NULL WHERE id = ?",
@@ -420,6 +430,32 @@ async fn start_timer(db: &DatabaseConnection, wo_id: i64, intervener_id: i64, at
     .expect("timer");
 }
 
+/// The root cause as `actor_id` writes it on the screen: it names them.
+async fn write_root_cause(db: &DatabaseConnection, wo_id: i64, actor_id: i64, text: &str) {
+    update_wo_rca_by(
+        db,
+        UpdateWoRcaInput {
+            wo_id,
+            root_cause_summary: Some(text.to_string()),
+            corrective_action_summary: None,
+            expected_row_version: row_version(db, wo_id).await,
+        },
+        Some(actor_id),
+    )
+    .await
+    .expect("root cause");
+}
+
+/// The orders that hold a root cause or its author.
+async fn root_causes(db: &DatabaseConnection) -> i64 {
+    scalar_i64(
+        db,
+        "SELECT COUNT(*) FROM work_orders WHERE root_cause_summary IS NOT NULL OR rca_changed_by_id IS NOT NULL",
+        vec![],
+    )
+    .await
+}
+
 /// Another person changes the order on the PC (`set`: SQL assignments), and it reaches the server.
 async fn change_on_pc(p: &mut Plant, set: &str) {
     exec(
@@ -512,10 +548,10 @@ async fn a_start_refused_because_the_order_was_reassigned() {
 
     let at = start(&p.phone, p.wo, me, 60).await;
     start_timer(&p.phone, p.wo, me, &at).await;
+    write_root_cause(&p.phone, p.wo, me, "Worn pulley").await;
     exec(
         &p.phone,
-        "UPDATE work_orders SET conclusion = 'Belt changed', root_cause_summary = 'Worn pulley', \
-                parts_actuals_confirmed = 1 WHERE id = ?",
+        "UPDATE work_orders SET conclusion = 'Belt changed', parts_actuals_confirmed = 1 WHERE id = ?",
         vec![p.wo.into()],
     )
     .await;
@@ -535,6 +571,7 @@ async fn a_start_refused_because_the_order_was_reassigned() {
         }
     );
     assert_eq!(status(&p.phone, p.wo).await, "ready");
+    assert_eq!(root_causes(&p.phone).await, 0, "kept on the notice only");
     assert_eq!(only_labour_line(&p.phone, p.wo).await, (Some(at.clone()), true));
     assert_eq!(open_order_conflicts(&p.phone).await, 0);
     assert_eq!(unsent_orders(&p.phone).await, 0);
@@ -584,6 +621,32 @@ async fn a_start_refused_because_the_order_was_reassigned() {
         (told.len(), told[0].situation, told[0].assigned_to.clone()),
         (1, Some(Situation::Reassigned), None)
     );
+}
+
+/// A root cause both sides had, cleared on the PC without a name: the server's version is refused on the
+/// phone as on any device, refused start or not. The person is told all the same.
+#[tokio::test]
+async fn a_refused_start_does_not_let_a_root_cause_be_cleared_without_a_name() {
+    let mut p = plant(None).await;
+    let me = admin_id(&p.phone).await;
+    write_root_cause(&p.phone, p.wo, me, "Worn pulley").await;
+    p.server.exchange("PHONE", &p.phone).await;
+    p.server.exchange("PC", &p.pc).await;
+    assert_eq!(root_causes(&p.pc).await, 1);
+    change_on_pc(&mut p, "root_cause_summary = NULL, rca_changed_by_id = NULL").await;
+    start(&p.phone, p.wo, me, 60).await;
+    p.server.exchange("PHONE", &p.phone).await;
+
+    assert_eq!(
+        phone_sweep(&p.phone).await,
+        PhoneSweepReport {
+            failures: 1,
+            ..PhoneSweepReport::default()
+        }
+    );
+    assert_eq!(status(&p.phone, p.wo).await, "in_progress");
+    assert_eq!(root_causes(&p.phone).await, 1);
+    assert_eq!(notices(&p.phone, me).await.len(), 1);
 }
 
 /// The order only edited on the PC: still the technician's. Started again, it has one labour line,

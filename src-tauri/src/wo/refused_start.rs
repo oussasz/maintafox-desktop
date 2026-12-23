@@ -458,6 +458,38 @@ async fn record_notice(
     Ok(())
 }
 
+/// Puts back the root cause and the corrective action, with their author, as in the last version of the
+/// order this phone and the server agreed on, before the server's version is judged. What the person
+/// wrote since was refused with their start and stays on the notice, written before. Left here, its
+/// absence from the server's version would be judged as someone clearing it without a name
+/// (`wo::lines_sync_check::inbound_rca_check`), and the order would never be replaced. That check is
+/// not relaxed: a change made on the server since that agreed version is judged by it as any other. No
+/// agreed version here: nothing is put back.
+async fn put_back_root_cause(conn: &impl ConnectionTrait, order: &RefusedOrder) -> AppResult<()> {
+    conn.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "WITH agreed AS ( \
+             SELECT payload_json AS p FROM ( \
+                 SELECT payload_json, row_version FROM sync_outbox \
+                  WHERE entity_type = 'work_orders' AND entity_sync_id = ?1 AND operation = 'upsert' \
+                    AND status = 'acked' \
+                 UNION ALL \
+                 SELECT payload_json, row_version FROM sync_inbox \
+                  WHERE entity_type = 'work_orders' AND entity_sync_id = ?1 AND operation = 'upsert' \
+                    AND apply_status = 'applied') \
+              ORDER BY row_version DESC LIMIT 1) \
+         UPDATE work_orders SET \
+                root_cause_summary = (SELECT json_extract(p, '$.root_cause_summary') FROM agreed), \
+                corrective_action_summary = (SELECT json_extract(p, '$.corrective_action_summary') FROM agreed), \
+                rca_changed_by_id = (SELECT u.id FROM agreed JOIN user_accounts u \
+                                       ON u.entity_sync_id = json_extract(p, '$.rca_changed_by_sync_id')) \
+          WHERE entity_sync_id = ?1 AND EXISTS (SELECT 1 FROM agreed)",
+        [order.sync_id.as_str().into()],
+    ))
+    .await?;
+    Ok(())
+}
+
 /// Writes the server's version of the order and closes its version conflicts (`conflicts`, the most
 /// recent first), in one transaction.
 async fn take_server_version(
@@ -486,6 +518,7 @@ async fn take_server_version(
         ))
         .await?;
     }
+    put_back_root_cause(&txn, order).await?;
     crate::sync::conflicts::take_remote_version(&txn, newest).await?;
     for conflict in conflicts {
         if conflict.id != newest.id {
