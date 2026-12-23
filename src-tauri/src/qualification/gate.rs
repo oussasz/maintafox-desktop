@@ -858,7 +858,7 @@ enum OverrideContext<'a> {
     PermitRole { permit_id: i64, role: &'a str },
 }
 
-/// Latest override for the person on this job and every gap key the overrides listed.
+/// Latest override that counts for the person on this job, and every gap key the overrides cover.
 async fn overrides_for(
     db: &impl ConnectionTrait,
     personnel_id: i64,
@@ -892,8 +892,9 @@ async fn overrides_for(
     let mut latest = None;
     for row in rows {
         let gaps_json: String = row.try_get("", "gaps_json").map_err(|e| decode_err("gaps_json", e))?;
-        covered.extend(covers(&gaps_json));
-        if latest.is_none() {
+        let keys: Vec<String> = covers(&gaps_json).collect();
+        // The supervisor named is the one whose override counts.
+        if latest.is_none() && !keys.is_empty() {
             latest = Some(QualificationOverrideInfo {
                 id: row.try_get("", "id").map_err(|e| decode_err("id", e))?,
                 reason: row.try_get("", "reason").map_err(|e| decode_err("reason", e))?,
@@ -906,6 +907,7 @@ async fn overrides_for(
                     .map_err(|e| decode_err("approved_at", e))?,
             });
         }
+        covered.extend(keys);
     }
     Ok((latest, covered))
 }

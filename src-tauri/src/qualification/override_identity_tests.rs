@@ -369,5 +369,23 @@ async fn an_override_in_the_old_form_covers_nothing_and_is_recorded_again() {
 
         override_all(&db).await;
         assert_eq!(let_through(&db).await, (true, true, true), "{kind:?}: recorded again");
+
+        // A device not upgraded sends one more in the old form: the one that counts is still shown.
+        exec(
+            &db,
+            &format!(
+                "UPDATE qualification_overrides SET approved_at = '2099-01-01T00:00:00Z' \
+                 WHERE json_extract(gaps_json, '$[0].requirement_key') = '{old_key}'"
+            ),
+        )
+        .await;
+        let person = id(&db, "personnel", PERSON).await;
+        let wo = id(&db, "work_orders", WORK_ORDER).await;
+        let shown = check_person_for_work_order(&db, person, wo)
+            .await
+            .expect("check")
+            .override_info
+            .expect("override shown");
+        assert!(shown.approved_at.as_str() < "2099", "{kind:?}: {shown:?}");
     }
 }
