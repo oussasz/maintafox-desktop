@@ -96,11 +96,11 @@
     "countSettledAtOrigin": "To settle on the PC where the count was made (where it is applied): a second approval by another person, or the count's cancellation (reversal). This conflict closes by itself when either arrives here.",
     "startNotAccepted": {
       "title": "Start refused: {{code}}, {{name}}",
-      "text": "{{name}} started {{code}} offline on {{time}}, but the order had been changed. Call them: check that work has stopped and the machine is safe, and ask for the real stop time. Their hours wait until the order is started on the PC. Then end their open labour line with the real time; do not add a second line. If the order will not be started, write their start and stop times in the reason."
+      "text": "{{name}} started {{code}} offline on {{time}}, but the order had been changed. Call them: check that work has stopped and the machine is safe, and ask for the real stop time. Their hours wait until the order is started on the PC. Then, if their labour line is still open, end it with the real time (“End” button, Execution tab); do not add a second line. If the order will not be started, write their start and stop times in the reason."
     },
     "resumeNotAccepted": {
       "title": "Resume refused: {{code}}, {{name}}",
-      "text": "{{name}} resumed {{code}} offline on {{time}}, but the order had been changed. Call them. If the order is in progress and still theirs, check they have read the change; work may continue and their open labour line stays open. Otherwise, check that work has stopped and the machine is safe, ask for the real stop time, and end their open labour line with it when it appears; do not add a second line. If it never appears, write the times in the reason. If they also paused offline, write the pause times in the reason."
+      "text": "{{name}} resumed {{code}} offline on {{time}}, but the order had been changed. Call them. If the order is in progress and still theirs, check they have read the change; work may continue and their open labour line stays open. Otherwise, check that work has stopped and the machine is safe, ask for the real stop time, and if their labour line appears still open, end it with that time (“End” button, Execution tab); do not add a second line. If it never appears, write the times in the reason. If they also paused offline, write the pause times in the reason."
     },
     "executionRight": {
       "endedSince": "Action made by {{name}} on {{actedAt}}, while they still had the right. It ended on {{endedAt}} ({{what}}). Applied. Check the order, then dismiss with the reason.",
