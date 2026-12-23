@@ -89,7 +89,7 @@
     "usernameClash": "The same username “{{username}}” was created on two PCs. Rename one of the two accounts (Users) on the PC that created it, then synchronise. If you renamed this PC’s account, then take the received account.",
     "countHeldRecord": "Count {{session}} — counted and approved by {{counter}}, posted on {{postedAt}}",
     "lockRemoval": {
-      "toCheck": "Lock {{lock}} (permit {{permit}}): removal reported by another device, check on site. If it is fitted and zero energy is verified, keep this device's version. If it is off, record its removal on the permit; if that is refused, cancel the permit, record the removal on it, then issue a new one. No work starts or resumes until then.",
+      "toCheck": "Lock {{lock}} (permit {{permit}}): removal reported by another device, check on site. If it is fitted and zero energy is verified, keep this device's version. If it is off, record its removal on the permit; if that is refused, cancel the permit, record the removal on it, then issue a new one. Stop any work running under this permit: none starts or resumes until then.",
       "unknownHere": "Lock {{lock}} (permit {{permit}}): removal reported by another device, and this PC does not know this lock. Cancel the permit here and issue a new one.",
       "permitUnknown": "Lock {{lock}}: removal reported by another device; this PC knows neither this lock nor its permit. Escalate this item."
     },
@@ -435,7 +435,7 @@
       "escalate": "The conflict on \"{{record}}\" is marked \"Escalated\" and stays open with your reason, for someone allowed to resolve conflicts to review; no message is sent and nothing is applied.",
       "lockChecked": "Lock {{lock}} checked on site: fitted, zero energy verified.",
       "lockOtherReports": "The other reports of this lock's removal shown here are settled too.",
-      "lockKeptHere": "The check of the lock is recorded on this device. Nothing is sent: a newer version of the lock is already applied here.",
+      "lockKeptHere": "Your choice is recorded on this device. Nothing is sent: a newer version of the lock is already applied here.",
       "dismissWarning": "Warning: the conflict leaves the list and neither version is applied. The two PCs may stay different on this record."
     },
     "reason": {

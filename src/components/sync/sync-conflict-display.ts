@@ -480,12 +480,31 @@ export function needsLockCheck(
   return action === "accept_local" && c.lock_removal != null && !c.lock_removal.off_here;
 }
 
-/** Whether "keep mine" sends nothing: a newer version of the lock is already applied here. */
+/**
+ * The other reports of the lock's removal settled by the same check on site: those on the screen
+ * (`listed`), never one the person was not shown.
+ */
+export function lockReportsSettledWith(
+  c: SyncConflictRecord,
+  action: ResolveSyncConflictInput["action"],
+  listed: SyncConflictRecord[],
+): SyncConflictRecord[] {
+  if (!needsLockCheck(c, action)) return [];
+  return listed.filter((other) => c.lock_removal?.other_reports.includes(other.id));
+}
+
+/**
+ * Whether "keep mine" sends nothing: a version of the lock newer than this report, and than those
+ * settled with it (`reports`), is already applied here.
+ */
 export function keepsAppliedLock(
   c: SyncConflictRecord,
   action: ResolveSyncConflictInput["action"],
+  reports: SyncConflictRecord[],
 ): boolean {
-  return action === "accept_local" && c.lock_removal?.outdated === true;
+  return (
+    action === "accept_local" && [c, ...reports].every((r) => r.lock_removal?.outdated === true)
+  );
 }
 
 function kindActions(
