@@ -43,7 +43,11 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { TimeInput } from "@/components/ui/time-input";
-import { isRecordingStatus } from "@/components/wo/wo-recording-status";
+import {
+  isLaborStartInFuture,
+  isOpenLaborEntry,
+  isRecordingStatus,
+} from "@/components/wo/wo-recording-status";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useSession } from "@/hooks/use-session";
@@ -75,6 +79,7 @@ import {
   addPersonnelLabor,
   addWoTool,
   closeDowntime,
+  closeLabor,
   completeTask,
   confirmNoParts,
   getPlanAdherence,
@@ -276,6 +281,7 @@ function executionLogI18nKey(summaryKey: string): string {
 export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecutionControlsProps>(
   function WoExecutionControls({ wo, canEdit }, ref) {
     const { t, i18n } = useTranslation("ot");
+    const { t: tErrors } = useTranslation("errors");
     const { formatCurrency } = useFormatters();
     const { info } = useSession();
     const refreshActiveWo = useWoStore((s) => s.refreshActiveWo);
@@ -432,6 +438,13 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
 
     // Team filter of the staff list in the labour dialog ("" = everyone).
     const [laborTeamFilter, setLaborTeamFilter] = useState("");
+
+    // End of a running labour entry: the real stop time, typed (never "now" by itself).
+    const [endingEntry, setEndingEntry] = useState<WoIntervener | null>(null);
+    const [endDate, setEndDate] = useState("");
+    const [endTime, setEndTime] = useState("");
+    const [endError, setEndError] = useState<string | null>(null);
+    const selfPersonnelId = people.options.find((opt) => opt.isSelf)?.value;
     const laborTeams = useMemo(() => {
       const teams = new Map<string, string>();
       for (const opt of intervenerOptions) {
@@ -694,6 +707,53 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
       loadData,
       t,
     ]);
+
+    const endStartInFuture = isLaborStartInFuture(endingEntry?.started_at);
+    const endPreviewMinutes = elapsedMinutesBetween(
+      endingEntry?.started_at,
+      combineLocalDateTime(endDate, endTime),
+    );
+
+    /** As the backend: an execution actor ends anyone's entry, anyone else their own only. */
+    const mayEndEntry = (entry: WoIntervener) =>
+      !executionBlocked ||
+      entry.intervener_id === actorId ||
+      (entry.personnel_id != null && String(entry.personnel_id) === selfPersonnelId);
+
+    const openEndDialog = (entry: WoIntervener) => {
+      setEndingEntry(entry);
+      setEndDate("");
+      setEndTime("");
+      setEndError(null);
+    };
+
+    const submitEndDialog = async () => {
+      if (!actorId || !endingEntry) return;
+      const ended = combineLocalDateTime(endDate, endTime);
+      if (!ended) {
+        setEndError(t("execution.endLabor.required"));
+        return;
+      }
+      // The engine lets a timer stopped on a device with a slightly late clock end at its start;
+      // a time typed here before the start is a mistake.
+      const started = endingEntry.started_at;
+      if (started && Date.parse(ended) <= Date.parse(started)) {
+        setEndError(t("execution.laborDialog.endAfterStart"));
+        return;
+      }
+      setBusy(true);
+      setEndError(null);
+      setError(null);
+      try {
+        await closeLabor(endingEntry.id, ended, actorId);
+        setEndingEntry(null);
+        await loadData();
+      } catch (e) {
+        setEndError(woActionFailureText(t("execution.endLabor.failed"), e));
+      } finally {
+        setBusy(false);
+      }
+    };
 
     // ── Parts ──────────────────────────────────────────────────────────────
 
@@ -1213,7 +1273,24 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                       {formatDateTime(entry.started_at, i18n.language)}
                     </div>
                     <div className="text-muted-foreground">
-                      {formatDateTime(entry.ended_at, i18n.language)}
+                      {isOpenLaborEntry(entry) &&
+                      canEdit &&
+                      recordingEnabled &&
+                      mayEndEntry(entry) ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openEndDialog(entry)}
+                          disabled={busy || !actorId}
+                          aria-label={t("execution.endLabor.actionFor", {
+                            person: formatPersonLabel(entry.intervener_display_name),
+                          })}
+                        >
+                          {t("execution.endLabor.action")}
+                        </Button>
+                      ) : (
+                        formatDateTime(entry.ended_at, i18n.language)
+                      )}
                     </div>
                     <div className="font-medium tabular-nums">{duration}</div>
                     <div className="text-xs text-muted-foreground">
@@ -2022,6 +2099,74 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
         </section>
 
         {/* ── Dialogs ────────────────────────────────────────────────────── */}
+
+        {/* End of a running labour entry */}
+        <Dialog
+          open={endingEntry !== null}
+          onOpenChange={(open) => {
+            if (!open) setEndingEntry(null);
+          }}
+        >
+          <DialogContent className="max-w-sm">
+            <DialogHeader>
+              <DialogTitle>{t("execution.endLabor.title")}</DialogTitle>
+              <DialogDescription>
+                {t("execution.endLabor.hint", {
+                  person: formatPersonLabel(endingEntry?.intervener_display_name),
+                })}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3">
+              {endingEntry?.started_at ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("execution.endLabor.startedAt", {
+                    when: formatDateTime(endingEntry.started_at, i18n.language),
+                  })}
+                </p>
+              ) : null}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Label htmlFor="wo-end-labor-date">{t("execution.endLabor.date")}</Label>
+                  <DateField id="wo-end-labor-date" value={endDate} onChange={setEndDate} />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="wo-end-labor-time">{t("execution.endLabor.time")}</Label>
+                  <TimeInput
+                    id="wo-end-labor-time"
+                    aria-label={t("execution.endLabor.time")}
+                    value={endTime}
+                    onChange={setEndTime}
+                  />
+                </div>
+              </div>
+              <p className="text-sm">
+                {t("execution.laborDialog.workedPreview")}:{" "}
+                <span className="font-medium tabular-nums">
+                  {endPreviewMinutes != null
+                    ? formatDurationMinutes(endPreviewMinutes, "auto", durationLabels)
+                    : "—"}
+                </span>
+              </p>
+              {endStartInFuture ? (
+                <p className="text-sm text-tone-danger-fg">
+                  {tErrors("gateError.GATE_WO_LABOR_START_IN_FUTURE")}
+                </p>
+              ) : null}
+              {endError && <p className="text-sm text-tone-danger-fg">{endError}</p>}
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setEndingEntry(null)}>
+                {t("execution.cancel")}
+              </Button>
+              <Button
+                onClick={() => void submitEndDialog()}
+                disabled={busy || !actorId || endStartInFuture}
+              >
+                {t("execution.endLabor.confirm")}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Labor dialog */}
         <Dialog open={showLaborDialog} onOpenChange={setShowLaborDialog}>

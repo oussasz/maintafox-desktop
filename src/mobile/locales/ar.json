@@ -618,6 +618,7 @@
     "GATE_TASK_REOPEN_COMMENT_REQUIRED": "اذكر سبب إعادة فتح المهمة.",
     "GATE_LABOR_WRONG_STATUS": "يُسجّل الوقت أثناء الأشغال (قيد التنفيذ أو في الانتظار).",
     "GATE_WO_LABOR_FUTURE": "لا يمكن أن تكون البداية أو النهاية في المستقبل.",
+    "GATE_WO_LABOR_START_IN_FUTURE": "وقت البدء المسجل في المستقبل. يجب على من سجله أن يصححه على هاتفه.",
     "GATE_WO_LABOR_END_BEFORE_START": "يجب أن تكون النهاية بعد البداية.",
     "GATE_WO_LABOR_END_REQUIRED": "أدخل وقت النهاية.",
     "GATE_WO_LABOR_ALREADY_CLOSED": "هذا الوقت متوقف بالفعل.",

@@ -1186,6 +1186,7 @@
     "GATE_WO_DOWNTIME_STATUS": "Downtime refused: a downtime segment can only be opened on a work order that is in progress or on hold, and this one is \"$t(ot:status.{{status}})\".",
     "GATE_WO_DOWNTIME_ALREADY_CLOSED": "This downtime segment is already closed: there is nothing to close.",
     "GATE_WO_LABOR_FUTURE": "Hours refused: the start and the end cannot be in the future. Enter the hours actually worked.",
+    "GATE_WO_LABOR_START_IN_FUTURE": "The recorded start is in the future. The person who recorded it must correct it on their phone.",
     "GATE_WO_LABOR_END_BEFORE_START": "Hours refused: the end must be after the start.",
     "GATE_WO_LABOR_BREAK_TOO_LONG": "The deducted break is longer than the time entered.",
     "GATE_WO_LABOR_NOT_OWN": "Correction refused: you can only correct your own hours.",

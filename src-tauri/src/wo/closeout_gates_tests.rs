@@ -547,6 +547,54 @@ async fn labour_is_booked_and_closed_only_during_execution() {
         .expect("closed during a hold");
 }
 
+#[tokio::test]
+async fn ending_labour_refuses_an_end_before_the_start_or_in_the_future() {
+    use crate::wo::labor::{self, AddLaborInput};
+    let db = setup().await;
+    let actor = admin_id(&db).await;
+    let (wo_id, _) = create_wo_in_progress(&db).await;
+    let open = labor::add_labor_entry(
+        &db,
+        AddLaborInput {
+            wo_id,
+            intervener_id: actor,
+            skill_id: None,
+            started_at: Some("2026-04-10T08:00:00Z".into()),
+            ended_at: None,
+            hours_worked: None,
+            hourly_rate: None,
+            notes: None,
+        },
+    )
+    .await
+    .expect("open entry");
+    for (end, code) in [
+        ("2026-04-10T07:00:00Z", "GATE_WO_LABOR_END_BEFORE_START"),
+        ("2099-01-01T00:00:00Z", "GATE_WO_LABOR_FUTURE"),
+    ] {
+        assert_eq!(
+            refused(labor::close_labor_entry(&db, open.id, end.into(), actor).await),
+            code
+        );
+    }
+    // A recorded start still to come: said as such, whatever end is given.
+    let set_start = "UPDATE work_order_interveners SET started_at = ? WHERE id = ?";
+    exec(&db, set_start, vec!["2099-01-01T00:00:00Z".into(), open.id.into()]).await;
+    for end in ["2026-04-10T09:00:00Z", "2099-01-02T00:00:00Z"] {
+        assert_eq!(
+            refused(labor::close_labor_entry(&db, open.id, end.into(), actor).await),
+            "GATE_WO_LABOR_START_IN_FUTURE"
+        );
+    }
+    exec(&db, set_start, vec!["2026-04-10T08:00:00Z".into(), open.id.into()]).await;
+    // A stop "now" on a device a little behind the one that started the timer still passes.
+    let ended = labor::close_labor_entry(&db, open.id, "2026-04-10T07:58:00Z".into(), actor)
+        .await
+        .expect("within the clock tolerance");
+    assert_eq!(ended.ended_at.as_deref(), Some("2026-04-10T08:00:00Z"));
+    assert_eq!(ended.hours_worked, None);
+}
+
 /// N3 (lead decision): cancelling a WO closes its labour still open at the cancel time, audited.
 #[tokio::test]
 async fn cancel_closes_open_labour_at_the_cancel_time() {

@@ -697,6 +697,18 @@
       "breakNote": "Pause : {{minutes}} min",
       "overtime": "Heures supplémentaires (au taux majoré)"
     },
+    "endLabor": {
+      "action": "Arrêter",
+      "actionFor": "Arrêter le pointage de {{person}}",
+      "title": "Arrêter le pointage",
+      "hint": "Saisissez la date et l'heure réelles auxquelles {{person}} a arrêté le travail.",
+      "startedAt": "Début : {{when}}",
+      "date": "Date de fin",
+      "time": "Heure de fin",
+      "required": "La date et l'heure de fin sont obligatoires.",
+      "confirm": "Enregistrer la fin",
+      "failed": "Impossible d'arrêter le pointage."
+    },
     "rateMissing": "Taux manquant",
     "pauseTitle": "Mettre en pause l'OT",
     "holdTitle": "Attente de prérequis",
