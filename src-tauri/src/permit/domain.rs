@@ -282,7 +282,8 @@ pub struct PermitWorkerInformedInput {
     pub expected_row_version: i64,
     /// A code of `PERMIT.CONTACT_METHODS`.
     pub method: String,
-    /// When the worker was told (RFC 3339); now when omitted. Not before the removal, not in the future.
+    /// When the worker was told (RFC 3339); when omitted, now, never before the removal
+    /// (`permit::action_time`). Not before the removal, not in the future.
     #[serde(default)]
     pub informed_at: Option<String>,
 }

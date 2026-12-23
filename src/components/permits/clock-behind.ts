@@ -6,7 +6,7 @@
  */
 import { i18n } from "@/i18n/config";
 import { pushAppToast } from "@/store/app-toast-store";
-import { formatTime } from "@/utils/formatters";
+import { formatDateTime, formatTime } from "@/utils/formatters";
 
 const MINUTE_MS = 60_000;
 
@@ -23,11 +23,14 @@ export function noticeClockBehind(
   const at = Date.parse(recorded);
   // Another time than the record's: this PC's own, or one the person entered.
   if (Number.isNaN(at) || at !== Date.parse(earlier)) return;
-  const minutes = Math.floor((at - Date.now()) / MINUTE_MS);
+  const now = Date.now();
+  const minutes = Math.floor((at - now) / MINUTE_MS);
   if (minutes < 1) return;
-  const time = formatTime(recorded, i18n.resolvedLanguage || i18n.language);
+  const language = i18n.resolvedLanguage || i18n.language;
+  const today = new Date(at).toDateString() === new Date(now).toDateString();
+  const time = today ? formatTime(recorded, language) : formatDateTime(recorded, language);
   pushAppToast({
-    title: String(i18n.t(`permits:clockBehind.${kind}.title`, { time })),
+    title: String(i18n.t(`permits:clockBehind.${kind}.${today ? "title" : "titleDay"}`, { time })),
     description: String(i18n.t(`permits:clockBehind.${kind}.detail`, { minutes })),
     persistent: true,
   });

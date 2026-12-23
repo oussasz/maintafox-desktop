@@ -1,8 +1,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { i18n, initI18n } from "@/i18n";
+import { i18n, initI18n, issueNamespacesReady } from "@/i18n";
+import { appErrorReason } from "@/lib/app-error";
 import { useAppToastStore } from "@/store/app-toast-store";
-import { formatTime } from "@/utils/formatters";
+import { formatDateTime, formatTime } from "@/utils/formatters";
 
 import { noticeClockBehind } from "../clock-behind";
 
@@ -38,6 +39,32 @@ describe("noticeClockBehind", () => {
     noticeClockBehind("2026-12-23T10:01:00Z", "2026-12-23T10:01:00Z", "placement");
     expect(shown()[1]?.title).toMatch(/^Recorded at .+, the time the padlock was placed\.$/);
     expect(shown()[1]?.description).toContain("at least 1 min behind");
+  });
+
+  it("gives the date too when the record is of another day", () => {
+    // A worker's own acknowledgement is never refused, however far apart the clocks are.
+    noticeClockBehind("2026-12-25T10:00:00Z", "2026-12-25T10:00:00Z", "removal");
+    const time = formatDateTime("2026-12-25T10:00:00Z", "fr");
+    expect(shown()[0]?.title).toBe(`Enregistré le ${time}, heure du retrait du cadenas.`);
+  });
+
+  it("shows the refusal's time in the reader's time zone, not as stored", async () => {
+    await issueNamespacesReady();
+    for (const [code, param] of [
+      ["PERMIT_REMOVAL_CLOCK_BEHIND", "removed_at"],
+      ["PERMIT_PLACEMENT_CLOCK_BEHIND", "placed_at"],
+    ] as const) {
+      const at = "2026-12-23T10:12:00Z";
+      const reason = appErrorReason({
+        code: "VALIDATION_FAILED",
+        message: `Validation failed: ${code}`,
+        details: [{ code, message: "dated later", params: { [param]: at } }],
+      });
+      expect(reason).toContain(
+        `daté${param === "placed_at" ? "e" : ""} du ${formatDateTime(at, "fr")},`,
+      );
+      expect(reason).not.toContain(at);
+    }
   });
 
   it("says nothing below a minute, for this PC's own time or for a time entered", () => {

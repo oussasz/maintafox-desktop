@@ -427,10 +427,12 @@
   "clockBehind": {
     "removal": {
       "title": "Enregistré à {{time}}, heure du retrait du cadenas.",
+      "titleDay": "Enregistré le {{time}}, heure du retrait du cadenas.",
       "detail": "L'heure de ce poste a au moins {{minutes}} min de retard sur celle du poste qui a enregistré le retrait. Vérifiez l'heure des deux postes."
     },
     "placement": {
       "title": "Enregistré à {{time}}, heure de la pose du cadenas.",
+      "titleDay": "Enregistré le {{time}}, heure de la pose du cadenas.",
       "detail": "L'heure de ce poste a au moins {{minutes}} min de retard sur celle du poste qui a enregistré la pose. Vérifiez l'heure des deux postes."
     }
   },

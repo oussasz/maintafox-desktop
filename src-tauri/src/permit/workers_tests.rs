@@ -1032,7 +1032,9 @@ async fn padlock_refused_elsewhere(
 async fn last_padlock_audit(db: &DatabaseConnection, action_code: &str) -> Value {
     let details = scalar_text(
         db,
-        &format!("SELECT details_json FROM audit_events WHERE action_code = '{action_code}' ORDER BY id DESC LIMIT 1"),
+        &format!(
+            "SELECT details_json AS v FROM audit_events WHERE action_code = '{action_code}' ORDER BY id DESC LIMIT 1"
+        ),
     )
     .await;
     serde_json::from_str(&details).expect("readable details")
@@ -1096,7 +1098,10 @@ async fn a_padlock_forced_off_and_its_owner_told_follow_the_record_when_the_cloc
             // Never refused for a clock.
             let removed_at = scalar_text(
                 &db,
-                &format!("SELECT removed_at FROM permit_personal_locks WHERE id = {}", lock.id),
+                &format!(
+                    "SELECT removed_at AS v FROM permit_personal_locks WHERE id = {}",
+                    lock.id
+                ),
             )
             .await;
             let view = workers::acknowledge_forced_padlock_removal(&db, lock.id, VERIFIER)

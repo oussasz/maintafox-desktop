@@ -427,10 +427,12 @@
   "clockBehind": {
     "removal": {
       "title": "Recorded at {{time}}, the time the lock was taken off.",
+      "titleDay": "Recorded on {{time}}, the time the lock was taken off.",
       "detail": "This PC's time is at least {{minutes}} min behind the PC that recorded the removal. Check the time on both PCs."
     },
     "placement": {
       "title": "Recorded at {{time}}, the time the padlock was placed.",
+      "titleDay": "Recorded on {{time}}, the time the padlock was placed.",
       "detail": "This PC's time is at least {{minutes}} min behind the PC that recorded the placement. Check the time on both PCs."
     }
   },

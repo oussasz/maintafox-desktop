@@ -511,7 +511,7 @@ async fn a_removal_dated_far_after_this_pcs_clock_is_not_verified() {
         panic!("{err:?}");
     };
     assert_eq!(issues[0].code, CLOCK_BEHIND);
-    assert_eq!(issues[0].params.get("removed"), Some(&removed_at));
+    assert_eq!(issues[0].params.get("removed_at"), Some(&removed_at));
     assert_eq!(audits(&db, queries::AUDIT_LOCK_REMOVAL_VERIFIED).await, 0);
 
     removed_elsewhere_at(&db, &off, &from_now(0)).await;

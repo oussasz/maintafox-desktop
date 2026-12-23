@@ -68,12 +68,16 @@ impl ActionTime {
     /// [`Self::after`] a lock removal, refused beyond the tolerated difference: one of the two clocks is
     /// wrong, and the record would be too.
     pub(crate) fn after_removal(removed_at: Option<&str>) -> AppResult<Self> {
-        Self::after(removed_at).within_tolerance(CODE_REMOVAL_CLOCK_BEHIND, "The lock removal", "removed")
+        Self::after(removed_at).within_tolerance(CODE_REMOVAL_CLOCK_BEHIND, "The lock removal", "removed_at")
     }
 
     /// [`Self::after`] the placement of a padlock, refused beyond the tolerated difference.
     pub(crate) fn after_placement(placed_at: &str) -> AppResult<Self> {
-        Self::after(Some(placed_at)).within_tolerance(CODE_PLACEMENT_CLOCK_BEHIND, "The padlock's placement", "placed")
+        Self::after(Some(placed_at)).within_tolerance(
+            CODE_PLACEMENT_CLOCK_BEHIND,
+            "The padlock's placement",
+            "placed_at",
+        )
     }
 
     fn within_tolerance(self, code: &str, record: &str, param: &str) -> AppResult<Self> {
@@ -131,7 +135,7 @@ mod tests {
     fn the_tolerated_difference_is_accepted_and_no_more() {
         let accepted = |record: &str| {
             at(record)
-                .within_tolerance(CODE_REMOVAL_CLOCK_BEHIND, "The lock removal", "removed")
+                .within_tolerance(CODE_REMOVAL_CLOCK_BEHIND, "The lock removal", "removed_at")
                 .is_ok()
         };
         assert!(accepted("2026-12-23T10:10:00Z"));
