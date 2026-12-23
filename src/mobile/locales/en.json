@@ -256,6 +256,8 @@
       "cameraTitle": "Allow the camera",
       "cameraText": "Maintafox uses the camera only to read your administrator's QR code. No photo is saved.",
       "cameraAllow": "Allow the camera",
+      "cameraAim": "Point the camera at the QR code your administrator shows.",
+      "cameraClose": "Close and type the code",
       "cameraRefused": "The camera is not allowed. Type the code your administrator gave you instead.",
       "scanFailed": "The scan did not complete. Try again or type the code.",
       "successTitle": "Phone activated",
