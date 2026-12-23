@@ -172,6 +172,10 @@ fn signed_elapsed_hours(start: &str, end: &str) -> Option<f64> {
     Some(e.signed_duration_since(s).num_seconds() as f64 / 3600.0)
 }
 
+/// Clock tolerance of labour times: a time may be this much later than this device's clock, and an
+/// end this much earlier than a start recorded by another device.
+const CLOCK_TOLERANCE_MINUTES: i64 = 5;
+
 /// Stable codes of the labour refusals (texts in `errors:gateError`).
 pub mod labor_codes {
     pub const WRONG_STATUS: &str = "GATE_LABOR_WRONG_STATUS";
@@ -388,9 +392,9 @@ async fn book_labor(db: &DatabaseConnection, input: LaborBooking) -> AppResult<W
     let status_code = load_wo_status_code(&txn, input.wo_id).await?;
     require_labor_recording_status(&status_code)?;
 
-    // Labour is recorded after the fact: a start or end later than now (5 min clock tolerance)
+    // Labour is recorded after the fact: a start or end later than now (clock tolerance aside)
     // would book hours that have not been worked.
-    let latest_allowed = crate::clock::now() + chrono::Duration::minutes(5);
+    let latest_allowed = crate::clock::now() + chrono::Duration::minutes(CLOCK_TOLERANCE_MINUTES);
     for (raw, field) in [(&input.started_at, "started_at"), (&input.ended_at, "ended_at")] {
         if let Some(raw) = raw.as_deref().filter(|s| !s.trim().is_empty()) {
             let at = crate::wo::time::parse_utc_timestamp(raw, field)?;
@@ -527,6 +531,29 @@ pub async fn close_labor_entry(
         ]));
     }
 
+    let tolerance = chrono::Duration::minutes(CLOCK_TOLERANCE_MINUTES);
+    let end = crate::wo::time::parse_utc_timestamp(&ended_at, "ended_at")?;
+    if end > crate::clock::now() + tolerance {
+        return Err(AppError::ValidationFailed(vec![
+            "GATE_WO_LABOR_FUTURE: Les heures de main-d'œuvre ne peuvent pas être dans le futur.".to_string(),
+        ]));
+    }
+    // A start that cannot be read gives no hours and nothing to compare the end with.
+    let ended_at = match entry.started_at.as_deref() {
+        Some(raw) => match crate::wo::time::parse_utc_timestamp(raw, "started_at") {
+            Ok(start) if start - end > tolerance => {
+                return Err(AppError::ValidationFailed(vec![
+                    "GATE_WO_LABOR_END_BEFORE_START: La fin doit être après le début.".to_string(),
+                ]));
+            }
+            // Started by a device whose clock is a little ahead: the entry ends at its start, so
+            // that no stored end precedes its start.
+            Ok(start) if end < start => raw.to_string(),
+            _ => ended_at,
+        },
+        None => ended_at,
+    };
+
     // Compute elapsed hours if started_at is available
     let computed_hours = entry
         .started_at
@@ -617,7 +644,7 @@ pub async fn correct_own_labor_entry(
     // A running entry is stopped by `close_labor_entry`, not by a correction.
     let ended_at = if entry.ended_at.is_some() { ended_at } else { None };
 
-    let latest_allowed = crate::clock::now() + chrono::Duration::minutes(5);
+    let latest_allowed = crate::clock::now() + chrono::Duration::minutes(CLOCK_TOLERANCE_MINUTES);
     let times = std::iter::once((&started_at, "started_at")).chain(ended_at.as_ref().map(|e| (e, "ended_at")));
     for (raw, field) in times {
         if crate::wo::time::parse_utc_timestamp(raw, field)? > latest_allowed {

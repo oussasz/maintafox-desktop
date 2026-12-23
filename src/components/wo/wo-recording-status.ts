@@ -11,6 +11,14 @@ export function isRecordingStatus(statusCode: string | null | undefined): boolea
   return statusCode != null && RECORDING_STATUSES.has(statusCode);
 }
 
+/** A labour entry still running, as the completion gate `OPEN_LABOR` reads it: no end, no hours. */
+export function isOpenLaborEntry(entry: {
+  ended_at: string | null;
+  hours_worked: number | null;
+}): boolean {
+  return !entry.ended_at && !(entry.hours_worked != null && entry.hours_worked > 0);
+}
+
 /** The analytics snapshot exists only for a closed or technically verified order (server rule). */
 export function hasWoAnalytics(wo: {
   status_code?: string | null;

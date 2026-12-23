@@ -697,6 +697,18 @@
       "breakNote": "Break: {{minutes}} min",
       "overtime": "Overtime (paid at the overtime rate)"
     },
+    "endLabor": {
+      "action": "End",
+      "actionFor": "End the time entry of {{person}}",
+      "title": "End the time entry",
+      "hint": "Enter the actual date and time {{person}} stopped working.",
+      "startedAt": "Started: {{when}}",
+      "date": "Stop date",
+      "time": "Stop time",
+      "required": "The stop date and time are required.",
+      "confirm": "Save the end",
+      "failed": "Unable to end the time entry."
+    },
     "rateMissing": "Rate missing",
     "pauseTitle": "Pause work order",
     "holdTitle": "Hold for prerequisite",
