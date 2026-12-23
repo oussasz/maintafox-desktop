@@ -3823,14 +3823,26 @@ pub(crate) async fn inbound_work_order_check(
     }
     // When it last entered in progress: its start, the end of its last wait (resume), its last
     // recorded change to in progress (reopen; local rows may have no sync identity).
+    // On a phone, without the starts and resumes it made that the server refused, nor the end of the
+    // wait each wrote at the same time: they are no part of the version received (`wo::refused_start`,
+    // only those its own notices name). Every other row is judged.
+    let refused = crate::wo::refused_start::refused_entries(conn, entity_sync_id).await?;
+    let refused_at: Vec<DateTime<Utc>> = refused.iter().filter_map(|r| instant(&r.acted_at)).collect();
+    let is_refused = |sync_id: &str| refused.iter().any(|r| r.sync_id == sync_id);
     let mut moments = vec![started];
-    moments.extend(payloads(&segments).iter().filter_map(|s| time(s, "ended_at")));
+    moments.extend(
+        payloads(&segments)
+            .iter()
+            .filter_map(|s| time(s, "ended_at"))
+            .filter(|ended| !refused_at.contains(ended)),
+    );
     // Its recorded entries into in progress: when, by which action, and the estimated remaining time
     // entered on a resume or reopening (migration 242).
-    let mut entries: Vec<(DateTime<Utc>, Option<String>, Hours)> = payloads(&transitions)
+    let mut entries: Vec<(DateTime<Utc>, Option<String>, Hours)> = transitions
+        .rows
         .iter()
-        .filter(|t| field(t, "to_status") == Some("in_progress"))
-        .filter_map(|t| {
+        .filter(|(sync_id, t)| field(t, "to_status") == Some("in_progress") && !is_refused(sync_id))
+        .filter_map(|(_, t)| {
             time(t, "acted_at").map(|at| {
                 (
                     at,
@@ -3843,7 +3855,7 @@ pub(crate) async fn inbound_work_order_check(
     for r in conn
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT t.acted_at AS at, t.action AS action, \
+            "SELECT t.acted_at AS at, t.action AS action, t.entity_sync_id AS sync_id, \
              CASE WHEN typeof(t.estimated_remaining_hours) IN ('real', 'integer') \
              THEN t.estimated_remaining_hours END AS rem_number, \
              CASE WHEN typeof(t.estimated_remaining_hours) = 'text' THEN t.estimated_remaining_hours END AS rem_text \
@@ -3853,6 +3865,10 @@ pub(crate) async fn inbound_work_order_check(
         ))
         .await?
     {
+        let sync_id: Option<String> = r.try_get("", "sync_id").map_err(sync_err)?;
+        if sync_id.as_deref().is_some_and(is_refused) {
+            continue;
+        }
         if let Some(acted) = r
             .try_get::<Option<String>>("", "at")
             .map_err(sync_err)?

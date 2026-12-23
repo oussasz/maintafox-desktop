@@ -238,9 +238,18 @@ async fn start(db: &DatabaseConnection, wo_id: i64, actor_id: i64, minutes: i64)
     at
 }
 
-/// Dates back the last change of the order (`action`) and the order written with it.
+/// Dates back the last change of the order (`action`), with the order and the end of the wait written
+/// with it.
 async fn date_back(db: &DatabaseConnection, wo_id: i64, action: &str, minutes: i64) -> String {
     let at = ago(minutes);
+    exec(
+        db,
+        "UPDATE work_order_delay_segments SET ended_at = ?1 \
+          WHERE work_order_id = ?2 AND ended_at = (SELECT acted_at FROM wo_state_transition_log \
+            WHERE id = (SELECT MAX(id) FROM wo_state_transition_log WHERE wo_id = ?2 AND action = ?3))",
+        vec![at.clone().into(), wo_id.into(), action.to_string().into()],
+    )
+    .await;
     exec(
         db,
         "UPDATE wo_state_transition_log SET acted_at = ?1 \
@@ -280,6 +289,12 @@ async fn pause(db: &DatabaseConnection, wo_id: i64, actor_id: i64, minutes: i64)
     )
     .await
     .expect("pause");
+    exec(
+        db,
+        "UPDATE work_order_delay_segments SET started_at = ?1 WHERE work_order_id = ?2 AND ended_at IS NULL",
+        vec![ago(minutes).into(), wo_id.into()],
+    )
+    .await;
     date_back(db, wo_id, "hold", minutes).await;
 }
 
@@ -297,6 +312,76 @@ async fn resume(db: &DatabaseConnection, wo_id: i64, actor_id: i64, minutes: i64
     .await
     .expect("resume");
     date_back(db, wo_id, "resume", minutes).await
+}
+
+/// The person's running time ended `minutes` ago, as the phone does with a pause or a finish.
+async fn stop_timer(db: &DatabaseConnection, wo_id: i64, minutes: i64) {
+    exec(
+        db,
+        "UPDATE work_order_interveners SET ended_at = ?1, \
+                hours_worked = ROUND((julianday(?1) - julianday(started_at)) * 24, 2) \
+          WHERE work_order_id = ?2 AND ended_at IS NULL",
+        vec![ago(minutes).into(), wo_id.into()],
+    )
+    .await;
+}
+
+/// The time worked on the order, a running one until now.
+async fn worked_minutes(db: &DatabaseConnection, wo_id: i64) -> i64 {
+    scalar_i64(
+        db,
+        "SELECT CAST(ROUND(SUM((julianday(COALESCE(ended_at, ?1)) - julianday(started_at)) * 1440)) AS INTEGER) \
+           FROM work_order_interveners WHERE work_order_id = ?2",
+        vec![ago(0).into(), wo_id.into()],
+    )
+    .await
+}
+
+/// The finish as the phone makes it now: the running time ended, no parts, the coding.
+async fn finish_with_time(db: &DatabaseConnection, wo_id: i64, actor_id: i64) {
+    stop_timer(db, wo_id, 0).await;
+    crate::wo::parts::confirm_no_parts_used(db, wo_id, actor_id)
+        .await
+        .expect("no parts");
+    seed_rams_for_complete(db, wo_id).await;
+    execution::complete_wo_mechanically(
+        db,
+        WoMechCompleteInput {
+            wo_id,
+            actor_id,
+            expected_row_version: row_version(db, wo_id).await,
+            actual_end: None,
+            actual_duration_hours: None,
+            conclusion: Some("Belt changed".to_string()),
+        },
+    )
+    .await
+    .expect("finish");
+}
+
+/// The change of the PC, dated `minutes` ago, while the order runs there.
+async fn edit_on_pc(p: &mut Plant, minutes: i64) {
+    exec(
+        &p.pc,
+        "UPDATE work_orders SET description = 'New instructions', updated_at = ?, \
+                row_version = row_version + 1 WHERE id = ?",
+        vec![ago(minutes).into(), p.wo_pc.into()],
+    )
+    .await;
+    p.server.exchange("PC", &p.pc).await;
+}
+
+/// [`plant`], the order started on the phone 300 minutes ago, with a running time, and in progress on
+/// the PC.
+async fn plant_in_progress() -> (Plant, i64) {
+    let mut p = plant(None).await;
+    let me = admin_id(&p.phone).await;
+    let at = start(&p.phone, p.wo, me, 300).await;
+    start_timer(&p.phone, p.wo, me, &at).await;
+    p.server.exchange("PHONE", &p.phone).await;
+    p.server.exchange("PC", &p.pc).await;
+    assert_eq!(status(&p.pc, p.wo_pc).await, "in_progress");
+    (p, me)
 }
 
 /// [`plant`], the order started then paused on the phone by `me`, both accepted: on hold everywhere.
@@ -346,11 +431,16 @@ async fn change_on_pc(p: &mut Plant, set: &str) {
     p.server.exchange("PC", &p.pc).await;
 }
 
-async fn notices(db: &DatabaseConnection, user_id: i64) -> Vec<RefusedChange> {
-    let map = crate::auth::scope::access_map_now(db, i32::try_from(user_id).expect("id"))
+async fn rights(db: &DatabaseConnection, user_id: i64) -> crate::auth::scope::AccessMap {
+    crate::auth::scope::access_map_now(db, i32::try_from(user_id).expect("id"))
         .await
-        .expect("rights");
-    notices_of(db, &map, user_id).await.expect("notices")
+        .expect("rights")
+}
+
+async fn notices(db: &DatabaseConnection, user_id: i64) -> Vec<RefusedChange> {
+    notices_of(db, &rights(db, user_id).await, user_id)
+        .await
+        .expect("notices")
 }
 
 async fn open_order_conflicts(db: &DatabaseConnection) -> i64 {
@@ -474,10 +564,12 @@ async fn a_start_refused_because_the_order_was_reassigned() {
     let other = user_id(&p.phone, "samir").await;
     assert!(notices(&p.phone, other).await.is_empty());
     assert!(matches!(
-        mark_read(&p.phone, other, notice.id).await,
+        mark_read(&p.phone, &rights(&p.phone, other).await, other, notice.id).await,
         Err(AppError::NotFound { .. })
     ));
-    mark_read(&p.phone, me, notice.id).await.expect("read");
+    mark_read(&p.phone, &rights(&p.phone, me).await, me, notice.id)
+        .await
+        .expect("read");
     let told = notices(&p.phone, me).await;
     assert!(told[0].read && told[0].current);
     assert_eq!(told[0].conclusion.as_deref(), Some("Belt changed"));
@@ -714,38 +806,8 @@ async fn a_pause_and_a_finish_refused_after_an_accepted_start() {
         change_on_pc(&mut p, "description = 'New instructions'").await;
 
         if finish {
-            add_labor_entry(
-                &p.phone,
-                AddLaborInput {
-                    wo_id: p.wo,
-                    intervener_id: me,
-                    skill_id: None,
-                    started_at: Some(at),
-                    ended_at: Some(ago(5)),
-                    hours_worked: None,
-                    hourly_rate: None,
-                    notes: None,
-                },
-            )
-            .await
-            .expect("labour");
-            crate::wo::parts::confirm_no_parts_used(&p.phone, p.wo, me)
-                .await
-                .expect("no parts");
-            seed_rams_for_complete(&p.phone, p.wo).await;
-            execution::complete_wo_mechanically(
-                &p.phone,
-                WoMechCompleteInput {
-                    wo_id: p.wo,
-                    actor_id: me,
-                    expected_row_version: row_version(&p.phone, p.wo).await,
-                    actual_end: None,
-                    actual_duration_hours: None,
-                    conclusion: Some("Belt changed".to_string()),
-                },
-            )
-            .await
-            .expect("finish");
+            start_timer(&p.phone, p.wo, me, &at).await;
+            finish_with_time(&p.phone, p.wo, me).await;
         } else {
             pause(&p.phone, p.wo, me, 0).await;
         }
@@ -983,4 +1045,149 @@ async fn an_accepted_resume_raises_nothing_and_a_refused_one_speaks_for_its_paus
     assert_eq!(phone_sweep(&p.phone).await, PhoneSweepReport::default());
     let told = notices(&p.phone, me).await;
     assert_eq!((told.len(), told[0].action), (1, RefusedAction::Resume), "{told:?}");
+}
+
+/// A colleague started the order on the PC before this phone started and paused it offline: the
+/// server's version, older than the refused start, is taken all the same.
+#[tokio::test]
+async fn a_refused_start_then_paused_gives_way_to_an_order_in_progress() {
+    let mut p = plant(Some("yacine")).await;
+    let me = user_id(&p.phone, "yacine").await;
+    let colleague = admin_id(&p.pc).await;
+    let theirs = start(&p.pc, p.wo_pc, colleague, 400).await;
+    p.server.exchange("PC", &p.pc).await;
+    let mine = start(&p.phone, p.wo, me, 200).await;
+    start_timer(&p.phone, p.wo, me, &mine).await;
+    pause(&p.phone, p.wo, me, 100).await;
+    stop_timer(&p.phone, p.wo, 100).await;
+    p.server.exchange("PHONE", &p.phone).await;
+
+    assert_eq!(
+        phone_sweep(&p.phone).await,
+        PhoneSweepReport {
+            starts_refused: 1,
+            ..PhoneSweepReport::default()
+        }
+    );
+    assert_eq!(status(&p.phone, p.wo).await, "in_progress");
+    assert_eq!(
+        scalar_opt_text(
+            &p.phone,
+            "SELECT actual_start FROM work_orders WHERE id = ?",
+            vec![p.wo.into()]
+        )
+        .await,
+        Some(theirs)
+    );
+    assert_eq!(open_order_conflicts(&p.phone).await, 0);
+    let told = notices(&p.phone, me).await;
+    assert_eq!(
+        (told.len(), told[0].action, told[0].finished),
+        (1, RefusedAction::Start, false)
+    );
+}
+
+/// Paused, resumed (twice: every resume of the stretch is refused with the last) and finished offline
+/// after an accepted start, the order edited meanwhile on the PC: still theirs and in progress, they go
+/// on. The pause is no worked time.
+#[tokio::test]
+async fn a_resume_refused_on_an_order_still_in_progress_goes_on() {
+    for finish in [false, true] {
+        let (mut p, me) = plant_in_progress().await;
+        edit_on_pc(&mut p, 270).await;
+        pause(&p.phone, p.wo, me, 240).await;
+        stop_timer(&p.phone, p.wo, 240).await;
+        resume(&p.phone, p.wo, me, 210).await;
+        pause(&p.phone, p.wo, me, 180).await;
+        let at = resume(&p.phone, p.wo, me, 120).await;
+        start_timer(&p.phone, p.wo, me, &at).await;
+        if finish {
+            finish_with_time(&p.phone, p.wo, me).await;
+        }
+        p.server.exchange("PHONE", &p.phone).await;
+        assert_eq!(
+            phone_sweep(&p.phone).await,
+            PhoneSweepReport {
+                starts_refused: 1,
+                ..PhoneSweepReport::default()
+            },
+            "finish: {finish}"
+        );
+        assert_eq!(phone_sweep(&p.phone).await, PhoneSweepReport::default());
+        assert_eq!(status(&p.phone, p.wo).await, "in_progress");
+        assert_eq!(open_order_conflicts(&p.phone).await, 0);
+
+        let told = notices(&p.phone, me).await;
+        assert_eq!(told.len(), 1, "{told:?}");
+        assert_eq!(
+            (told[0].action, told[0].situation, told[0].finished),
+            (RefusedAction::Resume, Some(Situation::UnderWay), finish)
+        );
+        assert_eq!(told[0].time_open_since, (!finish).then(|| at.clone()));
+        assert!(told[0].current && !told[0].read);
+        // Before the pause, and since the last resume: never the time between.
+        assert!((179..=181).contains(&worked_minutes(&p.phone, p.wo).await));
+
+        // Read, they go on: nothing more is said of it, also once they pause.
+        mark_read(&p.phone, &rights(&p.phone, me).await, me, told[0].id)
+            .await
+            .expect("read");
+        let told = notices(&p.phone, me).await;
+        assert!(told[0].read && !told[0].current);
+        pause(&p.phone, p.wo, me, 0).await;
+        p.server.exchange("PHONE", &p.phone).await;
+        assert_eq!(phone_sweep(&p.phone).await, PhoneSweepReport::default());
+        assert!(!notices(&p.phone, me).await[0].current);
+    }
+}
+
+/// The pause refused and told first, then the order resumed, still offline from the change: the resume
+/// is told, the order goes on. The PC, which had the change before, raises its item.
+#[tokio::test]
+async fn a_resume_after_a_refused_pause_goes_on() {
+    let (mut p, me) = plant_in_progress().await;
+    edit_on_pc(&mut p, 270).await;
+    pause(&p.phone, p.wo, me, 240).await;
+    stop_timer(&p.phone, p.wo, 240).await;
+    p.server.exchange("PHONE", &p.phone).await;
+    assert_eq!(phone_sweep(&p.phone).await.actions_refused, 1);
+    assert_eq!(status(&p.phone, p.wo).await, "on_hold");
+
+    let at = resume(&p.phone, p.wo, me, 120).await;
+    start_timer(&p.phone, p.wo, me, &at).await;
+    p.server.exchange("PHONE", &p.phone).await;
+    assert_eq!(phone_sweep(&p.phone).await.starts_refused, 1);
+    assert_eq!(status(&p.phone, p.wo).await, "in_progress");
+    assert_eq!(open_order_conflicts(&p.phone).await, 0);
+    let told = notices(&p.phone, me).await;
+    let now: Vec<_> = told.iter().filter(|n| n.current).collect();
+    assert_eq!((told.len(), now.len()), (2, 1), "{told:?}");
+    assert_eq!(
+        (now[0].action, now[0].situation, now[0].time_open_since.clone()),
+        (RefusedAction::Resume, Some(Situation::UnderWay), Some(at))
+    );
+
+    p.server.exchange("PC", &p.pc).await;
+    assert_eq!(review_sweep(&p.pc).await.raised, 1);
+    assert_eq!(reviews(&p.pc, RESUME_NOT_ACCEPTED).await, (1, 1));
+}
+
+/// The phone's clock set back after its last accepted version: a refused start is still told.
+#[tokio::test]
+async fn a_start_refused_after_the_clock_was_set_back() {
+    let mut p = plant(None).await;
+    let me = admin_id(&p.phone).await;
+    exec(
+        &p.phone,
+        "UPDATE work_orders SET title = 'Belt', updated_at = ?, row_version = row_version + 1 WHERE id = ?",
+        vec![ago(10).into(), p.wo.into()],
+    )
+    .await;
+    p.server.exchange("PHONE", &p.phone).await;
+    p.server.exchange("PC", &p.pc).await;
+    change_on_pc(&mut p, "description = 'New instructions'").await;
+    start(&p.phone, p.wo, me, 60).await;
+    p.server.exchange("PHONE", &p.phone).await;
+    assert_eq!(phone_sweep(&p.phone).await.starts_refused, 1);
+    assert_eq!(status(&p.phone, p.wo).await, "ready");
 }

@@ -12,9 +12,14 @@ import { isolatedT } from "../lib/bidi";
 import { formatDateTime } from "../lib/format";
 import { Actions, Banner, Button, Row, Section, Sheet } from "../ui/kit";
 
-/** A start or a resume: the server's version was taken, and the work must stop. */
+/** A start or a resume: the server's version was taken. */
 export function beganWork(change: RefusedWoChange): boolean {
   return change.action === "start" || change.action === "resume";
+}
+
+/** The time left open by a refused start or resume. None when they go on: it keeps running. */
+export function leftOpenSince(change: RefusedWoChange): string | null {
+  return beganWork(change) && change.situation !== "under_way" ? change.time_open_since : null;
 }
 
 /** The sentence of a time still open since a refused start or resume. */
@@ -25,6 +30,9 @@ export function timeOpenKey(change: RefusedWoChange): string {
 function textKey(change: RefusedWoChange): string {
   if (change.action === "pause" || change.action === "finish") return change.action;
   const resume = change.action === "resume";
+  if (change.situation === "under_way") {
+    return change.time_open_since ? "resumeUnderWay" : "resumeUnderWayNoTime";
+  }
   if (change.situation === "still_yours") {
     // Each names the button to press: a refused resume of an order back to ready is started.
     if (!resume) return "stillYours";
@@ -48,6 +56,7 @@ export function RefusedChangeBanner({
   const { t, language } = useMobileT();
   const [saving, setSaving] = useState(false);
   const at = (iso: string) => formatDateTime(iso, language) ?? iso;
+  const openSince = leftOpenSince(change);
   return (
     <Banner tone="danger" alert icon={<OctagonAlert size={24} aria-hidden />}>
       <p className="mf-banner__line">
@@ -57,9 +66,12 @@ export function RefusedChangeBanner({
           name: change.assigned_to ?? "",
         })}
       </p>
-      {beganWork(change) && change.time_open_since ? (
+      {change.finished ? (
+        <p className="mf-banner__line">{t("refusedChange.notInService")}</p>
+      ) : null}
+      {openSince ? (
         <p className="mf-banner__line">
-          {isolatedT(t, timeOpenKey(change), { time: at(change.time_open_since) })}
+          {isolatedT(t, timeOpenKey(change), { time: at(openSince) })}
         </p>
       ) : null}
       {change.read ? null : (

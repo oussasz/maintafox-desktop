@@ -39,6 +39,7 @@ const change = (overrides: Partial<RefusedWoChange> = {}): RefusedWoChange => ({
   current: true,
   situation: "still_yours",
   order_ready: true,
+  finished: false,
   assigned_to: null,
   time_open_since: null,
   conclusion: null,
@@ -144,6 +145,8 @@ describe("what the technician is told", () => {
     ["resumeReassignedNobody", { action: "resume", situation: "reassigned" }],
     ["resumeStillYours", { action: "resume", order_ready: false }],
     ["resumeReadyAgain", { action: "resume" }],
+    ["resumeUnderWay", { action: "resume", situation: "under_way", time_open_since: STARTED }],
+    ["resumeUnderWayNoTime", { action: "resume", situation: "under_way" }],
     ["resumeNotReady", { action: "resume", situation: "not_ready" }],
     ["pause", { action: "pause", situation: null }],
     ["finish", { action: "finish", situation: null }],
@@ -182,9 +185,20 @@ describe("what the technician is told", () => {
       ]),
     );
     const time = formatDateTime(STARTED, "fr") ?? "";
-    expect(await screen.findAllByText(sentence(`Début ${time}, fin non enregistrée`))).toHaveLength(
-      1,
-    );
+    expect(
+      await screen.findAllByText(sentence(`Début le ${time}, fin non enregistrée`)),
+    ).toHaveLength(1);
+  });
+
+  it("keeps the machine out of service when the replaced work was finished", async () => {
+    for (const language of LANGUAGES) {
+      for (const situation of ["reassigned", "under_way", "still_yours", "not_ready"] as const) {
+        show(engine([change({ action: "resume", situation, finished: true })]), language);
+        const said = await screen.findByText(LOCALES[language].refusedChange.notInService);
+        expect(said.closest("[role=alert]")).not.toBeNull();
+        cleanup();
+      }
+    }
   });
 
   it("says nothing of a start made again since", async () => {
@@ -279,13 +293,13 @@ describe("on the work order", () => {
     const start = await screen.findByRole("button", { name: "Démarrer l'intervention" });
     const time = formatDateTime(STARTED, "fr") ?? "";
     // On the message and on the entry itself.
-    expect(screen.getAllByText(sentence(`Début ${time}, fin non enregistrée`))).toHaveLength(2);
+    expect(screen.getAllByText(sentence(`Début le ${time}, fin non enregistrée`))).toHaveLength(2);
     expect(screen.queryByText("En cours")).toBeNull();
 
     fireEvent.click(start);
     expect(await screen.findByText("Mon temps (en cours)")).toBeTruthy();
     expect(mockInvoke.mock.calls.some(([cmd]) => cmd === "add_labor")).toBe(false);
-    expect(screen.queryByText(sentence(`Début ${time}, fin non enregistrée`))).toBeNull();
+    expect(screen.queryByText(sentence(`Début le ${time}, fin non enregistrée`))).toBeNull();
   });
 
   it("offers to resume an order still theirs and on hold, with no second entry", async () => {
@@ -318,12 +332,61 @@ describe("on the work order", () => {
     );
     const resume = await screen.findByRole("button", { name: "Reprendre l'intervention" });
     const time = formatDateTime(STARTED, "fr") ?? "";
-    expect(screen.getAllByText(sentence(`Reprise ${time}, fin non enregistrée`))).toHaveLength(2);
+    expect(screen.getAllByText(sentence(`Reprise le ${time}, fin non enregistrée`))).toHaveLength(
+      2,
+    );
     expect(screen.queryByText("Mon temps (en cours)")).toBeNull();
 
     fireEvent.click(resume);
     expect(await screen.findByText("Mon temps (en cours)")).toBeTruthy();
     expect(mockInvoke.mock.calls.some(([cmd]) => cmd === "add_labor")).toBe(false);
+  });
+
+  it("goes on with an order still theirs and in progress, once read", async () => {
+    const refused = change({
+      action: "resume",
+      situation: "under_way",
+      order_ready: false,
+      time_open_since: STARTED,
+    });
+    const before = labour({
+      id: 8,
+      started_at: "2026-12-23T06:00:00Z",
+      ended_at: "2026-12-23T07:00:00Z",
+    });
+    await open(
+      engine(
+        [refused],
+        { status_code: "in_progress" },
+        {
+          list_labor: () => [before, labour()],
+          mark_refused_wo_change_read: () => {
+            refused.read = true;
+            refused.current = false;
+            return null;
+          },
+        },
+      ),
+    );
+    const understood = await screen.findByRole("button", { name: "Compris" });
+    expect(await screen.findByText("Mon temps (en cours)")).toBeTruthy();
+    expect(screen.queryByText(/fin non enregistrée/)).toBeNull();
+    expect(button("Mettre en pause")).toBeNull();
+    fireEvent.click(understood);
+    expect(await screen.findByRole("button", { name: "Mettre en pause" })).toBeTruthy();
+    expect(button("Terminé")).toBeTruthy();
+    expect(button("Compris")).toBeNull();
+  });
+
+  it("offers to start their time when none is open", async () => {
+    const refused = change({
+      action: "resume",
+      situation: "under_way",
+      read: true,
+      current: false,
+    });
+    await open(engine([refused], { status_code: "in_progress" }));
+    expect(await screen.findByRole("button", { name: "Démarrer mon temps" })).toBeTruthy();
   });
 
   it("offers no resume on an order on hold that is no longer theirs", async () => {

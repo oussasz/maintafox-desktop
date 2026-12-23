@@ -272,7 +272,8 @@ pub async fn list_refused_wo_changes(state: State<'_, AppState>) -> AppResult<Ve
 #[tauri::command]
 pub async fn mark_refused_wo_change_read(id: i64, state: State<'_, AppState>) -> AppResult<()> {
     let user = require_session!(state);
-    refused_start::mark_read(&state.db, i64::from(user.user_id), id).await
+    let map = crate::auth::scope::access_map_cached(&state.db, &state.permission_cache, user.user_id).await?;
+    refused_start::mark_read(&state.db, &map, i64::from(user.user_id), id).await
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════

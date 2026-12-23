@@ -1318,6 +1318,57 @@ async fn a_start_time_later_than_its_work_order_row_is_refused() {
     .await;
     let outcome = apply(&db, "work_orders", &wo_sync, &started).await;
     assert_eq!(code(&outcome), Some("SYNC_TIME_INCONSISTENT"), "{outcome:?}");
+
+    // A second one, refused by the server and named by its own notice (`wo::refused_start`): the first
+    // is not excused by it. That one alone is left out.
+    let later = |minutes: i64| {
+        (chrono::Utc::now() + chrono::Duration::minutes(minutes))
+            .format("%Y-%m-%dT%H:%M:%SZ")
+            .to_string()
+    };
+    exec(
+        &db,
+        &format!(
+            "INSERT INTO wo_state_transition_log (wo_id, from_status, to_status, action, actor_id, acted_at, \
+                lifecycle_state, entity_sync_id) \
+             VALUES ({wo_id}, 'on_hold', 'in_progress', 'resume', 1, '{}', 'in_progress', 'own-refused-resume')",
+            later(90)
+        ),
+    )
+    .await;
+    exec(
+        &db,
+        "INSERT INTO sync_conflicts (conflict_key, source_scope, entity_type, entity_sync_id, operation, \
+            conflict_type, authority_side, checkpoint_token, auto_resolution_policy, requires_operator_review, \
+            recommended_action, status, row_version, created_at, updated_at) \
+         VALUES ('own', 'outbox', 'wo_state_transition_log', 'own-refused-resume', 'upsert', \
+            'WO_OWN_RESUME_REFUSED', 'server', NULL, 'none', 0, 'dismiss', 'resolved_remote', 1, \
+            '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+    )
+    .await;
+    let outcome = apply(&db, "work_orders", &wo_sync, &started).await;
+    assert_eq!(code(&outcome), Some("SYNC_TIME_INCONSISTENT"), "{outcome:?}");
+    exec(
+        &db,
+        &format!(
+            "UPDATE wo_state_transition_log SET acted_at = '{written}' \
+              WHERE wo_id = {wo_id} AND to_status = 'in_progress' \
+                AND COALESCE(entity_sync_id, '') <> 'own-refused-resume'"
+        ),
+    )
+    .await;
+    // The same row received from the server is no refused change of this device, whatever is named.
+    let own = wire(&db, "wo_state_transition_log", "own-refused-resume").await;
+    inbox(&db, "wo_state_transition_log", "own-refused-resume", 1, "applied", &own).await;
+    let outcome = apply(&db, "work_orders", &wo_sync, &started).await;
+    assert_eq!(code(&outcome), Some("SYNC_TIME_INCONSISTENT"), "{outcome:?}");
+    exec(
+        &db,
+        "DELETE FROM sync_inbox WHERE entity_sync_id = 'own-refused-resume'",
+    )
+    .await;
+    let outcome = apply(&db, "work_orders", &wo_sync, &started).await;
+    assert_ne!(code(&outcome), Some("SYNC_TIME_INCONSISTENT"), "{outcome:?}");
 }
 
 #[tokio::test]

@@ -22,6 +22,7 @@ import {
   KeptEntriesSection,
   RefusedChangeBanner,
   beganWork,
+  leftOpenSince,
   timeOpenKey,
 } from "../../components/RefusedChanges";
 import { waitingCount } from "../../components/SyncStatus";
@@ -132,13 +133,15 @@ export function WorkOrderDetail({
   useAfterBackgroundSync(sync, () => void reload());
 
   // A start or resume of theirs the server did not accept: told, and no timer runs for it. The entry
-  // keeps no end until it is recorded (never invented), or the work is started or resumed again.
+  // keeps no end until it is recorded (never invented), or the work is started or resumed again. Still
+  // theirs and in progress: once read, they go on.
   const refused = useRefusedChanges(sync, active);
   const refusedHere = refused.changes.filter((change) => change.wo_id === woId);
   const refusedStart = refusedHere.find((c) => c.current && beganWork(c)) ?? null;
   const openEntry = data ? runningEntry(data.labor, userId) : null;
   /** The entry left open by the refused start; one started since runs. */
-  const leftOpen = refusedStart?.time_open_since != null && openEntry !== null;
+  const leftOpen =
+    refusedStart !== null && leftOpenSince(refusedStart) !== null && openEntry !== null;
   const running = leftOpen ? null : openEntry;
   /** Nothing is recorded on the refused start before it is read and its time is ended. */
   const stopped = refusedStart !== null && (!refusedStart.read || leftOpen);
@@ -343,7 +346,7 @@ export function WorkOrderDetail({
           {sheet === null ? <RefusalBanner lines={refusal} /> : null}
           <RefusalBanner lines={partly} partial />
 
-          {recording && (running || mine.length > 0) ? (
+          {(recording && (running || mine.length > 0)) || (stopped && running) ? (
             <div className="mf-timer">
               <div>
                 <div className="mf-timer__label">

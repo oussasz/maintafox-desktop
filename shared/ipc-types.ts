@@ -11482,12 +11482,14 @@ export interface RefusedWoChange {
   acted_at: string;
   /** They said they have read it; nothing else changes with it. */
   read: boolean;
-  /** No later notice on this order, and not started or resumed again by them since. */
+  /** No later notice on this order, and not started or resumed again by them since, not read as `under_way`. */
   current: boolean;
   /** For a start or a resume only: the order as it is now for this person. */
-  situation: "reassigned" | "still_yours" | "not_ready" | null;
+  situation: "reassigned" | "under_way" | "still_yours" | "not_ready" | null;
   /** The order is ready: it is started, also after a refused resume. */
   order_ready: boolean;
+  /** For a start or a resume: the version replaced on this phone was finished. */
+  finished: boolean;
   /** The person, else the team; null when it is nobody or themselves. */
   assigned_to: string | null;
   /** Start of their time recorded before the refusal was told and still without an end. */
