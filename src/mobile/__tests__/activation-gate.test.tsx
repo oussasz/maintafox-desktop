@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockInvoke } from "@/test/mocks/tauri";
 
+import { resetBackStepsForTests } from "../lib/back-steps";
 import { SLOW_HINT_MS, UI_DEADLINE_MS } from "../lib/ui-deadline";
 import { ActivationGate, LICENCE_RECHECK_MS } from "../screens/ActivationGate";
 
@@ -13,6 +14,7 @@ const scanner = vi.hoisted(() => ({
   checkPermissions: vi.fn(),
   requestPermissions: vi.fn(),
   scan: vi.fn(),
+  cancel: vi.fn(),
 }));
 vi.mock("@tauri-apps/plugin-barcode-scanner", () => ({
   Format: { QRCode: "QR_CODE" },
@@ -136,7 +138,7 @@ describe("phone enrolment screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Scanner le QR code" }));
     await advance(0);
 
-    expect(scanner.scan).toHaveBeenCalledWith({ formats: ["QR_CODE"] });
+    expect(scanner.scan).toHaveBeenCalledWith({ formats: ["QR_CODE"], windowed: true });
     expect(redeemCalls()).toEqual([
       ["redeem_mobile_enrolment", { input: { qr_payload: SCANNED } }],
     ]);
@@ -328,6 +330,85 @@ describe("phone enrolment screen", () => {
     await openCodeEntry();
     await submitCode();
     expect(screen.getByText("FLOW")).toBeInTheDocument();
+  });
+});
+
+describe("the open camera on the join screen", () => {
+  const seeThrough = () => document.documentElement.classList.contains("mf-camera-open");
+  const closeButton = () => screen.queryByRole("button", { name: "Fermer et saisir le code" });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    resetBackStepsForTests();
+    scanner.checkPermissions.mockReset().mockResolvedValue("granted");
+    scanner.requestPermissions.mockReset();
+    // As the plugin does: the scan stays pending until it is cancelled, which rejects it.
+    let stop: (reason: Error) => void = () => undefined;
+    scanner.scan
+      .mockReset()
+      .mockImplementation(
+        () => new Promise((_, reject: (reason: Error) => void) => (stop = reject)),
+      );
+    scanner.cancel.mockReset().mockImplementation(async () => stop(new Error("cancelled")));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  async function openCamera() {
+    renderGate({});
+    await advance(0);
+    fireEvent.click(screen.getByRole("button", { name: "Scanner le QR code" }));
+    await advance(0);
+    expect(seeThrough()).toBe(true);
+  }
+
+  it("has a button that closes it and goes to the typed code, with no error", async () => {
+    await openCamera();
+    fireEvent.click(screen.getByRole("button", { name: "Fermer et saisir le code" }));
+    await advance(0);
+
+    expect(scanner.cancel).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText("Code d'activation")).toBeTruthy();
+    expect(seeThrough()).toBe(false);
+    expect(
+      screen.queryByText("Le scan n'a pas abouti. Réessayez ou saisissez le code."),
+    ).toBeNull();
+  });
+
+  it("is closed by Android Back, which returns to the choice", async () => {
+    await openCamera();
+    await act(async () => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(scanner.cancel).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Saisir le code" })).toBeTruthy();
+    expect(closeButton()).toBeNull();
+    expect(seeThrough()).toBe(false);
+  });
+
+  it("is closed when the app is left, so coming back never finds it open", async () => {
+    await openCamera();
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    fireEvent(document, new Event("visibilitychange"));
+    await advance(0);
+
+    expect(scanner.cancel).toHaveBeenCalledTimes(1);
+    expect(closeButton()).toBeNull();
+    expect(seeThrough()).toBe(false);
+  });
+
+  it("stays open while the app is in front", async () => {
+    await openCamera();
+    fireEvent(document, new Event("visibilitychange"));
+    await advance(0);
+
+    expect(scanner.cancel).not.toHaveBeenCalled();
+    expect(closeButton()).not.toBeNull();
   });
 });
 

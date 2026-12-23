@@ -1,5 +1,6 @@
 import {
   Format,
+  cancel,
   checkPermissions,
   requestPermissions,
   scan,
@@ -26,6 +27,7 @@ import { toErrorMessage as toErrorText } from "@/utils/errors";
 
 import { useRemovalNotice } from "../hooks/removal-notice";
 import { useMobileT } from "../i18n";
+import { useBackStep } from "../lib/back-steps";
 import { isolatedT } from "../lib/bidi";
 import { formatEnrolmentCode, isCompleteEnrolmentCode } from "../lib/enrolment-code";
 import { SLOW_HINT_MS, withUiDeadline } from "../lib/ui-deadline";
@@ -96,6 +98,9 @@ export function ActivationGate({ children }: { children: ReactNode }) {
   // The permission request and the scan are one-at-a-time (a double tap must not start a second).
   const scanning = useRef(false);
   const [scanPending, setScanPending] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  // Where closing the camera leads: the typed code, or (Back, app left) the choice screen.
+  const afterCancel = useRef<EnrolMode>("choose");
   const [formError, setFormError] = useState<UserError | null>(null);
   const requestedJoin = useRef(false);
   const [slow, setSlow] = useState(false);
@@ -292,13 +297,19 @@ export function ActivationGate({ children }: { children: ReactNode }) {
 
   async function scanNow() {
     let content: string | undefined;
+    afterCancel.current = "choose";
+    setCameraOpen(true);
     try {
-      const scanned = await scan({ formats: [Format.QRCode] });
+      // `windowed`: the camera is drawn behind the page, so the page can put a way out over it.
+      const scanned = await scan({ formats: [Format.QRCode], windowed: true });
       content = scanned.content;
     } catch (err) {
-      if (!SCAN_CANCELLED.test(toErrorText(err))) setNotice("scanFailed");
-      setMode("choose");
+      const cancelled = SCAN_CANCELLED.test(toErrorText(err));
+      if (!cancelled) setNotice("scanFailed");
+      setMode(cancelled ? afterCancel.current : "choose");
       return;
+    } finally {
+      setCameraOpen(false);
     }
     if (!content) {
       setNotice("scanFailed");
@@ -310,6 +321,33 @@ export function ActivationGate({ children }: { children: ReactNode }) {
     // The raw text goes to the engine untouched: it alone decides whether it is a valid code.
     await redeem({ qr_payload: content });
   }
+
+  /** The pending scan is then rejected as cancelled, which leads to `next`. */
+  function closeCamera(next: EnrolMode) {
+    afterCancel.current = next;
+    void cancel().catch(() => setNotice("scanFailed"));
+  }
+  const closeCameraRef = useRef(closeCamera);
+  closeCameraRef.current = closeCamera;
+
+  // Android Back closes the camera instead of leaving the app with it open.
+  useBackStep(cameraOpen, () => closeCameraRef.current("choose"));
+
+  useEffect(() => {
+    if (!cameraOpen) return undefined;
+    // The page must be see-through while the camera is behind it.
+    const root = document.documentElement;
+    root.classList.add("mf-camera-open");
+    // Leaving the app closes the camera: coming back never finds it open.
+    const onHidden = () => {
+      if (document.visibilityState === "hidden") closeCameraRef.current("choose");
+    };
+    document.addEventListener("visibilitychange", onHidden);
+    return () => {
+      root.classList.remove("mf-camera-open");
+      document.removeEventListener("visibilitychange", onHidden);
+    };
+  }, [cameraOpen]);
 
   function cameraRefused() {
     setNotice("cameraRefused");
@@ -518,6 +556,20 @@ export function ActivationGate({ children }: { children: ReactNode }) {
       {busy && slow ? <Banner tone="info">{t("activation.slow")}</Banner> : null}
     </>
   );
+
+  // Nothing else is drawn while the camera reads: the page is see-through, the camera behind it.
+  if (cameraOpen) {
+    return (
+      <div className="mf-camera">
+        <div className="mf-camera__panel">
+          <p className="mf-camera__hint">{t("activation.enrol.cameraAim")}</p>
+          <Actions>
+            <Button onClick={() => closeCamera("code")}>{t("activation.enrol.cameraClose")}</Button>
+          </Actions>
+        </div>
+      </div>
+    );
+  }
 
   if (mode === "camera") {
     return (

@@ -256,6 +256,8 @@
       "cameraTitle": "Autoriser l'appareil photo",
       "cameraText": "Maintafox utilise l'appareil photo uniquement pour lire le QR code de votre administrateur. Aucune photo n'est enregistrée.",
       "cameraAllow": "Autoriser l'appareil photo",
+      "cameraAim": "Visez le QR code affiché par votre administrateur.",
+      "cameraClose": "Fermer et saisir le code",
       "cameraRefused": "L'appareil photo n'est pas autorisé. Saisissez le code donné par votre administrateur à la place.",
       "scanFailed": "Le scan n'a pas abouti. Réessayez ou saisissez le code.",
       "successTitle": "Téléphone activé",
