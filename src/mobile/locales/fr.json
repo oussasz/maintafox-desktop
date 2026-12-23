@@ -618,6 +618,7 @@
     "GATE_TASK_REOPEN_COMMENT_REQUIRED": "Dites pourquoi vous rouvrez la tâche.",
     "GATE_LABOR_WRONG_STATUS": "Le temps se saisit pendant les travaux (en cours ou en attente).",
     "GATE_WO_LABOR_FUTURE": "Le début et la fin ne peuvent pas être dans le futur.",
+    "GATE_WO_LABOR_START_IN_FUTURE": "Le début enregistré est dans le futur. La personne qui l'a saisi doit le corriger sur son téléphone.",
     "GATE_WO_LABOR_END_BEFORE_START": "La fin doit être après le début.",
     "GATE_WO_LABOR_END_REQUIRED": "Indiquez l'heure de fin.",
     "GATE_WO_LABOR_ALREADY_CLOSED": "Ce temps est déjà arrêté.",

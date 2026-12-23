@@ -618,6 +618,7 @@
     "GATE_TASK_REOPEN_COMMENT_REQUIRED": "Say why you reopen the task.",
     "GATE_LABOR_WRONG_STATUS": "Time is recorded while the work is in progress or on hold.",
     "GATE_WO_LABOR_FUTURE": "The start and end cannot be in the future.",
+    "GATE_WO_LABOR_START_IN_FUTURE": "The recorded start is in the future. The person who recorded it must correct it on their phone.",
     "GATE_WO_LABOR_END_BEFORE_START": "The end must be after the start.",
     "GATE_WO_LABOR_END_REQUIRED": "Give the end time.",
     "GATE_WO_LABOR_ALREADY_CLOSED": "This time is already stopped.",

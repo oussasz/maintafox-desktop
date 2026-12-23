@@ -43,7 +43,11 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { TimeInput } from "@/components/ui/time-input";
-import { isOpenLaborEntry, isRecordingStatus } from "@/components/wo/wo-recording-status";
+import {
+  isLaborStartInFuture,
+  isOpenLaborEntry,
+  isRecordingStatus,
+} from "@/components/wo/wo-recording-status";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useSession } from "@/hooks/use-session";
@@ -277,6 +281,7 @@ function executionLogI18nKey(summaryKey: string): string {
 export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecutionControlsProps>(
   function WoExecutionControls({ wo, canEdit }, ref) {
     const { t, i18n } = useTranslation("ot");
+    const { t: tErrors } = useTranslation("errors");
     const { formatCurrency } = useFormatters();
     const { info } = useSession();
     const refreshActiveWo = useWoStore((s) => s.refreshActiveWo);
@@ -702,6 +707,12 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
       loadData,
       t,
     ]);
+
+    const endStartInFuture = isLaborStartInFuture(endingEntry?.started_at);
+    const endPreviewMinutes = elapsedMinutesBetween(
+      endingEntry?.started_at,
+      combineLocalDateTime(endDate, endTime),
+    );
 
     /** As the backend: an execution actor ends anyone's entry, anyone else their own only. */
     const mayEndEntry = (entry: WoIntervener) =>
@@ -2128,13 +2139,29 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                   />
                 </div>
               </div>
+              <p className="text-sm">
+                {t("execution.laborDialog.workedPreview")}:{" "}
+                <span className="font-medium tabular-nums">
+                  {endPreviewMinutes != null
+                    ? formatDurationMinutes(endPreviewMinutes, "auto", durationLabels)
+                    : "—"}
+                </span>
+              </p>
+              {endStartInFuture ? (
+                <p className="text-sm text-tone-danger-fg">
+                  {tErrors("gateError.GATE_WO_LABOR_START_IN_FUTURE")}
+                </p>
+              ) : null}
               {endError && <p className="text-sm text-tone-danger-fg">{endError}</p>}
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setEndingEntry(null)}>
                 {t("execution.cancel")}
               </Button>
-              <Button onClick={() => void submitEndDialog()} disabled={busy || !actorId}>
+              <Button
+                onClick={() => void submitEndDialog()}
+                disabled={busy || !actorId || endStartInFuture}
+              >
                 {t("execution.endLabor.confirm")}
               </Button>
             </DialogFooter>

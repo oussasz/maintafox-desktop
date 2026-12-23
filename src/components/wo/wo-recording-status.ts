@@ -19,6 +19,14 @@ export function isOpenLaborEntry(entry: {
   return !entry.ended_at && !(entry.hours_worked != null && entry.hours_worked > 0);
 }
 
+/**
+ * A recorded start later than the engine allows (`CLOCK_TOLERANCE_MINUTES` in `wo::labor`): the
+ * entry cannot be ended until its author corrects the start.
+ */
+export function isLaborStartInFuture(startedAt: string | null | undefined): boolean {
+  return startedAt != null && Date.parse(startedAt) > Date.now() + 5 * 60_000;
+}
+
 /** The analytics snapshot exists only for a closed or technically verified order (server rule). */
 export function hasWoAnalytics(wo: {
   status_code?: string | null;

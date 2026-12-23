@@ -577,6 +577,16 @@ async fn ending_labour_refuses_an_end_before_the_start_or_in_the_future() {
             code
         );
     }
+    // A recorded start still to come: said as such, whatever end is given.
+    let set_start = "UPDATE work_order_interveners SET started_at = ? WHERE id = ?";
+    exec(&db, set_start, vec!["2099-01-01T00:00:00Z".into(), open.id.into()]).await;
+    for end in ["2026-04-10T09:00:00Z", "2099-01-02T00:00:00Z"] {
+        assert_eq!(
+            refused(labor::close_labor_entry(&db, open.id, end.into(), actor).await),
+            "GATE_WO_LABOR_START_IN_FUTURE"
+        );
+    }
+    exec(&db, set_start, vec!["2026-04-10T08:00:00Z".into(), open.id.into()]).await;
     // A stop "now" on a device a little behind the one that started the timer still passes.
     let ended = labor::close_labor_entry(&db, open.id, "2026-04-10T07:58:00Z".into(), actor)
         .await

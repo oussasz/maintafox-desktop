@@ -6,6 +6,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import frErrors from "@/i18n/fr/errors.json";
 import frOt from "@/i18n/locale-data/fr/ot.json";
 import { mockInvoke } from "@/test/mocks/tauri";
 import type { WoIntervener, WorkOrder } from "@shared/ipc-types";
@@ -24,13 +25,14 @@ function lookup(catalog: unknown, key: string): string | undefined {
 
 vi.mock("react-i18next", () => {
   const made = new Map<string, unknown>();
+  const catalogs: Record<string, unknown> = { ot: frOt, errors: frErrors };
   return {
     useTranslation: (ns = "ot") => {
       if (!made.has(ns)) {
         made.set(ns, {
           t: (key: string, opts?: Record<string, unknown>) =>
             (
-              lookup(ns === "ot" ? frOt : {}, key) ??
+              lookup(catalogs[ns], key) ??
               (typeof opts?.["defaultValue"] === "string" ? opts["defaultValue"] : key)
             ).replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(opts?.[name] ?? "")),
           i18n: { language: "fr" },
@@ -51,7 +53,8 @@ const entry = (overrides: Partial<WoIntervener>): WoIntervener => ({
   intervener_id: 12,
   personnel_id: 31,
   skill_id: null,
-  started_at: "2026-12-20T08:00:00Z",
+  // Local time, so that the worked duration shown does not depend on the machine's zone.
+  started_at: new Date("2026-12-20T08:00").toISOString(),
   ended_at: null,
   hours_worked: null,
   hourly_rate: null,
@@ -96,10 +99,12 @@ const texts = frOt.execution.endLabor;
 const endName = (person: string) => texts.actionFor.replace("{{person}}", person);
 const closeCalls = () => mockInvoke.mock.calls.filter(([cmd]) => cmd === "close_labor");
 
-function typeStop(date: string, time: string) {
+const worked = () => screen.getByText(new RegExp(frOt.execution.laborDialog.workedPreview));
+
+function typeStop(date: string, time: string, { save = true } = {}) {
   fireEvent.change(screen.getByLabelText(texts.date), { target: { value: date } });
   fireEvent.change(screen.getByLabelText(texts.time), { target: { value: time } });
-  fireEvent.click(screen.getByRole("button", { name: texts.confirm }));
+  if (save) fireEvent.click(screen.getByRole("button", { name: texts.confirm }));
 }
 
 describe("ending a running labour entry on the PC", () => {
@@ -121,7 +126,11 @@ describe("ending a running labour entry on the PC", () => {
     expect(screen.getByText(frOt.execution.laborDialog.endAfterStart)).toBeInTheDocument();
     expect(closeCalls()).toHaveLength(0);
 
-    typeStop("21/12/2026", "17:30");
+    // The worked duration is shown before saving, so a wrong day is seen.
+    typeStop("21/12/2026", "17:30", { save: false });
+    expect(worked()).toHaveTextContent(/33\s*h\s*30/);
+    expect(closeCalls()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: texts.confirm }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(closeCalls()).toEqual([
       [
@@ -134,6 +143,14 @@ describe("ending a running labour entry on the PC", () => {
         screen.queryByRole("button", { name: endName("Karim Benali") }),
       ).not.toBeInTheDocument(),
     );
+  });
+
+  it("says who must correct a start recorded in the future", async () => {
+    engine([entry({ started_at: new Date(Date.now() + 3_600_000).toISOString() })]);
+    render(<WoExecutionControls wo={order("in_progress")} canEdit />);
+    fireEvent.click(await screen.findByRole("button", { name: endName("Karim Benali") }));
+    expect(screen.getByText(frErrors.gateError.GATE_WO_LABOR_START_IN_FUTURE)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: texts.confirm })).toBeDisabled();
   });
 
   it("offers no end on a finished entry or on hours entered without times", async () => {

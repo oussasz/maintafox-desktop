@@ -532,26 +532,37 @@ pub async fn close_labor_entry(
     }
 
     let tolerance = chrono::Duration::minutes(CLOCK_TOLERANCE_MINUTES);
+    let latest_allowed = crate::clock::now() + tolerance;
+    // A start that cannot be read gives no hours and nothing to compare the end with.
+    let start = entry.started_at.as_deref().and_then(|raw| {
+        crate::wo::time::parse_utc_timestamp(raw, "started_at")
+            .ok()
+            .map(|at| (raw, at))
+    });
+    // No end can be right for a start still to come: only its author can correct the start.
+    if start.is_some_and(|(_, at)| at > latest_allowed) {
+        return Err(AppError::ValidationFailed(vec![
+            "GATE_WO_LABOR_START_IN_FUTURE: Le début enregistré est dans le futur. La personne qui l'a saisi doit le \
+             corriger sur son téléphone."
+                .to_string(),
+        ]));
+    }
     let end = crate::wo::time::parse_utc_timestamp(&ended_at, "ended_at")?;
-    if end > crate::clock::now() + tolerance {
+    if end > latest_allowed {
         return Err(AppError::ValidationFailed(vec![
             "GATE_WO_LABOR_FUTURE: Les heures de main-d'œuvre ne peuvent pas être dans le futur.".to_string(),
         ]));
     }
-    // A start that cannot be read gives no hours and nothing to compare the end with.
-    let ended_at = match entry.started_at.as_deref() {
-        Some(raw) => match crate::wo::time::parse_utc_timestamp(raw, "started_at") {
-            Ok(start) if start - end > tolerance => {
-                return Err(AppError::ValidationFailed(vec![
-                    "GATE_WO_LABOR_END_BEFORE_START: La fin doit être après le début.".to_string(),
-                ]));
-            }
-            // Started by a device whose clock is a little ahead: the entry ends at its start, so
-            // that no stored end precedes its start.
-            Ok(start) if end < start => raw.to_string(),
-            _ => ended_at,
-        },
-        None => ended_at,
+    let ended_at = match start {
+        Some((_, at)) if at - end > tolerance => {
+            return Err(AppError::ValidationFailed(vec![
+                "GATE_WO_LABOR_END_BEFORE_START: La fin doit être après le début.".to_string(),
+            ]));
+        }
+        // Started by a device whose clock is a little ahead: the entry ends at its start, so that
+        // no stored end precedes its start.
+        Some((raw, at)) if end < at => raw.to_string(),
+        _ => ended_at,
     };
 
     // Compute elapsed hours if started_at is available
