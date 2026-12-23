@@ -1578,6 +1578,46 @@ describe("ProductLicenseGate", () => {
     expect(mockedVerifyStepUp).not.toHaveBeenCalled();
   });
 
+  it("opens no password window for a refusal that arrives after the lock", async () => {
+    setUpDueActiveDevice();
+    mockedGetSessionInfo.mockResolvedValue(adminSession);
+    const stepUp = { code: "STEP_UP_REQUIRED", message: "Step-up required" };
+    mockedRefreshProductActivationPolicy.mockRejectedValue(stepUp);
+
+    renderWithRouter(
+      <ProductLicenseGate>
+        <div>app content</div>
+      </ProductLicenseGate>,
+    );
+
+    const confirm = await screen.findByRole("button", { name: "Confirm identity" });
+    const before = mockedRefreshProductActivationPolicy.mock.calls.length;
+    let refuse: (reason: unknown) => void = () => {};
+    mockedRefreshProductActivationPolicy.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          refuse = reject;
+        }),
+    );
+    fireEvent.click(confirm);
+    await waitFor(() => {
+      expect(mockedRefreshProductActivationPolicy).toHaveBeenCalledTimes(before + 1);
+    });
+
+    act(() => {
+      useSessionStore.setState({ info: lockedSession });
+    });
+    await act(async () => {
+      refuse(stepUp);
+    });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    act(() => {
+      useSessionStore.setState({ info: adminSession });
+    });
+    expect(await screen.findByRole("button", { name: "Confirm identity" })).toBeEnabled();
+  });
+
   it("takes the waiting licence update off a locked session", async () => {
     refusedUpdateLastAppliedHoursAgo("LICENSE_EXTENSION_ADMIN_REQUIRED", 25);
     await screen.findByRole("alert");

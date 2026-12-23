@@ -2,6 +2,7 @@ import { type ReactElement, useCallback, useRef, useState } from "react";
 
 import { StepUpDialog } from "@/components/auth/StepUpDialog";
 import { STEP_UP_CANCELLED_MESSAGE, trackLocalStepUp } from "@/lib/step-up-bridge";
+import { useSessionStore } from "@/store/session-store";
 import { isStepUpRequiredError } from "@/utils/errors";
 
 export { STEP_UP_CANCELLED_MESSAGE };
@@ -43,7 +44,8 @@ export function useStepUp(): UseStepUpReturn {
       trackLocalStepUp(action)
         .then(resolve)
         .catch((err: unknown) => {
-          if (isStepUpRequiredError(err)) {
+          // A refusal that arrives after a lock opens nothing: it stays a refusal.
+          if (isStepUpRequiredError(err) && !useSessionStore.getState().info?.is_locked) {
             // Store pending action and open dialog
             pendingRef.current = {
               action: action as () => Promise<unknown>,
