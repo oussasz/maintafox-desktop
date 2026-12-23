@@ -9,13 +9,17 @@
 //!
 //! Such a card ([`LockRemovalCard`]) is not dismissed while it matters, nor is this PC's version kept
 //! without the lock checked on site (CMMS Advisor decision of 2026-12-22;
-//! `sync::queries::resolve_sync_conflict`). It ends when the removal is recorded here, when a received
-//! version applies, when the lock is found fitted on site, or with the permit.
+//! `sync::queries::resolve_sync_conflict`). It ends when this PC shows the lock off (the removal recorded
+//! here, or a received version showing it applied), when the lock is found fitted on site, or with the
+//! permit. A newer received version showing the lock fitted does not end it: it does not say whether
+//! anybody checked on site, so the check is confirmed here too, and nothing is sent. One check answers
+//! every report of the lock shown to the person (CMMS Advisor decision of 2026-12-23).
 
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde::{Deserialize, Serialize};
 
 use crate::errors::{AppError, AppResult};
+use crate::sync::domain::SyncConflictRecord;
 
 /// Stable code of the refusal.
 pub const CODE_LOCK_REMOVAL_UNSETTLED: &str = "PERMIT_LOCK_REMOVAL_UNSETTLED";
@@ -194,17 +198,24 @@ pub struct LockRemovalCard {
     pub unknown_here: bool,
     /// The permit is closed, handed back, cancelled or expired here: it protects no work any more.
     pub permit_ended_here: bool,
+    /// A newer version of the lock is already applied here: this one is not taken, and the lock found
+    /// fitted is recorded here without sending anything.
+    pub outdated: bool,
+    /// The other open cards of the same lock that report it taken off: one check on site settles those
+    /// the person was shown.
+    pub other_reports: Vec<i64>,
 }
 
 /// The lock removal a conflict carries, `None` for any other conflict (a lock's ordinary change, or a
 /// change of this PC not sent, included).
 pub(crate) async fn removal_card(
     db: &impl ConnectionTrait,
-    entity_type: &str,
-    entity_sync_id: &str,
-    received: Option<&str>,
+    conflict: &SyncConflictRecord,
 ) -> AppResult<Option<LockRemovalCard>> {
-    let (true, Some(received)) = (entity_type == "permit_isolations", received) else {
+    let (true, Some(received)) = (
+        conflict.entity_type == "permit_isolations",
+        conflict.inbound_payload_json.as_deref(),
+    ) else {
         return Ok(None);
     };
     let sql = format!(
@@ -212,8 +223,10 @@ pub(crate) async fn removal_card(
                 wp.code AS permit_code, \
                 (pi.removed_at IS NOT NULL OR pi.removal_verified_at IS NOT NULL) AS off_here, \
                 (pi.id IS NULL) AS unknown_here, \
-                COALESCE(wp.status IN {ENDED_PERMITS_SQL}, 0) AS permit_ended_here \
-         FROM (SELECT ? AS sid, ? AS payload) r \
+                COALESCE(wp.status IN {ENDED_PERMITS_SQL}, 0) AS permit_ended_here, \
+                COALESCE((SELECT es.synced_row_version > r.version FROM sync_entity_state es \
+                           WHERE es.entity_type = 'permit_isolations' AND es.entity_sync_id = r.sid), 0) AS outdated \
+         FROM (SELECT ? AS sid, ? AS payload, ? AS version) r \
          LEFT JOIN permit_isolations pi ON pi.entity_sync_id = r.sid \
          LEFT JOIN work_permits wp ON wp.id = pi.permit_id OR (pi.id IS NULL AND wp.entity_sync_id = {permit}) \
          WHERE {removal}",
@@ -226,7 +239,11 @@ pub(crate) async fn removal_card(
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             sql,
-            [entity_sync_id.into(), received.into()],
+            [
+                conflict.entity_sync_id.clone().into(),
+                received.into(),
+                conflict.inbound_row_version.into(),
+            ],
         ))
         .await?
     else {
@@ -239,5 +256,27 @@ pub(crate) async fn removal_card(
         off_here: flag("off_here")?,
         unknown_here: flag("unknown_here")?,
         permit_ended_here: flag("permit_ended_here")?,
+        outdated: flag("outdated")?,
+        other_reports: other_open_reports(db, conflict).await?,
     }))
+}
+
+/// The other open cards of the lock of `conflict` whose received version records a removal.
+async fn other_open_reports(db: &impl ConnectionTrait, conflict: &SyncConflictRecord) -> AppResult<Vec<i64>> {
+    let sql = format!(
+        "SELECT c.id AS id FROM sync_conflicts c \
+         WHERE c.entity_type = 'permit_isolations' AND c.entity_sync_id = ? AND c.id <> ? \
+           AND c.status IN ('new', 'triaged', 'escalated') AND {removal} \
+         ORDER BY c.id",
+        removal = records_removal("c.inbound_payload_json"),
+    );
+    db.query_all(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        sql,
+        [conflict.entity_sync_id.clone().into(), conflict.id.into()],
+    ))
+    .await?
+    .iter()
+    .map(|row| row.try_get("", "id").map_err(decode))
+    .collect()
 }

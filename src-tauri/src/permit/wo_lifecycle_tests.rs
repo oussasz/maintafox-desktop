@@ -723,6 +723,7 @@ async fn resolve(db: &DatabaseConnection, conflict_id: i64, action: &str) -> Res
             action: action.into(),
             resolution_note: Some("Travail arrêté et vérifié sur place".into()),
             lock_checked_on_site: false,
+            other_lock_reports: Vec::new(),
         },
     )
     .await

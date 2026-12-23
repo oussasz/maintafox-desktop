@@ -170,6 +170,8 @@ const SyncConflictRecordSchema = z.object({
       off_here: z.boolean(),
       unknown_here: z.boolean(),
       permit_ended_here: z.boolean(),
+      outdated: z.boolean(),
+      other_reports: z.array(z.number()),
     })
     .nullable()
     .optional()

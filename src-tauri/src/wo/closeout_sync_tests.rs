@@ -1732,6 +1732,7 @@ async fn keep_mine_on_one_side_converges() {
                 action: action.into(),
                 resolution_note: Some("Task added on site must be done first".into()),
                 lock_checked_on_site: false,
+                other_lock_reports: Vec::new(),
             },
         )
         .await

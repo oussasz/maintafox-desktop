@@ -455,12 +455,15 @@ export function conflictActions(
 ): ResolveSyncConflictInput["action"][] {
   const actions = kindActions(conflictType, withTriage, entityType, historyRowHeld);
   if (!lockRemoval) return actions;
-  // The server refuses these two (`sync::queries::ensure_lock_removal_settled_by`): "dismiss" while
-  // the lock may be off under a live permit, "keep mine" for a lock this PC does not hold.
+  // The server refuses these three (`sync::queries::ensure_lock_removal_settled_by`): "dismiss" while
+  // the lock may be off under a live permit, "keep mine" for a lock this PC does not hold, "take
+  // theirs" for a version older than the one applied here.
   const settledHere = lockRemoval.off_here || lockRemoval.permit_ended_here;
   const accepted = actions.filter(
     (a) =>
-      !(a === "dismiss" && !settledHere) && !(a === "accept_local" && lockRemoval.unknown_here),
+      !(a === "dismiss" && !settledHere) &&
+      !(a === "accept_local" && lockRemoval.unknown_here) &&
+      !(a === "accept_remote" && lockRemoval.outdated),
   );
   if (accepted.length === actions.length || accepted.includes("escalate")) return accepted;
   // One choice fewer: the item can always be passed on to someone else.
@@ -475,6 +478,14 @@ export function needsLockCheck(
   action: ResolveSyncConflictInput["action"],
 ): boolean {
   return action === "accept_local" && c.lock_removal != null && !c.lock_removal.off_here;
+}
+
+/** Whether "keep mine" sends nothing: a newer version of the lock is already applied here. */
+export function keepsAppliedLock(
+  c: SyncConflictRecord,
+  action: ResolveSyncConflictInput["action"],
+): boolean {
+  return action === "accept_local" && c.lock_removal?.outdated === true;
 }
 
 function kindActions(

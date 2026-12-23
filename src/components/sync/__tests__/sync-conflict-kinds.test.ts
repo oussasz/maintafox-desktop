@@ -259,6 +259,8 @@ describe("a lock recorded as taken off elsewhere (the server's rules, sync::quer
     off_here: false,
     unknown_here: false,
     permit_ended_here: false,
+    outdated: false,
+    other_reports: [] as number[],
   };
   const choices = (triage: boolean, state: Partial<typeof removal>) =>
     conflictActions("PERMIT_REMOVAL_LOCK_NOT_REMOVED", triage, "permit_isolations", null, {
@@ -278,6 +280,14 @@ describe("a lock recorded as taken off elsewhere (the server's rules, sync::quer
       "escalate",
       "dismiss",
     ]);
+  });
+
+  it("is not replaced by a version older than the one applied here", () => {
+    expect(choices(false, { outdated: true })).toEqual(["accept_local", "escalate"]);
+    expect(choices(true, { outdated: true })).toEqual(["accept_local", "retry_later", "escalate"]);
+    expect(choices(false, { outdated: true, permit_ended_here: true })).not.toContain(
+      "accept_remote",
+    );
   });
 
   it("offers the usual choices once the lock is off here or the permit has ended here", () => {

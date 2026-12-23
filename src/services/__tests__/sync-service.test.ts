@@ -243,6 +243,8 @@ describe("sync summary", () => {
       off_here: false,
       unknown_here: true,
       permit_ended_here: false,
+      outdated: false,
+      other_reports: [],
     };
     mockInvoke.mockResolvedValueOnce([conflictRecord({ lock_removal: removal }), conflictRecord()]);
     const [card, other] = await listSyncConflicts();

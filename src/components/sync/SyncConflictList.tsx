@@ -40,6 +40,7 @@ import {
   conflictFieldDifferences,
   conflictRecordIdentity,
   humaniseFieldName,
+  keepsAppliedLock,
   needsLockCheck,
 } from "./sync-conflict-display";
 
@@ -125,7 +126,12 @@ export function SyncConflictList({
         expected_row_version: c.row_version,
         action,
         resolution_note: serverTrim(why),
-        ...(needsLockCheck(c, action) ? { lock_checked_on_site: lockChecked } : {}),
+        ...(needsLockCheck(c, action)
+          ? {
+              lock_checked_on_site: lockChecked,
+              other_lock_reports: c.lock_removal?.other_reports ?? [],
+            }
+          : {}),
       });
     } catch (err) {
       setErrorById((prev) => ({ ...prev, [c.id]: describeAppError(err).title }));
@@ -207,6 +213,7 @@ export function SyncConflictList({
     if (!pending) return "";
     const id = conflictRecordIdentity(pending.conflict);
     const record = id.code ?? id.name ?? entityOf(pending.conflict);
+    if (keepsAppliedLock(pending.conflict, pending.action)) return t("sync.confirm.lockKeptHere");
     return t(`sync.confirm.${pending.action}`, { record });
   })();
 
@@ -428,7 +435,11 @@ export function SyncConflictList({
                           {noRemote
                             ? t("sync.actionDisabledRemote")
                             : KNOWN_ACTIONS.has(action)
-                              ? t(`sync.actionHelp.${action}`)
+                              ? t(
+                                  keepsAppliedLock(c, action)
+                                    ? "sync.confirm.lockKeptHere"
+                                    : `sync.actionHelp.${action}`,
+                                )
                               : null}
                         </p>
                       </div>
@@ -491,6 +502,9 @@ export function SyncConflictList({
               {t("sync.confirm.lockChecked", { lock: pending.conflict.lock_removal?.lock })}
             </span>
           </label>
+        ) : null}
+        {lockCheckAsked && pending.conflict.lock_removal?.other_reports.length ? (
+          <p className="mb-f8 text-xs text-text-secondary">{t("sync.confirm.lockOtherReports")}</p>
         ) : null}
         <label className="grid gap-f5 text-sm">
           <span className="text-text-secondary">{t("sync.reason.label")}</span>

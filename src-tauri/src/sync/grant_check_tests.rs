@@ -795,6 +795,7 @@ async fn accepting_the_remote_version_runs_the_check_again() {
             action: "accept_remote".into(),
             resolution_note: Some("Taking the version from the other PC".into()),
             lock_checked_on_site: false,
+            other_lock_reports: Vec::new(),
         },
     )
     .await;

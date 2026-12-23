@@ -11453,7 +11453,7 @@ export interface SyncConflictRecord {
  * A conflict whose received version records that a lock was taken off
  * (`permit::unsettled_removal::LockRemovalCard`). "Dismiss" is accepted once the lock is off here or
  * its permit has ended here; "keep mine" needs `lock_checked_on_site` unless the lock is off here, and
- * is refused for a lock unknown here.
+ * is refused for a lock unknown here; "take theirs" is refused for an outdated version.
  */
 export interface SyncConflictLockRemoval {
   /** The isolation point, with its lock number when it has one. */
@@ -11463,6 +11463,10 @@ export interface SyncConflictLockRemoval {
   off_here: boolean;
   unknown_here: boolean;
   permit_ended_here: boolean;
+  /** A newer version of the lock is already applied here: "keep mine" sends nothing. */
+  outdated: boolean;
+  /** The other open conflicts reporting this lock taken off: one check on site settles them too. */
+  other_reports: number[];
 }
 
 /**
@@ -11577,6 +11581,8 @@ export interface ResolveSyncConflictInput {
    * keep this device's version of a lock recorded as taken off elsewhere (`lock_removal`).
    */
   lock_checked_on_site?: boolean;
+  /** The `lock_removal.other_reports` the person was shown, settled by the same check on site. */
+  other_lock_reports?: number[];
 }
 
 export interface ReplaySyncFailuresInput {
