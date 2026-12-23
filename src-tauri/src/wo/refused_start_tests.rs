@@ -660,6 +660,16 @@ async fn what_is_written_until_the_server_version_can_be_taken_stays_readable() 
     // Still open on the phone: they go on writing. An emptied text does not empty what was kept.
     write_root_cause(&p.phone, p.wo, me, "Seized bearing", Some("Bearing replaced")).await;
     exec(&p.phone, conclude, vec![None::<String>.into(), p.wo.into()]).await;
+    // As when written within the second of the agreed version: the same time, other texts.
+    exec(
+        &p.phone,
+        "UPDATE work_orders SET updated_at = (SELECT json_extract(o.payload_json, '$.updated_at') \
+             FROM sync_outbox o WHERE o.entity_type = 'work_orders' AND o.status = 'acked' \
+              AND o.entity_sync_id = work_orders.entity_sync_id ORDER BY o.id DESC LIMIT 1) \
+          WHERE id = ?",
+        vec![p.wo.into()],
+    )
+    .await;
     change_on_pc(
         &mut p,
         "root_cause_summary = 'Worn pulley', \

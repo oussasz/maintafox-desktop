@@ -507,8 +507,13 @@ async fn refresh_notice(
     let Some(mut mine) = local_wire(conn, "work_orders", &order.sync_id).await? else {
         return Ok(());
     };
-    let written = field(&mine, "updated_at");
-    if written.is_some_and(|at| same_instant(agreed.and_then(|a| field(a, "updated_at")), at)) {
+    // The time alone does not tell that nothing was written since: it is in whole seconds, and two
+    // writes can share one. The texts are compared too.
+    let unchanged = agreed.is_some_and(|a| {
+        field(&mine, "updated_at").is_some_and(|at| same_instant(field(a, "updated_at"), at))
+            && KEPT_TEXTS.iter().all(|key| field(&mine, key) == field(a, key))
+    });
+    if unchanged {
         return Ok(());
     }
     let kept = conn
