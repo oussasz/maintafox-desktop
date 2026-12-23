@@ -1540,6 +1540,62 @@ describe("ProductLicenseGate", () => {
     expect(mockedApplyProductLicenseReconciliation).not.toHaveBeenCalled();
   });
 
+  const lockedSession: SessionInfo = { ...adminSession, is_authenticated: false, is_locked: true };
+
+  // Seen on 23 Dec: the offer stayed clickable over the lock screen, beside the unlock.
+  it("takes the identity check off a locked session, and offers it again after the unlock", async () => {
+    setUpDueActiveDevice();
+    mockedGetSessionInfo.mockResolvedValue(adminSession);
+    mockedRefreshProductActivationPolicy.mockRejectedValue({
+      code: "STEP_UP_REQUIRED",
+      message: "Step-up required",
+    });
+
+    renderWithRouter(
+      <ProductLicenseGate>
+        <div>app content</div>
+      </ProductLicenseGate>,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm identity" }));
+    await screen.findByRole("dialog");
+
+    act(() => {
+      useSessionStore.setState({ info: lockedSession });
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(screen.queryByRole("button", { name: "Confirm identity" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Confirm your identity to update this PC's license."),
+    ).not.toBeInTheDocument();
+
+    act(() => {
+      useSessionStore.setState({ info: adminSession });
+    });
+    expect(await screen.findByRole("button", { name: "Confirm identity" })).toBeEnabled();
+    expect(mockedVerifyStepUp).not.toHaveBeenCalled();
+  });
+
+  it("takes the waiting licence update off a locked session", async () => {
+    refusedUpdateLastAppliedHoursAgo("LICENSE_EXTENSION_ADMIN_REQUIRED", 25);
+    await screen.findByRole("alert");
+    await waitFor(() => {
+      expect(useSessionStore.getState().info?.user_id).toBe(adminSession.user_id);
+    });
+
+    act(() => {
+      useSessionStore.setState({ info: lockedSession });
+    });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    act(() => {
+      useSessionStore.setState({ info: adminSession });
+    });
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+
   /** A background check refused until the administrator confirms; `after` answers it then. */
   async function confirmIdentityThenTheRefreshFails(failure: unknown) {
     setUpDueActiveDevice();

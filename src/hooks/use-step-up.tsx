@@ -14,6 +14,8 @@ export function isStepUpCancelled(err: unknown): boolean {
 interface UseStepUpReturn {
   /** Wraps an async action that may need step-up. Shows dialog if backend returns StepUpRequired. */
   withStepUp: <T>(action: () => Promise<T>) => Promise<T>;
+  /** Closes an open dialog as if the user had cancelled it (nothing is sent). */
+  cancelStepUp: () => void;
   /** The dialog element to render (place once in page layout) */
   StepUpDialogElement: ReactElement;
 }
@@ -79,5 +81,5 @@ export function useStepUp(): UseStepUpReturn {
     <StepUpDialog open={open} onVerified={handleVerified} onCancel={handleCancel} />
   );
 
-  return { withStepUp, StepUpDialogElement };
+  return { withStepUp, cancelStepUp: handleCancel, StepUpDialogElement };
 }
