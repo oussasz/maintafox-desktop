@@ -96,6 +96,31 @@ describe("QualificationCheckNotice", () => {
     expect(screen.getByText(enTraining.check.howToProceed)).toBeInTheDocument();
   });
 
+  it("names the skill level asked, which an override accepts, whatever is missing", () => {
+    canMock.mockReturnValue(true);
+    const [gap] = blocked.gaps;
+    if (!gap) throw new Error("a gap");
+    const skill = { ...gap, kind: "skill" as const, label: "Welding", required_level: 5 };
+    render(
+      <QualificationCheckNotice
+        check={{
+          ...blocked,
+          gaps: [
+            { ...skill, requirement_key: "a", status: "missing" as const },
+            { ...skill, requirement_key: "b", status: "unvalidated" as const },
+            { ...skill, requirement_key: "c", status: "level_too_low" as const, held_level: 3 },
+          ],
+        }}
+        overrideContext={{ context_kind: "work_order", work_order_id: 4 }}
+      />,
+    );
+    expect(screen.getByText("Welding (level 5 required) is not held.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Welding (level 5 required) is not validated by a manager."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Welding: level 5 required, level 3 held.")).toBeInTheDocument();
+  });
+
   it("lets an authorised supervisor record a reasoned override", async () => {
     canMock.mockReturnValue(true);
     const after: PersonQualificationCheck = {

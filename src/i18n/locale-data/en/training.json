@@ -100,6 +100,7 @@
     "unverifiable": "Cannot be checked"
   },
   "gap": {
+    "withLevel": "{{qualification}} (level {{level}} required)",
     "missing": "{{qualification}} is not held.",
     "expired": "{{qualification}} expired on {{expiresAt}}.",
     "expires_before_work": "{{qualification}} expires on {{expiresAt}}, before the planned work.",

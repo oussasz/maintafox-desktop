@@ -100,6 +100,7 @@
     "unverifiable": "Invérifiable"
   },
   "gap": {
+    "withLevel": "{{qualification}} (niveau {{level}} exigé)",
     "missing": "{{qualification}} : non détenue.",
     "expired": "{{qualification}} : échue le {{expiresAt}}.",
     "expires_before_work": "{{qualification}} : échue le {{expiresAt}}, avant les travaux prévus.",

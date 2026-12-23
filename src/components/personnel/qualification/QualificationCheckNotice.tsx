@@ -32,14 +32,19 @@ import { GAP_STATUS_TONE } from "./qualification-tones";
 /** Shortest override reason the backend accepts. */
 export const MIN_OVERRIDE_REASON_CHARS = 10;
 
-/** One translated sentence for a gap ("expired on 2026-09-30", "level 2 held, 3 required"…). */
+/**
+ * One translated sentence for a gap ("expired on 2026-09-30", "level 2 held, 3 required"…). The skill
+ * level asked is always named: an override accepts the gap up to that level.
+ */
 export function describeGap(
   t: TFunction<"training">,
   gap: QualificationGap,
   formatDate: (value: string) => string,
 ): string {
+  const level = gap.status === "level_too_low" ? null : gap.required_level;
   return t(`gap.${gap.status}`, {
-    qualification: gap.label,
+    qualification:
+      level == null ? gap.label : t("gap.withLevel", { qualification: gap.label, level }),
     expiresAt: gap.expires_at ? formatDate(gap.expires_at) : "",
     held: gap.held_level ?? "",
     required: gap.required_level ?? "",
