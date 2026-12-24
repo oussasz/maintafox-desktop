@@ -205,6 +205,9 @@ describe("choosing the password on the phone", () => {
     fill(GOOD);
     await screen.findByRole("heading", { name: "Mot de passe non changé" });
     expect(screen.getByText(/Continuez avec votre mot de passe actuel/)).toBeInTheDocument();
+    // The activity report brings the session back meanwhile: the sentence stays until it is read.
+    act(() => useSessionStore.getState().applySessionInfo(info() as never));
+    expect(screen.getByRole("heading", { name: "Mot de passe non changé" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Contrôle des courroies/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
     await screen.findByRole("button", { name: /Contrôle des courroies/ });

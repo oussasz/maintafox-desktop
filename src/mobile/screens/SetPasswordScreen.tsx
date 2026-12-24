@@ -61,16 +61,18 @@ type Step = "idle" | "connection" | "saving";
 export function SetPasswordScreen({
   onSignOut,
   signOutError,
+  onNotRequired,
 }: {
   onSignOut: () => Promise<void>;
   signOutError: UserError | null;
+  /** The change was not made and is no longer asked for: `ChangeNotRequired` says so. */
+  onNotRequired: () => void;
 }) {
   const { t } = useMobileT();
   const [password, setPassword] = useState("");
   const [repeated, setRepeated] = useState("");
   const [step, setStep] = useState<Step>("idle");
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [notRequired, setNotRequired] = useState(false);
   // Until they are read the screen checks nothing itself (no guessed minimum): the engine decides.
   const [requirements, setRequirements] = useState<PasswordRequirements | null>(null);
 
@@ -95,7 +97,7 @@ export function SetPasswordScreen({
     const codes = extractIpcValidationDetails(err).map((d) => d.code ?? "");
     if (codes.includes("GATE_AUTH_PASSWORD_CHANGE_NOT_REQUIRED")) {
       // Said before the app opens: what was typed is not the password.
-      setNotRequired(true);
+      onNotRequired();
       return;
     }
     const known = codes.map((code) => REFUSALS[code]).find(Boolean);
@@ -133,7 +135,6 @@ export function SetPasswordScreen({
     }
   }
 
-  if (notRequired) return <ChangeNotRequired />;
   return (
     <OnboardingScreen title={t("setPassword.title")} language>
       <Hero
@@ -202,8 +203,11 @@ export function SetPasswordScreen({
   );
 }
 
-/** The change is no longer asked for and was not made: said before the app opens. */
-function ChangeNotRequired() {
+/**
+ * The change is no longer asked for and was not made: said before the app opens, until the person
+ * goes on (`onDone`).
+ */
+export function ChangeNotRequired({ onDone }: { onDone: () => void }) {
   const { t } = useMobileT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<UserError | null>(null);
@@ -213,6 +217,7 @@ function ChangeNotRequired() {
     setError(null);
     try {
       useSessionStore.getState().applySessionInfo(await getSessionInfo());
+      onDone();
     } catch (err) {
       setError(toUserError(err, "password.session"));
       setBusy(false);

@@ -38,9 +38,17 @@ export function usePasswordConfirmation(session: string | null): PasswordConfirm
       // Not asked meanwhile, but the engine's own time runs on.
       const held = watched.current;
       if (held === null || held.session !== session || held.confirmed) return undefined;
-      const left = held.since + CONFIRMATION_WINDOW_MS - Date.now();
-      const late = window.setTimeout(() => setState("sign_in_again"), Math.max(0, left));
-      return () => window.clearTimeout(late);
+      // Looked at again when the phone wakes: timers sleep with it.
+      const ends = held.since + CONFIRMATION_WINDOW_MS;
+      const check = () => {
+        if (Date.now() >= ends) setState("sign_in_again");
+      };
+      const late = window.setTimeout(check, Math.max(0, ends - Date.now()));
+      document.addEventListener("visibilitychange", check);
+      return () => {
+        window.clearTimeout(late);
+        document.removeEventListener("visibilitychange", check);
+      };
     }
     if (watched.current?.session !== session) {
       watched.current = { session, since: Date.now(), confirmed: false };

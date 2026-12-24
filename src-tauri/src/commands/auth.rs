@@ -1335,9 +1335,9 @@ pub struct ForceChangePasswordResponse {
 ///
 /// It does not go through `require_session!` (which refuses everything while a change is
 /// required) but runs the same stored checks: an ended session (revoked, disabled account,
-/// password changed elsewhere) is refused. The stored flag decides: when the change is no
-/// longer required (made on another device), the in-memory flag is lowered and the command is
-/// refused so the shell leaves the change screen. On success the password follows the plant
+/// password changed elsewhere) is refused. The stored flag and the expiry found at the sign-in
+/// decide: when neither requires the change any longer (made on another device), the in-memory flag
+/// is lowered and the command is refused so the shell leaves the change screen. On success the password follows the plant
 /// policy, the user's other sessions are closed and this one gets a new stored row.
 #[tauri::command]
 pub async fn force_change_password(
@@ -1358,7 +1358,7 @@ pub(crate) fn refuse_unchanged_password(new_password: &str, stored_hash: &str) -
     Ok(())
 }
 
-/// The stored account no longer asks for a password change (made on another device): the in-memory
+/// Nothing asks for a password change any longer (stored flag, expiry of this session): the in-memory
 /// flag is lowered, and the refusal tells the shell to leave the change screen.
 async fn password_change_no_longer_required(state: &AppState, session_db_id: &str) -> AppError {
     let mut sm = state.session.write().await;

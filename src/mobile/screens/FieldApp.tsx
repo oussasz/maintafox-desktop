@@ -12,7 +12,7 @@ import { type UserError, toUserError } from "../lib/user-error";
 import { TabBar, type TabItem } from "../ui/kit";
 
 import { ReportFaultScreen } from "./ReportFaultScreen";
-import { SetPasswordScreen } from "./SetPasswordScreen";
+import { ChangeNotRequired, SetPasswordScreen } from "./SetPasswordScreen";
 import { SettingsScreen } from "./SettingsScreen";
 import { WorkOrdersScreen } from "./WorkOrdersScreen";
 import { ScanScreen } from "./scan/ScanScreen";
@@ -39,6 +39,9 @@ export function FieldApp({
   const [tab, setTab] = useState<FieldTab>(initialTab);
   const [signOutError, setSignOutError] = useState<UserError | null>(null);
   const mustChange = session.force_password_change === true;
+  // Held here: the session may say "no change required" while the person still reads that nothing
+  // was changed.
+  const [notChanged, setNotChanged] = useState(false);
   // Android Back on another tab returns to "my work orders"; only from there does it leave the app.
   useBackStep(tab !== "work", () => setTab("work"));
 
@@ -51,7 +54,16 @@ export function FieldApp({
     }
   }
 
-  if (mustChange) return <SetPasswordScreen onSignOut={onSignOut} signOutError={signOutError} />;
+  if (notChanged) return <ChangeNotRequired onDone={() => setNotChanged(false)} />;
+  if (mustChange) {
+    return (
+      <SetPasswordScreen
+        onSignOut={onSignOut}
+        signOutError={signOutError}
+        onNotRequired={() => setNotChanged(true)}
+      />
+    );
+  }
 
   const tabs: Array<TabItem<FieldTab>> = [
     { key: "work", label: t("tabs.work"), icon: <ClipboardList aria-hidden /> },
