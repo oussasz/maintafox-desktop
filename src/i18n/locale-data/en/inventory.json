@@ -566,7 +566,7 @@
     },
     "purchaseOrders": {
       "create": "Create purchase order",
-      "searchPlaceholder": "Search PO number or supplier",
+      "searchPlaceholder": "PO number or supplier",
       "empty": "No purchase orders yet.",
       "emptyDescription": "Create a purchase order from an approved requisition.",
       "kanbanEmpty": "No purchase orders",

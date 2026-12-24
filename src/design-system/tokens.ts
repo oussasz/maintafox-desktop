@@ -328,9 +328,9 @@ export const mfVisualMetric = {
   badgeUp: "bg-status-success/10 text-status-success",
   badgeDown: "bg-status-danger/10 text-status-danger",
   /** Compact card (narrow strips): title, value with its figure beside it, context under. */
-  bodyCompact: "flex flex-1 flex-col gap-f8 px-f8 py-f13",
+  bodyCompact: "flex flex-col gap-f8 px-f8 py-f13",
   titleCompact: "text-sm font-semibold text-text-primary",
-  valueLineCompact: "mt-auto flex min-h-f55 min-w-0 flex-wrap items-center justify-between gap-x-f8",
+  valueLineCompact: "flex min-h-f55 min-w-0 flex-wrap items-center justify-between gap-x-f8",
   vizWrapCompact: "ml-auto flex h-f55 w-[5.5rem] shrink-0 items-center justify-end",
   vizWrap:
     "flex h-[3.25rem] min-h-[3.25rem] min-w-[7rem] flex-1 basis-[48%] items-center justify-center self-stretch",

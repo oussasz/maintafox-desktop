@@ -2143,6 +2143,7 @@ export const ProcurementRepairablePanel = forwardRef<
           key={tile.key}
           layout="compact"
           dense
+          valueAtBottom
           title={t(`procurement.dashboard.${tile.key}`)}
           value={formatNumber(tile.value)}
           {...("help" in tile ? { help: tile.help } : {})}
