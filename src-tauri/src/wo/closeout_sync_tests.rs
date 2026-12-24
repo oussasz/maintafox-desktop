@@ -3161,11 +3161,19 @@ async fn a_safety_order_is_never_verified_by_who_did_the_work() {
 /// A permit linked to the order, or a request flagged "sécurité" behind it, counts like a requirement.
 #[tokio::test]
 async fn a_linked_permit_or_a_safety_request_needs_another_verifier() {
-    for link in ["permit", "request"] {
+    for link in ["permit", "paper permit", "request"] {
         let db = setup().await;
         let (wo_id, _, admin) = completed_by_the_admin(&db).await;
         set_rule(&db, SITE, SELF_VERIFICATION_SETTING, true).await;
-        if link == "permit" {
+        if link == "paper permit" {
+            exec(
+                &db,
+                "INSERT INTO wo_change_events (wo_id, action, actor_id, acted_at, requires_step_up, apply_result) \
+                 VALUES (?, 'paper_permit_confirmed', ?, datetime('now'), 0, 'applied')",
+                vec![wo_id.into(), admin.into()],
+            )
+            .await;
+        } else if link == "permit" {
             exec(
                 &db,
                 "INSERT INTO work_permits (entity_sync_id, code, linked_work_order_id, permit_type_id, asset_id, \

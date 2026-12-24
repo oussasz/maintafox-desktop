@@ -108,6 +108,7 @@ async fn rules_of(conn: &impl ConnectionTrait, wo_id: i64) -> AppResult<Result<R
                     (COALESCE(wo.requires_permit, 0) <> 0 OR COALESCE(wo.permit_from_safety_di, 0) <> 0 \
                      OR wo.permit_rule_code IS NOT NULL OR wo.permit_rule_cleared_at IS NOT NULL \
                      OR EXISTS (SELECT 1 FROM work_permits p WHERE p.linked_work_order_id = wo.id) \
+                     OR EXISTS (SELECT 1 FROM wo_change_events c WHERE c.wo_id = wo.id AND c.action = ?1) \
                      OR EXISTS (SELECT 1 FROM wo_action_events e \
                                  WHERE e.wo_id = wo.id AND e.action_code = 'permit_requirement_changed') \
                      OR EXISTS (SELECT 1 FROM sync_inbox i \
@@ -116,8 +117,8 @@ async fn rules_of(conn: &impl ConnectionTrait, wo_id: i64) -> AppResult<Result<R
                                    AND json_extract(i.payload_json, '$.action_code') = 'permit_requirement_changed') \
                      OR EXISTS (SELECT 1 FROM intervention_requests r \
                                  WHERE r.id = wo.source_di_id AND COALESCE(r.safety_flag, 0) <> 0)) AS safety \
-               FROM work_orders wo LEFT JOIN equipment eq ON eq.id = wo.equipment_id WHERE wo.id = ?",
-            [wo_id.into()],
+               FROM work_orders wo LEFT JOIN equipment eq ON eq.id = wo.equipment_id WHERE wo.id = ?2",
+            [crate::permit::paper::PAPER_PERMIT_CONFIRMED.into(), wo_id.into()],
         ))
         .await?
         .ok_or_else(|| AppError::NotFound {

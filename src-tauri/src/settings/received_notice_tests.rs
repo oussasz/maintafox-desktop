@@ -1714,7 +1714,12 @@ async fn own_requests_and_own_verification_switched_on_another_pc_are_announced(
             )
             .await
             .expect("params");
-            assert!(params.contains(&format!("Raison {notice} {suffix}")), "{params}");
+            // An "off" may be applied before its event: no reason then (`change_reason`).
+            if value {
+                assert!(params.contains(&format!("Raison {notice} {suffix}")), "{params}");
+            } else {
+                assert!(!params.contains(&format!("Raison {notice} on")), "{params}");
+            }
         }
     }
     assert_eq!(all_notices(&b).await, 4);
