@@ -12,6 +12,11 @@ $db = Join-Path $dataDir "maintafox.db"
 $port = 9222
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+# Asked of the app's own window: the process also owns helper windows that stay "visible".
+Add-Type -Namespace Win -Name User -MemberDefinition @"
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr window);
+[DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr window, uint message, System.IntPtr w, System.IntPtr l);
+"@
 
 function Note($text) {
   Write-Host $text
@@ -45,7 +50,9 @@ function Wait-Until([scriptblock]$Condition, [int]$Seconds) {
 
 function Running { @(Get-Process -Name "maintafox" -ErrorAction SilentlyContinue) }
 
-function Shown { @(Running | Where-Object { $_.MainWindowHandle -ne 0 }) }
+function Titled { @(Running | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -eq "Maintafox" }) }
+
+function WindowVisible { [Win.User]::IsWindowVisible($script:window) }
 
 function Install($folder, $label) {
   $found = @(Get-ChildItem $folder -Filter "*-setup.exe" -Recurse)
@@ -78,7 +85,8 @@ function Start-App($label) {
   if ($script:app.HasExited) { Fail "$label : the app stopped by itself (exit code $($script:app.ExitCode))" }
   if (-not $done) { Fail "$label : startup not finished after 4 minutes (see $label.log)" }
   Note "OK: $label : startup finished"
-  if (-not (Wait-Until { (Shown).Count -gt 0 } 60)) { Fail "$label : no window" }
+  if (-not (Wait-Until { (Titled).Count -gt 0 } 60)) { Fail "$label : no window" }
+  $script:window = (Titled)[0].MainWindowHandle
   Note "OK: $label : the window is open"
   node "$PSScriptRoot/page.mjs" $port "$Out/$label-page.png" "$Out/$label-page.txt" | ForEach-Object { Note "  $_" }
   $pageCode = $LASTEXITCODE
@@ -130,15 +138,17 @@ Start-App "first-start"
 Check-Database "first-start"
 
 # Close as a person does, with the window's close button.
-if (-not (Shown)[0].CloseMainWindow()) { Fail "the window did not take the close request" }
-if (-not (Wait-Until { (Shown).Count -eq 0 } 30)) { Fail "the window is still there after close" }
+$closed = [Win.User]::PostMessage($script:window, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) # WM_CLOSE
+if (-not $closed) { Fail "the window did not take the close request" }
+if (-not (Wait-Until { -not (WindowVisible) } 30)) { Fail "the window is still there after close" }
+Start-Sleep -Seconds 3
 if ((Running).Count -eq 0) { Note "  close ended the app" } else { Note "OK: close hides the window; the app stays in the tray" }
 DesktopShot "after-close"
 
 # Opening it again from its shortcut brings the same window back.
 if ((Running).Count -gt 0) {
   Start-Process -FilePath $script:exe | Out-Null
-  if (-not (Wait-Until { (Shown).Count -gt 0 } 60)) { Fail "opening it again shows no window" }
+  if (-not (Wait-Until { WindowVisible } 60)) { Fail "opening it again shows no window" }
   Start-Sleep -Seconds 3
   if ((Running).Count -ne 1) { Fail "opening it again left $((Running).Count) processes" }
   DesktopShot "opened-again"
