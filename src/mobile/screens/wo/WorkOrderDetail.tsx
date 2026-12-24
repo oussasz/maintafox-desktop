@@ -14,6 +14,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { isCorrectiveWo } from "@/components/wo/closeout-form";
+import { paperPermitQuestion, permitOnPaper } from "@/lib/paper-permit";
 import { addLabor, closeLabor, joinWo, listLabor } from "@/services/wo-execution-service";
 import { resumeWo, startWo } from "@/services/wo-service";
 import type { WorkOrder } from "@shared/ipc-types";
@@ -30,6 +31,7 @@ import { useRefusedChanges } from "../../hooks/use-refused-changes";
 import { useAfterBackgroundSync, useNow, useSyncStatus } from "../../hooks/use-sync-status";
 import { useMobileT } from "../../i18n";
 import { useBackStep } from "../../lib/back-steps";
+import { isolate } from "../../lib/bidi";
 import {
   type ExecutionData,
   lastHandover,
@@ -103,7 +105,9 @@ export function WorkOrderDetail({
   /** What did not follow an action that itself went through. */
   const [partly, setPartly] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const [sheet, setSheet] = useState<"pause" | "resume" | "finish" | null>(null);
+  const [sheet, setSheet] = useState<"pause" | "resume" | "finish" | "paper" | null>(null);
+  /** The start or resume waiting for the answer about the paper permit. */
+  const [toConfirm, setToConfirm] = useState<"start" | "resume" | null>(null);
   const [remaining, setRemaining] = useState("");
   const [toast, setToast] = useState(false);
   const { status: sync, refresh: refreshSync } = useSyncStatus();
@@ -175,7 +179,7 @@ export function WorkOrderDetail({
     setSheet(next);
   };
   const closeSheet = () => setSheet(null);
-  useBackStep(sheet === "resume", closeSheet);
+  useBackStep(sheet === "resume" || sheet === "paper", closeSheet);
 
   const wo = data?.wo ?? listed;
   const code = wo.status_code ?? "";
@@ -200,26 +204,54 @@ export function WorkOrderDetail({
     }
   };
 
-  const start = () =>
+  /**
+   * Begins the work, or asks first: the engine wants the paper permit confirmed (permits module not
+   * in the licence). Nothing was written then; the answer calls again. True: the work began.
+   */
+  const beginOrAsk = async (what: "start" | "resume", begin: () => Promise<unknown>) => {
+    try {
+      await begin();
+      return true;
+    } catch (err) {
+      if (!paperPermitQuestion(err)) throw err;
+      setToConfirm(what);
+      setSheet("paper");
+      return false;
+    }
+  };
+
+  const start = (paperPermitConfirmed = false) =>
     run("exec.start", async () => {
-      await startWo({ wo_id: woId, actor_id: userId, expected_row_version: wo.row_version });
-      return thenMyTime();
+      const began = await beginOrAsk("start", () =>
+        startWo({
+          wo_id: woId,
+          actor_id: userId,
+          expected_row_version: wo.row_version,
+          paper_permit_confirmed: paperPermitConfirmed,
+        }),
+      );
+      return began ? thenMyTime() : undefined;
     });
 
   // Empty: not declared. Anything else is the engine's to judge (0 or less is refused there).
   const remainingHours = remaining.trim() ? typedNumber(remaining) : null;
   const remainingUnreadable = remainingHours !== null && !Number.isFinite(remainingHours);
-  const resume = () =>
+  const resume = (paperPermitConfirmed = false) =>
     run("exec.resume", async () => {
-      await resumeWo({
-        wo_id: woId,
-        actor_id: userId,
-        expected_row_version: wo.row_version,
-        estimated_remaining_hours: remainingHours,
-      });
+      const began = await beginOrAsk("resume", () =>
+        resumeWo({
+          wo_id: woId,
+          actor_id: userId,
+          expected_row_version: wo.row_version,
+          estimated_remaining_hours: remainingHours,
+          paper_permit_confirmed: paperPermitConfirmed,
+        }),
+      );
+      if (!began) return;
       closeSheet();
       return thenMyTime();
     });
+  const onPaper = permitOnPaper(wo);
 
   const equipment = [wo.asset_code, wo.asset_label].filter(Boolean).join(" — ");
   const slot = plannedSlot(wo, language, t, now);
@@ -232,6 +264,15 @@ export function WorkOrderDetail({
       required.filter((p) => p.state !== "cleared").map((p) => permitTypeText(p, language, t)),
     ),
   ];
+  const paper = wo.paper_permit;
+  const paperPermitConfirmed = !paper
+    ? null
+    : paper.confirmed_at
+      ? t("wo.paperPermitConfirmed", {
+          name: isolate(paper.confirmed_by_name ?? "—"),
+          date: isolate(formatDateTime(paper.confirmed_at, language) ?? paper.confirmed_at),
+        })
+      : t("wo.paperPermitNotConfirmed");
   const handover = data ? lastHandover(data.delays) : null;
   const mine = data ? ownEntries(data.labor, userId) : [];
   const waiting = sync ? waitingCount(sync) : 0;
@@ -272,10 +313,13 @@ export function WorkOrderDetail({
             {wo.requires_permit ? (
               <li>
                 {permitNames.length > 0
-                  ? t("wo.permitRequiredType", { type: formatList(permitNames, language) })
-                  : t("wo.permitRequired")}
+                  ? t(onPaper ? "wo.paperPermitRequiredType" : "wo.permitRequiredType", {
+                      type: formatList(permitNames, language),
+                    })
+                  : t(onPaper ? "wo.paperPermitRequired" : "wo.permitRequired")}
               </li>
             ) : null}
+            {paperPermitConfirmed ? <li>{paperPermitConfirmed}</li> : null}
             {wo.requires_shutdown ? <li>{t("wo.shutdownRequired")}</li> : null}
           </ul>
         </Banner>
@@ -371,7 +415,9 @@ export function WorkOrderDetail({
               <Button
                 variant="go"
                 disabled={busy}
-                onClick={() => (wo.requires_permit ? openSheet("resume") : void resume())}
+                onClick={() =>
+                  wo.requires_permit && !onPaper ? openSheet("resume") : void resume()
+                }
               >
                 <Play size={20} aria-hidden />
                 {t("exec.resume")}
@@ -512,6 +558,35 @@ export function WorkOrderDetail({
             refusal={refusal}
             onFinished={() => setToast(true)}
           />
+          <Sheet
+            open={sheet === "paper"}
+            title={t("wo.paperPermitTitle")}
+            onClose={closeSheet}
+            closeLabel={t("common.close")}
+          >
+            <Section>
+              <div className="mf-row">
+                {permitNames.length > 0
+                  ? t("wo.paperPermitQuestionType", { type: formatList(permitNames, language) })
+                  : t("wo.paperPermitQuestion")}
+              </div>
+            </Section>
+            <Actions>
+              <Button
+                variant="go"
+                disabled={busy}
+                onClick={() => {
+                  closeSheet();
+                  void (toConfirm === "resume" ? resume(true) : start(true));
+                }}
+              >
+                {t("wo.paperPermitInPlace")}
+              </Button>
+              <Button variant="gray" disabled={busy} onClick={closeSheet}>
+                {t("wo.paperPermitNotYet")}
+              </Button>
+            </Actions>
+          </Sheet>
           <Sheet
             open={sheet === "resume"}
             title={t("exec.resume")}

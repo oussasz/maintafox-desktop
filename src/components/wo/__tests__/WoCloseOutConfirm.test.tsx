@@ -165,6 +165,27 @@ describe("WoCloseOutPanel close confirmation", () => {
     expect(await screen.findByText(/Samir Benali/)).toBeInTheDocument();
   });
 
+  it("asks for the paper permit before reopening, and reopens once it is said in place", async () => {
+    stepUp.withStepUp.mockImplementation((fn: () => Promise<unknown>) => fn());
+    closeout.reopenWo
+      .mockRejectedValueOnce({
+        code: "VALIDATION_FAILED",
+        message: "x",
+        details: [{ code: "PAPER_PERMIT_TO_CONFIRM", params: {}, message: "x" }],
+      })
+      .mockResolvedValueOnce({ ...WO, status_code: "in_progress", row_version: 8 });
+    render(<WoCloseOutPanel wo={WO} canEdit onClosed={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText(new RegExp(enOt.closeout.reopenReason)), {
+      target: { value: "Seal leaking again after the restart." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: enOt.closeout.reopenSubmit }));
+    fireEvent.click(await screen.findByRole("button", { name: enOt.paperPermit.inPlace }));
+    await waitFor(() => expect(closeout.reopenWo).toHaveBeenCalledTimes(2));
+    expect(closeout.reopenWo).toHaveBeenLastCalledWith(
+      expect.objectContaining({ wo_id: 42, paper_permit_confirmed: true }),
+    );
+  });
+
   const CONFLICT = {
     code: "VALIDATION_FAILED",
     message:

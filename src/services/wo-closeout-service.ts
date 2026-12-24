@@ -101,6 +101,8 @@ export interface WoReopenInput {
   target_status?: string | null;
   /** Reopening to in progress: estimated remaining time (hours, > 0) for the permit gate. */
   estimated_remaining_hours?: number | null;
+  /** Reopening to in progress: the paper permit is in place (permits module not in the licence). */
+  paper_permit_confirmed?: boolean;
 }
 
 export interface UpdateWoRcaInput {

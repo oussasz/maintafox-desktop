@@ -3,11 +3,12 @@
  * are ended): the real stop date and time are typed, never taken from the clock by itself, and
  * the button shows only to someone who may end that entry.
  */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import frErrors from "@/i18n/fr/errors.json";
 import frOt from "@/i18n/locale-data/fr/ot.json";
+import { useLicenceModulesStore } from "@/stores/licence-modules-store";
 import { mockInvoke } from "@/test/mocks/tauri";
 import type { WoIntervener, WorkOrder } from "@shared/ipc-types";
 
@@ -143,6 +144,16 @@ describe("ending a running labour entry on the PC", () => {
         screen.queryByRole("button", { name: endName("Karim Benali") }),
       ).not.toBeInTheDocument(),
     );
+  });
+
+  it("offers the hors-stock purchase only where the licence includes the inventory", async () => {
+    engine([]);
+    render(<WoExecutionControls wo={order("in_progress")} canEdit />);
+    const purchase = () => screen.queryByRole("button", { name: frOt.nonStockPurchase.open });
+    await waitFor(() => expect(purchase()).toBeInTheDocument());
+    act(() => useLicenceModulesStore.setState({ map: { inventory: false }, loaded: true }));
+    expect(purchase()).not.toBeInTheDocument();
+    act(() => useLicenceModulesStore.setState({ map: {}, loaded: false }));
   });
 
   it("says who must correct a start recorded in the future", async () => {

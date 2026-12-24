@@ -13,7 +13,25 @@
       "hint": "Recorded without a site (its equipment was not installed anywhere). Only users with a plant-wide role see this work order and can act on it."
     }
   },
+  "paperPermit": {
+    "title": "Paper permit",
+    "short": "Paper permit required",
+    "question": "This work order requires a work permit. Is the paper permit signed and valid now, and are its safety measures in place?",
+    "questionTypes": "This work order requires a work permit: {{types}}. Is the paper permit signed and valid now, and are its safety measures in place?",
+    "inPlace": "Yes, permit in place",
+    "notYet": "Not yet",
+    "notYetDepannage": "“Not yet”: the work order is created and stays ready. Start it once the paper permit is in place.",
+    "required": "Paper permit required.",
+    "requiredTypes": "Paper permit required: {{types}}.",
+    "confirmed": "Confirmed by {{name}} on {{date}}.",
+    "confirmedNoName": "Confirmed on {{date}}.",
+    "notConfirmed": "Not confirmed yet."
+  },
   "permitRule": {
+    "listTitleOnPaper": "Permits required by the plant's rules, handled on paper.",
+    "listOnPaper": "On paper",
+    "onPaper": "The permit is handled on paper: a confirmation is asked each time the work starts or resumes.",
+    "lockedOnPaper": "Required by a plant rule or a safety request: the paper permit is confirmed before the work.",
     "requiredBy": "Permit required by rule {{rule}} (permit type {{permitType}}).",
     "requiredByNoType": "Permit required by rule {{rule}}.",
     "listTitle": "Permits required by the plant's rules: a live permit of each type to start or resume.",
@@ -61,6 +79,8 @@
     "confirmOff": "Remove"
   },
   "permitRequirement": {
+    "labelPaper": "Paper permit required",
+    "helpPaper": "When checked, the app asks before the start and at each resume whether the paper permit is in place, and keeps the name and time.",
     "sectionTitle": "Safety",
     "label": "Work permit / lockout (LOTO) required",
     "short": "Permit / LOTO",
@@ -132,6 +152,7 @@
     "openWo": "Open work order {{code}}",
     "result": {
       "started": "Work order {{code}} created and started.",
+      "waitingOnPaper": "Work order {{code}} created and ready. Start it once the paper permit is in place.",
       "waiting_one": "Work order {{code}} created, ready and waiting for its permit: it starts once the permit is live.",
       "waiting_other": "Work order {{code}} created, ready and waiting for its permits: it starts once the permits are live.",
       "permitTypes": "Waiting for permit: {{types}}",
@@ -1049,6 +1070,7 @@
       "labor_added": "Labour hours recorded",
       "labor_corrected": "Hours corrected by their author",
       "permit_rule_flag_cleared": "Permit requirement (rule) cleared",
+      "paper_permit_confirmed": "Paper permit confirmed",
       "shutdown_required_set": "Flagged as needing a shutdown",
       "shutdown_required_cleared": "“Needs shutdown” removed",
       "updated": "Work order updated",
@@ -1302,6 +1324,8 @@
     "transitionNotAllowed": "Cannot move \"{{code}}\" from \"{{from}}\" to {{to}}. Transition not allowed."
   },
   "print": {
+    "paperPermit": "WORK PERMIT",
+    "permitNumber": "Permit no.",
     "pageTitle": "WO Sheet",
     "heading": "Work Order Sheet",
     "failed": "Could not prepare the print sheet: {{message}}",

@@ -6,6 +6,7 @@ import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { i18n } from "@/i18n/config";
 import { ACCOUNT_LOCKED, lockoutUntil } from "@/lib/account-lockout";
 import { describeAppError } from "@/lib/app-error";
+import { paperPermitQuestion } from "@/lib/paper-permit";
 import {
   hasStepUpRequester,
   isLocalStepUpActive,
@@ -277,6 +278,11 @@ function notifyInvokeFailure(cmd: string, err: unknown): void {
 
   if (code === AUTH_UPDATE_IN_PROGRESS) {
     // The sign-in or lock screen shows the translated reason instead.
+    return;
+  }
+
+  if (paperPermitQuestion(err)) {
+    // A question, not a failure: the screen that starts the work asks it.
     return;
   }
 

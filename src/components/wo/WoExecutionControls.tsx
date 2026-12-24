@@ -49,6 +49,7 @@ import {
   isRecordingStatus,
 } from "@/components/wo/wo-recording-status";
 import { useFormatters } from "@/hooks/use-formatters";
+import { useLicenceModules } from "@/hooks/use-licence-modules";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useSession } from "@/hooks/use-session";
 import {
@@ -60,6 +61,7 @@ import {
   formatPersonLabel,
   hoursToMinutes,
 } from "@/lib/display";
+import { permitOnPaper } from "@/lib/paper-permit";
 import {
   listInventoryReservations,
   releaseInventoryReservation,
@@ -113,6 +115,8 @@ import type {
 import { P } from "@shared/rbac/permissions.generated";
 
 import { NonStockPartStatus } from "./NonStockPartStatus";
+import { PaperPermitLine } from "./PaperPermitLine";
+import { usePaperPermitQuestion } from "./PaperPermitQuestion";
 import { WoAddExecutionPartDialog } from "./WoAddExecutionPartDialog";
 import { WoInterruptions } from "./WoInterruptions";
 import { WoNonStockPurchaseDialog } from "./WoNonStockPurchaseDialog";
@@ -511,6 +515,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
     }, [wo.status_code, wo.row_version]);
 
     const { can } = usePermissions();
+    const modules = useLicenceModules();
     const actorId = info?.user_id ?? null;
     const loggingEnabled = LOGGING_EDITABLE_STATUSES.has(statusCode);
     // Execution actions (L5-08): someone who does not carry out this work order (neither its
@@ -540,23 +545,28 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
 
     // ── Lifecycle actions ──────────────────────────────────────────────────
 
+    const { withPaperPermit, dialog: paperPermitDialog } = usePaperPermitQuestion();
+
     const handleStart = useCallback(async () => {
       if (!actorId) return;
       setBusy(true);
       setError(null);
       try {
-        const next = await startWo({
-          wo_id: wo.id,
-          actor_id: actorId,
-          expected_row_version: rowVersion,
-        });
-        await handleRefreshState(next);
+        const next = await withPaperPermit((confirmed) =>
+          startWo({
+            wo_id: wo.id,
+            actor_id: actorId,
+            expected_row_version: rowVersion,
+            paper_permit_confirmed: confirmed,
+          }),
+        );
+        if (next) await handleRefreshState(next);
       } catch (e) {
         setError(woActionFailureText(t("execution.error.startWo"), e));
       } finally {
         setBusy(false);
       }
-    }, [actorId, wo.id, rowVersion, handleRefreshState, t]);
+    }, [actorId, wo.id, rowVersion, handleRefreshState, withPaperPermit, t]);
 
     const openDelayForm = useCallback((intent: DelayIntent) => {
       setDelayIntent(intent);
@@ -1155,7 +1165,11 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
           <p className="text-sm text-muted-foreground">{t("execution.loggingOnlyInProgress")}</p>
         )}
 
-        {wo.requires_permit && !["closed", "cancelled"].includes(statusCode) ? (
+        {paperPermitDialog}
+        <PaperPermitLine wo={wo} />
+        {wo.requires_permit &&
+        !permitOnPaper(wo) &&
+        !["closed", "cancelled"].includes(statusCode) ? (
           <WoPermitGateCard
             workOrderId={wo.id}
             workOrderSiteId={wo.entity_id}
@@ -1497,14 +1511,17 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                 >
                   {t("execution.parts.add.cta")}
                 </Button>
-                <Button
-                  variant="outline"
-                  className="text-xs"
-                  onClick={() => setShowNonStockDialog(true)}
-                  disabled={controlsDisabled}
-                >
-                  {t("nonStockPurchase.open")}
-                </Button>
+                {/* The purchase is received or cancelled in the inventory module. */}
+                {modules.includes(P.INV_VIEW) ? (
+                  <Button
+                    variant="outline"
+                    className="text-xs"
+                    onClick={() => setShowNonStockDialog(true)}
+                    disabled={controlsDisabled}
+                  >
+                    {t("nonStockPurchase.open")}
+                  </Button>
+                ) : null}
                 {plannedParts.length === 0 && !wo.parts_actuals_confirmed && (
                   <Button
                     variant="ghost"

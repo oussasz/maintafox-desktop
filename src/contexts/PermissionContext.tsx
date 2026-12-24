@@ -10,10 +10,12 @@ import {
 } from "react";
 import { Outlet } from "react-router-dom";
 
+import { useLicenceModules } from "@/hooks/use-licence-modules";
 import { useSession } from "@/hooks/use-session";
 import { confirmSessionAfterSilentFailure } from "@/lib/ipc-invoke";
 import { readPermissionCache, writePermissionCache } from "@/lib/permission-cache";
 import { getMyPermissions } from "@/services/rbac-service";
+import { useLicenceModulesStore } from "@/stores/licence-modules-store";
 import type { PermissionRecord } from "@shared/ipc-types";
 import type { PermissionName } from "@shared/rbac/permissions.generated";
 
@@ -22,6 +24,10 @@ import type { PermissionName } from "@shared/rbac/permissions.generated";
 export interface PermissionContextValue {
   permissions: PermissionRecord[];
   isLoading: boolean;
+  /**
+   * The right is held AND the licence includes its module, whatever the licence's state (the engine
+   * refuses a right of a module that is not in the licence). False while either is being read.
+   */
   can: (permissionName: PermissionName) => boolean;
   canAny: (...permissionNames: PermissionName[]) => boolean;
   canAll: (...permissionNames: PermissionName[]) => boolean;
@@ -57,6 +63,7 @@ export function PermissionProvider({ children }: PermissionProviderProps) {
   );
   const [isLoading, setIsLoading] = useState(true);
   const loadGeneration = useRef(0);
+  const { loading: licenceLoading, includes } = useLicenceModules();
 
   const load = useCallback(async () => {
     const generation = ++loadGeneration.current;
@@ -102,6 +109,11 @@ export function PermissionProvider({ children }: PermissionProviderProps) {
     void load();
   }, [load, sessionGeneration]);
 
+  // The licence may have been renewed or changed since: read again with each new session.
+  useEffect(() => {
+    if (authenticated) void useLicenceModulesStore.getState().load();
+  }, [authenticated, sessionGeneration]);
+
   // Listen for rbac-changed event (emitted on role/assignment mutations)
   useEffect(() => {
     const unlisten = listen("rbac-changed", () => {
@@ -123,7 +135,10 @@ export function PermissionProvider({ children }: PermissionProviderProps) {
   }, [load]);
 
   // Memoized permission check helpers
-  const nameSet = useMemo(() => new Set(permissions.map((p) => p.name)), [permissions]);
+  const nameSet = useMemo(
+    () => new Set(licenceLoading ? [] : permissions.map((p) => p.name).filter(includes)),
+    [permissions, licenceLoading, includes],
+  );
 
   const can = useCallback(
     (permissionName: PermissionName) => nameSet.has(permissionName),
@@ -141,8 +156,15 @@ export function PermissionProvider({ children }: PermissionProviderProps) {
   );
 
   const value = useMemo<PermissionContextValue>(
-    () => ({ permissions, isLoading, can, canAny, canAll, refresh: load }),
-    [permissions, isLoading, can, canAny, canAll, load],
+    () => ({
+      permissions,
+      isLoading: isLoading || licenceLoading,
+      can,
+      canAny,
+      canAll,
+      refresh: load,
+    }),
+    [permissions, isLoading, licenceLoading, can, canAny, canAll, load],
   );
 
   return (

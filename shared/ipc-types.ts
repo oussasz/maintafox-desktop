@@ -5757,6 +5757,8 @@ export interface WorkOrder {
    * of a type (Rust `permit::wo_gate::required_permit_views`).
    */
   required_permits?: RequiredPermitView[];
+  /** The permit handled on paper: filled as `required_permits` is; null when it does not apply. */
+  paper_permit?: PaperPermitView | null;
   /** Inspection round of the finding the OT comes from (directly or through its request). */
   source_inspection_round_id?: number | null;
   source_inspection_round_code?: string | null;
@@ -6047,10 +6049,23 @@ export interface WoEmergencyReassignInput {
   clear_shift?: boolean;
 }
 
+/**
+ * The permit of a work order handled on paper, because the permits module is not in the licence
+ * (Rust `permit::paper`), and who last confirmed it.
+ */
+export interface PaperPermitView {
+  /** The permit is handled on paper now; false when only an earlier confirmation is kept. */
+  on_paper: boolean;
+  confirmed_at: string | null;
+  confirmed_by_name: string | null;
+}
+
 export interface WoStartInput {
   wo_id: number;
   actor_id: number;
   expected_row_version: number;
+  /** "Le permis papier est en place": asked by the engine (`PAPER_PERMIT_TO_CONFIRM`), recorded. */
+  paper_permit_confirmed?: boolean;
 }
 
 /**
@@ -6072,6 +6087,8 @@ export interface WoDepannageInput {
   /** Who carries the work out; omitted: the user (another person needs ot.emergency_assign). */
   assignee_id?: number | null;
   requires_permit?: boolean | null;
+  /** Answer about the paper permit, once asked: true starts, false leaves the order ready. */
+  paper_permit_confirmed?: boolean | null;
 }
 
 /** Where a dépannage stopped: started, or ready ("prête") and waiting for its permit. */
@@ -6148,6 +6165,8 @@ export interface WoResumeInput {
   expected_row_version: number;
   /** Estimated remaining time (hours, > 0) for the permit gate instead of the full expected duration. */
   estimated_remaining_hours?: number | null;
+  /** The paper permit is in place, asked again at each resume (see `WoStartInput`). */
+  paper_permit_confirmed?: boolean;
 }
 
 export interface WoHoldInput {

@@ -4,7 +4,8 @@
  * "Permit / LOTO required" control for a work order. When checked, the start gate
  * (`permit/wo_gate.rs`) refuses to put the WO in progress until a linked permit is
  * active. Used on the create form (value sent with the create input) and in the
- * planning panel (saved immediately while the WO has not started).
+ * planning panel (saved immediately while the WO has not started). Without the permits module in the
+ * licence it asks for a paper permit, confirmed before the work (`permit/paper.rs`).
  */
 
 import { HardHat } from "lucide-react";
@@ -12,7 +13,9 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { mfTone } from "@/design-system/tone";
+import { useLicenceModules } from "@/hooks/use-licence-modules";
 import { cn } from "@/lib/utils";
+import { P } from "@shared/rbac/permissions.generated";
 
 interface WoPermitRequirementFieldProps {
   checked: boolean;
@@ -35,6 +38,8 @@ export function WoPermitRequirementField({
 }: WoPermitRequirementFieldProps) {
   const { t } = useTranslation("ot");
   const id = useId();
+  const { loading, includes } = useLicenceModules();
+  const onPaper = !loading && !includes(P.PTW_VIEW);
   const helpId = `${id}-help`;
 
   return (
@@ -64,11 +69,11 @@ export function WoPermitRequirementField({
         />
         <HardHat className="h-4 w-4 shrink-0 text-text-muted" aria-hidden />
         <span className="text-sm font-medium text-text-primary">
-          {t("permitRequirement.label")}
+          {t(onPaper ? "permitRequirement.labelPaper" : "permitRequirement.label")}
         </span>
       </label>
       <div id={helpId} className="space-y-1 pl-8 text-xs text-text-muted">
-        <p>{t("permitRequirement.help")}</p>
+        <p>{t(onPaper ? "permitRequirement.helpPaper" : "permitRequirement.help")}</p>
         {originHint ? <p className="font-medium text-text-primary">{originHint}</p> : null}
         {disabled && disabledReason ? <p>{disabledReason}</p> : null}
       </div>

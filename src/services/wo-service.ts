@@ -213,6 +213,14 @@ export const WorkOrderSchema = z.object({
       }),
     )
     .optional(),
+  paper_permit: z
+    .object({
+      on_paper: z.boolean(),
+      confirmed_at: z.string().nullable(),
+      confirmed_by_name: z.string().nullable(),
+    })
+    .nullable()
+    .optional(),
   source_inspection_round_id: z.number().nullable().optional(),
   source_inspection_round_code: z.string().nullable().optional(),
   source_inspection_round_title: z.string().nullable().optional(),

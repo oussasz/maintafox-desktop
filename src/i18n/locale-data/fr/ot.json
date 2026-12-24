@@ -13,7 +13,25 @@
       "hint": "OT enregistré sans site (son équipement n’était installé nulle part). Seuls les utilisateurs ayant un rôle valable pour toute l’usine le voient et peuvent agir dessus."
     }
   },
+  "paperPermit": {
+    "title": "Permis papier",
+    "short": "Permis papier requis",
+    "question": "Cet ordre exige un permis de travail. Le permis papier est-il signé et valable maintenant, et ses mesures de sécurité sont-elles en place ?",
+    "questionTypes": "Cet ordre exige un permis de travail : {{types}}. Le permis papier est-il signé et valable maintenant, et ses mesures de sécurité sont-elles en place ?",
+    "inPlace": "Oui, permis en place",
+    "notYet": "Pas encore",
+    "notYetDepannage": "« Pas encore » : l'OT est créé et reste prêt. Démarrez-le quand le permis papier est en place.",
+    "required": "Permis papier requis.",
+    "requiredTypes": "Permis papier requis : {{types}}.",
+    "confirmed": "Confirmé par {{name}} le {{date}}.",
+    "confirmedNoName": "Confirmé le {{date}}.",
+    "notConfirmed": "Pas encore confirmé."
+  },
   "permitRule": {
+    "listTitleOnPaper": "Permis exigés par les règles de l'usine, à gérer sur papier.",
+    "listOnPaper": "Sur papier",
+    "onPaper": "Le permis se gère sur papier : une confirmation est demandée avant chaque début ou reprise du travail.",
+    "lockedOnPaper": "Exigé par une règle de l'usine ou par une demande sécurité : le permis papier est à confirmer avant le travail.",
     "requiredBy": "Permis exigé par la règle {{rule}} (type de permis {{permitType}}).",
     "requiredByNoType": "Permis exigé par la règle {{rule}}.",
     "listTitle": "Permis exigés par les règles de l'usine : un permis vivant de chaque type pour démarrer ou reprendre.",
@@ -61,6 +79,8 @@
     "confirmOff": "Retirer"
   },
   "permitRequirement": {
+    "labelPaper": "Permis papier requis",
+    "helpPaper": "Si coché, l'application demande avant le démarrage et à chaque reprise si le permis papier est en place, et garde le nom et l'heure.",
     "sectionTitle": "Sécurité",
     "label": "Permis de travail / consignation (LOTO) requis",
     "short": "Permis / LOTO",
@@ -132,6 +152,7 @@
     "openWo": "Ouvrir l'OT {{code}}",
     "result": {
       "started": "OT {{code}} créé et démarré.",
+      "waitingOnPaper": "OT {{code}} créé et prêt. Démarrez-le quand le permis papier est en place.",
       "waiting_one": "OT {{code}} créé, prêt et en attente de permis : il démarrera dès que le permis sera actif.",
       "waiting_other": "OT {{code}} créé, prêt et en attente de permis : il démarrera dès que les permis seront actifs.",
       "permitTypes": "En attente de permis : {{types}}",
@@ -1049,6 +1070,7 @@
       "labor_added": "Heures de main-d'œuvre saisies",
       "labor_corrected": "Heures corrigées par leur auteur",
       "permit_rule_flag_cleared": "Exigence de permis (règle) levée",
+      "paper_permit_confirmed": "Permis papier confirmé",
       "shutdown_required_set": "OT marqué « nécessite un arrêt »",
       "shutdown_required_cleared": "« Nécessite un arrêt » retiré",
       "updated": "OT modifié",
@@ -1302,6 +1324,8 @@
     "transitionNotAllowed": "Impossible de déplacer \"{{code}}\" de \"{{from}}\" vers {{to}}. Transition non permise."
   },
   "print": {
+    "paperPermit": "PERMIS DE TRAVAIL",
+    "permitNumber": "N° du permis",
     "pageTitle": "Fiche OT",
     "heading": "Fiche d'Ordre de Travail",
     "failed": "Impossible de préparer la fiche d'impression : {{message}}",

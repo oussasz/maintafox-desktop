@@ -67,6 +67,7 @@ import { useSession } from "@/hooks/use-session";
 import { useStepUp } from "@/hooks/use-step-up";
 import { type RefusalReason, appErrorReason, describeAppError } from "@/lib/app-error";
 import { formatPersonLabel } from "@/lib/display";
+import { permitOnPaper } from "@/lib/paper-permit";
 import { usePermissionText } from "@/lib/permission-labels";
 import { type CodingField, type CodingProposal, noteAcceptedCoding } from "@/services/ai-service";
 import { getSetting } from "@/services/settings-service";
@@ -88,6 +89,7 @@ import { useWoStore } from "@/stores/wo-store";
 import type { WoCompletionGate, WorkOrder } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
 
+import { usePaperPermitQuestion } from "./PaperPermitQuestion";
 import {
   type CloseOutForm,
   type RepairType,
@@ -719,6 +721,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     isFailure,
   ]);
 
+  const { withPaperPermit, dialog: paperPermitDialog } = usePaperPermitQuestion();
   const handleReopen = useCallback(() => {
     const actorId = info?.user_id;
     if (!canEdit || !canReopen || !actorId) return;
@@ -734,17 +737,22 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     }
     setReopening(true);
     setReopenError(null);
-    withStepUp(() =>
-      reopenWo({
-        wo_id: currentWo.id,
-        actor_id: actorId,
-        expected_row_version: currentWo.row_version,
-        reason,
-        target_status: reopenTarget,
-        estimated_remaining_hours: remaining,
-      }),
+    withPaperPermit((confirmed) =>
+      withStepUp(() =>
+        reopenWo({
+          wo_id: currentWo.id,
+          actor_id: actorId,
+          expected_row_version: currentWo.row_version,
+          reason,
+          target_status: reopenTarget,
+          estimated_remaining_hours: remaining,
+          paper_permit_confirmed: confirmed,
+        }),
+      ),
     )
       .then(async (updated) => {
+        // The paper permit is not in place yet: the work order stays as it was.
+        if (!updated) return;
         setCurrentWo(updated);
         followOwnWrite(currentWo.row_version, updated.row_version);
         setReopenReason("");
@@ -765,6 +773,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     refreshActiveWo,
     followOwnWrite,
     withStepUp,
+    withPaperPermit,
     t,
   ]);
 
@@ -850,6 +859,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   return (
     <div className="space-y-6" ref={panelRef}>
       {StepUpDialogElement}
+      {paperPermitDialog}
       <ConfirmDialog
         open={confirmAction !== null}
         onOpenChange={(next) => {
@@ -1539,7 +1549,8 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
                   placeholder={t("closeout.reopenReasonPlaceholder")}
                 />
               </div>
-              {reopenTarget === "in_progress" && (
+              {/* The remaining time is read against a permit's validity: none on paper. */}
+              {reopenTarget === "in_progress" && !permitOnPaper(currentWo) && (
                 <WoRemainingHoursField
                   id="wo-reopen-remaining-hours"
                   value={reopenRemaining}
