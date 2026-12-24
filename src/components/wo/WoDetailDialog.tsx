@@ -226,7 +226,12 @@ export function WoDetailDialog({
       .then((events) => {
         const last = [...events]
           .reverse()
-          .find((e) => e.action === "verification_saved" || e.action === "reopened");
+          // A refused action (a reopening without its password) is on record and changed nothing.
+          .find(
+            (e) =>
+              e.apply_result === "applied" &&
+              (e.action === "verification_saved" || e.action === "reopened"),
+          );
         if (!cancelled) setCheckAgain(last?.action === "verification_saved");
       })
       .catch(() => {

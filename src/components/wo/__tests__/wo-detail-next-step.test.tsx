@@ -1,6 +1,6 @@
 // The footer of a finished order says what comes next, also after a check that did not verify it.
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -65,8 +65,21 @@ const show = () =>
     </MemoryRouter>,
   );
 
+const done = (action: string, apply_result = "applied") => ({ action, apply_result });
+
 it("asks for a new check after one that left the order unverified", async () => {
-  audit.listWoChangeEvents.mockResolvedValue([{ action: "verification_saved" }]);
+  audit.listWoChangeEvents.mockResolvedValue([done("verification_saved")]);
+  show();
+  expect(
+    await screen.findByRole("button", { name: i18n.t("ot:footer.verifyAgain") }),
+  ).toBeInTheDocument();
+});
+
+it("keeps asking for a new check after a reopening that was refused", async () => {
+  audit.listWoChangeEvents.mockResolvedValue([
+    done("verification_saved"),
+    done("reopened", "blocked"),
+  ]);
   show();
   expect(
     await screen.findByRole("button", { name: i18n.t("ot:footer.verifyAgain") }),
@@ -74,11 +87,13 @@ it("asks for a new check after one that left the order unverified", async () => 
 });
 
 it("asks for a first check once the order was reopened", async () => {
-  audit.listWoChangeEvents.mockResolvedValue([
-    { action: "verification_saved" },
-    { action: "reopened" },
-  ]);
+  const history = Promise.resolve([done("verification_saved"), done("reopened")]);
+  audit.listWoChangeEvents.mockReturnValue(history);
   show();
   await waitFor(() => expect(audit.listWoChangeEvents).toHaveBeenCalled());
+  await act(async () => {
+    await history;
+  });
   expect(screen.getByRole("button", { name: i18n.t("ot:footer.verify") })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: i18n.t("ot:footer.verifyAgain") })).toBeNull();
 });
