@@ -511,7 +511,7 @@ pub(crate) mod tests {
             AppError::ValidationFailed(errors) => {
                 let joined = errors.join(" | ");
                 assert!(
-                    joined.contains("auto-verification") || joined.contains("Self-verification"),
+                    joined.contains("GATE_CLOSEOUT_SELF_VERIFICATION"),
                     "Error must mention self-verification: {joined}"
                 );
             }

@@ -358,6 +358,11 @@ const READ_BY_ORDERS: &[(&str, &str, &str)] = &[
     // Whose work it is: read when a person or a crew is on the order, empty without one.
     ("wo/delay.rs", "personnel", "the name of a person"),
     ("wo/labor.rs", "personnel", "the person whose hours are booked"),
+    (
+        "wo/closeout.rs",
+        "personnel",
+        "hours booked to the person of the verifier's account",
+    ),
     ("wo/execution_actor.rs", "personnel", "the crew the order is given to"),
     ("wo/shifts.rs", "schedule_", "the hours of a shift"),
     // Judged when the licence includes the module (`module_gate`).
