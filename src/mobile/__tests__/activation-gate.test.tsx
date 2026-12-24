@@ -653,6 +653,22 @@ describe("a licence not checked for longer than the offline grace", () => {
     expect(screen.getByText("FLOW")).toBeInTheDocument();
   });
 
+  it("a connection-needed screen moves on by itself once the download is complete", async () => {
+    let calls = 0;
+    renderGate({
+      get_product_license_onboarding_state: () => ACTIVATED,
+      get_activation_bootstrap_state: () => {
+        calls += 1;
+        return calls < 3 ? { ...SIGN_IN, plant_join: "connection_needed" } : SIGN_IN;
+      },
+      request_plant_join: () => null,
+    });
+    await advance(0);
+    expect(screen.queryByText("FLOW")).toBeNull();
+    await advance(3000);
+    expect(screen.getByText("FLOW")).toBeInTheDocument();
+  });
+
   it("a late answer to an earlier check never replaces the open app", async () => {
     const late = heldAnswer();
     let calls = 0;

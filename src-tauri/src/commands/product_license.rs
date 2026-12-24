@@ -1221,7 +1221,13 @@ pub(crate) async fn get_activation_bootstrap_state_in(
     let plant_join = match tenant_id.as_deref() {
         Some(tenant) => {
             let licence_syncs = crate::sync::plant_join::licence_syncs(db).await?;
-            Some(crate::sync::plant_join::plant_join_state(db, tenant, has_tenant_admin, licence_syncs, worker).await?)
+            let state =
+                crate::sync::plant_join::plant_join_state(db, tenant, has_tenant_admin, licence_syncs, worker).await?;
+            Some(if record.mobile_enrolment.is_some() {
+                crate::sync::plant_join::hold_until_downloaded(db, state, licence_syncs, worker).await?
+            } else {
+                state
+            })
         }
         None => None,
     };
@@ -1247,7 +1253,12 @@ pub async fn request_plant_join(state: State<'_, AppState>) -> AppResult<()> {
             "GATE_LICENSE_NOT_ACTIVATED: Device is not activated.".into(),
         ]));
     }
-    if plant_has_administrator(&state.db).await? {
+    // A phone still downloading already holds the administrator's account: its retry stays open.
+    let phone_downloading = load_state_record(&state)
+        .await?
+        .is_some_and(|record| record.mobile_enrolment.is_some())
+        && !crate::sync::plant_join::complete_pull_done(&state.db).await?;
+    if !phone_downloading && plant_has_administrator(&state.db).await? {
         return Err(first_admin_exists());
     }
     state.sync_worker.send(crate::sync::transport::SyncCommand::JoinPlant);

@@ -313,6 +313,22 @@ pub async fn plant_join_state(
     Ok(join_progress(worker))
 }
 
+/// A phone's first download brings the accounts early, before the rights and the site that say who
+/// may use it: a sign-in tried then refuses a good account ("no access to this plant"). So a phone
+/// stays on the joining screen until its first complete pull ([`complete_pull_done`]). A phone that
+/// joined under an earlier version recorded that at upgrade (migration 262).
+pub(crate) async fn hold_until_downloaded(
+    conn: &impl ConnectionTrait,
+    state: PlantJoinState,
+    licence_syncs: bool,
+    worker: &SyncWorkerStatus,
+) -> AppResult<PlantJoinState> {
+    if state == PlantJoinState::SignIn && licence_syncs && !complete_pull_done(conn).await? {
+        return Ok(join_progress(worker));
+    }
+    Ok(state)
+}
+
 /// Joining or not, from the worker status, while the fact is not recorded. "Not activated" is the
 /// worker's state until it re-reads the activation that has just been made: the screen asks it to
 /// run at once (`request_plant_join`), so that is still joining. Every other blocker, an offline,
@@ -357,6 +373,32 @@ mod tests {
         status.state = state;
         status.blocker = blocker.map(str::to_string);
         status
+    }
+
+    #[tokio::test]
+    async fn a_phone_offers_sign_in_only_once_its_first_download_is_complete() {
+        let db = crate::db::test_db::seeded().await;
+        crate::commands::product_license::record_activation_claim_for_tests(&db, PLANT, "fp-1", "token-1")
+            .await
+            .expect("claim");
+        let held = |state: SyncWorkerState, syncs: bool| {
+            let db = db.clone();
+            async move {
+                hold_until_downloaded(&db, PlantJoinState::SignIn, syncs, &worker_in(state, None))
+                    .await
+                    .expect("state")
+            }
+        };
+        assert_eq!(held(SyncWorkerState::Running, true).await, PlantJoinState::Joining);
+        assert_eq!(
+            held(SyncWorkerState::Retrying, true).await,
+            PlantJoinState::ConnectionNeeded
+        );
+        // A single-device plant has nothing to download.
+        assert_eq!(held(SyncWorkerState::Running, false).await, PlantJoinState::SignIn);
+
+        record_complete_pull(&db, PLANT).await.expect("record");
+        assert_eq!(held(SyncWorkerState::Offline, true).await, PlantJoinState::SignIn);
     }
 
     #[tokio::test]
