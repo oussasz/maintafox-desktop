@@ -85,6 +85,23 @@ export const SCENARIOS: Record<string, Scenario> = {
       { click: SUBMIT },
     ],
   },
+  "set-password": {
+    view: "app",
+    steps: [{ fill: "input[type=password]", value: "Atelier" }],
+  },
+  "set-password-offline": {
+    view: "app",
+    steps: [
+      { fill: "input[type=password]", value: "Atelier2026" },
+      { fill: ".mf-cell + .mf-cell input", value: "Atelier2026" },
+      { click: SUBMIT },
+    ],
+  },
+  "password-finishing": { view: "app" },
+  "password-signout": {
+    view: "app",
+    steps: [{ click: TAB, index: 3 }, { click: ".mf-row--destructive" }],
+  },
   "session-locked": { view: "app" },
   "app-pin": { view: "pin" },
   "wo-list": { view: "app" },

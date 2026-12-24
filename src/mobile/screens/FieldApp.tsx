@@ -1,19 +1,22 @@
-import { AlertTriangle, ClipboardList, KeyRound, ScanLine, Settings } from "lucide-react";
+import { AlertTriangle, ClipboardList, ScanLine, Settings } from "lucide-react";
 import { useState } from "react";
 
 import type { SessionInfo } from "@shared/ipc-types";
 
+import {
+  PasswordConfirmationProvider,
+  usePasswordConfirmation,
+} from "../components/PasswordConfirmation";
 import { SyncStatusProvider } from "../components/SyncStatus";
 import { signOut } from "../hooks/use-session-phase";
 import { useMobileT } from "../i18n";
 import { useBackStep } from "../lib/back-steps";
 import { claimUnsentPhotos } from "../lib/unsent-photos";
 import { type UserError, toUserError } from "../lib/user-error";
-import { OnboardingScreen } from "../ui/OnboardingScreen";
-import { ErrorBanner } from "../ui/feedback";
-import { Actions, Button, Hero, TabBar, type TabItem } from "../ui/kit";
+import { TabBar, type TabItem } from "../ui/kit";
 
 import { ReportFaultScreen } from "./ReportFaultScreen";
+import { SetPasswordScreen } from "./SetPasswordScreen";
 import { SettingsScreen } from "./SettingsScreen";
 import { WorkOrdersScreen } from "./WorkOrdersScreen";
 import { ScanScreen } from "./scan/ScanScreen";
@@ -39,6 +42,8 @@ export function FieldApp({
   useState(() => claimUnsentPhotos(session.user_id ?? null));
   const [tab, setTab] = useState<FieldTab>(initialTab);
   const [signOutError, setSignOutError] = useState<UserError | null>(null);
+  const mustChange = session.force_password_change === true;
+  const confirmation = usePasswordConfirmation(mustChange ? null : String(session.expires_at));
   // Android Back on another tab returns to "my work orders"; only from there does it leave the app.
   useBackStep(tab !== "work", () => setTab("work"));
 
@@ -51,25 +56,7 @@ export function FieldApp({
     }
   }
 
-  if (session.force_password_change === true) {
-    return (
-      <OnboardingScreen title={t("signin.passwordChangeTitle")}>
-        <div role="alert">
-          <Hero
-            icon={<KeyRound size={40} strokeWidth={2.2} aria-hidden />}
-            title={t("signin.passwordChangeTitle")}
-            text={t("signin.passwordChangeBody")}
-          />
-        </div>
-        {signOutError ? <ErrorBanner error={signOutError} /> : null}
-        <Actions>
-          <Button variant="tinted" onClick={() => void onSignOut()}>
-            {t("settings.signOut")}
-          </Button>
-        </Actions>
-      </OnboardingScreen>
-    );
-  }
+  if (mustChange) return <SetPasswordScreen onSignOut={onSignOut} signOutError={signOutError} />;
 
   const tabs: Array<TabItem<FieldTab>> = [
     { key: "work", label: t("tabs.work"), icon: <ClipboardList aria-hidden /> },
@@ -80,32 +67,34 @@ export function FieldApp({
 
   return (
     <SyncStatusProvider>
-      <div hidden={tab !== "work"}>
-        {session.user_id == null ? null : (
-          <WorkOrdersScreen
-            userId={session.user_id}
-            name={session.display_name ?? null}
-            active={tab === "work"}
+      <PasswordConfirmationProvider value={confirmation}>
+        <div hidden={tab !== "work"}>
+          {session.user_id == null ? null : (
+            <WorkOrdersScreen
+              userId={session.user_id}
+              name={session.display_name ?? null}
+              active={tab === "work"}
+            />
+          )}
+        </div>
+        <div hidden={tab !== "report"}>
+          <ReportFaultScreen userId={session.user_id} />
+        </div>
+        <div hidden={tab !== "scan"}>
+          {session.user_id == null ? null : (
+            <ScanScreen userId={session.user_id} active={tab === "scan"} />
+          )}
+        </div>
+        <div hidden={tab !== "settings"}>
+          <SettingsScreen
+            session={session}
+            onSignOut={onSignOut}
+            signOutError={signOutError}
+            active={tab === "settings"}
           />
-        )}
-      </div>
-      <div hidden={tab !== "report"}>
-        <ReportFaultScreen userId={session.user_id} />
-      </div>
-      <div hidden={tab !== "scan"}>
-        {session.user_id == null ? null : (
-          <ScanScreen userId={session.user_id} active={tab === "scan"} />
-        )}
-      </div>
-      <div hidden={tab !== "settings"}>
-        <SettingsScreen
-          session={session}
-          onSignOut={onSignOut}
-          signOutError={signOutError}
-          active={tab === "settings"}
-        />
-      </div>
-      <TabBar label={t("tabs.label")} items={tabs} active={tab} onSelect={setTab} />
+        </div>
+        <TabBar label={t("tabs.label")} items={tabs} active={tab} onSelect={setTab} />
+      </PasswordConfirmationProvider>
     </SyncStatusProvider>
   );
 }

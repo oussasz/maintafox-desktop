@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listWos } from "@/services/wo-service";
 import type { WorkOrder } from "@shared/ipc-types";
 
+import { PasswordConfirmationBanner } from "../components/PasswordConfirmation";
 import { KeptEntriesSection, RefusedChangeBanner } from "../components/RefusedChanges";
 import { SyncFreshness } from "../components/SyncFreshness";
 import { SyncProblemBanner } from "../components/SyncStatus";
@@ -219,6 +220,7 @@ export function WorkOrdersScreen({
         />
       }
     >
+      <PasswordConfirmationBanner />
       <SyncProblemBanner />
       {refused.changes
         .filter((change) => change.current && !change.read)

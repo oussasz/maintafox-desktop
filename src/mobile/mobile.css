@@ -500,6 +500,37 @@ button {
   color: var(--mf-label-2);
 }
 
+/* The password rules under the fields, ticked as they are met. */
+.mf-rules {
+  display: grid;
+  gap: 4px;
+  margin: 7px var(--mf-gutter) 0;
+  padding: 0 16px;
+  list-style: none;
+  font: var(--mf-footnote);
+  color: var(--mf-label-2);
+}
+
+.mf-rules > li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mf-rules > li[data-met="true"] {
+  color: var(--mf-green);
+}
+
+/* Read by a screen reader only. */
+.mf-sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .mf-group {
   margin: 0;
   padding: 0;

@@ -12,6 +12,7 @@ import { useMobileT } from "../i18n";
 import { useBackBlocked } from "../lib/back-steps";
 import { isolatedT } from "../lib/bidi";
 import { type UserError, toUserError } from "../lib/user-error";
+import { getOwnKeyState } from "../services/own-password";
 import { OnboardingScreen } from "../ui/OnboardingScreen";
 import { ErrorBanner } from "../ui/feedback";
 import { Actions, Banner, Button, Hero, Section, TextCell } from "../ui/kit";
@@ -27,6 +28,7 @@ export function LockScreen({ person, ended }: { person: SessionInfo; ended: bool
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<UserError | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useModalLock(root, true);
@@ -50,6 +52,15 @@ export function LockScreen({ person, ended }: { person: SessionInfo; ended: bool
     } finally {
       setBusy(false);
     }
+  }
+
+  function onLeave() {
+    setLeaving(true);
+    // An ended session answers nothing: its sign-out costs nothing more either.
+    if (ended) return;
+    getOwnKeyState()
+      .then((key) => setUnconfirmed(key === "waiting"))
+      .catch((err: unknown) => toUserError(err, "password.confirmation"));
   }
 
   async function onSignOut() {
@@ -106,6 +117,7 @@ export function LockScreen({ person, ended }: { person: SessionInfo; ended: bool
           {leaving ? (
             <Banner tone="warning" alert>
               {t("lock.signOutText")}
+              {unconfirmed ? ` ${t("confirmation.signOutText")}` : null}
             </Banner>
           ) : null}
           {leaving ? (
@@ -124,7 +136,7 @@ export function LockScreen({ person, ended }: { person: SessionInfo; ended: bool
                   ? t(busy ? "signin.submitting" : "signin.submit")
                   : t(busy ? "lock.unlocking" : "lock.unlock")}
               </Button>
-              <Button variant="plain" disabled={busy} onClick={() => setLeaving(true)}>
+              <Button variant="plain" disabled={busy} onClick={onLeave}>
                 {t("settings.signOut")}
               </Button>
             </Actions>
