@@ -275,6 +275,25 @@ export function PersonScheduleExceptions({ personnelId }: { personnelId: number 
           </DialogHeader>
           {draft ? (
             <div className="grid gap-3">
+              <div className="field-row grid grid-cols-2 gap-3">
+                <FormField name="exception-from" label={t("timetable.exceptions.from")} required>
+                  <DateField
+                    id="exception-from"
+                    min={today}
+                    disabled={draft.started}
+                    value={draft.from}
+                    onChange={(v) => setDraft({ ...draft, from: v })}
+                  />
+                </FormField>
+                <FormField name="exception-to" label={t("timetable.exceptions.to")}>
+                  <DateField
+                    id="exception-to"
+                    min={draft.started ? today : draft.from}
+                    value={draft.to}
+                    onChange={(v) => setDraft({ ...draft, to: v })}
+                  />
+                </FormField>
+              </div>
               <FormField name="exception-class" label={t("timetable.exceptions.classLabel")}>
                 <Select
                   value={draft.classId}
@@ -312,25 +331,6 @@ export function PersonScheduleExceptions({ personnelId }: { personnelId: number 
                   className="w-32"
                 />
               </FormField>
-              <div className="field-row grid grid-cols-2 gap-3">
-                <FormField name="exception-from" label={t("timetable.exceptions.from")} required>
-                  <DateField
-                    id="exception-from"
-                    min={today}
-                    disabled={draft.started}
-                    value={draft.from}
-                    onChange={(v) => setDraft({ ...draft, from: v })}
-                  />
-                </FormField>
-                <FormField name="exception-to" label={t("timetable.exceptions.to")}>
-                  <DateField
-                    id="exception-to"
-                    min={draft.started ? today : draft.from}
-                    value={draft.to}
-                    onChange={(v) => setDraft({ ...draft, to: v })}
-                  />
-                </FormField>
-              </div>
               {!draft.started ? (
                 <FormField
                   name="exception-reason"
