@@ -455,7 +455,7 @@ export function PurchaseOrderWorkspace({
                     <div className="space-y-2 rounded-tile border p-3">
                       <div className="text-sm font-semibold">{t("procurement.posting.title")}</div>
                       <p className="text-xs text-text-muted">{t("procurement.posting.hint")}</p>
-                      <div className="grid gap-2 sm:grid-cols-[180px_1fr_auto]">
+                      <div className="field-row grid gap-2 sm:grid-cols-[180px_1fr_auto]">
                         <div className="space-y-1">
                           <Label className="text-xs">{t("procurement.posting.state")}</Label>
                           <Select value={postingState} onValueChange={setPostingState}>
@@ -479,7 +479,7 @@ export function PurchaseOrderWorkspace({
                             onChange={(e) => setPostingErrorDraft(e.target.value)}
                           />
                         </div>
-                        <div className="flex items-end">
+                        <div className="field-action">
                           <Button
                             type="button"
                             size="sm"
@@ -731,7 +731,7 @@ export function PurchaseOrderWorkspace({
                     </ul>
                   )}
                   <PermissionGate permission={P.INV_PROCURE}>
-                    <div className="grid gap-2 rounded-tile border p-3 sm:grid-cols-[1fr_160px_auto]">
+                    <div className="field-row grid gap-2 rounded-tile border p-3 sm:grid-cols-[1fr_160px_auto]">
                       <div className="space-y-1">
                         <Label>{t("procurement.poWorkspace.documents.fields.ref")}</Label>
                         <Input
@@ -755,7 +755,7 @@ export function PurchaseOrderWorkspace({
                           </SelectContent>
                         </Select>
                       </div>
-                      <div className="flex items-end">
+                      <div className="field-action">
                         <Button
                           size="sm"
                           disabled={saving || !docRef.trim()}

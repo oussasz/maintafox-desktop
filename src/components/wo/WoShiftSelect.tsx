@@ -132,40 +132,45 @@ export function WoShiftSelect({
           ) : null}
         </SelectContent>
       </Select>
-      {timetableChanged ? (
-        <p className="text-xs text-text-muted" role="status">
-          {t("planning.shiftTimetableChanged", {
-            planned: formatWindow(wo.shift_start, wo.shift_end),
-            now: formatWindow(selected.shift_start, selected.shift_end),
-          })}
-        </p>
-      ) : null}
-      {outside ? (
-        <p className="text-xs text-text-muted" role="status">
-          {t("planning.shiftOutsideWindow")}
-        </p>
-      ) : null}
-      {newTeam ? <p className="text-xs text-text-muted">{t("planning.shiftForNewTeam")}</p> : null}
-      {wo.shift && !wo.shift_class_version_id ? (
-        <p className="text-xs text-text-muted">
-          {t("planning.shiftLegacy", { label: t(`shift.${wo.shift}`) })}
-        </p>
-      ) : null}
-      {failed ? <p className="text-xs text-text-muted">{t("planning.shiftLoadFailed")}</p> : null}
-      {result?.reason === "no_team" ? (
-        <p className="text-xs text-text-muted">{t("planning.shiftNoTeam")}</p>
-      ) : null}
-      {result?.reason === "no_day" ? (
-        <p className="text-xs text-text-muted">{t("planning.shiftNoDay")}</p>
-      ) : null}
-      {result?.reason === "no_shift" ? (
-        <p className="text-xs text-text-muted">
-          {t("planning.shiftNoShift")}{" "}
-          <Link className="underline" to={`/personnel?tab=teams&team=${result.team_id ?? ""}`}>
-            {t("planning.shiftOpenTeam")}
-          </Link>
-        </p>
-      ) : null}
+      {/* One block for all the notes: the cell has one track for what stands under the field. */}
+      <div className="space-y-1 empty:hidden">
+        {timetableChanged ? (
+          <p className="text-xs text-text-muted" role="status">
+            {t("planning.shiftTimetableChanged", {
+              planned: formatWindow(wo.shift_start, wo.shift_end),
+              now: formatWindow(selected.shift_start, selected.shift_end),
+            })}
+          </p>
+        ) : null}
+        {outside ? (
+          <p className="text-xs text-text-muted" role="status">
+            {t("planning.shiftOutsideWindow")}
+          </p>
+        ) : null}
+        {newTeam ? (
+          <p className="text-xs text-text-muted">{t("planning.shiftForNewTeam")}</p>
+        ) : null}
+        {wo.shift && !wo.shift_class_version_id ? (
+          <p className="text-xs text-text-muted">
+            {t("planning.shiftLegacy", { label: t(`shift.${wo.shift}`) })}
+          </p>
+        ) : null}
+        {failed ? <p className="text-xs text-text-muted">{t("planning.shiftLoadFailed")}</p> : null}
+        {result?.reason === "no_team" ? (
+          <p className="text-xs text-text-muted">{t("planning.shiftNoTeam")}</p>
+        ) : null}
+        {result?.reason === "no_day" ? (
+          <p className="text-xs text-text-muted">{t("planning.shiftNoDay")}</p>
+        ) : null}
+        {result?.reason === "no_shift" ? (
+          <p className="text-xs text-text-muted">
+            {t("planning.shiftNoShift")}{" "}
+            <Link className="underline" to={`/personnel?tab=teams&team=${result.team_id ?? ""}`}>
+              {t("planning.shiftOpenTeam")}
+            </Link>
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -151,7 +151,11 @@ export function AssetCommercialDialog({
         />
       }
     >
-      <form id={formId} onSubmit={(e) => void submit(e)} className="grid gap-4 sm:grid-cols-2">
+      <form
+        id={formId}
+        onSubmit={(e) => void submit(e)}
+        className="field-row grid gap-4 sm:grid-cols-2"
+      >
         <FormField name={`${formId}-purchase`} label={t("commercial.purchaseDate")}>
           <DateField
             id={`${formId}-purchase`}

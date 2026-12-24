@@ -312,11 +312,6 @@ function FindingRow({
                 ))}
               </SelectContent>
             </Select>
-            {!approversLoading && (approversFailed || approvers.length === 0) ? (
-              <span className="text-[10px] text-destructive">
-                {t("integrity.approverNoneAvailable")}
-              </span>
-            ) : null}
           </div>
         )}
         <div className="flex flex-col gap-0.5 flex-1 min-w-[160px]">
@@ -340,6 +335,11 @@ function FindingRow({
           {t("integrity.waive")}
         </Button>
       </div>
+      {row.severity === "error" &&
+      !approversLoading &&
+      (approversFailed || approvers.length === 0) ? (
+        <p className="text-[10px] text-destructive">{t("integrity.approverNoneAvailable")}</p>
+      ) : null}
       {opts.length > 0 && (
         <div className="flex flex-wrap gap-2 items-end pt-1 border-t border-surface-border">
           <div className="flex flex-col gap-0.5">

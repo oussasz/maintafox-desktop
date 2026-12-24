@@ -135,7 +135,7 @@ export function RequisitionLinesEditor({
         return (
           <fieldset
             key={line.key}
-            className="grid gap-3 rounded-tile border border-surface-border p-3 md:grid-cols-[2fr_1.4fr_1fr_1fr_auto]"
+            className="field-row grid gap-3 rounded-tile border border-surface-border p-3 md:grid-cols-[2.5fr_1.5fr_0.75fr_1.3fr_auto]"
           >
             <legend className="px-1 text-xs font-medium text-text-muted">
               {t("procurement.requisitionForm.lineLabel", { n: index + 1 })}
@@ -225,7 +225,7 @@ export function RequisitionLinesEditor({
                 </p>
               ) : null}
             </div>
-            <div className="flex items-end">
+            <div className="field-action">
               <Button
                 size="icon"
                 type="button"

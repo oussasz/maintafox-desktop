@@ -1,7 +1,7 @@
 {
   "filters": {
     "searchArticle": "Search article code or name",
-    "searchWarehouse": "Search warehouse code or name",
+    "searchWarehouse": "Warehouse code or name",
     "family": "Family",
     "status": "Status",
     "statusActive": "Active",
@@ -491,7 +491,7 @@
       "RECONCILED": "Reconciled"
     },
     "requisitions": {
-      "searchPlaceholder": "Search requisition number or source",
+      "searchPlaceholder": "Requisition number or source",
       "empty": "No requisitions yet.",
       "emptyDescription": "Create a requisition to start the purchase flow.",
       "kanbanEmpty": "No requests",
@@ -566,7 +566,7 @@
     },
     "purchaseOrders": {
       "create": "Create purchase order",
-      "searchPlaceholder": "Search PO number or supplier",
+      "searchPlaceholder": "PO number or supplier",
       "empty": "No purchase orders yet.",
       "emptyDescription": "Create a purchase order from an approved requisition.",
       "kanbanEmpty": "No purchase orders",
@@ -1203,9 +1203,9 @@
       "article": "Article",
       "selectArticle": "Select an article",
       "stockHint": "Available {{available}} {{unit}} · reorder point {{reorderPoint}}",
-      "location": "Delivery location",
-      "noLocation": "No preferred location",
-      "quantity": "Requested quantity",
+      "location": "Deliver to",
+      "noLocation": "No preference",
+      "quantity": "Quantity",
       "source": "Reason for the request",
       "sourceHint": "Requisitions for a work order are raised from the work order so they stay linked to it.",
       "sourceRef": "Reference (optional)",
@@ -1219,7 +1219,7 @@
       "lineLabel": "Line {{n}}",
       "addLine": "Add a line",
       "removeLine": "Remove line {{n}}",
-      "estimatedCost": "Estimated unit cost ({{currency}})",
+      "estimatedCost": "Unit cost ({{currency}})",
       "estimatedCostHint": "Estimated costs give the requisition amount that approval limits are checked against. The article's average cost is proposed when it has one.",
       "lineTotal": "Line: {{total}}",
       "total": "Estimated total: {{total}}",
@@ -1794,7 +1794,7 @@
     "formLabel": "Issue to a work order",
     "scan": {
       "label": "Scan or type an article",
-      "placeholder": "Barcode, article code, lot or serial number",
+      "placeholder": "Barcode, article, lot or serial number",
       "hint": "A barcode scanner types the code and presses Enter.",
       "submit": "Find",
       "notFound": "Nothing found for this code",

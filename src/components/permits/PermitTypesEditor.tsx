@@ -286,7 +286,7 @@ export function PermitTypesEditor({ types, canEdit, onSaved }: PermitTypesEditor
               </Button>
             ) : null}
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="field-row grid gap-3 sm:grid-cols-2">
             <FormField
               name="type-code"
               label={t("types.code")}

@@ -70,7 +70,7 @@
     "templatePlaceholder": "Choose a round template",
     "when": "Planned for",
     "assignee": "Technician",
-    "assigneeSearch": "Search a person (name or code)",
+    "assigneeSearch": "Name or code",
     "assigneeNone": "Nobody found.",
     "assigneeSearchError": "Search failed: {{message}}",
     "clearAssignee": "Remove",

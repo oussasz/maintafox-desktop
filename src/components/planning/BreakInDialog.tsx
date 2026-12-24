@@ -228,7 +228,7 @@ export function BreakInDialog({
         </DialogHeader>
 
         <div className="grid gap-3 py-2">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="field-row grid gap-3 sm:grid-cols-2">
             <div>
               <Label>{t("breakIns.commitment")}</Label>
               <Select
@@ -269,7 +269,7 @@ export function BreakInDialog({
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="field-row grid gap-3 sm:grid-cols-2">
             <div>
               <Label>{t("breakIns.start")}</Label>
               <DateTimeField

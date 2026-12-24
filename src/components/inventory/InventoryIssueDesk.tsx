@@ -818,7 +818,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
               </div>
             ) : null}
 
-            <div className="grid gap-2 sm:grid-cols-[1fr_1fr]">
+            <div className="field-row grid gap-2 sm:grid-cols-[1fr_1fr]">
               <div className="space-y-1">
                 <Label htmlFor="inv-issue-qty">
                   {t("issueDesk.quantity.label")}

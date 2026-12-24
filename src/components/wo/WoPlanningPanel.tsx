@@ -1237,7 +1237,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
 
         <section className="space-y-3">
           <h3 className="text-sm font-semibold">1. {t("planning.timing")}</h3>
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="field-row grid gap-3 md:grid-cols-3">
             <div className="space-y-1">
               <Label>{t("planning.plannerId")}</Label>
               <Select
@@ -1437,7 +1437,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
           {(isPlanningEditable || isReadyScheduleEditable) && (canAssign || canEmergencyAssign) && (
             <div className="space-y-3 border-t pt-3">
               <p className="text-xs text-muted-foreground">{t("planning.assignHint")}</p>
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="field-row grid gap-3 md:grid-cols-2">
                 <div className="space-y-1">
                   <Label>{t("planning.assignedTeamId")}</Label>
                   <Select
@@ -1691,80 +1691,82 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
                   data-status={part.consumption_status}
                   className={
                     cancelled
-                      ? "grid gap-2 rounded-tile border border-dashed bg-muted/40 p-3 text-muted-foreground md:grid-cols-[2fr_2fr_120px_140px_auto_auto]"
-                      : "grid gap-2 rounded-tile border p-3 md:grid-cols-[2fr_2fr_120px_140px_auto_auto]"
+                      ? "field-row grid gap-2 rounded-tile border border-dashed bg-muted/40 p-3 text-muted-foreground md:grid-cols-[2fr_2fr_120px_140px_auto_auto]"
+                      : "field-row grid gap-2 rounded-tile border p-3 md:grid-cols-[2fr_2fr_120px_140px_auto_auto]"
                   }
                 >
-                  <div className="relative space-y-1">
+                  <div className="space-y-1">
                     <Label>{t("planning.partReference")}</Label>
-                    <Input
-                      placeholder={t("planning.partReference")}
-                      value={part.article_query}
-                      onFocus={() => setActiveArticleField(part.localId)}
-                      onBlur={() => {
-                        setTimeout(() => {
-                          setActiveArticleField((current) =>
-                            current === part.localId ? null : current,
-                          );
-                        }, 100);
-                      }}
-                      onChange={(e) =>
-                        updatePartRow(part.localId, {
-                          article_query: e.target.value,
-                          article_id: null,
-                          article_ref: "",
-                        })
-                      }
-                      disabled={tasksPartsDisabled || part.persisted}
-                    />
-                    {activeArticleField === part.localId &&
-                      !tasksPartsDisabled &&
-                      !part.persisted && (
-                        <div className="absolute left-0 z-20 mt-1 max-h-56 w-max min-w-[max(100%,20rem)] max-w-[min(30rem,calc(100vw-6rem))] overflow-auto rounded-card border bg-popover p-1 shadow-md">
-                          {filteredArticles.length === 0 ? (
-                            <div className="px-2 py-1.5 text-sm text-muted-foreground">
-                              {t("planning.parts.noMatch")}
-                            </div>
-                          ) : (
-                            filteredArticles.map((article) => (
-                              <button
-                                key={article.id}
-                                type="button"
-                                className="w-full rounded-control px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
-                                onMouseDown={(event) => event.preventDefault()}
-                                onClick={() => {
-                                  const articleLabel = `${article.article_code} - ${article.article_name}`;
-                                  updatePartRow(part.localId, {
-                                    article_id: article.id,
-                                    article_ref: articleLabel,
-                                    article_query: articleLabel,
-                                    unit_symbol: article.unit_symbol || null,
-                                  });
-                                  setActiveArticleField(null);
-                                }}
-                              >
-                                <span className="flex items-baseline justify-between gap-3">
-                                  <span className="min-w-0 break-words">
-                                    {article.article_code} - {article.article_name}
+                    <div className="relative">
+                      <Input
+                        placeholder={t("planning.partReference")}
+                        value={part.article_query}
+                        onFocus={() => setActiveArticleField(part.localId)}
+                        onBlur={() => {
+                          setTimeout(() => {
+                            setActiveArticleField((current) =>
+                              current === part.localId ? null : current,
+                            );
+                          }, 100);
+                        }}
+                        onChange={(e) =>
+                          updatePartRow(part.localId, {
+                            article_query: e.target.value,
+                            article_id: null,
+                            article_ref: "",
+                          })
+                        }
+                        disabled={tasksPartsDisabled || part.persisted}
+                      />
+                      {activeArticleField === part.localId &&
+                        !tasksPartsDisabled &&
+                        !part.persisted && (
+                          <div className="absolute left-0 z-20 mt-1 max-h-56 w-max min-w-[max(100%,20rem)] max-w-[min(30rem,calc(100vw-6rem))] overflow-auto rounded-card border bg-popover p-1 shadow-md">
+                            {filteredArticles.length === 0 ? (
+                              <div className="px-2 py-1.5 text-sm text-muted-foreground">
+                                {t("planning.parts.noMatch")}
+                              </div>
+                            ) : (
+                              filteredArticles.map((article) => (
+                                <button
+                                  key={article.id}
+                                  type="button"
+                                  className="w-full rounded-control px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+                                  onMouseDown={(event) => event.preventDefault()}
+                                  onClick={() => {
+                                    const articleLabel = `${article.article_code} - ${article.article_name}`;
+                                    updatePartRow(part.localId, {
+                                      article_id: article.id,
+                                      article_ref: articleLabel,
+                                      article_query: articleLabel,
+                                      unit_symbol: article.unit_symbol || null,
+                                    });
+                                    setActiveArticleField(null);
+                                  }}
+                                >
+                                  <span className="flex items-baseline justify-between gap-3">
+                                    <span className="min-w-0 break-words">
+                                      {article.article_code} - {article.article_name}
+                                    </span>
+                                    <span
+                                      className={
+                                        article.available_qty > 0
+                                          ? "shrink-0 whitespace-nowrap text-xs text-muted-foreground"
+                                          : "shrink-0 whitespace-nowrap text-xs text-tone-warning-fg"
+                                      }
+                                    >
+                                      {t("planning.parts.available", {
+                                        qty: article.available_qty,
+                                        unit: article.unit_symbol ?? "",
+                                      })}
+                                    </span>
                                   </span>
-                                  <span
-                                    className={
-                                      article.available_qty > 0
-                                        ? "shrink-0 whitespace-nowrap text-xs text-muted-foreground"
-                                        : "shrink-0 whitespace-nowrap text-xs text-tone-warning-fg"
-                                    }
-                                  >
-                                    {t("planning.parts.available", {
-                                      qty: article.available_qty,
-                                      unit: article.unit_symbol ?? "",
-                                    })}
-                                  </span>
-                                </span>
-                              </button>
-                            ))
-                          )}
-                        </div>
-                      )}
+                                </button>
+                              ))
+                            )}
+                          </div>
+                        )}
+                    </div>
                   </div>
                   <div className="space-y-1">
                     <Label>{t("planning.parts.stockLocation")}</Label>
@@ -1820,84 +1822,90 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
                       }
                       disabled={tasksPartsDisabled || part.persisted}
                     />
-                    {!part.persisted && part.article_id != null
-                      ? (() => {
-                          const chosen = articleOptions.find((a) => a.id === part.article_id);
-                          if (!chosen) return null;
-                          const asked = parseNumber(part.quantity_planned) ?? 0;
-                          return asked > chosen.available_qty ? (
-                            <p className="text-xs text-tone-warning-fg">
-                              {t("planning.parts.shortage", {
-                                available: chosen.available_qty,
-                                unit: chosen.unit_symbol ?? "",
-                              })}
-                            </p>
-                          ) : (
-                            <p className="text-xs text-muted-foreground">
-                              {t("planning.parts.willReserve")}
-                            </p>
-                          );
-                        })()
-                      : null}
-                    {savedPending && part.reservation_id != null ? (
-                      <p className="text-xs text-muted-foreground">{t("planning.stockReserved")}</p>
-                    ) : null}
-                    {savedPending && part.is_non_stock ? (
-                      <NonStockPartStatus
-                        received={part.non_stock_received_qty}
-                        planned={parseNumber(part.quantity_planned) ?? 0}
-                      />
-                    ) : savedPending && part.reservation_id == null ? (
-                      <p className="text-xs text-tone-warning-fg">
-                        {t("planning.noStockReservation")}
-                      </p>
-                    ) : null}
+                    <div className="space-y-1">
+                      {!part.persisted && part.article_id != null
+                        ? (() => {
+                            const chosen = articleOptions.find((a) => a.id === part.article_id);
+                            if (!chosen) return null;
+                            const asked = parseNumber(part.quantity_planned) ?? 0;
+                            return asked > chosen.available_qty ? (
+                              <p className="text-xs text-tone-warning-fg">
+                                {t("planning.parts.shortage", {
+                                  available: chosen.available_qty,
+                                  unit: chosen.unit_symbol ?? "",
+                                })}
+                              </p>
+                            ) : (
+                              <p className="text-xs text-muted-foreground">
+                                {t("planning.parts.willReserve")}
+                              </p>
+                            );
+                          })()
+                        : null}
+                      {savedPending && part.reservation_id != null ? (
+                        <p className="text-xs text-muted-foreground">
+                          {t("planning.stockReserved")}
+                        </p>
+                      ) : null}
+                      {savedPending && part.is_non_stock ? (
+                        <NonStockPartStatus
+                          received={part.non_stock_received_qty}
+                          planned={parseNumber(part.quantity_planned) ?? 0}
+                        />
+                      ) : savedPending && part.reservation_id == null ? (
+                        <p className="text-xs text-tone-warning-fg">
+                          {t("planning.noStockReservation")}
+                        </p>
+                      ) : null}
+                    </div>
                   </div>
-                  <div
-                    className={
-                      cancelled
-                        ? "flex items-end text-sm font-medium line-through"
-                        : "flex items-end text-sm font-medium"
-                    }
-                  >
-                    {formatCurrency(
-                      (parseNumber(part.quantity_planned) ?? 0) *
-                        (parseNumber(part.unit_cost) ?? 0),
-                    )}
+                  <div className="field-action">
+                    <span
+                      className={
+                        cancelled ? "text-sm font-medium line-through" : "text-sm font-medium"
+                      }
+                    >
+                      {formatCurrency(
+                        (parseNumber(part.quantity_planned) ?? 0) *
+                          (parseNumber(part.unit_cost) ?? 0),
+                      )}
+                    </span>
                   </div>
-                  <div className="flex items-end gap-2">
-                    {!part.persisted && isPlanningEditable && (
-                      <Button
-                        size="sm"
-                        onClick={() => void savePartRow(part)}
-                        disabled={tasksPartsDisabled}
-                      >
-                        {t("planning.savePart")}
-                      </Button>
-                    )}
-                    {!part.persisted && isPlanningEditable && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => removePartRow(part.localId)}
-                        disabled={tasksPartsDisabled}
-                      >
-                        {t("planning.removePart")}
-                      </Button>
-                    )}
-                    {editableSaved && isPlanningEditable && canEdit && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setCancelError(null);
-                          setPartToCancel(part);
-                        }}
-                        disabled={tasksPartsDisabled}
-                      >
-                        {t("planning.parts.cancelLine")}
-                      </Button>
-                    )}
+                  <div className="field-action">
+                    <div className="flex items-center gap-2">
+                      {!part.persisted && isPlanningEditable && (
+                        <Button
+                          size="sm"
+                          onClick={() => void savePartRow(part)}
+                          disabled={tasksPartsDisabled}
+                        >
+                          {t("planning.savePart")}
+                        </Button>
+                      )}
+                      {!part.persisted && isPlanningEditable && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => removePartRow(part.localId)}
+                          disabled={tasksPartsDisabled}
+                        >
+                          {t("planning.removePart")}
+                        </Button>
+                      )}
+                      {editableSaved && isPlanningEditable && canEdit && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setCancelError(null);
+                            setPartToCancel(part);
+                          }}
+                          disabled={tasksPartsDisabled}
+                        >
+                          {t("planning.parts.cancelLine")}
+                        </Button>
+                      )}
+                    </div>
                   </div>
                   <div className="space-y-1 md:col-span-6">
                     {cancelled ? (

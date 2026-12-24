@@ -364,7 +364,7 @@ export const WarehouseLocationPanel = forwardRef<WarehouseLocationPanelHandle>(
                   <DetailSectionCard title={t("topology.sections.locations")} icon={MapPin}>
                     <PermissionGate permission={P.INV_MANAGE}>
                       <div className="mb-3 space-y-3 rounded-tile border border-surface-border p-3">
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="field-row grid grid-cols-2 gap-2">
                           <div className="space-y-1">
                             <Label htmlFor="new-loc-code">
                               {t("topology.fields.locationCode")}
@@ -430,7 +430,7 @@ export const WarehouseLocationPanel = forwardRef<WarehouseLocationPanelHandle>(
                         <div className="text-sm font-medium">
                           {t("topology.actions.editLocationNamed", { code: editLoc.code })}
                         </div>
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="field-row grid grid-cols-2 gap-2">
                           <div className="space-y-1">
                             <Label htmlFor="el-code">{t("topology.fields.locationCode")}</Label>
                             <Input

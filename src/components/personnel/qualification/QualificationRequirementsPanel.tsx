@@ -315,7 +315,7 @@ export function QualificationRequirementsPanel({
       >
         {draft ? (
           <EntityFormSection title={t("requirements.formSection")}>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="field-row grid gap-3 sm:grid-cols-2">
               <FormField name="req-kind" label={t("col.appliesTo")} required>
                 <Select
                   value={draft.target_kind}

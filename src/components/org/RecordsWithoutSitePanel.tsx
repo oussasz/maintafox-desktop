@@ -338,7 +338,7 @@ export function RecordsWithoutSitePanel({
                   {t("org:noSite.tooMany", { max: maxBatch })}
                 </p>
               ) : null}
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="field-row grid gap-3 md:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="no-site-node">{t("org:noSite.site")}</Label>
                   <ScopeNodeSelect
