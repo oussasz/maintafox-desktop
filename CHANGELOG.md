@@ -16,6 +16,11 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 The 0.9.5 test version, for internal test PCs only (not for plant data). Release notes for users:
 `docs/release/notes/0.9.5.en.md` and `0.9.5.fr.md` (everything merged since the 0.9.4 bump).
 
+### Added
+
+- The company's own logo at the top of the side menu, on every PC (Settings › General): shown as it
+  is when it carries the name, with the company's name beside it when it is only an icon.
+
 ### Changed
 
 - Spare parts: the VAT categories 9 % and 19 % are offered on every plant, new or installed; the

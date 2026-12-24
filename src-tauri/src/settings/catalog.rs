@@ -337,6 +337,17 @@ pub const SETTINGS_CATALOG: &[SettingDefinition] = &[
         editor: SettingEditor::Dedicated,
         risk: "low",
     },
+    // The company's logo (side menu, printed documents): the picture itself, so its history stays
+    // hash only. Set by its own panel and command (`branding::set_company_logo`).
+    SettingDefinition {
+        key: super::branding::COMPANY_LOGO_SETTING_KEY,
+        category: "documents",
+        scope: "tenant",
+        shipped_value_json: r"null",
+        kind: SettingKind::ModuleManaged,
+        editor: SettingEditor::Dedicated,
+        risk: "low",
+    },
     // ── Shipped but read by nothing (kept so existing rows stay valid; not offered) ─────────
     // Dates and numbers follow the interface language; there is no theme, density, text size,
     // update channel or log retention reader.

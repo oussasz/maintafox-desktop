@@ -415,6 +415,30 @@ pub async fn get_print_document_header(
     settings::branding::print_document_header(&state.db).await
 }
 
+/// The company's logo (side menu, printed documents); `None` when none is set. Any session.
+#[tauri::command]
+pub async fn get_company_logo(state: State<'_, AppState>) -> AppResult<Option<settings::branding::CompanyLogo>> {
+    let _user = require_session!(state);
+    settings::branding::company_logo(&state.db).await
+}
+
+/// Set, replace or (`null`) remove the company's logo. Requires `adm.settings`, like the document
+/// header.
+#[tauri::command]
+pub async fn set_company_logo(
+    logo: Option<settings::branding::CompanyLogoInput>,
+    state: State<'_, AppState>,
+) -> AppResult<()> {
+    let user = require_session!(state);
+    require_permission!(
+        state,
+        &user,
+        crate::rbac::permissions::ADM_SETTINGS,
+        PermissionScope::Global
+    );
+    settings::branding::set_company_logo(&state.db, logo, user.user_id).await
+}
+
 /// Upload / replace the tenant document branding logo. Requires `adm.settings`.
 #[tauri::command]
 pub async fn upload_document_branding_logo(
