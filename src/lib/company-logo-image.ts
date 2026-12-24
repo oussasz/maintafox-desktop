@@ -36,8 +36,10 @@ const PAPER_CONTRAST = 1.5;
 const MAX_LOST = 0.08;
 /** Depth of the edges looked at, as a share of the height: a pale fringe is thinner. */
 const EDGE_DEPTH = 0.04;
-/** This close to the background that was removed, an edge is a shadow or a glow. */
+/** This close to the background that was removed, an edge can be a shadow or a glow. */
 const GHOST = 64;
+/** A flat colour varies less than this (JPEG noise). */
+const FLAT = 5;
 /** Cards inside cards, at most. */
 const MAX_CARDS = 3;
 /** Largest picture decoded (a small file can hold a huge one). */
@@ -234,6 +236,30 @@ function depths(p: Pixels, max: number): Uint8Array {
   return deep;
 }
 
+const edgeDepth = (p: Pixels, reach: number) =>
+  Math.max(2 * reach, Math.round(p.height * EDGE_DEPTH));
+
+/**
+ * A shadow or a glow: a little darker than the background, and changing all the way. A flat light
+ * colour (silver) is a colour of the logo: on each axis, one side of it at least stays the same.
+ */
+function isGhost(p: Pixels, bg: Rgba, reach: number): (i: number) => boolean {
+  const { width, height } = p;
+  const far = edgeDepth(p, reach);
+  const ground = luminance(bg[0], bg[1], bg[2]);
+  return (i) => {
+    const [x, y] = [i % width, Math.floor(i / width)];
+    const c = pixelAt(p, x, y);
+    if (distance(c, bg) >= GHOST || luminance(c[0], c[1], c[2]) > ground) return false;
+    const same = (dx: number, dy: number) => {
+      const [u, v] = [x + dx, y + dy];
+      const inside = u >= 0 && v >= 0 && u < width && v < height;
+      return inside && distance(pixelAt(p, u, v), c) <= FLAT;
+    };
+    return !((same(far, 0) || same(-far, 0)) && (same(0, far) || same(0, -far)));
+  };
+}
+
 /**
  * Share of a drawing's edges that is lost on a ground of that luminance. The edges are measured,
  * not the surface: a small dark name beside a large orange icon counts, a dark detail inside the
@@ -247,7 +273,7 @@ function lostOn(
   reach: number,
   ghost: (i: number) => boolean = () => false,
 ): number {
-  const depth = Math.max(2 * reach, Math.round(p.height * EDGE_DEPTH));
+  const depth = edgeDepth(p, reach);
   const deep = depths(p, depth + 1);
   let edge = 0;
   let lost = 0;
@@ -261,9 +287,12 @@ function lostOn(
   return edge === 0 ? 1 : lost / edge;
 }
 
-/** The colour of the pale card a drawing on a transparent background stands on, if any. */
-function cardOf(p: Pixels): Rgba | null {
-  const deep = depths(p, 2);
+/**
+ * The colour of the pale card a drawing on a transparent background stands on, if any. `rim`: how
+ * many pixels at its edge are mixed with what was around.
+ */
+function cardOf(p: Pixels, rim: number): Rgba | null {
+  const deep = depths(p, rim + 2);
   const bins = new Map<number, { colour: Rgba; count: number }>();
   const edge: Rgba[] = [];
   const box = { left: p.width, right: -1, top: p.height, bottom: -1 };
@@ -276,7 +305,7 @@ function cardOf(p: Pixels): Rgba | null {
     box.right = Math.max(box.right, x);
     box.top = Math.min(box.top, y);
     box.bottom = y;
-    if (deep[i] !== 1) continue;
+    if (deep[i] !== rim + 1) continue;
     const c = pixelAt(p, x, y);
     edge.push(c);
     const key = ((c[0] >> 4) << 8) | ((c[1] >> 4) << 4) | (c[2] >> 4);
@@ -296,28 +325,15 @@ function cardOf(p: Pixels): Rgba | null {
   return own >= surface * 0.35 ? card : null;
 }
 
-/** A transparent picture on a plain ground. */
-function onGround(p: Pixels, ground: Rgba): Pixels {
-  const data = new Uint8ClampedArray(p.data.length);
-  for (let i = 0; i < data.length; i++) {
-    const back = ground[i % 4] ?? 0;
-    const alpha = p.data[i - (i % 4) + 3] ?? 0;
-    data[i] = i % 4 === 3 ? 255 : back + (((p.data[i] ?? 0) - back) * alpha) / 255;
-  }
-  return { ...p, data };
-}
-
-/** The card alone: the paper around it, and the rim where both mix, take its colour. */
-function cardAlone(p: Pixels, card: Rgba, paper: Rgba, rim: number): Pixels {
+/** An opaque picture without the paper around its drawing; paper enclosed in the drawing stays. */
+function withoutPaperAround(p: Pixels, paper: Rgba): Pixels {
   const { width, height } = p;
-  const inside = { ...p, data: new Uint8ClampedArray(p.data.length).fill(255) };
-  const isPaper = (i: number) =>
-    inside.data[i * 4 + 3] === 255 &&
-    distance(pixelAt(p, i % width, Math.floor(i / width)), paper) < INK;
+  const data = new Uint8ClampedArray(p.data);
   const stack: number[] = [];
   const visit = (i: number) => {
-    if (!isPaper(i)) return;
-    inside.data[i * 4 + 3] = 0;
+    if (data[i * 4 + 3] === 0) return;
+    if (distance(pixelAt(p, i % width, Math.floor(i / width)), paper) >= INK) return;
+    data[i * 4 + 3] = 0;
     stack.push(i);
   };
   for (let x = 0; x < width; x++) [x, (height - 1) * width + x].forEach(visit);
@@ -330,7 +346,12 @@ function cardAlone(p: Pixels, card: Rgba, paper: Rgba, rim: number): Pixels {
     if (i >= width) visit(i - width);
     if (i + width < width * height) visit(i + width);
   }
-  const deep = depths(inside, rim + 1);
+  return { ...p, data };
+}
+
+/** Everything around the card, and its mixed rim, in its colour. */
+function onCard(p: Pixels, card: Rgba, rim: number): Pixels {
+  const deep = depths(p, rim + 1);
   const data = new Uint8ClampedArray(p.data);
   for (let i = 0; i < deep.length; i++) if ((deep[i] ?? 0) <= rim) data.set(card, i * 4);
   return { ...p, data };
@@ -515,17 +536,16 @@ export function lookAtLogo(p: Pixels, reach: number, cards = 0): LogoLook | null
   const source = cutOut(p, box);
   const drawing = bg === "none" ? source : cutOut(removeBackground(p, bg, reach), box);
 
-  const card = cards < MAX_CARDS ? cardOf(drawing) : null;
+  // Looked for in the picture itself: removing the background thins what is near the letters.
+  const cut = bg === "none" ? source : withoutPaperAround(source, bg);
+  const card = cards < MAX_CARDS ? cardOf(cut, reach) : null;
   if (card) {
-    const plain = bg === "none" ? onGround(drawing, card) : cardAlone(source, card, bg, reach);
-    const look = lookAtLogo(plain, reach, cards + 1);
+    const look = lookAtLogo(onCard(cut, card, reach), reach, cards + 1);
     // Null: nothing on it, the pale shape is the logo itself.
     if (look) return look;
   }
 
-  const ghost = (i: number) =>
-    bg !== "none" &&
-    distance(pixelAt(source, i % source.width, Math.floor(i / source.width)), bg) < GHOST;
+  const ghost = bg === "none" ? undefined : isGhost(source, bg, reach);
   const reads = lostOn(drawing, NAVY_LUMINANCE, MIN_CONTRAST, reach, ghost) < MAX_LOST;
   // A coloured background is part of the logo; a pale one only when the drawing needs it on paper.
   const alone =

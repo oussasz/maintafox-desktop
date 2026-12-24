@@ -33,6 +33,29 @@ function picture(
   return { data, width, height };
 }
 
+/** Enlarged with soft edges, as the canvas does with a small file. */
+function enlarged(p: Pixels, times: number): Pixels {
+  const [width, height] = [p.width * times, p.height * times];
+  const data = new Uint8ClampedArray(width * height * 4);
+  const near = (v: number, max: number) => Math.min(max - 1, Math.max(0, v));
+  for (let y = 0; y < height; y++) {
+    const sy = (y + 0.5) / times - 0.5;
+    const y0 = Math.floor(sy);
+    for (let x = 0; x < width; x++) {
+      const sx = (x + 0.5) / times - 0.5;
+      const x0 = Math.floor(sx);
+      for (let k = 0; k < 4; k++) {
+        const at = (u: number, v: number) =>
+          p.data[(near(v, p.height) * p.width + near(u, p.width)) * 4 + k] ?? 0;
+        const top = at(x0, y0) * (1 - sx + x0) + at(x0 + 1, y0) * (sx - x0);
+        const low = at(x0, y0 + 1) * (1 - sx + x0) + at(x0 + 1, y0 + 1) * (sx - x0);
+        data[(y * width + x) * 4 + k] = top * (1 - sy + y0) + low * (sy - y0);
+      }
+    }
+  }
+  return { data, width, height };
+}
+
 describe("analyseCompanyLogo", () => {
   it("cuts the empty margins and puts the name beside an icon", () => {
     const found = analyseCompanyLogo(picture(100, 100, CLEAR, [[30, 20, 40, 50, GREEN]]));
@@ -211,6 +234,46 @@ describe("lookAtLogo", () => {
       ]),
     );
     expect(shape).toMatchObject({ readsOnNavy: true, original: { width: 60, height: 60 } });
+  });
+
+  it("finds the card of a small file, enlarged with soft edges", () => {
+    const beige: Rgba = [242, 232, 213, 255];
+    const grey: Rgba = [150, 150, 150, 255];
+    // Two lines of thin strokes, like small letters: 40 to 260 wide, 32 to 88 high.
+    const strokes = (colour: Rgba): Shape[] =>
+      [32, 64].flatMap((y) =>
+        [...Array(37).keys()].map((i): Shape => [40 + i * 6, y, 3, 24, colour]),
+      );
+    for (const [card, ink] of [
+      [beige, NAVY],
+      [beige, RED],
+      [beige, ORANGE],
+      [grey, NAVY],
+      [grey, WHITE],
+    ] as const) {
+      const shapes: Shape[] = [[10, 10, 280, 100, card], ...strokes(ink)];
+      const paper = lookAtLogo(enlarged(picture(300, 120, WHITE, shapes), 4), 8);
+      const clear = lookAtLogo(enlarged(picture(300, 120, CLEAR, shapes), 4), 8);
+      // The size of the strokes, not of the card, and only half of it white.
+      for (const found of [paper, clear]) {
+        expect(found?.white?.width).toBeLessThan(900);
+        expect(found?.white?.height).toBeLessThan(240);
+        const white = found?.white?.data ?? new Uint8ClampedArray();
+        const on = white.filter((v, i) => i % 4 === 3 && v > 0).length / (white.length / 4);
+        expect(on).toBeGreaterThan(0.25);
+        expect(on).toBeLessThan(0.65);
+        if (found?.readsOnNavy) expect(found.original.width).toBeLessThan(900);
+        if (found?.onNavy) expect(found.onNavy.width).toBeLessThan(900);
+      }
+    }
+  });
+
+  it("keeps a flat light colour near the background's", () => {
+    const silver: Rgba = [192, 192, 192, 255];
+    expect(look(picture(120, 120, WHITE, [[30, 30, 60, 60, silver]])).readsOnNavy).toBe(true);
+    // An own white version on a plain light grey.
+    const own = look(picture(120, 120, [200, 200, 200, 255], [[30, 30, 60, 60, WHITE]]));
+    expect(own.onNavy).toMatchObject({ width: 60, height: 60 });
   });
 
   it("keeps a yellow background: it is a colour, not paper", () => {
