@@ -349,11 +349,29 @@ function withoutPaperAround(p: Pixels, paper: Rgba): Pixels {
   return { ...p, data };
 }
 
-/** Everything around the card, and its mixed rim, in its colour. */
-function onCard(p: Pixels, card: Rgba, rim: number): Pixels {
+/**
+ * The card on a ground of its own colour. `paper`: what it stood on, null when transparent; at the
+ * rim, only the mix of card and paper is painted over: a border drawn around the card stays.
+ */
+function onCard(p: Pixels, card: Rgba, paper: Rgba | null, rim: number): Pixels {
   const deep = depths(p, rim + 1);
   const data = new Uint8ClampedArray(p.data);
-  for (let i = 0; i < deep.length; i++) if ((deep[i] ?? 0) <= rim) data.set(card, i * 4);
+  const isMix = (i: number, ground: Rgba) =>
+    [0, 1, 2].every((k) => {
+      const [v, a, b] = [p.data[i * 4 + k] ?? 0, card[k] ?? 0, ground[k] ?? 0];
+      // Brighter still: enlarging a picture leaves a light ring along a sharp edge.
+      return v > Math.min(a, b) - INK && v < Math.max(a, b) + 2 * INK;
+    });
+  for (let i = 0; i < deep.length; i++) {
+    const d = deep[i] ?? 0;
+    if (d > rim) continue;
+    const alpha = d > 0 && isMix(i, paper ?? card) ? 0 : (p.data[i * 4 + 3] ?? 0);
+    for (let k = 0; k < 3; k++) {
+      const back = card[k] ?? 0;
+      data[i * 4 + k] = back + (((p.data[i * 4 + k] ?? 0) - back) * alpha) / 255;
+    }
+    data[i * 4 + 3] = 255;
+  }
   return { ...p, data };
 }
 
@@ -537,10 +555,13 @@ export function lookAtLogo(p: Pixels, reach: number, cards = 0): LogoLook | null
   const drawing = bg === "none" ? source : cutOut(removeBackground(p, bg, reach), box);
 
   // Looked for in the picture itself: removing the background thins what is near the letters.
-  const cut = bg === "none" ? source : withoutPaperAround(source, bg);
-  const card = cards < MAX_CARDS ? cardOf(cut, reach) : null;
-  if (card) {
-    const look = lookAtLogo(onCard(cut, card, reach), reach, cards + 1);
+  const paper = bg === "none" ? null : bg;
+  const cut = paper ? withoutPaperAround(source, paper) : source;
+  // Then deeper: past a border drawn around it.
+  const card = cards < MAX_CARDS ? (cardOf(cut, reach) ?? cardOf(cut, 3 * reach)) : null;
+  // Of the paper's own colour, it is only the paper inside a frame.
+  if (card && !(paper && distance(card, paper) < NOISE)) {
+    const look = lookAtLogo(onCard(cut, card, paper, reach), reach, cards + 1);
     // Null: nothing on it, the pale shape is the logo itself.
     if (look) return look;
   }

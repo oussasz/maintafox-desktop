@@ -33,7 +33,7 @@ function picture(
   return { data, width, height };
 }
 
-/** Enlarged with soft edges, as the canvas does with a small file. */
+/** Enlarged with soft edges, as the canvas does with a small file (colours weighed by alpha). */
 function enlarged(p: Pixels, times: number): Pixels {
   const [width, height] = [p.width * times, p.height * times];
   const data = new Uint8ClampedArray(width * height * 4);
@@ -45,12 +45,17 @@ function enlarged(p: Pixels, times: number): Pixels {
       const sx = (x + 0.5) / times - 0.5;
       const x0 = Math.floor(sx);
       for (let k = 0; k < 4; k++) {
-        const at = (u: number, v: number) =>
-          p.data[(near(v, p.height) * p.width + near(u, p.width)) * 4 + k] ?? 0;
+        const at = (u: number, v: number) => {
+          const i = (near(v, p.height) * p.width + near(u, p.width)) * 4;
+          return ((p.data[i + k] ?? 0) * (k < 3 ? (p.data[i + 3] ?? 0) : 255)) / 255;
+        };
         const top = at(x0, y0) * (1 - sx + x0) + at(x0 + 1, y0) * (sx - x0);
         const low = at(x0, y0 + 1) * (1 - sx + x0) + at(x0 + 1, y0 + 1) * (sx - x0);
         data[(y * width + x) * 4 + k] = top * (1 - sy + y0) + low * (sy - y0);
       }
+      const i = (y * width + x) * 4;
+      const alpha = Math.max(1, data[i + 3] ?? 0);
+      for (let k = 0; k < 3; k++) data[i + k] = ((data[i + k] ?? 0) * 255) / alpha;
     }
   }
   return { data, width, height };
@@ -266,6 +271,49 @@ describe("lookAtLogo", () => {
         if (found?.onNavy) expect(found.onNavy.width).toBeLessThan(900);
       }
     }
+  });
+
+  it("keeps a thin frame and a line at the edge of a card", () => {
+    const bars = (colour: Rgba): Shape[] =>
+      [...Array(12).keys()].map((i): Shape => [50 + i * 16, 45, 8, 30, colour]);
+    const frame = (width: number, colour: Rgba): Shape[] => [
+      [10, 10, 280, 100, colour],
+      [10 + width, 10 + width, 280 - 2 * width, 100 - 2 * width, WHITE],
+    ];
+    for (const colour of [ORANGE, NAVY, RED]) {
+      const shapes = [...frame(1, colour), ...bars(colour)];
+      const small = lookAtLogo(enlarged(picture(300, 120, WHITE, shapes), 4), 8);
+      expect(small?.original.width).toBeGreaterThanOrEqual(1112);
+      expect(small?.original.height).toBeGreaterThanOrEqual(392);
+      const sharp = look(picture(300, 120, WHITE, [...frame(2, colour), ...bars(colour)]));
+      expect(sharp.original).toMatchObject({ width: 280, height: 100 });
+    }
+    // A line along the bottom of a card, on transparent and on paper.
+    const beige: Rgba = [242, 232, 213, 255];
+    for (const [around, card] of [
+      [CLEAR, WHITE],
+      [WHITE, beige],
+    ] as const) {
+      const shapes: Shape[] = [[10, 10, 280, 100, card], [10, 108, 280, 2, ORANGE], ...bars(NAVY)];
+      const found = lookAtLogo(enlarged(picture(300, 120, around, shapes), 4), 8);
+      expect(found?.original.width).toBeGreaterThanOrEqual(1112);
+      expect(found?.original.height).toBeGreaterThan(250);
+      expect(found?.original.height).toBeLessThan(300);
+    }
+  });
+
+  it("finds a pale card inside a coloured border", () => {
+    const beige: Rgba = [242, 232, 213, 255];
+    const shapes: Shape[] = [
+      [10, 10, 280, 100, ORANGE],
+      [12, 12, 276, 96, beige],
+      ...[...Array(12).keys()].map((i): Shape => [50 + i * 16, 45, 8, 30, NAVY]),
+    ];
+    const white = lookAtLogo(enlarged(picture(300, 120, WHITE, shapes), 4), 8)?.white;
+    const data = white?.data ?? new Uint8ClampedArray();
+    const on = data.filter((v, i) => i % 4 === 3 && v > 0).length / (data.length / 4);
+    expect(on).toBeGreaterThan(0.1);
+    expect(on).toBeLessThan(0.4);
   });
 
   it("keeps a flat light colour near the background's", () => {
