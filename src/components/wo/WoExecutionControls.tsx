@@ -545,7 +545,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
 
     // ── Lifecycle actions ──────────────────────────────────────────────────
 
-    const { withPaperPermit, dialog: paperPermitDialog } = usePaperPermitQuestion();
+    const { withPaperPermit, dialog: paperPermitDialog } = usePaperPermitQuestion(wo);
 
     const handleStart = useCallback(async () => {
       if (!actorId) return;

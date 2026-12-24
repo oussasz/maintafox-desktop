@@ -28,9 +28,10 @@ export function paperPermitQuestion(err: unknown): PaperPermitQuestion | null {
     };
     const codes = list("permit_types");
     const names = list("permit_type_names");
-    // The names pair with the codes unless the plant typed one with a comma in it.
-    const paired = names.length === codes.length;
-    return { types: codes.map((c, i) => ({ code: c, name: paired ? (names[i] ?? c) : c })) };
+    // The names pair with the codes unless the plant typed one with a comma in it: the question is
+    // then asked without the types, never with their codes.
+    if (names.length !== codes.length) return { types: [] };
+    return { types: codes.map((c, i) => ({ code: c, name: names[i] ?? "" })) };
   }
   return null;
 }

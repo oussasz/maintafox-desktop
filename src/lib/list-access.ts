@@ -9,6 +9,7 @@
 import { useContext } from "react";
 
 import { PermissionContext } from "@/contexts/PermissionContext";
+import { licenceIncludes, useLicenceModulesStore } from "@/stores/licence-modules-store";
 import { P, type PermissionName } from "@shared/rbac/permissions.generated";
 
 export const LIST_READ_RIGHT = {
@@ -65,6 +66,16 @@ export function useCanReadList(list: ReadableList): boolean {
   if (!permissions) return true;
   if (permissions.isLoading) return false;
   return permissions.canAny(...rightsOf(list));
+}
+
+/**
+ * The right of `list` whose module the licence does not include, when that is why the list cannot be
+ * read (none of its rights belongs to an included module); null when a right is what is missing.
+ */
+export function useListModuleOff(list: ReadableList): PermissionName | null {
+  const map = useLicenceModulesStore((s) => s.map);
+  const rights = rightsOf(list);
+  return rights.some((right) => licenceIncludes(map, right)) ? null : (rights[0] ?? null);
 }
 
 /** True while the signed-in user's rights are still loading. */

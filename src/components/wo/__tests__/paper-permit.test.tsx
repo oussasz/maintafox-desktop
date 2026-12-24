@@ -12,10 +12,14 @@ import { permitLockedReasonKey } from "@/components/wo/WoPermitRuleNote";
 import { printWoFiche } from "@/components/wo/WoPrintFiche";
 import { i18n, initI18n } from "@/i18n/config";
 import { invoke } from "@/lib/ipc-invoke";
+import { paperPermitQuestion } from "@/lib/paper-permit";
 import { useAppToastStore } from "@/store/app-toast-store";
 import { useLicenceModulesStore } from "@/stores/licence-modules-store";
 import { mockInvoke } from "@/test/mocks/tauri";
 import type { WorkOrder } from "@shared/ipc-types";
+
+const getWo = vi.hoisted(() => vi.fn());
+vi.mock("@/services/wo-service", async (original) => ({ ...(await original<object>()), getWo }));
 
 const ASKED = {
   code: "VALIDATION_FAILED",
@@ -57,6 +61,13 @@ const order = (overrides: Partial<WorkOrder> = {}) =>
     ...overrides,
   }) as unknown as WorkOrder;
 
+/** As a row of the list, which does not carry the permits. */
+const listed = () => {
+  const row = order();
+  delete row.paper_permit;
+  return row;
+};
+
 const CONFIRMED = {
   on_paper: true,
   confirmed_at: "2026-12-24T09:00:00Z",
@@ -75,9 +86,18 @@ afterEach(() => {
   useLicenceModulesStore.setState({ map: {}, loaded: false });
 });
 
+const ORDER_A = { id: 1, code: "OT-A" };
+const ORDER_B = { id: 2, code: "OT-B" };
+
 /** A start button whose engine asks for the paper permit until it is confirmed. */
-function Start({ attempt }: { attempt: (confirmed: boolean) => Promise<string> }) {
-  const { withPaperPermit, dialog } = usePaperPermitQuestion();
+function Start({
+  attempt,
+  wo = ORDER_A,
+}: {
+  attempt: (confirmed: boolean) => Promise<string>;
+  wo?: { id: number; code: string } | null;
+}) {
+  const { withPaperPermit, dialog } = usePaperPermitQuestion(wo);
   const [result, setResult] = useState("");
   return (
     <>
@@ -111,6 +131,7 @@ describe("the paper permit question", () => {
     fireEvent.click(screen.getByText("start"));
     const question = await screen.findByTestId("paper-permit-question");
     expect(question).toHaveTextContent("Permis de feu atelier");
+    expect(question).toHaveTextContent("OT-A");
     expect(question).toHaveTextContent(/signé et valable maintenant/);
     expect(attempt).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Oui, permis en place" }));
@@ -127,6 +148,44 @@ describe("the paper permit question", () => {
     else fireEvent.click(screen.getByRole("button", { name: way }));
     expect(await screen.findByText("nothing done")).toBeInTheDocument();
     expect(attempt).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes away unconfirmed when another order comes on screen", async () => {
+    const attempt = engine();
+    const { rerender } = render(<Start attempt={attempt} />);
+    fireEvent.click(screen.getByText("start"));
+    await screen.findByTestId("paper-permit-question");
+    rerender(<Start attempt={attempt} wo={null} />);
+    expect(await screen.findByText("nothing done")).toBeInTheDocument();
+    rerender(<Start attempt={attempt} wo={ORDER_B} />);
+    expect(screen.queryByTestId("paper-permit-question")).toBeNull();
+    expect(attempt).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks nothing over another order when the refusal comes back late", async () => {
+    let refuse: () => void = () => undefined;
+    const attempt = vi.fn(
+      () => new Promise<string>((_, reject) => (refuse = () => reject(ASKED as unknown as Error))),
+    );
+    const { rerender } = render(<Start attempt={attempt} />);
+    fireEvent.click(screen.getByText("start"));
+    rerender(<Start attempt={attempt} wo={ORDER_B} />);
+    act(() => refuse());
+    expect(await screen.findByText("nothing done")).toBeInTheDocument();
+    expect(screen.queryByTestId("paper-permit-question")).toBeNull();
+    expect(attempt).toHaveBeenCalledTimes(1);
+  });
+
+  it("never shows the code of a permit type whose names cannot be told apart", () => {
+    const err = {
+      details: [
+        {
+          code: "PAPER_PERMIT_TO_CONFIRM",
+          params: { permit_types: "loto", permit_type_names: "Feu, soudage" },
+        },
+      ],
+    };
+    expect(paperPermitQuestion(err)).toEqual({ types: [] });
   });
 
   it("asks nothing for another refusal, nor when the permits module answers", async () => {
@@ -194,9 +253,9 @@ describe("the paper permit on the order", () => {
 
 describe("the paper permit on the printed sheet", () => {
   const print = async (wo: WorkOrder, stored: WorkOrder = wo) => {
-    mockInvoke.mockImplementation(async (cmd: string) =>
-      cmd === "get_wo" ? { wo: stored, transitions: [] } : cmd.startsWith("list_") ? [] : null,
-    );
+    getWo.mockResolvedValue({ wo: stored, transitions: [] });
+    mockInvoke.mockImplementation(async (cmd: string) => (cmd.startsWith("list_") ? [] : null));
+    for (const sheet of document.querySelectorAll("iframe")) sheet.remove();
     await printWoFiche(wo, i18n.getFixedT("fr", "ot") as never);
     return document.querySelector("iframe")?.contentDocument?.body.textContent ?? "";
   };
@@ -208,7 +267,14 @@ describe("the paper permit on the printed sheet", () => {
     expect(sheet).toMatch(/N° du permis : _+\s+Signature : _+/);
   });
 
+  it("reads the order again when it is printed from the list", async () => {
+    const sheet = await print(listed(), order({ paper_permit: CONFIRMED }));
+    expect(sheet).toMatch(/Confirmé par Nadia le/);
+    expect(getWo).toHaveBeenCalledWith(9);
+  });
+
   it("has none of it for a customer who has the permits module", async () => {
     expect(await print(order({ paper_permit: null }))).not.toContain("N° du permis");
+    expect(await print(listed(), order({ paper_permit: null }))).not.toContain("N° du permis");
   });
 });

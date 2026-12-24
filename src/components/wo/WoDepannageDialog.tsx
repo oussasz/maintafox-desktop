@@ -201,6 +201,7 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
   const valid = missing.length === 0 && !breakdownFuture;
 
   const { ask: askPaperPermit, dialog: paperPermitDialog } = usePaperPermitQuestion(
+    null,
     t("paperPermit.notYetDepannage"),
   );
   /** Created waiting for its paper permit: no issuer was told, nothing starts it by itself. */

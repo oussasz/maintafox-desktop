@@ -45,7 +45,9 @@ vi.mock("react-i18next", () => {
 });
 vi.mock("@/hooks/use-permissions", () => ({ usePermissions: () => ({ can: () => false }) }));
 vi.mock("@/hooks/use-session", () => ({ useSession: () => ({ info: { user_id: 5 } }) }));
-vi.mock("@/components/permits/WoPermitGateCard", () => ({ WoPermitGateCard: () => null }));
+vi.mock("@/components/permits/WoPermitGateCard", () => ({
+  WoPermitGateCard: () => <div data-testid="permit-gate-card" />,
+}));
 vi.mock("../WoStartQualificationCard", () => ({ WoStartQualificationCard: () => null }));
 
 const entry = (overrides: Partial<WoIntervener>): WoIntervener => ({
@@ -154,6 +156,24 @@ describe("ending a running labour entry on the PC", () => {
     act(() => useLicenceModulesStore.setState({ map: { inventory: false }, loaded: true }));
     expect(purchase()).not.toBeInTheDocument();
     act(() => useLicenceModulesStore.setState({ map: {}, loaded: false }));
+  });
+
+  it("shows the permits of the order, except where they are handled on paper", async () => {
+    engine([]);
+    const needsPermit = { ...order("on_hold"), requires_permit: true, required_permits: [] };
+    const { rerender } = render(<WoExecutionControls wo={needsPermit} canEdit />);
+    expect(await screen.findByTestId("permit-gate-card")).toBeInTheDocument();
+    rerender(
+      <WoExecutionControls
+        wo={{
+          ...needsPermit,
+          paper_permit: { on_paper: true, confirmed_at: null, confirmed_by_name: null },
+        }}
+        canEdit
+      />,
+    );
+    expect(screen.queryByTestId("permit-gate-card")).toBeNull();
+    expect(screen.getByTestId("wo-paper-permit")).toBeInTheDocument();
   });
 
   it("says who must correct a start recorded in the future", async () => {

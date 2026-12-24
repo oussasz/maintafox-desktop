@@ -638,7 +638,12 @@ export function WoDetailDialog({
                   setActiveTab("execution");
                   executionRef.current?.openHoldForm();
                 }}
-                onResume={() => setShowResumeDialog(true)}
+                onResume={() => {
+                  // On paper no permit's end is compared with the remaining time: the engine
+                  // asks its own question.
+                  if (permitOnPaper(wo)) void lifecycle.resume();
+                  else setShowResumeDialog(true);
+                }}
                 onComplete={openCompletionDialog}
                 onCancel={() => setShowCancelDialog(true)}
                 onJoin={() => {

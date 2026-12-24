@@ -41,7 +41,7 @@ export function useWoLifecycleActions(wo: WorkOrder | null) {
   const [readinessReport, setReadinessReport] = useState<WoReadinessResult | null>(null);
 
   const actorId = info?.user_id ?? null;
-  const { withPaperPermit, dialog: paperPermitDialog } = usePaperPermitQuestion();
+  const { withPaperPermit, dialog: paperPermitDialog } = usePaperPermitQuestion(wo);
 
   const refreshReadiness = useCallback(async () => {
     if (!wo || (wo.status_code ?? "") !== "planning") {

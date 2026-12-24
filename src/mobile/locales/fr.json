@@ -316,8 +316,8 @@
     "paperPermitRequiredType": "Permis papier requis : {{type}}",
     "paperPermitConfirmed": "Confirmé par {{name}} le {{date}}",
     "paperPermitNotConfirmed": "Pas encore confirmé",
-    "paperPermitQuestion": "Cet ordre exige un permis de travail. Le permis papier est-il signé et valable maintenant, et ses mesures de sécurité sont-elles en place ?",
-    "paperPermitQuestionType": "Cet ordre exige un permis de travail : {{type}}. Le permis papier est-il signé et valable maintenant, et ses mesures de sécurité sont-elles en place ?",
+    "paperPermitQuestion": "Cet OT exige un permis de travail. Le permis papier est-il signé et valable maintenant, et ses mesures de sécurité sont-elles en place ?",
+    "paperPermitQuestionType": "Cet OT exige un permis de travail : {{type}}. Le permis papier est-il signé et valable maintenant, et ses mesures de sécurité sont-elles en place ?",
     "paperPermitInPlace": "Oui, permis en place",
     "paperPermitNotYet": "Pas encore",
     "shippedPermit": {

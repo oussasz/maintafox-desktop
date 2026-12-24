@@ -16,8 +16,8 @@
   "paperPermit": {
     "title": "Permis papier",
     "short": "Permis papier requis",
-    "question": "Cet ordre exige un permis de travail. Le permis papier est-il signé et valable maintenant, et ses mesures de sécurité sont-elles en place ?",
-    "questionTypes": "Cet ordre exige un permis de travail : {{types}}. Le permis papier est-il signé et valable maintenant, et ses mesures de sécurité sont-elles en place ?",
+    "question": "Cet OT exige un permis de travail. Le permis papier est-il signé et valable maintenant, et ses mesures de sécurité sont-elles en place ?",
+    "questionTypes": "Cet OT exige un permis de travail : {{types}}. Le permis papier est-il signé et valable maintenant, et ses mesures de sécurité sont-elles en place ?",
     "inPlace": "Oui, permis en place",
     "notYet": "Pas encore",
     "notYetDepannage": "« Pas encore » : l'OT est créé et reste prêt. Démarrez-le quand le permis papier est en place.",

@@ -721,7 +721,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     isFailure,
   ]);
 
-  const { withPaperPermit, dialog: paperPermitDialog } = usePaperPermitQuestion();
+  const { withPaperPermit, dialog: paperPermitDialog } = usePaperPermitQuestion(currentWo);
   const handleReopen = useCallback(() => {
     const actorId = info?.user_id;
     if (!canEdit || !canReopen || !actorId) return;

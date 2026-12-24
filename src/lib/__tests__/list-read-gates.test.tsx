@@ -10,6 +10,7 @@ import { PersonnelPicker } from "@/components/inspections/InspectionRoundsPanel"
 import { WorkOrderReferencePicker } from "@/components/inventory/WorkOrderReferencePicker";
 import { WorkforceReportPanel } from "@/components/personnel/WorkforceReportPanel";
 import { PermissionContext, type PermissionContextValue } from "@/contexts/PermissionContext";
+import { useLicenceModulesStore } from "@/stores/licence-modules-store";
 import { P, type PermissionName } from "@shared/rbac/permissions.generated";
 
 vi.mock("react-i18next", () => ({
@@ -79,6 +80,14 @@ describe("list read gates (AU-57)", () => {
     render(withRights([P.INS_VIEW], <PersonnelPicker id="a" value={null} onChange={vi.fn()} />));
     expect(screen.getByTestId("list-access-people")).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
+  it("names the module, not a right, when the licence does not include it", () => {
+    useLicenceModulesStore.setState({ map: { personnel: false }, loaded: true });
+    render(withRights([], <PersonnelPicker id="a" value={null} onChange={vi.fn()} />));
+    expect(screen.getByTestId("licence-module-off")).toBeInTheDocument();
+    expect(screen.queryByTestId("list-access-people")).not.toBeInTheDocument();
+    useLicenceModulesStore.setState({ map: {}, loaded: false });
   });
 
   it("workforce analyses: no per.report, no report requested", async () => {
