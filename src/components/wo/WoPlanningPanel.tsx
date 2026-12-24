@@ -266,6 +266,8 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
   function WoPlanningPanel({ wo, canEdit, onReadinessChange }, ref) {
     const { t } = useTranslation("ot");
     const modules = useLicenceModules();
+    // Without training the card that grants the exemption is not shown.
+    const exemptionPossible = modules.includes(P.TRN_CERTIFY);
     const { formatCurrency, formatDateTime } = useFormatters();
     // Teams come from the personnel module and parts from the inventory: lists the user may not
     // read are not requested, and the planning form says which right is missing.
@@ -946,11 +948,11 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
             await loadReadiness();
           }
         } catch (e) {
-          const unqualified = appErrorReasons(e).some(
-            (r) => r.code === "QUALIFICATION_GATE_BLOCKED",
-          );
+          const exemptionRoute =
+            exemptionPossible &&
+            appErrorReasons(e).some((r) => r.code === "QUALIFICATION_GATE_BLOCKED");
           setError(
-            unqualified
+            exemptionRoute
               ? `${appErrorReason(e)} ${t("planning.qualificationOverrideRoute")}`
               : appErrorReason(e),
           );
@@ -971,6 +973,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
         refreshActiveWo,
         statusCode,
         loadReadiness,
+        exemptionPossible,
       ],
     );
 
