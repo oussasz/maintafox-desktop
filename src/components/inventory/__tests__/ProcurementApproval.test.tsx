@@ -135,9 +135,25 @@ describe("purchase approval visibility", () => {
     });
     render(<ApproverRolesLine documentType="PURCHASE_ORDER" documentId={12} />);
     expect(
-      await screen.findByText("To be approved by: Administrator, Maintenance supervisor"),
+      await screen.findByText(
+        "To be approved by: Administrator, Former role, close to Maintenance supervisor",
+      ),
     ).toBeInTheDocument();
     expect(svc.listProcurementApproverRoles).toHaveBeenCalledWith("PURCHASE_ORDER", 12);
+  });
+
+  it("names a former role once when the role it stands for approves too", async () => {
+    svc.listProcurementApproverRoles.mockResolvedValue({
+      document_type: "PURCHASE_ORDER",
+      document_id: 12,
+      amount: 85000,
+      amount_unknown_reason: null,
+      role_names: ["Supervisor", "Maintenance Supervisor"],
+    });
+    render(<ApproverRolesLine documentType="PURCHASE_ORDER" documentId={12} />);
+    expect(
+      await screen.findByText("To be approved by: Maintenance supervisor"),
+    ).toBeInTheDocument();
   });
 
   it("says when no role may approve and when the amount is unknown", async () => {

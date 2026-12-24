@@ -117,8 +117,13 @@ export function ApproverRolesLine({
   else if (!result) text = t("procurement.approval.approversLoading");
   else if (result.role_names.length === 0) text = t("procurement.approval.approversNone");
   else {
-    // A role of an earlier version is named as the role it stands for, once.
-    const names = result.role_names.map((name) => roleText.label(formerRoleOf(name) ?? name));
+    // A role of an earlier version takes the current role's name only when that role approves too:
+    // alone, it is not the current role, whose holders may have no limit.
+    const held = result.role_names;
+    const names = held.map((name) => {
+      const current = formerRoleOf(name);
+      return roleText.label(current != null && held.includes(current) ? current : name);
+    });
     text = t("procurement.approval.approvers", { roles: [...new Set(names)].join(", ") });
   }
 

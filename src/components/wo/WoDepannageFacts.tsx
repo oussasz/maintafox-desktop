@@ -76,9 +76,9 @@ export function WoDepannageFacts({
     let cancelled = false;
     listSiteSettings(AUTO_VALIDATION_SETTING)
       .then((sites) => {
-        // The order's own site, else (a node under a site) only when every site has the rule.
-        const own = sites.find((s) => s.site_node_id === siteNode);
-        const on = own ? own.value === true : sites.length > 0 && sites.every((s) => s.value);
+        // Claimed only where the order's node is itself a site with the rule: the sites of the
+        // nodes around it are not known here, and the backend refuses a node with no site.
+        const on = sites.some((s) => s.site_node_id === siteNode && s.value === true);
         if (!cancelled) setApprovedAtClose(on);
       })
       .catch(() => {
