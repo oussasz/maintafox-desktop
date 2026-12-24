@@ -5262,6 +5262,36 @@ export interface HomeMyNotifications {
   to_acknowledge: number;
 }
 
+export interface FirstStepState {
+  done: boolean;
+  /** The record that makes the step done, as people call it. */
+  done_with: string | null;
+}
+
+/** First steps of a new plant (`get_first_steps`). A `null` step: the user cannot do it. */
+export interface FirstStepsList {
+  site: FirstStepState | null;
+  machine: FirstStepState | null;
+  team: FirstStepState | null;
+  technician: FirstStepState | null;
+  /** The only person on record is an administrator's own file. */
+  only_administrator_person: string | null;
+  order: FirstStepState | null;
+  close_order: FirstStepState | null;
+  /** To open the record of the order to close; never displayed. */
+  order_to_close_id: number | null;
+}
+
+export interface FirstSteps {
+  /** Every account is newer than the guidance on this PC; false when unsure. */
+  new_plant: boolean;
+  /** No request and no work order yet. */
+  not_started: boolean;
+  machine_exists: boolean;
+  /** `null`: the user does not set up the plant, or it started with sample data. */
+  list: FirstStepsList | null;
+}
+
 /** A `null` section: the user may not open that module (no panel, no count). */
 export interface HomeMyWork {
   as_of: string;

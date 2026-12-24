@@ -1336,6 +1336,7 @@ pub fn run() {
         commands::dashboard::get_dashboard_layout,
         commands::dashboard::save_dashboard_layout,
         commands::dashboard::get_dashboard_di_status_chart,
+        commands::home::get_first_steps,
         commands::home::get_home_my_work,
         commands::home::get_home_planning,
         commands::home::get_home_supervision,

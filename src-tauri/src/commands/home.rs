@@ -10,6 +10,7 @@ use tauri::State;
 use crate::auth::rbac::{check_permission_cached, PermissionScope};
 use crate::errors::AppResult;
 use crate::home::checked_period;
+use crate::home::first_steps::{build_first_steps, FirstSteps, FirstStepsAccess};
 use crate::home::my_work::{build_my_work, HomeMyWork, MyWorkAccess};
 use crate::home::planning::{build_planning, HomePlanning};
 use crate::home::supervision::{build_supervision, HomeSupervision, SupervisionAccess};
@@ -51,6 +52,27 @@ pub async fn get_home_my_work(state: State<'_, AppState>) -> AppResult<HomeMyWor
         pm: may_view(&state, user.user_id, p::PM_VIEW).await?,
     };
     build_my_work(&state.db, user.user_id, access, chrono::Utc::now()).await
+}
+
+/// First steps of a new plant: each step from the plant's own records, only for who can do it.
+#[tauri::command]
+pub async fn get_first_steps(state: State<'_, AppState>) -> AppResult<FirstSteps> {
+    let user = require_session!(state);
+    let sets_up = may_view(&state, user.user_id, p::ORG_MANAGE).await?;
+    let access = if sets_up {
+        FirstStepsAccess {
+            sets_up,
+            site: may_view(&state, user.user_id, p::ORG_ADMIN).await?,
+            machine: may_view(&state, user.user_id, p::EQ_MANAGE).await?,
+            people: may_view(&state, user.user_id, p::PER_MANAGE).await?,
+            order: may_view(&state, user.user_id, p::OT_CREATE).await?,
+            close_order: may_view(&state, user.user_id, p::OT_EDIT).await?
+                && may_view(&state, user.user_id, p::OT_CLOSE).await?,
+        }
+    } else {
+        FirstStepsAccess::default()
+    };
+    build_first_steps(&state.db, access).await
 }
 
 /// Planner panel: backlog by readiness, this week's load and schedule compliance against the frozen

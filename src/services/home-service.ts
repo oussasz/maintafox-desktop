@@ -8,7 +8,7 @@ import { z } from "zod";
 
 import { invoke } from "@/lib/ipc-invoke";
 import { DiQueueCountsSchema } from "@/services/di-service";
-import type { HomeMyWork, HomePlanning, HomeSupervision } from "@shared/ipc-types";
+import type { FirstSteps, HomeMyWork, HomePlanning, HomeSupervision } from "@shared/ipc-types";
 
 /** Periods offered by the panels' period selector (days) — `home::PERIOD_CHOICES`. */
 export const HOME_PERIODS = [7, 30] as const;
@@ -238,6 +238,32 @@ const SupervisionSchema = z.object({
     })
     .nullable(),
 });
+
+const FirstStepSchema = z.object({ done: z.boolean(), done_with: nullableString }).nullable();
+
+const FirstStepsSchema = z.object({
+  new_plant: z.boolean(),
+  not_started: z.boolean(),
+  machine_exists: z.boolean(),
+  list: z
+    .object({
+      site: FirstStepSchema,
+      machine: FirstStepSchema,
+      team: FirstStepSchema,
+      technician: FirstStepSchema,
+      only_administrator_person: nullableString,
+      order: FirstStepSchema,
+      close_order: FirstStepSchema,
+      order_to_close_id: z.number().nullable(),
+    })
+    .nullable(),
+});
+
+/** First steps of a new plant, read from its records at each call. */
+export async function getFirstSteps(): Promise<FirstSteps> {
+  const raw = await invoke<unknown>("get_first_steps");
+  return FirstStepsSchema.parse(raw);
+}
 
 /** "My work": the signed-in user's work orders, requests, rounds, PM and notifications. */
 export async function getHomeMyWork(): Promise<HomeMyWork> {
