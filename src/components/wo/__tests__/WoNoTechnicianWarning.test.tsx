@@ -47,6 +47,12 @@ describe("WoNoTechnicianWarning", () => {
     );
   });
 
+  it.each(["planning", "ready"])("asks nothing on a frozen %s order", (status_code) => {
+    render(<WoNoTechnicianWarning canEdit wo={wo({ status_code, schedule_frozen: true })} />);
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(screen.queryByText(/detail\.noTechnician\.choose/)).toBeNull();
+  });
+
   it("asks nothing of a reader who cannot edit the order", () => {
     render(<WoNoTechnicianWarning canEdit={false} wo={wo({})} />);
     expect(screen.getByRole("status")).toBeInTheDocument();

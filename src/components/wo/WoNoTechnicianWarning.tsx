@@ -5,9 +5,12 @@ import type { WorkOrder } from "@shared/ipc-types";
 /** The statuses of "Open (work to do)" (`wo::backlog::OPEN_STATUS_SQL`). */
 const WORK_TO_DO = new Set(["draft", "planning", "ready", "in_progress", "on_hold"]);
 
-/** When the sheet lets the technician be named; a started order can no longer take one. */
-function namingHint(status: string): "chooseNow" | "chooseLater" | null {
-  if (status === "planning" || status === "ready") return "chooseNow";
+/**
+ * When the sheet lets the technician be named: not in a frozen week (the assignment fields are
+ * locked), and no more once the order is started.
+ */
+function namingHint(status: string, frozen: boolean): "chooseNow" | "chooseLater" | null {
+  if (status === "planning" || status === "ready") return frozen ? null : "chooseNow";
   return status === "draft" ? "chooseLater" : null;
 }
 
@@ -20,7 +23,7 @@ export function WoNoTechnicianWarning({ wo, canEdit }: { wo: WorkOrder; canEdit:
   const { t } = useTranslation("ot");
   const status = wo.status_code ?? "";
   if (wo.primary_responsible_id != null || !WORK_TO_DO.has(status)) return null;
-  const hint = canEdit ? namingHint(status) : null;
+  const hint = canEdit ? namingHint(status, Boolean(wo.schedule_frozen)) : null;
   return (
     <div
       role="status"
