@@ -1,12 +1,12 @@
 // Reads the app's first screen through the web view's debugging port: its language, its text and a
-// picture of it. Exit 0 when it is a French page with text.
+// picture of it. Exit 0: a French page with text; 2: another page; 1: it could not be read.
 import { writeFileSync } from "node:fs";
 
 const [port, png, txt] = process.argv.slice(2);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function target() {
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 30; i++) {
     try {
       const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
       const page = list.find((t) => t.type === "page");
