@@ -2,10 +2,11 @@
  * The planner card counts the same backlog as the planning page: recalculated first, as the page
  * does on opening, for a person who may recalculate it.
  */
-import { render, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { forgetBacklogRefresh, refreshBacklogBeforeReading } from "@/services/planning-backlog";
 import { P } from "@shared/rbac/permissions.generated";
 
 import { HomePlanningPanel } from "../home/HomePlanningPanel";
@@ -40,6 +41,8 @@ const renderPanel = () =>
   );
 
 beforeEach(() => {
+  forgetBacklogRefresh();
+  vi.restoreAllMocks();
   perms.denied.clear();
   svc.getHomePlanning.mockReset().mockReturnValue(new Promise(() => {}));
   svc.refreshScheduleCandidates.mockReset().mockResolvedValue({});
@@ -65,5 +68,34 @@ describe("HomePlanningPanel backlog", () => {
     renderPanel();
     await waitFor(() => expect(svc.getHomePlanning).toHaveBeenCalled());
     expect(svc.refreshScheduleCandidates).not.toHaveBeenCalled();
+  });
+
+  it("asks silently: nobody asked for this call", async () => {
+    renderPanel();
+    await waitFor(() => expect(svc.refreshScheduleCandidates).toHaveBeenCalled());
+    expect(svc.refreshScheduleCandidates).toHaveBeenCalledWith(expect.any(Object), {
+      notifyOnError: false,
+      promptStepUp: false,
+    });
+  });
+
+  it("shares one recalculation and uses it again for a minute", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    await Promise.all([refreshBacklogBeforeReading(), refreshBacklogBeforeReading()]);
+    now.mockReturnValue(1_059_000);
+    await refreshBacklogBeforeReading();
+    expect(svc.refreshScheduleCandidates).toHaveBeenCalledTimes(1);
+    now.mockReturnValue(1_061_000);
+    await refreshBacklogBeforeReading();
+    expect(svc.refreshScheduleCandidates).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not recalculate at a change of period, however old the last one", async () => {
+    renderPanel();
+    await waitFor(() => expect(svc.getHomePlanning).toHaveBeenCalledWith(7));
+    forgetBacklogRefresh();
+    fireEvent.click(screen.getAllByRole("radio")[1] as HTMLElement);
+    await waitFor(() => expect(svc.getHomePlanning).toHaveBeenCalledWith(30));
+    expect(svc.refreshScheduleCandidates).toHaveBeenCalledTimes(1);
   });
 });

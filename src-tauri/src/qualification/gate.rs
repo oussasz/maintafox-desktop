@@ -1177,48 +1177,42 @@ pub fn readiness_message(assessment: &WoQualificationAssessment, english: bool) 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CrewReadiness {
     Qualified,
-    /// Some of those who do the work would be refused at the start, others can start it.
-    Partly(String),
-    /// Something required is missing on the job, or nobody who does the work could start it.
+    /// Members of the assigned team would be refused at the start: said, without blocking.
+    StartRefused(String),
+    /// Something required is missing on the people on the job.
     Blocked(String),
 }
 
 /// The crew of a work order as its readiness check judges it: the people on the job
-/// ([`assess_work_order`]) and those the start checks ([`people_starting_work_order`]), who include
-/// the members of the assigned team — the check never ticks for someone the start would refuse.
+/// ([`assess_work_order`]) block it; the members of the assigned team the start would refuse
+/// ([`people_starting_work_order`]) are named, so the check never ticks for them. They do not block:
+/// their override is recorded from « ready » on, and the start refuses each of them anyway.
 pub async fn crew_readiness(db: &impl ConnectionTrait, wo_id: i64) -> AppResult<CrewReadiness> {
-    let mut assessment = assess_work_order(db, wo_id).await?;
+    let assessment = assess_work_order(db, wo_id).await?;
     let english = tenant_writes_english(db).await?;
-    let starters = people_starting_work_order(db, wo_id).await?;
-    let refused_at_start = starters.people.iter().filter(|p| !p.qualified).count() + starters.unidentified.len();
-    let unlisted: Vec<PersonQualificationCheck> = starters
-        .people
-        .into_iter()
-        .filter(|p| !p.qualified && assessment.people.iter().all(|c| c.personnel_id != p.personnel_id))
-        .collect();
-    if !unlisted.is_empty() {
-        let workers = crate::wo::execution_actor::who_does_the_work(db, wo_id).await?;
-        if refused_at_start >= workers.len() {
-            assessment.people.extend(unlisted);
-            assessment.ok = false;
-        } else if assessment.ok {
-            let names = unlisted
-                .iter()
-                .map(|p| {
-                    let missing = p.gaps.iter().map(|g| g.label.as_str()).collect::<Vec<_>>().join(", ");
-                    let lacks = if english { "lacks" } else { "manque" };
-                    format!("{} ({lacks} {missing})", p.full_name)
-                })
-                .collect::<Vec<_>>()
-                .join(" ; ");
-            return Ok(CrewReadiness::Partly(if english {
-                format!("Crew partly qualified — start refused to: {names}.")
-            } else {
-                format!("Équipe habilitée en partie — démarrage refusé à : {names}.")
-            }));
-        }
+    if let Some(message) = readiness_message(&assessment, english) {
+        return Ok(CrewReadiness::Blocked(message));
     }
-    Ok(readiness_message(&assessment, english).map_or(CrewReadiness::Qualified, CrewReadiness::Blocked))
+    let lacks = if english { "lacks" } else { "manque" };
+    let refused: Vec<String> = people_starting_work_order(db, wo_id)
+        .await?
+        .people
+        .iter()
+        .filter(|p| !p.qualified)
+        .map(|p| {
+            let missing = p.gaps.iter().map(|g| g.label.as_str()).collect::<Vec<_>>().join(", ");
+            format!("{} ({lacks} {missing})", p.full_name)
+        })
+        .collect();
+    if refused.is_empty() {
+        return Ok(CrewReadiness::Qualified);
+    }
+    let names = refused.join(" ; ");
+    Ok(CrewReadiness::StartRefused(if english {
+        format!("Start refused to: {names} (not blocking).")
+    } else {
+        format!("Démarrage refusé à : {names} (non bloquant).")
+    }))
 }
 
 /// One person against a work order's personal (`each`) requirements — used before booking or

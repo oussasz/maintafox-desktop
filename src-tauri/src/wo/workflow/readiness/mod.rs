@@ -231,6 +231,7 @@ fn dto_from_check(c: ReadinessCheck) -> ReadinessCheckDto {
         outcome: match c.outcome {
             ReadinessOutcome::Pass => "pass",
             ReadinessOutcome::Fail => "fail",
+            ReadinessOutcome::Warn => "warn",
             ReadinessOutcome::Na => "na",
         }
         .to_string(),

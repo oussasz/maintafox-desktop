@@ -6,6 +6,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { forgetBacklogRefresh } from "@/services/planning-backlog";
 import { P } from "@shared/rbac/permissions.generated";
 
 import { HomeSinceYesterdayPanel } from "../home/HomeSinceYesterdayPanel";
@@ -76,6 +77,7 @@ function renderPanel() {
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600 * 1000).toISOString();
 
 beforeEach(() => {
+  forgetBacklogRefresh();
   perms.denied.clear();
   for (const f of Object.values(svc)) f.mockReset();
   svc.getMyAccess.mockResolvedValue({

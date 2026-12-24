@@ -111,7 +111,7 @@
     "unassignedLaneHint": "Team — not yet assigned to a person"
   },
   "commitment": {
-    "notToSchedule": "This work is no longer to be scheduled (started, closed or cancelled).",
+    "notToSchedule": "This work is no longer to be scheduled (already committed, started, closed or cancelled).",
     "formTitle": "Commit to schedule",
     "selectedCandidate": "Candidate",
     "start": "Committed start",

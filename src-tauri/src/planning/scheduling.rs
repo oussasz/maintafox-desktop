@@ -2589,7 +2589,7 @@ pub async fn freeze_schedule_period(
 
 /// OTs planned on their form (start and end) in a period that no commitment holds: drawn on the
 /// board as "to commit". Same statuses as the backlog; a cancelled OT is left out; an OT whose
-/// commitment is held or done is already a bar. `team_id` keeps the OTs assigned to that crew.
+/// commitment is held is already a bar (as in the backlog, a closed one does not hide it). `team_id` keeps the OTs assigned to that crew.
 pub(crate) async fn list_proposed_work_orders(
     db: &DatabaseConnection,
     period_start: &str,
@@ -2624,7 +2624,7 @@ pub(crate) async fn list_proposed_work_orders(
                        SELECT 1 FROM schedule_commitments sc
                        WHERE sc.source_type = 'work_order'
                          AND sc.source_id = wo.id
-                         AND sc.status IN ('committed', 'closed'))
+                         AND sc.status = 'committed')
                  ORDER BY wo.planned_start ASC, wo.id ASC",
                 super::queries::wo_to_schedule_sql()
             ),

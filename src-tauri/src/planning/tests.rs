@@ -6832,6 +6832,19 @@ async fn an_order_closed_cancelled_or_started_is_left_out_of_every_count_until_i
         vec![open, closed, cancelled, started]
     );
 
+    // One was committed and finished before: its commitment stays, closed.
+    let candidate = candidate_of(&db, "work_order", closed).await;
+    exec_sql(
+        &db,
+        &format!(
+            "INSERT INTO schedule_commitments (schedule_candidate_id, source_type, source_id, schedule_period_start, \
+             schedule_period_end, committed_start, committed_end, assigned_team_id, status) \
+             VALUES ({candidate}, 'work_order', {closed}, '2026-10-01', '2026-10-01', '2026-10-01T08:00:00Z', \
+             '2026-10-01T10:00:00Z', {team_id}, 'closed')"
+        ),
+    )
+    .await;
+
     // Changed after the backlog was last recalculated: the rows stay in the table.
     set_wo_status(&db, closed, "closed").await;
     set_wo_status(&db, cancelled, "cancelled").await;
