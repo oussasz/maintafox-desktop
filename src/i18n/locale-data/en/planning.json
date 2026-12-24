@@ -446,7 +446,7 @@
     "crew": "Crew",
     "dayOff": "rest day",
     "frozenJob": "Frozen",
-    "noCrews": "No active crew belongs to this site (crews without a site are listed in the banner above: attach them to a site).",
+    "noCrews": "No active crew on this site. Choose another site or attach a crew.",
     "history": "Week history",
     "system": "System",
     "events": {

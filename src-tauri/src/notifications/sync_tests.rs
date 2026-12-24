@@ -128,3 +128,84 @@ async fn an_acknowledgement_made_on_one_device_reaches_the_same_notification_on_
     .await;
     assert_eq!(acks, 1, "the acknowledgement record is there too");
 }
+
+/// The notice of a new request received from another PC rings once here, and nothing of it leaves
+/// this PC: a PC of an earlier version, which has neither its category nor its event, would refuse
+/// it or wait for ever.
+#[tokio::test]
+async fn a_new_request_received_rings_once_and_its_notice_stays_on_the_pc() {
+    const NEW_REQUESTS: &str = "SELECT COUNT(*) FROM notifications n
+        JOIN notification_events e ON e.id = n.notification_event_id
+        JOIN intervention_requests ir ON ir.id = CAST(e.source_record_id AS INTEGER)
+        WHERE e.category_code = 'di_new' AND ir.entity_sync_id = ? AND n.recipient_user_id = (SELECT id FROM user_accounts ORDER BY id LIMIT 1)";
+    const CAPTURED: &str = "SELECT COUNT(*) FROM sync_capture_journal WHERE entity_type IN
+        ('notification_categories', 'notification_rules', 'notification_events', 'notifications',
+         'notification_acknowledgements', 'notification_preferences')";
+    let a = started_device_db().await;
+    let b = started_device_db().await;
+    let mut server = TestServer::new();
+    trust_admin(&a, "a").await;
+    trust_admin(&b, "b").await;
+    scheduler::run_scheduler_tick_for_test(&b).await.expect("tick b");
+    exec(
+        &b,
+        "UPDATE notification_watch_state SET watching_since = '2000-01-01T00:00:00Z'",
+        vec![],
+    )
+    .await;
+
+    let mut factory = RowFactory::for_device(1);
+    let di = factory.create(&a, "intervention_requests").await.expect("request");
+    exec(
+        &a,
+        "UPDATE intervention_requests SET status = 'submitted', submitted_at = strftime('%Y-%m-%dT%H:%M:%SZ','now')
+         WHERE rowid = ?",
+        vec![di.rowid.into()],
+    )
+    .await;
+    let sid = di.entity_sync_id.clone();
+    server.exchange("A", &a).await;
+    server.exchange("B", &b).await;
+    scheduler::run_scheduler_tick_for_test(&b).await.expect("tick b");
+    let unread = format!("{NEW_REQUESTS} AND n.read_at IS NULL");
+    assert_eq!(scalar_i64(&b, &unread, vec![sid.clone().into()]).await, 1);
+
+    // Read, muted and re-routed on B: nothing to send.
+    let captured = scalar_i64(&b, CAPTURED, vec![]).await;
+    let admin = scalar_i64(&b, ADMIN, vec![]).await;
+    let id = scalar_i64(
+        &b,
+        "SELECT n.id FROM notifications n JOIN notification_events e ON e.id = n.notification_event_id
+         JOIN intervention_requests ir ON ir.id = CAST(e.source_record_id AS INTEGER)
+         WHERE e.category_code = 'di_new' AND ir.entity_sync_id = ? AND n.recipient_user_id = ?",
+        vec![sid.clone().into(), admin.into()],
+    )
+    .await;
+    delivery::mark_as_read(&b, id, admin).await.expect("read");
+    exec(
+        &b,
+        "INSERT INTO notification_preferences (user_id, category_code, os_enabled) VALUES (?, 'di_new', 0)",
+        vec![admin.into()],
+    )
+    .await;
+    exec(
+        &b,
+        "UPDATE notification_rules SET requires_ack = 1 WHERE category_code = 'di_new'",
+        vec![],
+    )
+    .await;
+    assert_eq!(scalar_i64(&b, CAPTURED, vec![]).await, captured, "nothing is captured");
+
+    // The request changed on A and received again: not told again.
+    exec(
+        &a,
+        "UPDATE intervention_requests SET title = 'Changed on A', row_version = row_version + 1 WHERE rowid = ?",
+        vec![di.rowid.into()],
+    )
+    .await;
+    server.exchange("A", &a).await;
+    server.exchange("B", &b).await;
+    scheduler::run_scheduler_tick_for_test(&b).await.expect("tick b");
+    assert_eq!(scalar_i64(&b, NEW_REQUESTS, vec![sid.clone().into()]).await, 1);
+    assert_eq!(scalar_i64(&b, &unread, vec![sid.into()]).await, 0);
+}

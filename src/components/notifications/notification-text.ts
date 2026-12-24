@@ -31,6 +31,8 @@ export const MESSAGE_KEYS = [
   "ptw_expiring",
   "ptw_expired",
   "sync_conflict",
+  // A new request (its reviewers, not the person who entered it).
+  "di_new",
   "di_pending_review",
   "di_returned",
   "di_approved",

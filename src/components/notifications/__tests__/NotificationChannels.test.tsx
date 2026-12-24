@@ -1,9 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, renderHook, screen } from "@testing-library/react";
 import type { TFunction } from "i18next";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NotificationPreferencesPanel } from "@/components/notifications/NotificationPreferencesPanel";
-import { composeOsToast, pollOsToasts } from "@/hooks/use-os-toasts";
+import { OS_TOAST_POLL_MS, composeOsToast, pollOsToasts, useOsToasts } from "@/hooks/use-os-toasts";
 
 const t = ((key: string, o?: Record<string, unknown>) =>
   o ? `${key}:${JSON.stringify(o)}` : key) as unknown as TFunction<"notifications">;
@@ -63,6 +63,74 @@ describe("OS toasts", () => {
       title: 'osToast.summaryTitle:{"count":2}',
       body: 'osToast.summaryBody:{"count":2,"first":"OT-41","rest":1}',
     });
+  });
+});
+
+describe("OS toasts and the session lock", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    svc.showOsToast.mockResolvedValue({ shown: true, error: null });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const settle = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  it("shows one summary after the unlock for what arrived while the session was locked", async () => {
+    svc.listPendingOsToasts.mockResolvedValue({ watermark: 70, items: [] });
+    const shell = renderHook(() => useOsToasts(7));
+    await settle();
+    expect(svc.listPendingOsToasts).toHaveBeenLastCalledWith(null);
+
+    // Locked: the lock screen replaces the shell; nothing is asked for or shown.
+    shell.unmount();
+    svc.listPendingOsToasts.mockClear();
+    await settle(OS_TOAST_POLL_MS * 4);
+    expect(svc.listPendingOsToasts).not.toHaveBeenCalled();
+    expect(svc.showOsToast).not.toHaveBeenCalled();
+
+    // Unlocked by the same person: asked from the same point on, one toast for all of them.
+    svc.listPendingOsToasts.mockResolvedValueOnce({
+      watermark: 70,
+      items: [item(71, "DI-71"), item(72, "DI-72"), item(73, "DI-73")],
+    });
+    renderHook(() => useOsToasts(7));
+    await settle();
+    expect(svc.listPendingOsToasts).toHaveBeenLastCalledWith(70);
+    expect(svc.showOsToast).toHaveBeenCalledTimes(1);
+    expect(svc.showOsToast).toHaveBeenCalledWith({
+      notification_ids: [71, 72, 73],
+      title: 'osToast.summaryTitle:{"count":3}',
+      body: 'osToast.summaryBody:{"count":3,"first":"DI-71","rest":2}',
+    });
+
+    await settle(OS_TOAST_POLL_MS);
+    expect(svc.showOsToast).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the point when the session locks without unmounting the shell", async () => {
+    svc.listPendingOsToasts.mockResolvedValue({ watermark: 80, items: [] });
+    const shell = renderHook(({ person }) => useOsToasts(person), {
+      initialProps: { person: 8 as number | null },
+    });
+    await settle();
+    shell.rerender({ person: null });
+    svc.listPendingOsToasts.mockClear();
+    await settle(OS_TOAST_POLL_MS * 2);
+    expect(svc.listPendingOsToasts).not.toHaveBeenCalled();
+    shell.rerender({ person: 8 });
+    await settle();
+    expect(svc.listPendingOsToasts).toHaveBeenLastCalledWith(80);
+  });
+
+  it("does not replay the inbox to somebody else", async () => {
+    svc.listPendingOsToasts.mockResolvedValue({ watermark: 90, items: [] });
+    const first = renderHook(() => useOsToasts(9));
+    await settle();
+    first.unmount();
+    renderHook(() => useOsToasts(10));
+    await settle();
+    expect(svc.listPendingOsToasts).toHaveBeenLastCalledWith(null);
   });
 });
 

@@ -190,6 +190,7 @@
     "di_closed": "Request closed",
     "di_converted": "Request converted to work order",
     "di_deferred": "Request deferred",
+    "di_new": "New request",
     "di_pending_review": "Request to review",
     "di_returned": "Request returned for clarification",
     "di_sla_breach": "Request SLA breached",
@@ -274,6 +275,10 @@
     "sync_conflict": {
       "title": "Synchronisation conflict to review",
       "body": "Two PCs changed the same information: open synchronisation to choose the right version. Since {{created_at}}."
+    },
+    "di_new": {
+      "title": "New request {{code}}",
+      "body": "{{title}} · {{equipment}} · requested by {{requester}}"
     },
     "di_pending_review": {
       "title": "Request {{code}} to review",

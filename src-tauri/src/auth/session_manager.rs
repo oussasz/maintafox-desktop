@@ -105,6 +105,10 @@ pub struct LocalSession {
     /// value later means the password changed after the session started, whatever the clocks say.
     #[serde(skip)]
     pub password_changed_at_seen: Option<Option<String>>,
+    /// The password had expired at this sign-in, or was never dated: it must be changed before
+    /// anything else. Held by the session, never stored on the account (`commands::auth`, sign-in).
+    #[serde(skip)]
+    pub password_expired: bool,
 }
 
 impl LocalSession {
@@ -283,6 +287,7 @@ impl SessionManager {
             pin_unlock_disabled: false,
             step_up_verified_at: None,
             password_changed_at_seen: None,
+            password_expired: false,
         };
         // A new session never inherits the previous user's keys.
         crate::auth::signing_keys::release_session_keys();
@@ -557,10 +562,11 @@ pub const PASSWORD_CHANGE_CLOCK_TOLERANCE: TimeDelta = TimeDelta::minutes(2);
 /// this close.
 const SAME_PASSWORD_DATE: TimeDelta = TimeDelta::seconds(1);
 
-/// What the stored rows say about an in-memory session.
+/// What the stored rows, and the sign-in that opened it, say about an in-memory session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StoredSessionState {
-    /// The account must change its password before anything else.
+    /// The password must be changed before anything else: the account says so, or it had expired at
+    /// this sign-in ([`LocalSession::password_expired`]).
     pub must_change_password: bool,
 }
 
@@ -827,21 +833,28 @@ pub async fn enforce_session_alive(
             audit_password_date_ahead(db, user, session_db_id, stored_password_date.as_deref()).await;
         }
     }
+    let required = row
+        .as_ref()
+        .and_then(|r| r.try_get::<i32>("", "force_password_change").ok())
+        .unwrap_or(0)
+        == 1;
+    let expired = session
+        .read()
+        .await
+        .current
+        .as_ref()
+        .is_some_and(|s| s.password_expired && Some(s.session_db_id.as_str()) == session_db_id);
     Ok(StoredSessionState {
-        must_change_password: row
-            .as_ref()
-            .and_then(|r| r.try_get::<i32>("", "force_password_change").ok())
-            .unwrap_or(0)
-            == 1,
+        must_change_password: required || expired,
     })
 }
 
 /// Checks of the stored state behind an in-memory session, run by `require_session!` on every
 /// command:
 /// - an ended session ([`enforce_session_alive`]) ends here and the command is refused;
-/// - the account must change its password (`force_password_change`, set at creation or by an
-///   administrator's reset, possibly on another device) → every command is refused with
-///   `PASSWORD_CHANGE_REQUIRED`; only the change-password and sign-out commands (which do not
+/// - the password must be changed (`force_password_change`, set at creation or by an
+///   administrator's reset, possibly on another device; or expired at this sign-in) → every
+///   command is refused with `PASSWORD_CHANGE_REQUIRED`; only the change-password and sign-out commands (which do not
 ///   use `require_session!`) work. The in-memory flag is raised so the shell shows the
 ///   change-password screen, and lowered again once the change is no longer required (made on
 ///   another device).
@@ -1003,11 +1016,15 @@ pub async fn change_password_and_rotate(
     } = change;
     // Made before the session is held: deriving the wrapping keys takes a moment.
     let replacement = replacement_signing_key(db, user_id, new_password).await?;
+    // The password being replaced: just proved, else the one typed at this sign-in when the server
+    // did not know its key yet.
+    let typed = current_password.map(signing_keys::TypedPassword::new).or_else(|| {
+        replacement
+            .as_ref()
+            .and_then(|(key, _)| signing_keys::held_typed_password(key.user_sync_id()))
+    });
     let carried = match &replacement {
-        Some((key, _)) => {
-            let typed = current_password
-                .map(signing_keys::TypedPassword::new)
-                .or_else(|| signing_keys::held_typed_password(key.user_sync_id()));
+        Some(_) => {
             let typed = typed.as_ref().map(signing_keys::TypedPassword::as_str);
             signing_keys::carry_passwords(db, i64::from(user_id), typed, new_password).await?
         }
@@ -1084,14 +1101,16 @@ pub async fn change_password_and_rotate(
         let key = signing_keys::hold_replacement_key(key, current.expires_at);
         signing::spawn_enrolment_if_needed(db.clone(), key, new_password.to_string());
         // The change waits for the replaced key when the server does not know it yet: tried again
-        // with the password the user just proved, which the server still has.
-        if let (Some(replaced), Some(password)) = (replaced, current_password) {
-            signing::spawn_enrolment_if_needed(db.clone(), replaced, password.to_string());
+        // with its password, which the server still has. The attempts begun at sign-in may have
+        // stopped (`ENROL_RETRY_WINDOW`), and an unlock does not start them again.
+        if let (Some(replaced), Some(typed)) = (replaced, typed) {
+            signing::spawn_enrolment_if_needed(db.clone(), replaced, typed.as_str().to_string());
         }
     }
     current.session_db_id = new_id;
     // This session made the change: the new date is its reference, not a change after its start.
     current.password_changed_at_seen = Some(Some(changed_at));
+    current.password_expired = false;
     if clear_forced_change {
         current.user.force_password_change = false;
         current.password_expires_in_days = None;

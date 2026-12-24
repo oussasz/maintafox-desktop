@@ -446,7 +446,7 @@
     "crew": "Équipe",
     "dayOff": "repos",
     "frozenJob": "Gelé",
-    "noCrews": "Aucune équipe active rattachée à ce site (les équipes sans site figurent dans l'encadré ci-dessus : rattachez-les à un site).",
+    "noCrews": "Aucune équipe active sur ce site. Choisissez un autre site ou rattachez une équipe.",
     "history": "Historique de la semaine",
     "system": "Système",
     "events": {

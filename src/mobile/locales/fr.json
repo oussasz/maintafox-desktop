@@ -73,7 +73,7 @@
     },
     "passwordChange": {
       "title": "Mot de passe à changer",
-      "text": "Changez votre mot de passe sur un PC Maintafox, puis reconnectez-vous."
+      "text": "Un nouveau mot de passe est demandé. Déconnectez-vous, puis reconnectez-vous pour le choisir."
     },
     "licenseNotFound": {
       "title": "Clé inconnue",
@@ -273,11 +273,46 @@
     "password": "Mot de passe",
     "submit": "Se connecter",
     "submitting": "Connexion…",
-    "passwordChangeTitle": "Changement de mot de passe requis",
-    "passwordChangeBody": "Votre mot de passe doit être changé sur un PC Maintafox avant d'utiliser le téléphone.",
     "usernamePlaceholder": "Votre identifiant",
     "passwordPlaceholder": "Votre mot de passe",
     "phoneOf": "Téléphone de {{person}} — {{site}}"
+  },
+  "setPassword": {
+    "title": "Choisissez votre mot de passe",
+    "text": "Il remplace votre mot de passe actuel. Vous seul devez le connaître.",
+    "new": "Nouveau mot de passe",
+    "repeat": "Répétez le mot de passe",
+    "submit": "Enregistrer",
+    "step": {
+      "connection": "Vérification de la connexion…",
+      "saving": "Enregistrement…"
+    },
+    "rulesLabel": "Règles du mot de passe",
+    "rule": {
+      "length": "{{min}} caractères au moins",
+      "uppercase": "Une majuscule",
+      "lowercase": "Une minuscule",
+      "digit": "Un chiffre",
+      "special": "Un caractère spécial"
+    },
+    "ruleMet": "(respectée)",
+    "ruleMissing": "(manquante)",
+    "notChanged": "Mot de passe non changé",
+    "refused": {
+      "weak": "Ce mot de passe ne respecte pas toutes les règles de votre entreprise.",
+      "mismatch": "Les deux mots de passe ne sont pas identiques.",
+      "unchanged": "C'est le même que votre mot de passe actuel. Choisissez-en un autre.",
+      "signInAgain": "Déconnectez-vous, reconnectez-vous avec votre mot de passe actuel, puis recommencez.",
+      "notRequired": "Ce changement n'est plus demandé. Continuez avec votre mot de passe actuel."
+    },
+    "continue": "Continuer"
+  },
+  "confirmation": {
+    "finishingTitle": "Restez connecté, finalisation…",
+    "finishingText": "Votre mot de passe est en cours de confirmation. Vous pouvez travailler : l'envoi se fera juste après.",
+    "againTitle": "Mot de passe pas encore confirmé",
+    "againText": "Votre travail reste sur ce téléphone. Vérifiez la connexion, déconnectez-vous, puis reconnectez-vous avec votre mot de passe.",
+    "signOutText": "Votre mot de passe n'est pas encore confirmé : attendez un instant avec une connexion. Sinon, votre travail ne partira qu'après votre prochaine connexion sur ce téléphone."
   },
   "lock": {
     "title": "Session verrouillée",

@@ -703,7 +703,11 @@ export function WoDetailDialog({
         }}
       />
       {lifecycle.paperPermitDialog}
-      <WoCompletionDialog wo={wo} onCompleteInCloseout={() => setActiveTab("closeout")} />
+      <WoCompletionDialog
+        wo={wo}
+        onCompleteInCloseout={() => setActiveTab("closeout")}
+        onBookLabor={() => setActiveTab("execution")}
+      />
       <WoCancelDialog wo={wo} open={showCancelDialog} onOpenChange={setShowCancelDialog} />
     </>
   );

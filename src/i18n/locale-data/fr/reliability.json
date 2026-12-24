@@ -1964,7 +1964,13 @@
       "noteFileBase": "note-decision",
       "labelled": "{{label}} : {{value}}",
       "plannedCost": "Coût d'un remplacement planifié",
-      "failureCost": "Coût d'une panne (perte de production incluse)"
+      "failureCost": "Coût d'une panne (perte de production incluse)",
+      "colZone": "Zone",
+      "colInterval": "Intervalle",
+      "colJustification": "Justification",
+      "fmecaMissing": "L'AMDEC n'a pas pu être chargée : elle manque dans ce rapport.",
+      "rcmMissing": "La décision MBF (RCM) n'a pas pu être chargée : elle manque dans ce rapport.",
+      "noDiagram": "Ce rapport ne contient pas le diagramme / le modèle : voir l'écran de l'étude."
     },
     "summary": {
       "title": "En bref :",

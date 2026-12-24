@@ -1381,10 +1381,12 @@ pub const ROW_SPECS: &[RowSpec] = &[
     RowSpec {
         // The safety rule notice is local to each PC (`settings::received_notice`): its category
         // and rule rows never travel (each PC has them from migration 246).
-        // Same for the notice of a forced lock removal (migration 249).
+        // Same for the notice of a forced lock removal (migration 249) and for the notice of a new
+        // request (`notifications::catalog::DI_NEW_CATEGORY`, migration 311), here and in the
+        // other notification tables below.
         row_filter: Some(concat!(
             "COALESCE({row}.code, '') NOT IN ",
-            crate::safety_notice_categories_sql!()
+            crate::local_notice_categories_sql!()
         )),
         ..spec("notification_categories", &[])
     },
@@ -1392,7 +1394,7 @@ pub const ROW_SPECS: &[RowSpec] = &[
     RowSpec {
         row_filter: Some(concat!(
             "COALESCE({row}.category_code, '') NOT IN ",
-            crate::safety_notice_categories_sql!()
+            crate::local_notice_categories_sql!()
         )),
         ..spec(
             "notification_rules",
@@ -1448,7 +1450,7 @@ pub const ROW_SPECS: &[RowSpec] = &[
         // (`settings::received_notice`).
         row_filter: Some(concat!(
             "COALESCE({row}.category_code, '') NOT IN ",
-            crate::safety_notice_categories_sql!()
+            crate::local_notice_categories_sql!()
         )),
         ..spec(
             "notification_events",
@@ -1506,7 +1508,7 @@ pub const ROW_SPECS: &[RowSpec] = &[
         row_filter: Some(concat!(
             "NOT EXISTS (SELECT 1 FROM notification_events e WHERE e.id = {row}.notification_event_id \
              AND e.category_code IN ",
-            crate::safety_notice_categories_sql!(),
+            crate::local_notice_categories_sql!(),
             ")"
         )),
         ..spec(
@@ -1523,7 +1525,7 @@ pub const ROW_SPECS: &[RowSpec] = &[
         row_filter: Some(concat!(
             "NOT EXISTS (SELECT 1 FROM notifications n JOIN notification_events e ON e.id = n.notification_event_id \
              WHERE n.id = {row}.notification_id AND e.category_code IN ",
-            crate::safety_notice_categories_sql!(),
+            crate::local_notice_categories_sql!(),
             ")"
         )),
         ..spec(
@@ -1550,7 +1552,7 @@ pub const ROW_SPECS: &[RowSpec] = &[
         // The safety rule notice ignores preferences and its preference rows stay on the PC.
         row_filter: Some(concat!(
             "COALESCE({row}.category_code, '') NOT IN ",
-            crate::safety_notice_categories_sql!()
+            crate::local_notice_categories_sql!()
         )),
         ..spec("notification_preferences", &[r("user_id", USER)])
     },

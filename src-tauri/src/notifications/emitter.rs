@@ -18,7 +18,7 @@
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 
 use crate::notifications::catalog::{
-    always_delivered_audiences, always_delivered_fallback, normalize_severity, rule_audiences,
+    always_delivered_audiences, always_delivered_fallback, normalize_severity, rule_audiences, NOT_TOLD_TO_SUBMITTER,
 };
 use crate::notifications::{delivery, router, Result};
 use crate::sync::identity::{new_entity_sync_id, optional_entity_sync_id, seeded_entity_sync_id};
@@ -312,7 +312,11 @@ pub(crate) async fn emit(
         }
     }
 
+    let submitter_knows = NOT_TOLD_TO_SUBMITTER.contains(&input.category_code.as_str());
     for recipient in recipients {
+        if submitter_knows && ctx.submitters.contains(&recipient.user_id) {
+            continue;
+        }
         if !fixed && unsubscribed(pool, recipient.user_id, &input.category_code).await? {
             continue;
         }

@@ -3,6 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { useIdleLock } from "@/hooks/use-idle-lock";
 import { useSessionStore } from "@/store/session-store";
 
+import {
+  PasswordConfirmationProvider,
+  usePasswordConfirmation,
+} from "./components/PasswordConfirmation";
 import { useSessionPhase } from "./hooks/use-session-phase";
 import { useMobileStartup } from "./hooks/use-startup";
 import { useMobileT } from "./i18n";
@@ -26,6 +30,11 @@ function SessionRoute() {
   const [checked, setChecked] = useState(false);
   const phase = useSessionPhase();
   useIdleLock();
+  // Kept here, not in the app behind the lock: the lock screen warns with it too.
+  const session = checked && (phase.kind === "open" || phase.kind === "locked") ? phase.info : null;
+  const confirmation = usePasswordConfirmation(
+    session === null || session.force_password_change === true ? null : String(session.expires_at),
+  );
   // Screens open before the lock stay mounted behind it; a session found locked has none yet.
   const opened = useRef(false);
   if (phase.kind === "open") opened.current = checked;
@@ -60,12 +69,12 @@ function SessionRoute() {
     );
   }
   return (
-    <>
+    <PasswordConfirmationProvider value={confirmation}>
       {opened.current ? <FieldApp key={phase.info.user_id} session={phase.info} /> : null}
       {phase.kind === "open" ? null : (
         <LockScreen key={phase.kind} person={phase.info} ended={phase.kind === "ended"} />
       )}
-    </>
+    </PasswordConfirmationProvider>
   );
 }
 
