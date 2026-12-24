@@ -96,6 +96,25 @@ describe("the paper permit of the order on screen", () => {
     ]);
   });
 
+  it("the yes goes with the version the question was asked on, not one read since", async () => {
+    refreshActiveWo.mockImplementation(async () => {
+      store.activeWo = { wo: { id: 1, row_version: 4 } };
+    });
+    render(<Detail wo={order(1)} />);
+    fireEvent.click(screen.getByText("resume"));
+    const yes = await screen.findByRole("button", { name: "Oui, permis en place" });
+    // Read again with the question open: not what the person was asked about.
+    store.activeWo = { wo: { id: 1, row_version: 5 } };
+    fireEvent.click(yes);
+    await waitFor(() => expect(service.resumeWo).toHaveBeenCalledTimes(2));
+    expect(
+      service.resumeWo.mock.calls.map(([i]) => [i.expected_row_version, i.paper_permit_confirmed]),
+    ).toEqual([
+      [3, false],
+      [4, true],
+    ]);
+  });
+
   it.each([
     ["start", service.startWo, 1],
     ["resume", service.resumeWo, 2],

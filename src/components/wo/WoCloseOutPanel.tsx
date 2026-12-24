@@ -759,7 +759,11 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
         setReopenRemaining("");
         await refreshActiveWo();
       })
-      .catch((err: unknown) => setReopenError(appErrorReason(err)))
+      .catch(async (err: unknown) => {
+        setReopenError(appErrorReason(err));
+        // As for the start: the next try is made on the order as it is now.
+        if (isRecordChangedElsewhere(err)) await refreshActiveWo();
+      })
       .finally(() => setReopening(false));
   }, [
     canEdit,

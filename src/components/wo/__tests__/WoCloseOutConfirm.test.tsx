@@ -165,6 +165,22 @@ describe("WoCloseOutPanel close confirmation", () => {
     expect(await screen.findByText(/Samir Benali/)).toBeInTheDocument();
   });
 
+  it("reads the order again when a reopening is refused because it changed elsewhere", async () => {
+    stepUp.withStepUp.mockImplementation((fn: () => Promise<unknown>) => fn());
+    closeout.reopenWo.mockRejectedValue({
+      code: "VALIDATION_FAILED",
+      message: "Validation failed.",
+      details: [{ code: "GATE_RECORD_CHANGED_ELSEWHERE", params: {}, message: "x" }],
+    });
+    render(<WoCloseOutPanel wo={WO} canEdit onClosed={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText(new RegExp(enOt.closeout.reopenReason)), {
+      target: { value: "Seal leaking again after the restart." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: enOt.closeout.reopenSubmit }));
+    await waitFor(() => expect(refreshActiveWo).toHaveBeenCalledTimes(1));
+    expect(closeout.reopenWo).toHaveBeenCalledTimes(1);
+  });
+
   it("asks for the paper permit before reopening, and reopens once it is said in place", async () => {
     stepUp.withStepUp.mockImplementation((fn: () => Promise<unknown>) => fn());
     closeout.reopenWo

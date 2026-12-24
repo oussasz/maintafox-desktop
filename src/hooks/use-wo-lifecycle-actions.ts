@@ -191,16 +191,20 @@ export function useWoLifecycleActions(wo: WorkOrder | null) {
       try {
         // The refused attempt can itself change the order (a permit type the plant's rules add): it
         // is read again before the question, so that the answer goes with the version it is about.
+        let version = wo.row_version;
         await withPaperPermit(
           (confirmed) =>
             resumeWo({
               wo_id: wo.id,
               actor_id: actorId,
-              expected_row_version: confirmed ? shownVersion(wo) : wo.row_version,
+              expected_row_version: version,
               estimated_remaining_hours: remainingHours,
               paper_permit_confirmed: confirmed,
             }),
-          refreshActiveWo,
+          async () => {
+            await refreshActiveWo();
+            version = shownVersion(wo);
+          },
         );
         await refreshActiveWo();
       } catch (e) {
