@@ -23,6 +23,11 @@ describe("money on printed documents", () => {
     expect(money(null)).toBe("—");
   });
 
+  it("keeps the decimals of another currency", () => {
+    expect(documentMoney("fr-DZ", "TND")(1.255)).toContain("1,255");
+    expect(documentMoney("fr-DZ", "EUR")(1.5)).toContain("1,50");
+  });
+
   it("prints a purchase order in the currency of the supplier, never as plant currency", () => {
     const order = (currency_code: string | null) =>
       buildPoSheet(

@@ -111,6 +111,7 @@ const SHEET_CSS = `
   .doc-table .code { white-space: nowrap; font-weight: 600; }
   .doc-table .doc-total td { border-bottom: 0; border-top: 1px solid #1b2430; font-size: 13px; font-weight: 700; padding-top: 8px; }
   .doc-tight td { overflow-wrap: anywhere; }
+  .doc-table.doc-tight .code { white-space: normal; }
   .doc-check { display: inline-block; width: 12px; height: 12px; border: 1px solid #1b2430; border-radius: 2px; line-height: 10px; text-align: center; font-size: 10px; font-weight: 700; }
 
   .doc-signatures { display: flex; gap: 13px; margin-top: 21px; }

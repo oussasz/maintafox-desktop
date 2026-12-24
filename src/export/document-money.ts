@@ -12,10 +12,16 @@ export function documentMoney(
 ): (value: number | null | undefined) => string {
   const { activeCurrencyCode, activeCurrencySymbol, activeCurrencyMinorUnits } =
     useLocaleStore.getState();
+  // Another currency keeps its own number of decimals (1,255 TND), so quantity × price adds up.
+  const foreign = currency && currency !== activeCurrencyCode ? currency : null;
+  const foreignDecimals = foreign
+    ? new Intl.NumberFormat(locale, { style: "currency", currency: foreign }).resolvedOptions()
+        .maximumFractionDigits
+    : undefined;
   return (value) => {
     if (value == null) return "—";
-    return currency && currency !== activeCurrencyCode
-      ? formatCurrency(value, locale, currency)
+    return foreign
+      ? formatCurrency(value, locale, foreign, null, foreignDecimals)
       : formatCurrency(
           value,
           locale,
