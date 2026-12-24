@@ -569,7 +569,8 @@
       "assign": "Unable to save assignment.",
       "addTask": "Unable to add task.",
       "addPart": "Unable to add planned part."
-    }
+    },
+    "taskOrderRequired": "Enter the step order: 1 or more."
   },
   "cancel": {
     "title": "Cancel work order",

@@ -1810,7 +1810,8 @@
       "ccfAlign": "Donner à tous les membres la valeur de {{label}}",
       "ccfRemove": "Supprimer le groupe",
       "ccfEvent": "cause commune",
-      "ccfImportanceNote": "Pour un membre d'un groupe de cause commune, p et les mesures portent sur sa défaillance indépendante ; ses défaillances communes ont leurs propres lignes."
+      "ccfImportanceNote": "Pour un membre d'un groupe de cause commune, p et les mesures portent sur sa défaillance indépendante ; ses défaillances communes ont leurs propres lignes.",
+      "kRequired": "Indiquez combien d'éléments sont nécessaires : 1 ou plus."
     },
     "advanced": {
       "compute": "Calculer",

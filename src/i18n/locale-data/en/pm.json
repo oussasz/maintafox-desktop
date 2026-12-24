@@ -323,7 +323,8 @@
     "lastSeen": "Last seen",
     "actions": "Actions",
     "readiness": "Readiness",
-    "timing": "Timing"
+    "timing": "Timing",
+    "frequency": "Frequency"
   },
   "dialogs": {
     "newPlan": {
@@ -391,7 +392,7 @@
   },
   "guidance": {
     "activationTitle": "How to activate this plan",
-    "activationPath": "Lifecycle order: draft → proposed → approved → active. Publish a version while approved/active/suspended. Then use Refresh forecast to create due work.",
+    "activationPath": "Lifecycle order: draft → proposed → approved. Publishing a version of an approved plan makes it active. Then use Refresh forecast to create due work.",
     "currentStatus": "Current status: {{status}}",
     "alreadyOperational": "This plan is already operational or retired.",
     "woCloseOutcome": "When the linked work order is closed, the occurrence is completed with its outcome: failures and checklist steps marked not OK become findings.",
@@ -409,7 +410,8 @@
     "noReadiness": "No readiness candidates for this plan.",
     "noKpis": "No governance KPI data.",
     "noParts": "No part required.",
-    "noSkills": "No skill in the catalogue."
+    "noSkills": "No skill in the catalogue.",
+    "noOccurrencesYet": "No due dates worked out yet. “Refresh forecast” works out the next ones."
   },
   "coverage": {
     "title": "Covering plan",
@@ -518,7 +520,11 @@
     "PM_APPROVER_IS_AUTHOR": "You created, proposed or last changed plan {{plan}}: another person approves it (four-eyes).",
     "PM_APPROVAL_AUTHOR_UNKNOWN": "Plan {{plan}}: who proposed it is not recorded (proposed before the update). Send it back to draft and propose it again.",
     "PM_PUBLISHER_IS_AUTHOR": "You wrote version {{version}} of plan {{plan}}: another person publishes it (four-eyes).",
-    "PM_PUBLISH_AUTHOR_UNKNOWN": "Version {{version}} of plan {{plan}}: who wrote it is not recorded (written before the update). Edit it once, then another person publishes it."
+    "PM_PUBLISH_AUTHOR_UNKNOWN": "Version {{version}} of plan {{plan}}: who wrote it is not recorded (written before the update). Edit it once, then another person publishes it.",
+    "intervalRequired": "Enter the interval value: a whole number, 1 or more.",
+    "meterIntervalRequired": "Enter the meter interval: 1 or more.",
+    "toleranceRequired": "Enter the tolerance before and after: 0 or more.",
+    "horizonRequired": "Enter a number of days between 1 and {{max}}."
   },
   "tolerance": {
     "title": "Tolerance window",
@@ -562,5 +568,19 @@
     "approve": "approve",
     "publish": "publish a version",
     "activate": "activate"
+  },
+  "cadence": {
+    "day_one": "Every day",
+    "day_other": "Every {{count}} days",
+    "week_one": "Every week",
+    "week_other": "Every {{count}} weeks",
+    "month_one": "Every month",
+    "month_other": "Every {{count}} months",
+    "year_one": "Every year",
+    "year_other": "Every {{count}} years",
+    "orMeter": "or every {{value}} on the meter",
+    "meter": "Every {{value}} on the meter",
+    "event": "On each {{code}} event",
+    "condition": "When condition {{code}} is met"
   }
 }

@@ -455,16 +455,20 @@ export function SystemRbdEditor({
                   {node.node_type === "parallel" ? (
                     <label className="grid max-w-[12rem] gap-1 text-xs font-medium text-text-secondary">
                       {t("rams.system.kLabel", { n: node.children.length })}
-                      <Input
-                        type="number"
+                      <DecimalField
+                        decimals={0}
                         min={1}
                         max={Math.max(1, node.children.length)}
-                        value={node.k ?? 1}
+                        // 0 stands for "emptied": the field stays empty and the model is not saved.
+                        value={node.k === 0 ? null : (node.k ?? 1)}
                         disabled={!editable}
-                        onChange={(e) =>
-                          patch(node.id, { k: Math.max(1, Number(e.target.value) || 1) })
-                        }
+                        onValueChange={(k) => patch(node.id, { k: k ?? 0 })}
                       />
+                      {node.k === 0 ? (
+                        <span className="font-normal text-tone-danger-fg">
+                          {t("rams.system.kRequired")}
+                        </span>
+                      ) : null}
                     </label>
                   ) : null}
                   {editable ? (

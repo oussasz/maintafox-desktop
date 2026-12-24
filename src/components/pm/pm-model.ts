@@ -201,22 +201,24 @@ export function allowedExecutionResults(status: string, allResults: readonly str
 /** Early/late tolerance of a version (days, or % of the interval). */
 export interface PmTolerance {
   unit: "days" | "percent";
-  early: number;
-  late: number;
+  early: number | null;
+  late: number | null;
 }
 
 /** Usage counter of a version: a chosen asset meter, or a meter type found on each asset. */
 export interface PmMeterSpec {
   assetMeterId: number | null;
   meterType: string | null;
-  interval: number;
+  /** Null while the field is empty; the version is not saved like that. */
+  interval: number | null;
   /** Lifetime reading at the last service; empty = the reading when the version takes effect. */
   startReading: number | null;
 }
 
 export interface PmTriggerFields {
   intervalUnit: string;
-  intervalValue: number;
+  /** Null while the field is empty; the version is not saved like that. */
+  intervalValue: number | null;
   /** Legacy meter mode kept for versions written before meter types were offered. */
   meterSource: string;
   /** Meter strategy: the counter and its interval. */
@@ -257,18 +259,27 @@ export function buildTriggerJson(args: PmTriggerFields & { strategy: string }): 
     default:
       return "{}";
   }
-  if (args.tolerance && (args.tolerance.early > 0 || args.tolerance.late > 0)) {
+  if (args.tolerance && ((args.tolerance.early ?? 0) > 0 || (args.tolerance.late ?? 0) > 0)) {
     body["tolerance"] = args.tolerance;
   }
   return JSON.stringify(body);
 }
 
+/** The starting period and meter interval of a new version. */
+const START_PERIOD = 30;
+const START_METER_INTERVAL = 250;
+
 /** Starting values of the version form for a new version (shown and editable in the form). */
 export const PM_TRIGGER_FORM_START: PmTriggerFields = {
   intervalUnit: "day",
-  intervalValue: 30,
+  intervalValue: START_PERIOD,
   meterSource: "operating_hours",
-  meter: { assetMeterId: null, meterType: null, interval: 250, startReading: null },
+  meter: {
+    assetMeterId: null,
+    meterType: null,
+    interval: START_METER_INTERVAL,
+    startReading: null,
+  },
   orMeter: null,
   tolerance: null,
   eventCode: "",
@@ -350,10 +361,10 @@ export function parseTriggerJson(strategy: string, json: string): PmTriggerField
       ...start,
       tolerance,
       intervalUnit: typeof obj["interval_unit"] === "string" ? obj["interval_unit"] : "day",
-      intervalValue: numberOr(obj["interval_value"], start.intervalValue),
+      intervalValue: numberOr(obj["interval_value"], START_PERIOD),
       orMeter:
         meterBlock && typeof meterBlock === "object"
-          ? parseMeterSpec(meterBlock as Record<string, unknown>, start.meter.interval)
+          ? parseMeterSpec(meterBlock as Record<string, unknown>, START_METER_INTERVAL)
           : null,
     };
   }
@@ -363,7 +374,7 @@ export function parseTriggerJson(strategy: string, json: string): PmTriggerField
       tolerance,
       meterSource:
         typeof obj["meter_source"] === "string" ? obj["meter_source"] : start.meterSource,
-      meter: parseMeterSpec(obj, start.meter.interval),
+      meter: parseMeterSpec(obj, START_METER_INTERVAL),
     };
   }
   if (strategy === "event") {

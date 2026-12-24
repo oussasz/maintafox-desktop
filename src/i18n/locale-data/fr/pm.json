@@ -323,7 +323,8 @@
     "lastSeen": "Dernière occurrence",
     "actions": "Actions",
     "readiness": "Préparation",
-    "timing": "Délai"
+    "timing": "Délai",
+    "frequency": "Fréquence"
   },
   "dialogs": {
     "newPlan": {
@@ -391,7 +392,7 @@
   },
   "guidance": {
     "activationTitle": "Comment activer ce plan",
-    "activationPath": "Ordre du cycle de vie : brouillon → proposé → approuvé → actif. Publiez une version quand le plan est approuvé, actif ou suspendu, puis rafraîchissez la prévision pour créer les échéances.",
+    "activationPath": "Ordre du cycle de vie : brouillon → proposé → approuvé. Publier une version d'un plan approuvé le rend actif. Rafraîchissez ensuite la prévision pour créer les échéances.",
     "currentStatus": "Statut actuel : {{status}}",
     "alreadyOperational": "Ce plan est déjà opérationnel ou retiré.",
     "woCloseOutcome": "À la clôture de l'OT lié, l'occurrence est terminée avec son résultat : les défaillances et les étapes de gamme non conformes deviennent des constats.",
@@ -409,7 +410,8 @@
     "noReadiness": "Aucune occurrence à préparer pour ce plan.",
     "noKpis": "Aucune donnée d'indicateur.",
     "noParts": "Aucune pièce requise.",
-    "noSkills": "Aucune compétence au catalogue."
+    "noSkills": "Aucune compétence au catalogue.",
+    "noOccurrencesYet": "Aucune échéance calculée pour l'instant. « Rafraîchir la prévision » calcule les prochaines dates."
   },
   "coverage": {
     "title": "Plan englobant",
@@ -518,7 +520,11 @@
     "PM_APPROVER_IS_AUTHOR": "Vous avez créé, proposé ou modifié en dernier le plan {{plan}} : une autre personne l'approuve (double regard).",
     "PM_APPROVAL_AUTHOR_UNKNOWN": "Plan {{plan}} : la personne qui l'a proposé n'est pas enregistrée (proposé avant la mise à jour). Remettez-le en brouillon et proposez-le à nouveau.",
     "PM_PUBLISHER_IS_AUTHOR": "Vous avez rédigé la version {{version}} du plan {{plan}} : une autre personne la publie (double regard).",
-    "PM_PUBLISH_AUTHOR_UNKNOWN": "Version {{version}} du plan {{plan}} : la personne qui l'a rédigée n'est pas enregistrée (rédigée avant la mise à jour). Modifiez-la une fois, puis une autre personne la publie."
+    "PM_PUBLISH_AUTHOR_UNKNOWN": "Version {{version}} du plan {{plan}} : la personne qui l'a rédigée n'est pas enregistrée (rédigée avant la mise à jour). Modifiez-la une fois, puis une autre personne la publie.",
+    "intervalRequired": "Indiquez la valeur d'intervalle : un nombre entier, 1 ou plus.",
+    "meterIntervalRequired": "Indiquez l'intervalle du compteur : 1 ou plus.",
+    "toleranceRequired": "Indiquez la tolérance avant et après : 0 ou plus.",
+    "horizonRequired": "Indiquez un nombre de jours entre 1 et {{max}}."
   },
   "tolerance": {
     "title": "Fenêtre de tolérance",
@@ -562,5 +568,19 @@
     "approve": "approuver",
     "publish": "publier une version",
     "activate": "activer"
+  },
+  "cadence": {
+    "day_one": "Tous les jours",
+    "day_other": "Tous les {{count}} jours",
+    "week_one": "Toutes les semaines",
+    "week_other": "Toutes les {{count}} semaines",
+    "month_one": "Tous les mois",
+    "month_other": "Tous les {{count}} mois",
+    "year_one": "Tous les ans",
+    "year_other": "Tous les {{count}} ans",
+    "orMeter": "ou tous les {{value}} au compteur",
+    "meter": "Tous les {{value}} au compteur",
+    "event": "À chaque événement {{code}}",
+    "condition": "Quand la condition {{code}} est remplie"
   }
 }

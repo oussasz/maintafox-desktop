@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DateField } from "@/components/ui/date-field";
+import { DecimalField } from "@/components/ui/decimal-field";
 import {
   Dialog,
   DialogContent,
@@ -23,6 +24,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useFormatters } from "@/hooks/use-formatters";
+import { cn } from "@/lib/utils";
 import type { PmPlanRow as PmPlan } from "@/services/pm-service";
 import type {
   CreatePmPlanVersionInput,
@@ -37,6 +39,7 @@ import {
   PmToleranceFields,
 } from "./PmVersionPickers";
 import { pmUnreportedErrorText } from "./pm-errors";
+import { isPeriod, pmCalendarWords } from "./pm-interval-words";
 import {
   PM_TRIGGER_FORM_START,
   type PmMeterSpec,
@@ -241,7 +244,10 @@ export function PmVersionFormDialog({
     setError(null);
   }, [open, mode, version, strategy]);
 
+  const intervalWords = pmCalendarWords(t, trigger.intervalUnit, trigger.intervalValue);
+
   function meterSpecError(spec: PmMeterSpec): string | null {
+    if (spec.interval == null || spec.interval < 1) return t("errors.meterIntervalRequired");
     if (planAssetId != null && spec.assetMeterId == null) return t("errors.meterRequired");
     if (planAssetId == null && !spec.meterType) return t("errors.meterTypeRequired");
     if (spec.startReading != null && spec.startReading < 0) return t("errors.startReadingRequired");
@@ -265,6 +271,15 @@ export function PmVersionFormDialog({
         : null;
     if (meterError) {
       setError(meterError);
+      return;
+    }
+    if (isCalendar && !isPeriod(trigger.intervalValue)) {
+      setError(t("errors.intervalRequired"));
+      return;
+    }
+    const { tolerance } = trigger;
+    if (tolerance && [tolerance.early, tolerance.late].some((days) => days == null || days < 0)) {
+      setError(t("errors.toleranceRequired"));
       return;
     }
     const unanswered = partsWithoutNecessity(parts);
@@ -364,16 +379,26 @@ export function PmVersionFormDialog({
               </div>
               <div className="grid gap-1">
                 <Label htmlFor="pm-version-interval">{t("fields.intervalValue")}</Label>
-                <Input
+                <DecimalField
                   id="pm-version-interval"
-                  type="number"
+                  decimals={0}
                   min={1}
                   value={trigger.intervalValue}
-                  onChange={(e) => {
+                  onValueChange={(intervalValue) => {
                     setIntervalTyped(true);
-                    setTrigger((p) => ({ ...p, intervalValue: Number(e.target.value) || 1 }));
+                    setTrigger((p) => ({ ...p, intervalValue }));
                   }}
                 />
+                {/* The period in words, so that a wrong one is seen before it is saved. */}
+                <p
+                  className={cn(
+                    "text-xs",
+                    intervalWords ? "text-text-muted" : "text-tone-danger-fg",
+                  )}
+                  data-testid="pm-version-interval-words"
+                >
+                  {intervalWords ?? t("errors.intervalRequired")}
+                </p>
               </div>
               <label className="flex min-h-9 items-center gap-2 text-sm md:col-span-2">
                 <Checkbox
