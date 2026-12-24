@@ -75,7 +75,7 @@ import {
 import { StatusChip } from "@/components/ui/status-chip";
 import { mfCard, mfEntityForm } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
-import { formatOrDash, formatSiteLabel } from "@/lib/display";
+import { formatOrDash, formatSiteLabel, warehouseName } from "@/lib/display";
 import { onStockChanged } from "@/lib/stock-events";
 import { cn } from "@/lib/utils";
 import {
@@ -833,7 +833,7 @@ export function ArticleDetailWorkspace({
               label={t("detail.fields.preferredWarehouse")}
               value={formatSiteLabel(
                 article.preferred_warehouse_code,
-                article.preferred_warehouse_name,
+                warehouseName(article.preferred_warehouse_code, article.preferred_warehouse_name),
               )}
             />
             <DetailFieldRow

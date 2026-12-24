@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/data-state";
 import { useFormatters } from "@/hooks/use-formatters";
-import { formatAssetLabel, formatOrDash } from "@/lib/display";
+import { formatAssetLabel, formatOrDash, warehouseName } from "@/lib/display";
 import {
   createInventoryProcurementRequisition,
   evaluateInventoryReplenishment,
@@ -163,7 +163,8 @@ export function ProcurementRecommendationsPanel({
                         : t("procurement.recommendations.purchase")}
                     </Badge>
                     <span className="text-xs text-text-muted">
-                      {t("procurement.recommendations.store")} {rec.warehouse_name}
+                      {t("procurement.recommendations.store")}{" "}
+                      {warehouseName(rec.warehouse_code, rec.warehouse_name)}
                     </span>
                   </div>
                   <p className="text-xs text-text-muted">

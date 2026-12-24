@@ -26,8 +26,7 @@ describe("SingleAdministratorWarning", () => {
     ipc.answer = { sole_active_administrator: true };
     render(<SingleAdministratorWarning sessionUserId={1} />);
     const warning = await screen.findByTestId("single-administrator-warning");
-    expect(warning).toHaveTextContent("session.singleAdministrator.title");
-    expect(warning).toHaveTextContent("session.singleAdministrator.message");
+    expect(warning).toHaveTextContent("session.singleAdministrator.short");
     expect(ipc.calls).toEqual(["get_single_administrator_warning"]);
   });
 

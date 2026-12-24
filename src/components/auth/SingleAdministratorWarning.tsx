@@ -62,29 +62,29 @@ export function SingleAdministratorWarning({
       role="alert"
       data-testid="single-administrator-warning"
       className={cn(
-        "flex items-start gap-2 rounded-tile border p-3 text-sm",
+        "flex items-center gap-2 rounded-tile border py-1 pl-3 pr-1 text-sm",
         mfTone.warning.panel,
         mfTone.warning.text,
         className,
       )}
     >
-      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-      <div className="min-w-0 flex-1 space-y-1">
-        <p className="font-semibold">{t("session.singleAdministrator.title")}</p>
-        <p>{t("session.singleAdministrator.message")}</p>
-      </div>
+      <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden />
+      <p className="min-w-0 flex-1 truncate" title={t("session.singleAdministrator.short")}>
+        {t("session.singleAdministrator.short")}
+      </p>
       <Button
         type="button"
         variant="ghost"
-        size="sm"
-        className="shrink-0 gap-1"
+        size="icon"
+        className="shrink-0"
+        aria-label={t("session.singleAdministrator.dismiss")}
+        title={t("session.singleAdministrator.dismiss")}
         onClick={() => {
           if (sessionUserId !== null) hiddenForSession.add(sessionUserId);
           setHiddenTick((n) => n + 1);
         }}
       >
         <X aria-hidden />
-        {t("session.singleAdministrator.dismiss")}
       </Button>
     </div>
   );

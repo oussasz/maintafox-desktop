@@ -424,5 +424,8 @@
     "target": "Target {{value}}",
     "up": "Up",
     "down": "Down"
+  },
+  "warehouse": {
+    "delivered": "Main warehouse"
   }
 }
