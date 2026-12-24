@@ -1001,6 +1001,7 @@ export function InventoryPage() {
                 value={value}
                 title={full}
                 aria-label={full}
+                data-guide={`stock-${value}`}
                 className="min-h-f34 shrink-0 px-f13 text-sm"
               >
                 {t(`page.tabsShort.${short}`)}

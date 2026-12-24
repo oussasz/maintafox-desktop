@@ -437,6 +437,7 @@ export function PmPage() {
           <PermissionGate permission={P.PM_CREATE}>
             <Button
               className={mfLayout.primaryAction}
+              data-guide="pm-create"
               onClick={() => {
                 setPlanFormMode("create");
                 setPlanFormOpen(true);
@@ -447,7 +448,11 @@ export function PmPage() {
             </Button>
           </PermissionGate>
           <PermissionGate permission={P.PM_CREATE}>
-            <Button variant="secondary" onClick={() => setRefreshOpen(true)}>
+            <Button
+              variant="secondary"
+              onClick={() => setRefreshOpen(true)}
+              data-guide="pm-forecast"
+            >
               {t("actions.refreshForecast")}
             </Button>
           </PermissionGate>
@@ -457,7 +462,7 @@ export function PmPage() {
               {t("actions.recordReading")}
             </Button>
           </PermissionGate>
-          <ViewToggle value={view} options={viewOptions} onChange={setViewMode} />
+          <ViewToggle value={view} options={viewOptions} onChange={setViewMode} guide="pm-views" />
           <FilterToggleButton
             open={showFilters}
             onToggle={toggleFilters}

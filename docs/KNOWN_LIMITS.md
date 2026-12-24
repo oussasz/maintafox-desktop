@@ -432,6 +432,9 @@ permit is handled on paper; the confirmation is kept in the order's history.
 | The planning backlog panel reads at most 2,000 jobs, with a notice. | UX | Accepted |
 | The backlog is worked out on each PC when a person who may modify the planning on every site opens the planning page or the home page (the home page uses again a calculation under a minute old). Anyone else sees, on both, the figures of the last such calculation on that PC. | Data | After pilot |
 | Equipment whose criticality comes only from the old criticality list is read through the standard correspondence (CRITIQUE→A, IMPORTANT→B, STANDARD→C, NON-CRITIQUE→D) and flagged "à revoir"; a plant's own old code is read as no criticality until a planner sets one. Nothing stored is rewritten. | Data | Release (review flagged equipment) |
+| First steps and guided tours: a really new plant is treated as one that already existed (nothing opens by itself; "?" still offers everything) when the PC's clock went back while the program was being installed, or when a later release adds an older-dated data change that is installed after the guidance. When in doubt, nothing opens. | UX | Accepted |
+| First steps and guided tours: a second PC that joins a new plant after its accounts were created is not greeted as new. What a person has seen or skipped is remembered on that PC only, so another PC may offer a tour again. | UX | Accepted |
+| First steps: the first site is described on the Organisation screen, one click at a time (draft, levels, site, publish); a one-page form is not made yet. The company unit made at the activation still owns work, so lists of sites show the company beside the site; this can be changed in the levels of a draft. The first steps and tours are for the PC program: the phone app has none. | UX | After pilot |
 
 ## Reliability decisions (four-eyes, owner decision 2026-10-17)
 

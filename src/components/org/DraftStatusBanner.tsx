@@ -36,6 +36,11 @@ interface DraftStatusBannerProps {
   hasActivePublished: boolean;
   /** When false, hidden (e.g. published read-only workspace mode). */
   visible?: boolean;
+  /**
+   * The first-site guide is shown above. `publish`: only the line saying the draft is ready;
+   * `before`: nothing, the guide is not there yet. A warning or a blocker is always shown in full.
+   */
+  guided?: "before" | "publish" | null;
 }
 
 function resolveVariant(
@@ -88,6 +93,7 @@ export function DraftStatusBanner({
   draftVersion,
   hasActivePublished,
   visible = true,
+  guided = null,
 }: DraftStatusBannerProps) {
   const { t } = useTranslation("org");
   const validation = useOrgGovernanceStore((s) => s.publishValidation);
@@ -110,6 +116,9 @@ export function DraftStatusBanner({
   );
 
   if (!visible || draftModelId == null) return null;
+  const nothingWrong = variant === "success" || variant === "info";
+  if (guided === "before" && nothingWrong) return null;
+  const oneLine = guided === "publish" && nothingWrong;
 
   const blockingIssues = validation?.issues.filter((i) => i.severity === "error") ?? [];
   const warningIssues = validation?.issues.filter((i) => i.severity === "warning") ?? [];
@@ -183,11 +192,15 @@ export function DraftStatusBanner({
           <Icon className={cn("h-4 w-4 shrink-0 mt-0.5", variantIconClass[variant])} aria-hidden />
         )}
         <div className="flex-1 min-w-0 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-medium text-text-primary">{draftTitle}</span>
-            <StatusChip label={statusLabel} tone={variantTone[variant]} />
-          </div>
-          <p className="text-xs text-text-muted leading-relaxed">{draftExplanation}</p>
+          {oneLine ? null : (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-medium text-text-primary">{draftTitle}</span>
+                <StatusChip label={statusLabel} tone={variantTone[variant]} />
+              </div>
+              <p className="text-xs text-text-muted leading-relaxed">{draftExplanation}</p>
+            </>
+          )}
           <p
             className={cn(
               "text-xs leading-relaxed",

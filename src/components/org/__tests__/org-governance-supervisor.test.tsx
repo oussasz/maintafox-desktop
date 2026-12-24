@@ -10,7 +10,8 @@
 
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 
 // ── Service mocks ─────────────────────────────────────────────────────────────
 
@@ -45,6 +46,13 @@ vi.mock("@/services/org-node-service", () => ({
   getOrgNode: (...args: unknown[]) => mockGetOrgNode(...args),
   listOrgNodeResponsibilities: (...args: unknown[]) => mockListOrgNodeResponsibilities(...args),
   listOrgEntityBindings: (...args: unknown[]) => mockListOrgEntityBindings(...args),
+}));
+
+// The levels of the draft, read by the first-site guide.
+vi.mock("@/services/org-service", async (original) => ({
+  ...(await original<object>()),
+  listOrgNodeTypes: () => Promise.resolve([]),
+  listOrgRelationshipRules: () => Promise.resolve([]),
 }));
 
 // i18n pass-through: returns the key as text
@@ -86,9 +94,11 @@ vi.mock("@/hooks/use-access-at", () => ({
 
 import { AuditTimeline } from "@/components/org/AuditTimeline";
 import { OrganizationDesignerPage } from "@/pages/admin/OrganizationDesignerPage";
+import { useGuidanceStore } from "@/stores/guidance-store";
 import { useOrgDesignerStore } from "@/stores/org-designer-store";
 import { useOrgGovernanceStore } from "@/stores/org-governance-store";
 import type {
+  FirstSteps,
   OrgChangeEvent,
   OrgDesignerSnapshot,
   OrgPublishValidationResult,
@@ -336,6 +346,98 @@ describe("Supervisor Verification — Sprint S3 Governance UI", () => {
 
       const publishBtn = screen.getByTestId("publish-button");
       expect(publishBtn).not.toBeDisabled();
+    });
+  });
+
+  // ── The first-site guide carries its step alone ───────────────────────────
+
+  describe("with the first-site guide shown", () => {
+    const company = activeSnapshot.nodes[0] as OrgDesignerSnapshot["nodes"][number];
+    const site = { ...company, node_id: 2, parent_id: 1, code: "SITE-1", name: "Plant" };
+    const publishStep = { ...activeSnapshot, display_model_id: 2, nodes: [company, site] };
+
+    beforeEach(() => {
+      useGuidanceStore.setState({
+        personKey: null,
+        status: {
+          new_plant: true,
+          not_started: true,
+          machine_exists: false,
+          list: { site: { done: false, done_with: null } },
+        } as unknown as FirstSteps,
+      });
+    });
+    afterEach(() => useGuidanceStore.getState().forget());
+
+    const open = async (
+      snapshot: OrgDesignerSnapshot,
+      validation: OrgPublishValidationResult = passValidation,
+    ) => {
+      mockGetOrgDesignerSnapshot.mockResolvedValue(snapshot);
+      mockValidateOrgModelForPublish.mockResolvedValue(validation);
+      render(<OrganizationDesignerPage />, { wrapper: MemoryRouter });
+      await screen.findByTestId("first-site-guide");
+      if (snapshot.draft_model_id !== null) {
+        act(() => useOrgDesignerStore.setState({ workspaceMode: "draft" }));
+      }
+    };
+    const close = () => fireEvent.click(screen.getByRole("button", { name: "firstSite.close" }));
+
+    it("does not repeat the start of a draft, until the guide is closed", async () => {
+      await open({ ...activeSnapshot, draft_model_id: null, draft_model_version: null });
+      expect(screen.queryByText("lifecycle.publishedNoDraft")).not.toBeInTheDocument();
+      close();
+      expect(screen.getByText("lifecycle.publishedNoDraft")).toBeInTheDocument();
+    });
+
+    it("has one publish button and one line, and the way back stays", async () => {
+      await open(publishStep);
+      const ready = await screen.findByTestId("publish-ready-banner");
+      expect(ready).toHaveTextContent(/^governance.readyToPublish::remapCount=3$/);
+      expect(screen.getAllByTestId("publish-button")).toHaveLength(1);
+      expect(screen.getByText("lifecycle.abandonDraft")).toBeInTheDocument();
+      expect(screen.getByRole("radiogroup")).toBeInTheDocument();
+      close();
+      expect(screen.getByText("lifecycle.draftModeBanner")).toBeInTheDocument();
+      expect(screen.getAllByTestId("publish-button")).toHaveLength(1);
+    });
+
+    it("keeps a way to start a draft once the site is in service", async () => {
+      await open(publishStep);
+      const published = { ...activeSnapshot, draft_model_id: null, draft_model_version: null };
+      act(() =>
+        useOrgDesignerStore.setState({
+          snapshot: { ...published, nodes: [company, site] },
+          workspaceMode: "published",
+        }),
+      );
+      expect(screen.getByRole("button", { name: "firstSite.done.action" })).toBeInTheDocument();
+      expect(screen.queryByText("lifecycle.publishedNoDraft")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "lifecycle.startVersionFromPublished" }));
+      expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    });
+
+    it("keeps a warning in full, before the publication too", async () => {
+      await open(
+        { ...publishStep, nodes: [company] },
+        {
+          ...passValidation,
+          issue_count: 1,
+          issues: [
+            { code: "W", severity: "warning", message: "look at this", related_id: 5, params: {} },
+          ],
+        },
+      );
+      expect(await screen.findByTestId("draft-status-banner")).toHaveTextContent("look at this");
+      expect(screen.getByText("lifecycle.draftModeBanner")).toBeInTheDocument();
+    });
+
+    it("keeps what blocks the publication in full", async () => {
+      await open(publishStep, blockedValidation);
+      const blockers = await screen.findByTestId("publish-blockers-banner");
+      expect(blockers).toHaveTextContent("lifecycle.draftModeBanner");
+      expect(screen.getByTestId("blocking-issues-list").children).toHaveLength(2);
+      expect(screen.getByTestId("publish-button")).toBeDisabled();
     });
   });
 

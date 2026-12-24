@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import { SmartFilterBar } from "@/components/filters/SmartFilterBar";
+import { GUIDED_TOURS } from "@/components/guidance/tour-list";
+import { tourRequest } from "@/components/guidance/tour-request";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
 import { canSeeNavItem } from "@/components/layout/Sidebar";
 import { Button } from "@/components/ui/button";
@@ -107,6 +109,9 @@ export function HelpPage() {
                   ? defaultNavItems.find((i) => i.key === guide.navKey)
                   : undefined;
                 const path = guide.path ?? item?.path;
+                const tour = guide.path
+                  ? undefined
+                  : GUIDED_TOURS.find((x) => x.navKey === guide.navKey);
                 return (
                   <article
                     key={guide.id}
@@ -132,9 +137,18 @@ export function HelpPage() {
                       </ol>
                     </div>
                     {path ? (
-                      <Button asChild variant="outline" size="sm" className="mt-auto self-start">
-                        <Link to={path}>{t("page.open")}</Link>
-                      </Button>
+                      <div className="mt-auto flex flex-wrap gap-f8">
+                        <Button asChild variant="outline" size="sm">
+                          <Link to={path}>{t("page.open")}</Link>
+                        </Button>
+                        {tour ? (
+                          <Button asChild variant="ghost" size="sm">
+                            <Link to={path} state={tourRequest(tour.id)}>
+                              {t("page.tour")}
+                            </Link>
+                          </Button>
+                        ) : null}
+                      </div>
                     ) : null}
                   </article>
                 );

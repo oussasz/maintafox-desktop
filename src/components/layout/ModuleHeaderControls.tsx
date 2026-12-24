@@ -24,15 +24,27 @@ export interface ViewToggleProps<V extends string> {
   value: V;
   options: ViewOption<V>[];
   onChange: (value: V) => void;
+  /** Mark for a guided tour (`tour-list`). */
+  guide?: string;
 }
 
 /** Segmented view switcher (list / board / calendar / dashboard …). */
-export function ViewToggle<V extends string>({ value, options, onChange }: ViewToggleProps<V>) {
+export function ViewToggle<V extends string>({
+  value,
+  options,
+  onChange,
+  guide,
+}: ViewToggleProps<V>) {
   const { t } = useTranslation("common");
   const visible = options.filter((o) => !o.hidden);
   if (visible.length < 2) return null;
   return (
-    <div role="radiogroup" aria-label={t("ds.view.label")} className={mfLayout.viewToggleGroup}>
+    <div
+      role="radiogroup"
+      aria-label={t("ds.view.label")}
+      className={mfLayout.viewToggleGroup}
+      data-guide={guide}
+    >
       {visible.map(({ value: v, label, icon: Icon }) => {
         const active = v === value;
         return (

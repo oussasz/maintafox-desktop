@@ -21,6 +21,7 @@ import { useOrgGovernanceStore } from "@/stores/org-governance-store";
 import { P } from "@shared/rbac/permissions.generated";
 
 import { AbandonOrgDraftDialog, OrgStructureDraftDialog } from "./OrgStructureDraftDialog";
+import type { FirstSiteStep } from "./first-site";
 
 function AbandonDraftButton({ onClick }: { onClick: () => void }) {
   const { t } = useTranslation("org");
@@ -37,7 +38,8 @@ function AbandonDraftButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-function PublishDraftButton({ draftModelId }: { draftModelId: number }) {
+/** One at a time: in the bar, or in the first-site guide while it is shown. */
+export function PublishDraftButton({ draftModelId }: { draftModelId: number }) {
   const { t } = useTranslation("org");
   const { withStepUp, StepUpDialogElement } = useStepUp();
   const validation = useOrgGovernanceStore((s) => s.publishValidation);
@@ -68,6 +70,7 @@ function PublishDraftButton({ draftModelId }: { draftModelId: number }) {
         onClick={() => void handlePublish()}
         className="gap-1.5"
         data-testid="publish-button"
+        data-guide="org-publish"
       >
         {validationLoading ? (
           <Loader2 className="animate-spin" aria-hidden />
@@ -84,19 +87,30 @@ function PublishDraftButton({ draftModelId }: { draftModelId: number }) {
 function DraftPrimaryActions({
   draftModelId,
   onAbandon,
+  guided,
 }: {
   draftModelId: number;
   onAbandon: () => void;
+  guided: boolean;
 }) {
   return (
     <div className="ml-auto flex items-center gap-2 shrink-0">
       <AbandonDraftButton onClick={onAbandon} />
-      <PublishDraftButton draftModelId={draftModelId} />
+      {guided ? null : <PublishDraftButton draftModelId={draftModelId} />}
     </div>
   );
 }
 
-export function OrgDesignerLifecycleBar() {
+interface OrgDesignerLifecycleBarProps {
+  /**
+   * The step the first-site guide shows above, null without it: its command is not repeated here.
+   * At `done` the guide leads elsewhere, so the way to start a draft stays, as a quiet button.
+   */
+  guideStep?: FirstSiteStep | null;
+}
+
+export function OrgDesignerLifecycleBar({ guideStep = null }: OrgDesignerLifecycleBarProps) {
+  const guided = guideStep !== null;
   const { t } = useTranslation("org");
   const snapshot = useOrgDesignerStore((s) => s.snapshot);
   const workspaceMode = useOrgDesignerStore((s) => s.workspaceMode);
@@ -176,6 +190,7 @@ export function OrgDesignerLifecycleBar() {
             <DraftPrimaryActions
               draftModelId={draftModelId}
               onAbandon={() => setAbandonOpen(true)}
+              guided={guided}
             />
           )}
         </div>
@@ -183,11 +198,15 @@ export function OrgDesignerLifecycleBar() {
 
       {hasDraft && !hasActive && showDraftActions && draftModelId != null && (
         <div className="flex flex-wrap justify-end gap-2">
-          <DraftPrimaryActions draftModelId={draftModelId} onAbandon={() => setAbandonOpen(true)} />
+          <DraftPrimaryActions
+            draftModelId={draftModelId}
+            onAbandon={() => setAbandonOpen(true)}
+            guided={guided}
+          />
         </div>
       )}
 
-      {!isDesign && hasDraft && (
+      {!isDesign && hasDraft && !guided && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-surface-border bg-surface-0 px-3 py-2">
           <p className="text-xs text-text-muted max-w-prose">
             {t("lifecycle.publishedViewBanner")}
@@ -217,16 +236,32 @@ export function OrgDesignerLifecycleBar() {
         </div>
       )}
 
-      {hasActive && !hasDraft && (
+      {hasActive && !hasDraft && !guided && (
         <div className="rounded-tile border border-surface-border bg-surface-0 p-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-text-primary max-w-prose">{t("lifecycle.publishedNoDraft")}</p>
           <PermissionGate permission={P.ORG_ADMIN}>
-            <Button className="gap-1.5" onClick={() => setForkOpen(true)}>
+            <Button className="gap-1.5" onClick={() => setForkOpen(true)} data-guide="org-draft">
               <Plus aria-hidden />
               {t("lifecycle.startVersionFromPublished")}
             </Button>
           </PermissionGate>
         </div>
+      )}
+
+      {hasActive && !hasDraft && guideStep === "done" && (
+        <PermissionGate permission={P.ORG_ADMIN}>
+          <div className="flex justify-end pb-f8">
+            <Button
+              variant="outline"
+              className="gap-1.5"
+              onClick={() => setForkOpen(true)}
+              data-guide="org-draft"
+            >
+              <Plus aria-hidden />
+              {t("lifecycle.startVersionFromPublished")}
+            </Button>
+          </div>
+        </PermissionGate>
       )}
 
       <OrgStructureDraftDialog

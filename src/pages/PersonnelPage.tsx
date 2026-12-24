@@ -104,7 +104,7 @@ export function PersonnelPage() {
     }
   });
   const [availabilityView, setAvailabilityView] = useState<AvailabilityViewMode>("chronology");
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
   const requestedTeam = Number(searchParams.get("team"));
   const openTeamId = Number.isInteger(requestedTeam) && requestedTeam > 0 ? requestedTeam : null;
@@ -123,8 +123,23 @@ export function PersonnelPage() {
   const isTeamsTab = activeTab === "teams";
   const availabilityRef = useRef<AvailabilityCalendarHandle>(null);
   const teamsRef = useRef<TeamCapacityBoardHandle>(null);
+  // `?new=team` (first steps): the team form opens over its tab, once.
+  const newTeamAsked = searchParams.get("new") === "team";
 
   const { can } = usePermissions();
+  const canManagePersonnel = can(P.PER_MANAGE);
+  useEffect(() => {
+    if (!newTeamAsked || !isTeamsTab || !canManagePersonnel || !teamsRef.current) return;
+    teamsRef.current.openCreate();
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("new");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [newTeamAsked, isTeamsTab, canManagePersonnel, setSearchParams]);
   // Employment types and statuses come from the plant's lists (Données de référence).
   const lists = usePersonnelLists();
   // The position filter is offered only to users who may read positions (per.position.view).
@@ -449,7 +464,11 @@ export function PersonnelPage() {
       {isDirectoryTab ? (
         <>
           <PermissionGate permission={P.PER_MANAGE}>
-            <Button className={mfLayout.primaryAction} onClick={() => openCreateForm()}>
+            <Button
+              className={mfLayout.primaryAction}
+              onClick={() => openCreateForm()}
+              data-guide="personnel-create"
+            >
               <Plus aria-hidden />
               {t("action.create")}
             </Button>
@@ -528,10 +547,16 @@ export function PersonnelPage() {
               {/* One line of tabs; it scrolls sideways when the window is too narrow for all of them. */}
               <TabsList className="w-fit max-w-full justify-start overflow-x-auto rounded-tile">
                 <TabsTrigger value="directory">{t("tabs.directory")}</TabsTrigger>
-                <TabsTrigger value="availability">{t("tabs.availability")}</TabsTrigger>
-                <TabsTrigger value="teams">{t("tabs.teams")}</TabsTrigger>
+                <TabsTrigger value="availability" data-guide="personnel-availability">
+                  {t("tabs.availability")}
+                </TabsTrigger>
+                <TabsTrigger value="teams" data-guide="personnel-teams">
+                  {t("tabs.teams")}
+                </TabsTrigger>
                 <TabsTrigger value="companies">{t("tabs.companies")}</TabsTrigger>
-                <TabsTrigger value="calendar">{t("tabs.calendar")}</TabsTrigger>
+                <TabsTrigger value="calendar" data-guide="personnel-calendar">
+                  {t("tabs.calendar")}
+                </TabsTrigger>
                 {canViewReports ? (
                   <TabsTrigger value="analytics">{t("tabs.analytics")}</TabsTrigger>
                 ) : null}
