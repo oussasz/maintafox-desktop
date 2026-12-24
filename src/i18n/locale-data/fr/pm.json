@@ -46,7 +46,8 @@
     "removePart": "Retirer {{code}}",
     "revisePlan": "Réviser le plan",
     "recordReading": "Saisir un relevé compteur",
-    "createWorkOrder": "Créer l'ordre de travail"
+    "createWorkOrder": "Créer l'ordre de travail",
+    "setFrequency": "Définir la fréquence"
   },
   "views": {
     "plans": "Plans",
@@ -119,7 +120,7 @@
     "requiredTools": "Outillage requis (séparé par des virgules)",
     "estimatedDurationHours": "Durée estimée (h)",
     "plannedCrewSize": "Effectif prévu (personnes)",
-    "plannedCrewSizeHint": "Reporté sur l'OT généré par ce MP ; le planning réserve durée × effectif.",
+    "plannedCrewSizeHint": "Reporté sur l'OT généré par ce MP ; le planning réserve durée × effectif. Sans effectif, les échéances restent bloquées dans la Planification.",
     "plannedCrewSizeInvalid": "L'effectif est un nombre entier de personnes, de 1 à {{max}}.",
     "estimatedLaborCost": "Coût main-d'œuvre estimé",
     "estimatedPartsCost": "Coût pièces estimé",
@@ -244,7 +245,9 @@
     "followUps": "Suites",
     "window": "Fenêtre {{from}} – {{to}}",
     "meterWindow": "Fenêtre compteur {{from}} – {{to}}",
-    "scopeOf": "{{scope}} : {{value}}"
+    "scopeOf": "{{scope}} : {{value}}",
+    "draftVersion": "version {{number}}, pas encore en vigueur",
+    "noFrequency": "Pas encore définie"
   },
   "reasons": {
     "capacity_constraint": "Manque de capacité",

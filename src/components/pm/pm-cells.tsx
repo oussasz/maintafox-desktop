@@ -36,7 +36,7 @@ export function PmAssetCell({
         <span
           className={cn(
             "text-xs text-text-muted",
-            clip && "max-w-[10rem] truncate max-[1299px]:max-w-[8rem]",
+            clip && "max-w-[10rem] truncate max-[1299px]:max-w-[8rem] max-[1099px]:max-w-[5rem]",
           )}
           title={clip ? name : undefined}
         >

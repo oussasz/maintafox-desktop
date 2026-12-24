@@ -163,6 +163,17 @@ describe("backlog card shutdown badge", () => {
     );
   }
 
+  it("shows the due date on a preventive card, so two weeks of one plan differ", () => {
+    renderReady(
+      candidate({
+        readiness_status: "ready",
+        source_type: "pm_occurrence",
+        window_start: "2026-12-31T08:00:00Z",
+      }),
+    );
+    expect(screen.getByText(/^Due: .*2026/)).toBeInTheDocument();
+  });
+
   it("shows the shutdown badge when the job needs the equipment stopped", () => {
     renderReady(candidate({ readiness_status: "ready", shutdown_requirement: "required" }));
     expect(screen.getByText("shutdownRequirement.badge")).toBeInTheDocument();

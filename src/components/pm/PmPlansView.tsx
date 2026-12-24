@@ -20,6 +20,23 @@ interface PmPlansViewProps {
   onOpenPlan: (planId: number) => void;
 }
 
+/** A plan on a family or a location: cut like an asset name, so a narrow list keeps one line. */
+function PmScopeCell({ plan }: { plan: PmPlanRow }) {
+  const { t } = useTranslation("pm");
+  const text = t("labels.scopeOf", {
+    scope: t(`scope.${plan.asset_scope_type}`, { defaultValue: plan.asset_scope_type }),
+    value: plan.asset_scope_label ?? t("labels.none"),
+  });
+  return (
+    <span
+      className="block max-w-[14rem] truncate text-xs text-text-muted max-[1099px]:max-w-[9rem]"
+      title={text}
+    >
+      {text}
+    </span>
+  );
+}
+
 export function PmPlansView({ plans, loading, onOpenPlan }: PmPlansViewProps) {
   const { t } = useTranslation("pm");
   const { formatDate } = useFormatters();
@@ -56,14 +73,7 @@ export function PmPlansView({ plans, loading, onOpenPlan }: PmPlansViewProps) {
           row.original.asset_scope_type === "equipment" ? (
             <PmAssetCell code={row.original.asset_code} name={row.original.asset_name} clip />
           ) : (
-            <span className="text-xs text-text-muted">
-              {t("labels.scopeOf", {
-                scope: t(`scope.${row.original.asset_scope_type}`, {
-                  defaultValue: row.original.asset_scope_type,
-                }),
-                value: row.original.asset_scope_label ?? t("labels.none"),
-              })}
-            </span>
+            <PmScopeCell plan={row.original} />
           ),
       },
       {

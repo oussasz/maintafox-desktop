@@ -547,6 +547,11 @@ export function PmPlanDetailDialog({
   const awaitingForecast =
     forecastable && !detailLoading && detailError == null && occurrences.length === 0;
 
+  // The version whose frequency the overview says: the one in force, else the newest one written.
+  const describedVersion =
+    versions.find((v) => v.id === plan.current_version_id) ??
+    [...versions].sort((x, y) => y.version_no - x.version_no)[0];
+
   const findings = findingsFor != null ? (findingsByExecutionId[findingsFor] ?? []) : [];
   const asset = formatPmAsset(plan.asset_code, plan.asset_name);
   const pct = (kpi: PmRateKpi) => (kpi.value_pct != null ? formatPercent(kpi.value_pct) : "—");
@@ -663,6 +668,41 @@ export function PmPlanDetailDialog({
                     </span>
                   )}
                 </dd>
+                <dt className="text-text-muted">{t("table.frequency")}</dt>
+                <dd data-testid="pm-plan-frequency">
+                  {detailLoading || detailError != null ? (
+                    t("labels.none")
+                  ) : describedVersion ? (
+                    <>
+                      {pmTriggerWords(
+                        t,
+                        formatNumber,
+                        plan.strategy_type,
+                        describedVersion.trigger_definition_json,
+                      ) ?? t("labels.none")}
+                      {describedVersion.id !== plan.current_version_id ? (
+                        <span className="ms-f8 text-xs text-text-muted">
+                          {t("labels.draftVersion", { number: describedVersion.version_no })}
+                        </span>
+                      ) : null}
+                    </>
+                  ) : (
+                    <span className="flex flex-wrap items-center gap-x-f13">
+                      {t("labels.noFrequency")}
+                      {createAction.show ? (
+                        <Button
+                          variant="link"
+                          className="h-auto p-0"
+                          disabled={createAction.disabled}
+                          title={createAction.reason ?? undefined}
+                          onClick={onNewVersion}
+                        >
+                          {t("actions.setFrequency")}
+                        </Button>
+                      ) : null}
+                    </span>
+                  )}
+                </dd>
                 <dt className="text-text-muted">{t("fields.criticality")}</dt>
                 <dd>{plan.criticality_label || t("labels.none")}</dd>
                 <dt className="text-text-muted">{t("fields.requiresShutdown")}</dt>
@@ -718,91 +758,6 @@ export function PmPlanDetailDialog({
                     })}
                   </p>
                 </div>
-              ) : null}
-              <div className="flex flex-wrap gap-2">
-                {editAction.show ? (
-                  <Button
-                    variant="outline"
-                    disabled={editAction.disabled}
-                    title={editAction.reason ?? undefined}
-                    onClick={onEditPlan}
-                  >
-                    {t("actions.editPlan")}
-                  </Button>
-                ) : null}
-                {lifecycleTargets.includes("proposed") && editAction.show ? (
-                  <Button
-                    disabled={saving || editAction.disabled}
-                    title={editAction.reason ?? undefined}
-                    onClick={() => onLifecycle("proposed")}
-                  >
-                    {t("actions.propose")}
-                  </Button>
-                ) : null}
-                {lifecycleTargets.includes("approved") && approveAction.show ? (
-                  <Button
-                    disabled={saving || approveAction.disabled || approvalRefusal !== null}
-                    title={approveAction.reason ?? approvalRefusal?.text}
-                    onClick={() => onLifecycle("approved")}
-                  >
-                    {t("actions.approve")}
-                  </Button>
-                ) : null}
-                {lifecycleTargets.includes("active") && editAction.show ? (
-                  <Button
-                    disabled={saving || editAction.disabled}
-                    title={editAction.reason ?? undefined}
-                    onClick={() => onLifecycle("active")}
-                  >
-                    {t("actions.activate")}
-                  </Button>
-                ) : null}
-                {editAction.show
-                  ? lifecycleTargets
-                      .filter((s) => !["proposed", "approved", "active"].includes(s))
-                      .map((s) => (
-                        <Button
-                          key={s}
-                          variant="outline"
-                          disabled={saving || editAction.disabled}
-                          title={editAction.reason ?? undefined}
-                          onClick={() => onLifecycle(s)}
-                        >
-                          {/* L1-27: an action ("Suspendre le plan"), not the state's name. */}
-                          {t(`lifecycleAction.${s}`, { defaultValue: t(`lifecycle.${s}`) })}
-                        </Button>
-                      ))
-                  : null}
-                {plan.lifecycle_status === "draft" && deleteAction.show ? (
-                  <Button
-                    variant="destructive"
-                    disabled={saving || deleteAction.disabled}
-                    title={deleteAction.reason ?? undefined}
-                    onClick={onDeletePlan}
-                  >
-                    {t("actions.deletePlan")}
-                  </Button>
-                ) : null}
-              </div>
-              {/* L1-27: why "Modifier" is greyed, said in the window, not only in a tooltip. */}
-              {editAction.show && editAction.disabled && editAction.reason ? (
-                <p className="text-xs text-text-muted" data-testid="pm-plan-edit-reason">
-                  {editAction.reason}
-                </p>
-              ) : null}
-              {/* Four-eyes: why "Approuver" is greyed, the server's own reason. */}
-              {mayApprove && approvalRefusal ? (
-                <div className="space-y-1">
-                  <p className="text-xs text-text-muted" data-testid="pm-plan-approval-refusal">
-                    {approvalRefusal.text}
-                  </p>
-                  {liftedByARule(approvalRefusal) ? <WorkingRulesLink /> : null}
-                </div>
-              ) : null}
-              {siteReason ? (
-                <p className="text-xs text-text-muted" data-testid="pm-plan-site-reason">
-                  {siteReason}
-                </p>
               ) : null}
             </TabsContent>
 
@@ -1118,10 +1073,96 @@ export function PmPlanDetailDialog({
           </Tabs>
         </div>
 
-        <DialogFooter className="border-t px-6 py-3">
-          <Button variant="outline" onClick={onClose}>
-            {t("actions.close")}
-          </Button>
+        {/* The next step and the other actions of the plan, in view on every tab (walk A8). */}
+        <DialogFooter className="flex-col gap-2 border-t px-6 py-3 sm:flex-col sm:space-x-0">
+          {/* L1-27: why "Modifier" is greyed, said in the window, not only in a tooltip. */}
+          {editAction.show && editAction.disabled && editAction.reason ? (
+            <p className="text-xs text-text-muted" data-testid="pm-plan-edit-reason">
+              {editAction.reason}
+            </p>
+          ) : null}
+          {/* Four-eyes: why "Approuver" is greyed, the server's own reason. */}
+          {mayApprove && approvalRefusal ? (
+            <div className="space-y-1">
+              <p className="text-xs text-text-muted" data-testid="pm-plan-approval-refusal">
+                {approvalRefusal.text}
+              </p>
+              {liftedByARule(approvalRefusal) ? <WorkingRulesLink /> : null}
+            </div>
+          ) : null}
+          {siteReason ? (
+            <p className="text-xs text-text-muted" data-testid="pm-plan-site-reason">
+              {siteReason}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {editAction.show ? (
+              <Button
+                variant="outline"
+                disabled={editAction.disabled}
+                title={editAction.reason ?? undefined}
+                onClick={onEditPlan}
+              >
+                {t("actions.editPlan")}
+              </Button>
+            ) : null}
+            {lifecycleTargets.includes("proposed") && editAction.show ? (
+              <Button
+                disabled={saving || editAction.disabled}
+                title={editAction.reason ?? undefined}
+                onClick={() => onLifecycle("proposed")}
+              >
+                {t("actions.propose")}
+              </Button>
+            ) : null}
+            {lifecycleTargets.includes("approved") && approveAction.show ? (
+              <Button
+                disabled={saving || approveAction.disabled || approvalRefusal !== null}
+                title={approveAction.reason ?? approvalRefusal?.text}
+                onClick={() => onLifecycle("approved")}
+              >
+                {t("actions.approve")}
+              </Button>
+            ) : null}
+            {lifecycleTargets.includes("active") && editAction.show ? (
+              <Button
+                disabled={saving || editAction.disabled}
+                title={editAction.reason ?? undefined}
+                onClick={() => onLifecycle("active")}
+              >
+                {t("actions.activate")}
+              </Button>
+            ) : null}
+            {editAction.show
+              ? lifecycleTargets
+                  .filter((s) => !["proposed", "approved", "active"].includes(s))
+                  .map((s) => (
+                    <Button
+                      key={s}
+                      variant="outline"
+                      disabled={saving || editAction.disabled}
+                      title={editAction.reason ?? undefined}
+                      onClick={() => onLifecycle(s)}
+                    >
+                      {/* L1-27: an action ("Suspendre le plan"), not the state's name. */}
+                      {t(`lifecycleAction.${s}`, { defaultValue: t(`lifecycle.${s}`) })}
+                    </Button>
+                  ))
+              : null}
+            {plan.lifecycle_status === "draft" && deleteAction.show ? (
+              <Button
+                variant="destructive"
+                disabled={saving || deleteAction.disabled}
+                title={deleteAction.reason ?? undefined}
+                onClick={onDeletePlan}
+              >
+                {t("actions.deletePlan")}
+              </Button>
+            ) : null}
+            <Button variant="outline" onClick={onClose}>
+              {t("actions.close")}
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

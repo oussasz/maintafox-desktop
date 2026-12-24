@@ -83,7 +83,8 @@
     "noCrew": "{{hours}} h · crew size missing",
     "notEstimated": "Not estimated",
     "why": "Why it is blocked",
-    "readinessChip": "Avail. {{value}}%"
+    "readinessChip": "Avail. {{value}}%",
+    "dueOn": "Due: {{date}}"
   },
   "blockers": {
     "missing_critical_part": "Critical parts not reserved",

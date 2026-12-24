@@ -83,7 +83,8 @@
     "noCrew": "{{hours}} h · effectif à saisir",
     "notEstimated": "Non estimé",
     "why": "Pourquoi c'est bloqué",
-    "readinessChip": "Dispo. {{value}} %"
+    "readinessChip": "Dispo. {{value}} %",
+    "dueOn": "Échéance : {{date}}"
   },
   "blockers": {
     "missing_critical_part": "Pièces critiques non réservées",
