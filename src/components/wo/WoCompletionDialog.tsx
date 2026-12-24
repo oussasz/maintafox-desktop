@@ -234,17 +234,13 @@ export function WoCompletionDialog({
 
   const loadHoursBooked = useCallback(async () => {
     setHoursBooked(null);
-    if ((wo.active_labor_hours ?? 0) > 0) {
-      setHoursBooked(true);
-      return;
-    }
     try {
       const entries = await listLabor(wo.id);
       setHoursBooked(entries.some((entry) => (entry.hours_worked ?? 0) > 0));
     } catch {
       setHoursBooked(null);
     }
-  }, [wo.id, wo.active_labor_hours]);
+  }, [wo.id]);
 
   useEffect(() => {
     if (showCompletionDialog) void loadHoursBooked();

@@ -190,10 +190,11 @@ function plannedEndFrom(start: string, hours: string): string {
   return toDatetimeLocal(new Date(startMs + duration * 3_600_000).toISOString());
 }
 
-/** Statuses whose plan form can still be saved: only there is an empty end filled in. */
-function filledEnd(wo: WorkOrder): string {
+/** Only someone who can save the plan is offered an end: in its statuses, with the edit right. */
+function filledEnd(wo: WorkOrder, canEdit: boolean): string {
   const status = wo.status_code ?? "draft";
-  if (wo.planned_end || !(PLANNING_EDITABLE.has(status) || READY_SCHEDULE_EDITABLE.has(status))) {
+  const editable = PLANNING_EDITABLE.has(status) || READY_SCHEDULE_EDITABLE.has(status);
+  if (!canEdit || !editable || wo.planned_end || wo.schedule_commitment_id != null) {
     return "";
   }
   return plannedEndFrom(
@@ -294,10 +295,10 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
     const [plannerId, setPlannerId] = useState(wo.planner_id != null ? String(wo.planner_id) : "");
     const [plannedStart, setPlannedStart] = useState(toDatetimeLocal(wo.planned_start));
     const [plannedEnd, setPlannedEnd] = useState(
-      () => toDatetimeLocal(wo.planned_end) || filledEnd(wo),
+      () => toDatetimeLocal(wo.planned_end) || filledEnd(wo, canEdit),
     );
     /** The end this form filled in itself: it follows start and duration until someone edits it. */
-    const autoEnd = useRef(filledEnd(wo));
+    const autoEnd = useRef(filledEnd(wo, canEdit));
     /** Chosen Classe horaire window (`class_version_id`; "" = no shift). */
     const [shiftVersionId, setShiftVersionId] = useState(
       wo.shift_class_version_id != null ? String(wo.shift_class_version_id) : "",
@@ -378,7 +379,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
       setRowVersion(wo.row_version);
       setPlannerId(wo.planner_id != null ? String(wo.planner_id) : "");
       setPlannedStart(toDatetimeLocal(wo.planned_start));
-      autoEnd.current = filledEnd(wo);
+      autoEnd.current = filledEnd(wo, canEdit);
       setPlannedEnd(toDatetimeLocal(wo.planned_end) || autoEnd.current);
       setShiftVersionId(wo.shift_class_version_id != null ? String(wo.shift_class_version_id) : "");
       setShiftTouched(false);
@@ -396,7 +397,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
       setPrimaryResponsibleId(
         wo.primary_responsible_id != null ? String(wo.primary_responsible_id) : "",
       );
-    }, [wo]);
+    }, [wo, canEdit]);
 
     useEffect(() => {
       // Proposed as planner only to someone who may name one (never a self-promotion).
@@ -1280,6 +1281,11 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
                     onChange={(v) => setPlannedEnd(v)}
                     disabled={allFieldsDisabled}
                   />
+                  {plannedEnd &&
+                  plannedEnd === autoEnd.current &&
+                  plannedEnd !== toDatetimeLocal(wo.planned_end) ? (
+                    <p className="text-xs text-text-muted">{t("planning.endProposedHint")}</p>
+                  ) : null}
                   {!allFieldsDisabled && !plannedEnd && !(Number(expectedHours) > 0) ? (
                     <p className="text-xs text-text-muted">{t("planning.endRequiredHint")}</p>
                   ) : null}

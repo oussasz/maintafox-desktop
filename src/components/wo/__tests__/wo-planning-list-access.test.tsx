@@ -449,6 +449,24 @@ describe("WoPlanningPanel — planned end", () => {
     );
   });
 
+  it("says a filled end is not saved yet, and fills nothing without the edit right", async () => {
+    const view = renderPanel({ planned_start: START, expected_duration_hours: 2 });
+    expect(await screen.findByText("planning.endProposedHint")).toBeInTheDocument();
+    view.unmount();
+
+    render(
+      <MemoryRouter>
+        <PermissionContext.Provider value={permissionsWithout()}>
+          <WoPlanningPanel
+            wo={{ ...WO, planned_start: START, expected_duration_hours: 2 }}
+            canEdit={false}
+          />
+        </PermissionContext.Provider>
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText("planning.endProposedHint")).toBeNull();
+  });
+
   it("keeps a stored end", async () => {
     woSvc.planWo.mockReset().mockResolvedValue({ ...WO, row_version: 4 });
     const end = "2026-03-05T16:00:00.000Z";
