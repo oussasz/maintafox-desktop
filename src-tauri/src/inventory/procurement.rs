@@ -1744,7 +1744,10 @@ pub async fn list_procurement_requisitions(db: &DatabaseConnection) -> AppResult
                     COALESCE(ua.display_name, ua.username) AS requested_by_name,
                     EXISTS (SELECT 1 FROM inventory_state_events e
                              WHERE e.entity_type = 'requisition' AND e.entity_id = r.id
-                               AND e.to_status = 'APPROVED' AND e.actor_id = r.requested_by_id) AS self_approved,
+                               AND e.to_status = 'APPROVED' AND e.actor_id = r.requested_by_id
+                               AND NOT EXISTS (SELECT 1 FROM sync_history_foreign_rows f
+                                                WHERE f.entity_type = 'inventory_state_events'
+                                                  AND f.entity_sync_id = e.entity_sync_id)) AS self_approved,
                     (SELECT COUNT(*) FROM procurement_requisition_lines x WHERE x.requisition_id = r.id) AS line_count,
                     (SELECT SUM(x.requested_qty * x.projected_unit_cost) FROM procurement_requisition_lines x
                       WHERE x.requisition_id = r.id AND x.projected_unit_cost IS NOT NULL) AS estimated_total,
@@ -2158,7 +2161,10 @@ pub(crate) async fn get_procurement_requisition(
                     COALESCE(ua.display_name, ua.username) AS requested_by_name,
                     EXISTS (SELECT 1 FROM inventory_state_events e
                              WHERE e.entity_type = 'requisition' AND e.entity_id = r.id
-                               AND e.to_status = 'APPROVED' AND e.actor_id = r.requested_by_id) AS self_approved,
+                               AND e.to_status = 'APPROVED' AND e.actor_id = r.requested_by_id
+                               AND NOT EXISTS (SELECT 1 FROM sync_history_foreign_rows f
+                                                WHERE f.entity_type = 'inventory_state_events'
+                                                  AND f.entity_sync_id = e.entity_sync_id)) AS self_approved,
                     (SELECT COUNT(*) FROM procurement_requisition_lines x WHERE x.requisition_id = r.id) AS line_count,
                     (SELECT SUM(x.requested_qty * x.projected_unit_cost) FROM procurement_requisition_lines x
                       WHERE x.requisition_id = r.id AND x.projected_unit_cost IS NOT NULL) AS estimated_total,

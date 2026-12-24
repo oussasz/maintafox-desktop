@@ -383,7 +383,7 @@ async fn a_local_write_records_the_person() {
 }
 
 /// Sets the plan rule of `node` to the stored text `value`, or removes it.
-async fn plan_rule(db: &DatabaseConnection, node: i64, value: Option<&str>) {
+pub(super) async fn plan_rule(db: &DatabaseConnection, node: i64, value: Option<&str>) {
     let key = crate::pm::four_eyes::PLAN_SELF_APPROVAL_SETTING;
     exec(
         db,

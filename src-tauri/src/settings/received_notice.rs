@@ -6,7 +6,8 @@
 //! - a site rule that lifts a second person (`site_settings`, [`AnnouncedRule`]: four-eyes, own
 //!   requests, verification of one's own work, own maintenance plans, own purchases) whose value
 //!   changes here (a site that had no rule here counts as the strict default, off; for plans, as the
-//!   shared rule they followed: switching the plan rule off there is announced too);
+//!   shared rule they followed: switching the plan rule off there is announced too; on, it is
+//!   announced even where they followed a shared rule already on, for it stays on without it);
 //! - a permit type's three-person lock-removal setting (`permit_types.requires_three_person_removal`)
 //!   that changes here, or a new type received with it on.
 //!
@@ -355,7 +356,10 @@ async fn plans_followed_the_shared_rule(
     }
     let site = crate::permit::sync_check::local_id(conn, "org_nodes", site_sync).await?;
     Ok(match site {
-        Some(site) => crate::settings::site::site_setting(conn, site, SELF_APPROVAL_SETTING).await? == Some(true),
+        Some(site) => {
+            crate::pm::four_eyes::follows_shared_rule(conn, site).await?
+                && crate::settings::site::site_setting(conn, site, SELF_APPROVAL_SETTING).await? == Some(true)
+        }
         None => false,
     })
 }

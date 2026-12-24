@@ -5,7 +5,9 @@
 use sea_orm::DatabaseConnection;
 use serde_json::{json, Value};
 
-use super::four_eyes_tests::{exec, opt_out, person, plan_by, scalar, setup, sync_of, transition, version_by};
+use super::four_eyes_tests::{
+    exec, opt_out, person, plan_by, plan_rule, scalar, setup, sync_of, transition, version_by,
+};
 use crate::settings::site::InboundVerdict;
 
 async fn wire(db: &DatabaseConnection, entity_type: &str, sync_id: &str) -> serde_json::Map<String, Value> {
@@ -661,4 +663,78 @@ async fn a_received_self_approval_follows_the_plan_rule_and_waits_for_it() {
         conflict_code(check(&db, &sync, own()).await),
         Some("PM_CHANGE_UNAUTHORISED")
     );
+}
+
+/// A plan for the whole plant needs the rule at every site: it waits only when each site allows it
+/// here or has a change on its way that would, and never for a change that could not help.
+#[tokio::test]
+async fn a_received_plant_wide_self_approval_waits_only_when_every_site_may_still_allow_it() {
+    let db = setup().await;
+    let author = person(&db, "pm4e_plant", true).await;
+    let plan = plan_by(&db, "PM-4E-PW1", author).await;
+    transition(&db, &plan, "proposed", author).await.expect("propose");
+    exec(
+        &db,
+        "INSERT INTO org_nodes (id, entity_sync_id, code, name, node_type_id, parent_id, ancestor_path, \
+         depth, status, created_at, updated_at, row_version, structure_model_id) VALUES (903, 'pm4e_node903', \
+         'SITE-903', 'Site 903', 1, NULL, '/', 0, 'active', strftime('%Y-%m-%dT%H:%M:%SZ','now'), \
+         strftime('%Y-%m-%dT%H:%M:%SZ','now'), 1, 1)",
+    )
+    .await;
+    // A plan of an equipment family has no site of its own: every site counts.
+    let sync = plan_sync(&db, plan.id).await;
+    exec(
+        &db,
+        &format!(
+            "UPDATE pm_plans SET asset_scope_type = 'family', asset_scope_id = NULL WHERE id = {}",
+            plan.id
+        ),
+    )
+    .await;
+    let held = wire(&db, "pm_plans", &sync).await;
+    let own = || approved_payload(&held, &sync_of("pm4e_plant"), true);
+    let sites = crate::settings::site::planning_sites(&db).await.expect("sites");
+    assert!(sites.contains(&1) && sites.contains(&903));
+    let plan_key = crate::pm::four_eyes::PLAN_SELF_APPROVAL_SETTING;
+    let shared_key = crate::reliability::study::decisions::SELF_APPROVAL_SETTING;
+    let arriving = |key: &'static str| {
+        let db = &db;
+        async move {
+            exec(db, "DELETE FROM sync_inbox WHERE entity_type = 'site_settings'").await;
+            exec(
+                db,
+                &format!(
+                    "INSERT INTO sync_inbox (server_batch_id, checkpoint_token, entity_type, entity_sync_id, \
+                     operation, row_version, payload_json, payload_hash, apply_status) \
+                     SELECT 'pm4e-plant', 'pm4e-cp', 'site_settings', 'pm4e-plant-coming', 'upsert', 1, \
+                            json_object('site_node_sync_id', entity_sync_id, 'setting_key', '{key}', \
+                                        'value_json', 'true'), 'pm4e-hash', 'deferred' \
+                       FROM org_nodes WHERE id = 903"
+                ),
+            )
+            .await;
+        }
+    };
+    let refused = Some("PM_CHANGE_UNAUTHORISED");
+
+    assert_eq!(conflict_code(check(&db, &sync, own()).await), refused, "nothing coming");
+    arriving(plan_key).await;
+    assert_eq!(
+        conflict_code(check(&db, &sync, own()).await),
+        refused,
+        "the other sites stay strict with nothing coming"
+    );
+    for site in sites.iter().filter(|s| **s != 903) {
+        plan_rule(&db, *site, Some("true")).await;
+    }
+    for key in [plan_key, shared_key] {
+        arriving(key).await;
+        let waits = check(&db, &sync, own()).await;
+        assert!(matches!(waits, Some(InboundVerdict::Defer(_))), "{key}: {waits:?}");
+    }
+    // Its plan rule is off: the shared rule arriving on would change nothing for its plans.
+    plan_rule(&db, 903, Some("false")).await;
+    assert_eq!(conflict_code(check(&db, &sync, own()).await), refused, "off there");
+    plan_rule(&db, 903, Some("true")).await;
+    assert_eq!(conflict_code(check(&db, &sync, own()).await), None, "on at every site");
 }

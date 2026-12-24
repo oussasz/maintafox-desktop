@@ -354,7 +354,9 @@ pub async fn list_site_settings(db: &DatabaseConnection, key: &str) -> AppResult
     if key == crate::pm::four_eyes::PLAN_SELF_APPROVAL_SETTING {
         for r in &rows {
             let site: i64 = get(r, "site_node_id")?;
-            if site_setting(db, site, crate::reliability::study::decisions::SELF_APPROVAL_SETTING).await? == Some(true)
+            if crate::pm::four_eyes::follows_shared_rule(db, site).await?
+                && site_setting(db, site, crate::reliability::study::decisions::SELF_APPROVAL_SETTING).await?
+                    == Some(true)
             {
                 inherited.insert(site);
             }

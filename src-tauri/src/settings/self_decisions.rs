@@ -30,7 +30,8 @@ fn read(e: sea_orm::DbErr) -> AppError {
     AppError::Internal(anyhow::anyhow!("self decisions: {e}"))
 }
 
-/// Requisitions and purchase orders approved this month by their author, at each site.
+/// Requisitions and purchase orders approved this month by their author, at each site. An event
+/// received before migration 167 holds the other PC's ids (`sync_history_foreign_rows`): not counted.
 async fn purchases_this_month(db: &DatabaseConnection) -> AppResult<HashMap<i64, i64>> {
     let since = month_start();
     let n: i64 = db
@@ -38,7 +39,10 @@ async fn purchases_this_month(db: &DatabaseConnection) -> AppResult<HashMap<i64,
             DbBackend::Sqlite,
             "SELECT (SELECT COUNT(DISTINCT r.id) FROM procurement_requisitions r \
                        JOIN inventory_state_events e ON e.entity_type = 'requisition' AND e.entity_id = r.id \
-                      WHERE e.to_status = 'APPROVED' AND e.actor_id = r.requested_by_id AND e.changed_at >= ?) \
+                      WHERE e.to_status = 'APPROVED' AND e.actor_id = r.requested_by_id AND e.changed_at >= ? \
+                        AND NOT EXISTS (SELECT 1 FROM sync_history_foreign_rows f \
+                                         WHERE f.entity_type = 'inventory_state_events' \
+                                           AND f.entity_sync_id = e.entity_sync_id)) \
                   + (SELECT COUNT(*) FROM purchase_orders po \
                       WHERE po.approved_by_id = po.ordered_by_id AND po.approved_at >= ?) AS n",
             [since.clone().into(), since.into()],

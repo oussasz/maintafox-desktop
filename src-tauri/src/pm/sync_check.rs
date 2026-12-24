@@ -207,6 +207,20 @@ async fn judge(
     )
 }
 
+/// Whether the plans of `site` may be decided alone here, or a change that would allow it is received
+/// and not applied yet: the plan rule switched on, or the shared rule where the plans follow it.
+async fn opt_out_here_or_arriving(conn: &impl ConnectionTrait, site: i64) -> AppResult<bool> {
+    use crate::permit::sync_check::site_rule_change_waiting_for;
+    use crate::pm::four_eyes::{follows_shared_rule, plan_rule_of_site, PLAN_SELF_APPROVAL_SETTING};
+    if plan_rule_of_site(conn, site).await? == SelfApprovalRule::Allowed
+        || site_rule_change_waiting_for(conn, site, PLAN_SELF_APPROVAL_SETTING, true).await?
+    {
+        return Ok(true);
+    }
+    let shared = crate::reliability::study::decisions::SELF_APPROVAL_SETTING;
+    Ok(follows_shared_rule(conn, site).await? && site_rule_change_waiting_for(conn, site, shared, true).await?)
+}
+
 /// Four-eyes on a received approval or publish whose author is not shown to be a second person
 /// (`why`): accepted only flagged as a self-approval and where the plan's site opted out here.
 async fn self_approval_verdict(
@@ -222,7 +236,8 @@ async fn self_approval_verdict(
     }
     if rule != SelfApprovalRule::Allowed {
         // The site's opt-out made on another PC and not applied here yet: the plan rule, or the shared
-        // one it may follow. A plan without a site needs it at every site (`pm::four_eyes::rule_at`).
+        // one where the plans follow it. A plan without a site needs it at every site
+        // (`pm::four_eyes::rule_at`): waited for only when no site stays strict without one coming.
         let site = match anchor {
             Anchor::Node(node) => crate::planning::weekly_schedule::planning_site_of_node(conn, node).await?,
             Anchor::Unknown | Anchor::Plant => None,
@@ -231,15 +246,15 @@ async fn self_approval_verdict(
             Some(site) => vec![site],
             None => crate::settings::site::planning_sites(conn).await?,
         };
+        let mut arriving = !sites.is_empty();
         for site in sites {
-            for key in [
-                crate::pm::four_eyes::PLAN_SELF_APPROVAL_SETTING,
-                crate::reliability::study::decisions::SELF_APPROVAL_SETTING,
-            ] {
-                if crate::permit::sync_check::site_rule_change_waiting_for(conn, site, key, true).await? {
-                    return wait(format!("{what}: the site's four-eyes setting is still arriving"));
-                }
+            if !opt_out_here_or_arriving(conn, site).await? {
+                arriving = false;
+                break;
             }
+        }
+        if arriving {
+            return wait(format!("{what}: the site's four-eyes setting is still arriving"));
         }
         return conflict(
             codes::UNAUTHORISED,

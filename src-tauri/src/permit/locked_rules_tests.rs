@@ -111,7 +111,7 @@ async fn the_other_rules_never_lift_what_the_shared_rule_protects() {
     let err = set_status_as(&db, &wp, "approved", APPLIER)
         .await
         .expect_err("their own permit");
-    assert_eq!(refusal_code(err), "PERMIT_APPROVER_IS_CREATOR");
+    assert_eq!(refusal_code(err), "PERMIT_APPROVER_IS_SUBMITTER");
 
     assert_eq!(
         site_rule(&db, Some(1)).await.expect("reliability decisions"),

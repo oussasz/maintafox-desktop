@@ -1559,7 +1559,7 @@ async fn the_author_approves_their_purchase_only_with_the_rule_on_at_every_site(
     crate::wo::closeout_tests::tests::seed_test_equipment(&db).await;
     let manager = user(&db, "inv_alone").await;
     let role = role_for(&db, "inv_alone_role", manager).await;
-    grant(&db, role, "inv.approve").await;
+    grant(&db, role, crate::rbac::permissions::INV_APPROVE).await;
     let limit = |document_type: &'static str, max_amount: f64| {
         let db = &db;
         async move {
@@ -1687,4 +1687,30 @@ async fn the_author_approves_their_purchase_only_with_the_rule_on_at_every_site(
     assert!(kept
         .iter()
         .any(|r| r.id == approved.id && r.self_approved && r.status == "APPROVED"));
+
+    // An approval received before history kept its own ids holds another PC's: it names nobody here.
+    exec(
+        &db,
+        "UPDATE inventory_state_events SET entity_sync_id = COALESCE(entity_sync_id, 'inv-alone-foreign') \
+          WHERE entity_type = 'requisition' AND entity_id = ? AND to_status = 'APPROVED'",
+        vec![approved.id.into()],
+    )
+    .await;
+    exec(
+        &db,
+        "INSERT INTO sync_history_foreign_rows (entity_type, entity_sync_id) \
+         SELECT 'inventory_state_events', entity_sync_id FROM inventory_state_events \
+          WHERE entity_type = 'requisition' AND entity_id = ? AND to_status = 'APPROVED'",
+        vec![approved.id.into()],
+    )
+    .await;
+    let kept = procurement::list_procurement_requisitions(&db).await.expect("list");
+    assert!(kept.iter().any(|r| r.id == approved.id && !r.self_approved));
+    let views = crate::settings::site::list_site_settings(&db, rule)
+        .await
+        .expect("rules");
+    assert!(
+        views.iter().all(|v| v.self_decisions_this_month == Some(1)),
+        "the order only"
+    );
 }
