@@ -799,10 +799,15 @@ export function PlanningPage() {
               <p>{!teamId ? t("context.modeAllHint") : t("context.modeCrewHint")}</p>
             </HelpHint>
           </div>
-          <ViewToggle value={pageView} options={viewOptions} onChange={selectPageView} />
+          <ViewToggle
+            value={pageView}
+            options={viewOptions}
+            onChange={selectPageView}
+            guide="planning-views"
+          />
         </div>
         <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-[220px] space-y-1">
+          <div className="min-w-[220px] space-y-1" data-guide="planning-crew">
             <Label htmlFor="planning-board-crew" className="text-[10px] uppercase tracking-wide">
               {t("filters.boardCrew")}
             </Label>

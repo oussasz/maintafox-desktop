@@ -32,6 +32,8 @@ export interface FirstStepView {
   waitsFor: FirstStepId | null;
   /** Only an administrator's own file exists: "Je travaille seul" is offered. */
   askAlone: boolean;
+  /** Done only because the person said they work alone: they can take it back. */
+  saidAlone: boolean;
 }
 
 export interface FirstStepsView {
@@ -82,6 +84,7 @@ export function firstStepsView(status: FirstSteps | null, alone: boolean): First
       doneWith: step.done_with,
       waitsFor,
       askAlone: id === "technician" && !step.done && own !== null,
+      saidAlone: id === "technician" && step.done && list[id]?.done === false,
     });
   }
   if (steps.length === 0) return null;
