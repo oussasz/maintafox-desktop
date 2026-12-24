@@ -335,6 +335,9 @@ Each figure says which one it shows, and its list link applies the same rule.
 | E-mail goes only through the existing channel; no new channel. | UX | Accepted |
 | Escalation runs per PC on the notifications that PC holds; an acknowledgement on another PC stops it once that state syncs. | UX | Accepted |
 | Notifications created before a publish of a new organisation structure keep their former unit (the publish does not move them): readers limited to that site no longer see them. Plant-wide readers still do; nobody gains access. | UX | Accepted |
+| New-request notice, after a restore from a backup: requests received again from the server that were entered after the backup and are still waiting ring a second time (the notice is kept per PC and the backup predates it). Left ringing on purpose: restarting the watch would also silence requests nobody has seen. | UX | Accepted |
+| New-request notice: a request typed offline on a phone before this PC started watching (first start of this version, or its join), and received afterwards, is listed as read and does not ring. A request already taken up when it reaches this PC gives no notice. | UX | Accepted |
+| System messages stop while the session is locked, a window closed to the tray included (idle lock, 30 minutes by default): one summary shows at the next unlock. Reading or muting the new-request notice on one PC does not carry over to another. | UX | Accepted |
 
 ## Administration, security, settings, currency
 
