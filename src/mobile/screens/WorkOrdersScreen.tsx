@@ -23,11 +23,8 @@ import { useRefusedChanges } from "../hooks/use-refused-changes";
 import { useAfterBackgroundSync, useNow, useSyncStatus } from "../hooks/use-sync-status";
 import { useMobileT } from "../i18n";
 import { useBackStep } from "../lib/back-steps";
-import { isolate } from "../lib/bidi";
-import { formatList } from "../lib/format";
 import { woUrgencyText } from "../lib/list-labels";
 import { recordList, useNewOrders } from "../lib/new-orders";
-import { notifyIfHidden } from "../lib/phone-notify";
 import { groupWorkOrders, plannedSlot, shiftText } from "../lib/schedule";
 import { useWoPhotos } from "../lib/unsent-photos";
 import { type UserError, toUserError } from "../lib/user-error";
@@ -126,7 +123,7 @@ export function WorkOrdersScreen({
   /** The tab is on screen: the list is read again when it comes back. */
   active?: boolean;
 }) {
-  const { t, language } = useMobileT();
+  const { t } = useMobileT();
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [opened, setOpened] = useState<WorkOrder | null>(null);
 
@@ -186,21 +183,16 @@ export function WorkOrdersScreen({
   const now = useNow();
   const waitingPhotos = useWoPhotos();
 
-  // What arrived since the person last looked: marked in the list, announced once by the phone when
-  // the app is not on screen.
+  // What arrived since the person last looked, marked in the list. The phone's notification is the
+  // engine's (`lib/phone-notify.ts`).
   const newCodes = useNewOrders(userId);
   useEffect(() => {
     if (load.kind !== "ok") return;
-    const arrived = recordList(
+    recordList(
       userId,
       load.items.map((wo) => wo.code),
     );
-    if (arrived.length === 0) return;
-    void notifyIfHidden(
-      arrived.length === 1 ? t("wo.new.notifyOne") : t("wo.new.notifyMany"),
-      formatList(arrived.map(isolate), language),
-    );
-  }, [load, userId, t, language]);
+  }, [load, userId]);
 
   // Android Back on an opened work order returns to the list (it used to close the app).
   useBackStep(opened !== null, () => {

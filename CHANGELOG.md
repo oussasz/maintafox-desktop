@@ -52,6 +52,9 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 
 ### Fixed
 
+- Phone: the notification of a new work order is raised by the engine after a synchronisation, so it
+  can arrive while the app is in the background (the page's timers stop there). Not yet seen on a
+  real phone.
 - Work orders, requests and personnel: a list that stayed narrowed after leaving and coming back
   shows the searched text and the filters again, and "Reset filters" works.
 - An order verified again after a reopening no longer shows "Self-verified" because of the earlier,

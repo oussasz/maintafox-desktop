@@ -1,8 +1,13 @@
-// A notification of the phone itself, raised by the app while Android keeps it running. Nothing
-// arrives when the app is closed: there is no background service and no outside push service.
-// These are the commands of `tauri-plugin-notification` (allowed in `capabilities/mobile.json`).
+// The notification of a new work order. The engine raises it after a synchronisation (Rust
+// `notifications::phone_orders`), since the page's timers stop in the background. The page only asks
+// the permission and hands over the words. Nothing arrives when the app is closed: there is no
+// background service and no outside push service.
 
 import { invoke } from "@tauri-apps/api/core";
+
+import type { MobileLanguage } from "../i18n";
+
+import { formatList } from "./format";
 
 export type NotificationPermission = "granted" | "denied" | "ask";
 
@@ -18,17 +23,23 @@ export async function askNotificationPermission(): Promise<void> {
 }
 
 /**
- * Announces something that arrived while the app is not on screen; on screen the person sees the
- * list. A phone that refuses keeps the marks in the app, so a failure is only logged.
+ * The words of the notification in the phone's language, for the engine: the two titles, and what
+ * stands between order codes (`pair` for two, else `middle` … `end`).
  */
-export async function notifyIfHidden(title: string, body: string): Promise<void> {
-  if (document.visibilityState !== "hidden") return;
+export async function sendOrderNoticeTexts(
+  titleOne: string,
+  titleMany: string,
+  language: MobileLanguage,
+): Promise<void> {
+  const between = (count: number) =>
+    formatList(Array<string>(count).fill("\u{0}"), language).split("\u{0}");
+  const [, pair = ", "] = between(2);
+  const [, middle = ", ", end = ", "] = between(3);
   try {
-    if ((await notificationPermission()) !== "granted") return;
-    // `largeBody` keeps the text when the person expands the notification: without it the plugin
-    // shows an empty list there, with the title alone.
-    await invoke("plugin:notification|notify", { options: { title, body, largeBody: body } });
+    await invoke("set_phone_order_notice_texts", {
+      texts: { titleOne, titleMany, pair, middle, end },
+    });
   } catch (err) {
-    console.warn("phone notification failed", err);
+    console.warn("phone notification words not handed over", err);
   }
 }
