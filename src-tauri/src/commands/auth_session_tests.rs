@@ -1928,8 +1928,10 @@ async fn a_known_person_signs_in_without_a_network() {
     assert!(state.session.read().await.current.is_some());
     let audited = scalar_i64(
         &state.db,
-        "SELECT COUNT(*) AS v FROM audit_events WHERE summary = 'Successful login' AND detail_json = ?",
-        vec![r#"{"offline":true}"#.into()],
+        "SELECT COUNT(*) AS v FROM audit_events
+         WHERE action_code = ? AND result = 'success' AND json_extract(details_json, '$.detail.offline') = 1
+           AND actor_id = (SELECT id FROM user_accounts WHERE username = 'offline_known')",
+        vec![crate::audit::event_type::LOGIN_SUCCESS.into()],
     )
     .await;
     assert_eq!(audited, 1);
@@ -1962,11 +1964,13 @@ async fn a_second_person_needs_the_network_for_their_first_sign_in_only() {
 }
 
 /// Past the licence's period the right password is refused, audited with the reason, and no session is
-/// opened; setting the clock back afterwards does not help, a new contact does.
+/// opened. The attempt counts as a use, so an earlier clock is seen (`auth::offline_sign_in`); a new
+/// contact opens the app again.
 #[tokio::test]
 async fn past_the_licence_period_the_sign_in_is_refused_until_the_next_contact() {
     use crate::commands::product_license::set_licence_contact_for_tests;
     let state = plant_pc("offline_late").await;
+    let before = Utc::now();
     let contact = |hours_ago: i64| (Utc::now() - TimeDelta::hours(hours_ago)).to_rfc3339();
     set_licence_contact_for_tests(&state.db, 72, &contact(73))
         .await
@@ -1979,28 +1983,17 @@ async fn past_the_licence_period_the_sign_in_is_refused_until_the_next_contact()
     assert!(state.session.read().await.current.is_none(), "no session");
     let audited = scalar_i64(
         &state.db,
-        "SELECT COUNT(*) AS v FROM audit_events WHERE event_type = ? AND detail_json LIKE '%OFFLINE_PERIOD_ENDED%'",
+        "SELECT COUNT(*) AS v FROM audit_events
+         WHERE action_code = ? AND result = 'fail'
+           AND json_extract(details_json, '$.detail.reason') = 'OFFLINE_PERIOD_ENDED'
+           AND actor_id = (SELECT id FROM user_accounts WHERE username = 'offline_late')",
         vec![crate::audit::event_type::LOGIN_FAILURE.into()],
     )
     .await;
     assert_eq!(audited, 1);
 
-    // The refused attempt was recorded: an earlier clock is seen.
-    let device = crate::auth::device::derive_device_fingerprint().unwrap_or_else(|_| "unknown-fingerprint".into());
-    let id = scalar_i64(
-        &state.db,
-        "SELECT id AS v FROM user_accounts WHERE username = 'offline_late'",
-        vec![],
-    )
-    .await;
-    let earlier = Utc::now() - TimeDelta::hours(70);
-    let set_back = crate::auth::offline_sign_in::check(&state.db, i32::try_from(id).expect("fits"), &device, earlier)
-        .await
-        .expect("check");
-    assert_eq!(
-        set_back.map_err(|refusal| refusal.code()).err(),
-        Some("OFFLINE_CLOCK_BACK")
-    );
+    let used_at = recorded_use(&state.db).await;
+    assert!(used_at >= before, "the refused attempt counts: {used_at} < {before}");
 
     set_licence_contact_for_tests(&state.db, 72, &contact(0))
         .await
@@ -2022,6 +2015,22 @@ async fn a_wrong_password_offline_never_reaches_the_offline_rule() {
     assert!(matches!(refused, Err(AppError::Auth(_))));
 }
 
+/// The last use of the app recorded on this device.
+async fn recorded_use(db: &DatabaseConnection) -> chrono::DateTime<chrono::FixedOffset> {
+    let recorded = db
+        .query_one(Statement::from_string(
+            DbBackend::Sqlite,
+            "SELECT value FROM system_config WHERE key = 'offline_sign_in.last_use'",
+        ))
+        .await
+        .expect("query")
+        .expect("recorded")
+        .try_get::<String>("", "value")
+        .expect("value");
+    let recorded: serde_json::Value = serde_json::from_str(&recorded).expect("json");
+    chrono::DateTime::parse_from_rfc3339(recorded["used_at"].as_str().expect("used_at")).expect("instant")
+}
+
 /// Work in an open session counts as use of the app: the clock cannot be set back before it.
 #[tokio::test]
 async fn activity_in_a_session_moves_the_last_use_forward() {
@@ -2034,20 +2043,7 @@ async fn activity_in_a_session_moves_the_last_use_forward() {
         .await
         .expect("only the activity counts");
     touch_session_impl(&state).await.expect("activity");
-    let recorded = state
-        .db
-        .query_one(Statement::from_string(
-            DbBackend::Sqlite,
-            "SELECT value FROM system_config WHERE key = 'offline_sign_in.last_use'",
-        ))
-        .await
-        .expect("query")
-        .expect("recorded")
-        .try_get::<String>("", "value")
-        .expect("value");
-    let recorded: serde_json::Value = serde_json::from_str(&recorded).expect("json");
-    let used_at =
-        chrono::DateTime::parse_from_rfc3339(recorded["used_at"].as_str().expect("used_at")).expect("instant");
+    let used_at = recorded_use(&state.db).await;
     assert!(used_at >= before, "{used_at} < {before}");
     crate::auth::signing_keys::release_session_keys();
 }
