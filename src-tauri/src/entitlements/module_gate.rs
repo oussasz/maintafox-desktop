@@ -10,8 +10,9 @@
 //! permit gate the day their licence is in grace or expired. Any doubt (no envelope, a map that
 //! does not read, a module it does not name) counts as included: the gate is judged.
 //!
-//! Every read of another module's tables from `wo/` and `di/` that refuses something goes through
-//! here (guarded by `module_gate_tests`). The qualification gate is not listed: what becomes of old
+//! Every refusal in `wo/` and `di/` that reads another module's tables goes through here
+//! (`entitlements::tests` lists the direct SQL reads; a refusal made by a function of the other
+//! module is not seen by it). The qualification gate is not listed: what becomes of old
 //! requirements once training leaves a licence is not decided (docs/KNOWN_LIMITS.md).
 
 use sea_orm::ConnectionTrait;

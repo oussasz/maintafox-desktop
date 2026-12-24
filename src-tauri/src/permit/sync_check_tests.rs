@@ -1689,6 +1689,68 @@ async fn a_start_on_a_paper_permit_is_applied_without_the_permits_module() {
     }
 }
 
+/// A start confirmed on paper elsewhere is no safety finding here; a type the plant adds on its arrival
+/// is one: nobody was asked about it.
+#[tokio::test]
+async fn a_paper_start_received_is_a_finding_only_for_a_type_nobody_was_asked_about() {
+    for (late_rule, expected) in [(false, "0"), (true, "1")] {
+        let db = setup().await;
+        super::module_gate_tests::licence(&db, "active", &["permits"]).await;
+        let asset = insert_equipment(&db, "EQ-SYNC-PAPER-RULE").await;
+        let (wo_id, _) = assigned_wo_requiring_permit(&db, asset).await;
+        crate::permit::requirement_rules::add_published_rule(
+            &db,
+            "CORRECTIVE_LOTO",
+            json!({ "work_type_code": "corrective", "permit_type_code": "loto" }),
+        )
+        .await;
+        crate::permit::requirement_rules::stamp_open_work_orders(
+            &db,
+            None,
+            crate::permit::requirement_rules::stamp_causes::WORK_ORDER_RECEIVED,
+        )
+        .await
+        .expect("stamped");
+        let required = crate::permit::requirement_rules::required_types_without_live_permit(&db, wo_id)
+            .await
+            .expect("types");
+        assert_eq!(required.len(), 1, "the rule's type is required here: {required:?}");
+        let wo_sync = text(
+            &db,
+            &format!("SELECT entity_sync_id FROM work_orders WHERE id = {wo_id}"),
+        )
+        .await
+        .expect("wo sync id");
+        let in_progress = text(
+            &db,
+            "SELECT entity_sync_id FROM work_order_statuses WHERE code = 'in_progress'",
+        )
+        .await
+        .expect("status sync id");
+        let started = with(
+            wire(&db, "work_orders", &wo_sync).await,
+            &[("status_sync_id", json!(in_progress)), ("actual_start", json!(now()))],
+        );
+        if late_rule {
+            crate::permit::requirement_rules::add_published_rule(
+                &db,
+                "CORRECTIVE_HOT",
+                json!({ "work_type_code": "corrective", "permit_type_code": "hot_work" }),
+            )
+            .await;
+        }
+        let outcome = apply(&db, "work_orders", &wo_sync, &started).await;
+        assert!(matches!(outcome, ApplyOutcome::Applied), "{outcome:?}");
+        assert_eq!(
+            wo_events(&db, &wo_sync, "permit_rule_missing_on_arrival")
+                .await
+                .as_deref(),
+            Some(expected),
+            "a type added on arrival: {late_rule}"
+        );
+    }
+}
+
 /// The isolations a received start was judged on are applied with it, also those of a permit
 /// already on this PC.
 #[tokio::test]

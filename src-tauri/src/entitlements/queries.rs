@@ -445,9 +445,11 @@ pub async fn apply_entitlement_envelope(
     let soft_refresh = is_soft_lineage_refresh(&input);
 
     if let Some((row_id, existing_hash)) = existing_same_id {
-        if existing_hash != payload_hash {
+        // Never rewritten by content whose signature does not verify: the row may be the licence in
+        // force, and which modules it includes decides the work orders' gates.
+        if existing_hash != payload_hash && verified {
             update_envelope_row(&tx, row_id, &input, &payload_hash, &verification_result).await?;
-        } else if verified {
+        } else if existing_hash == payload_hash && verified {
             // The same envelope verified again (a key entered again after a local data reset):
             // its verification time moves forward, so a single-PC licence is not taken for one
             // left from an earlier activation (`sync::plant_join::licence_syncs` compares it with

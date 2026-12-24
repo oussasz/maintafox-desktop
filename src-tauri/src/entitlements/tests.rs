@@ -113,6 +113,31 @@ async fn malformed_signature_is_rejected_and_does_not_become_active() {
     assert!(summary.envelope_id.is_none());
 }
 
+/// The licence in force, sent again under its own id with other modules and a signature that does
+/// not verify: refused, and the modules it includes stay (the permit gate depends on them).
+#[tokio::test]
+async fn an_unverified_envelope_never_rewrites_the_licence_in_force() {
+    let db = setup_db().await;
+    let mut signed = base_envelope("env-in-force", 1, None);
+    signed.capabilities_json = r#"{"permits":true}"#.to_string();
+    signed.signature = sign_envelope(&signed);
+    queries::apply_entitlement_envelope(&db, signed.clone())
+        .await
+        .expect("licence");
+
+    let mut forged = signed;
+    forged.capabilities_json = r#"{"permits":false}"#.to_string();
+    let applied = queries::apply_entitlement_envelope(&db, forged)
+        .await
+        .expect("answered");
+    assert!(!applied.verified);
+    assert!(crate::entitlements::module_gate::applies(&db, ModuleGate::Permit)
+        .await
+        .expect("gate"));
+    let summary = queries::get_entitlement_summary(&db).await.expect("summary");
+    assert_eq!(summary.envelope_id.as_deref(), Some("env-in-force"));
+}
+
 #[tokio::test]
 async fn state_transitions_and_mid_session_policy_refresh_are_consistent() {
     let db = setup_db().await;

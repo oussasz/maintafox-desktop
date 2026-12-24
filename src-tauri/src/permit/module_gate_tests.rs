@@ -407,7 +407,8 @@ async fn without_training_and_personnel_the_people_are_not_listed() {
 
 /// An order from a safety request, from the request to the close, with the modules `off` left out of
 /// the licence. What the modules in the licence ask for is given; nothing asks for the others.
-async fn whole_cycle_without(off: &[&str]) {
+/// `safety`: the request is flagged "sécurité", so its order requires a permit.
+async fn whole_cycle_without(off: &[&str], safety: bool) {
     use crate::rbac::permissions::{DI_APPROVE, DI_VIEW, EQ_VIEW, OT_CLOSE, OT_EDIT, OT_VIEW};
     use crate::wo::closeout_tests::tests::advance_to_completed_verified;
     use crate::wo::execution::{assign_wo, pause_wo, plan_wo, WoAssignInput, WoPauseInput, WoPlanInput};
@@ -423,13 +424,16 @@ async fn whole_cycle_without(off: &[&str]) {
             .await
             .unwrap_or_else(|e| panic!("{off:?}: {right} {e:?}"));
     }
-    let converted = convert_request(&db, actor, true).await;
+    let converted = convert_request(&db, actor, safety).await;
     let wo_id = converted.wo_id;
     let mut wo = crate::wo::queries::get_work_order(&db, wo_id)
         .await
         .expect("read")
         .expect("order");
-    assert!(wo.requires_permit, "{off:?}: the danger is stored without the module");
+    assert_eq!(
+        wo.requires_permit, safety,
+        "{off:?}: the danger is stored without the module"
+    );
     if wo.status_code.as_deref() == Some("draft") {
         wo = submit_wo(
             &db,
@@ -491,7 +495,7 @@ async fn whole_cycle_without(off: &[&str]) {
     let state = signed_in(&db, actor).await;
     let on_paper = off.contains(&"permits");
     let started = start_wo_impl(&state, start_input(&db, wo_id, true).await).await;
-    if !on_paper {
+    if safety && !on_paper {
         // The opposite: with permits in the licence, the same order still waits for its permit.
         let err = started.expect_err("a permit is required");
         assert_eq!(code_of(&err), "PERMIT_REQUIRED_TO_START", "{off:?}: {err:?}");
@@ -550,7 +554,12 @@ async fn whole_cycle_without(off: &[&str]) {
     .await
     .unwrap_or_else(|e| panic!("{off:?}: close {e:?}"));
     assert_eq!(closed.status_code.as_deref(), Some("closed"), "{off:?}");
-    assert_eq!(confirmations(&db, wo_id).await, 2, "{off:?}: the start and the resume");
+    let asked = if safety { 2 } else { 0 };
+    assert_eq!(
+        confirmations(&db, wo_id).await,
+        asked,
+        "{off:?}: the start and the resume"
+    );
 }
 
 /// Every module sold separately, by its key in the licence.
@@ -569,11 +578,20 @@ const OPTIONAL: [&str; 12] = [
     "erp",
 ];
 
-/// Each module left out alone: only the permits module changes what the order's start asks.
+/// Each module left out alone, up to the close: an order without a danger never meets it.
 #[tokio::test]
-async fn no_single_missing_module_stops_a_safety_order() {
+async fn no_single_missing_module_stops_an_ordinary_order() {
     for module in OPTIONAL {
-        whole_cycle_without(&[module]).await;
+        whole_cycle_without(&[module], false).await;
+    }
+}
+
+/// Each module left out alone: only without the permits module does a safety order start on paper
+/// (then up to the close); without any other one it still waits for its permit.
+#[tokio::test]
+async fn only_the_permits_module_changes_what_a_safety_order_asks() {
+    for module in OPTIONAL {
+        whole_cycle_without(&[module], true).await;
     }
 }
 
@@ -581,8 +599,8 @@ async fn no_single_missing_module_stops_a_safety_order() {
 /// without the reliability module and permits.
 #[tokio::test]
 async fn a_safety_order_goes_from_the_request_to_the_close_in_every_mix_without_permits() {
-    whole_cycle_without(&OPTIONAL).await;
+    whole_cycle_without(&OPTIONAL, true).await;
     let with_preventive: Vec<&str> = OPTIONAL.into_iter().filter(|m| *m != "pm").collect();
-    whole_cycle_without(&with_preventive).await;
-    whole_cycle_without(&["permits", "rams"]).await;
+    whole_cycle_without(&with_preventive, true).await;
+    whole_cycle_without(&["permits", "rams"], true).await;
 }
