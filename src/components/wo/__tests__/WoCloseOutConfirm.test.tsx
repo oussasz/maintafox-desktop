@@ -3,9 +3,11 @@
  * (owner decision 2026-10-14: no password re-entry; RBAC and audit stay on the backend).
  */
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { i18n } from "@/i18n/config";
 import enCommon from "@/i18n/en/common.json";
+import enErrors from "@/i18n/en/errors.json";
 import enOt from "@/i18n/locale-data/en/ot.json";
 import enPermits from "@/i18n/locale-data/en/permits.json";
 import { CloseoutBlockingError } from "@/services/wo-closeout-service";
@@ -38,6 +40,11 @@ vi.mock("react-i18next", () => ({
     i18n: { language: "en" },
   }),
 }));
+
+// The reasons of a refusal are read outside React (`app-error.ts`).
+beforeAll(async () => {
+  await i18n.init({ lng: "en", resources: { en: { errors: enErrors } } });
+});
 
 // The way out itself is tested in `working-rules-link.test.tsx`.
 vi.mock("@/components/settings/WorkingRulesLink", () => ({
@@ -194,6 +201,8 @@ describe("WoCloseOutPanel close confirmation", () => {
     fireEvent.click(screen.getByRole("button", { name: enOt.closeout.submitVerification }));
     fireEvent.click(await screen.findByRole("button", { name: enOt.closeout.confirmVerifyAction }));
     expect(await screen.findByText("workingRulesLink")).toBeInTheDocument();
+    // The reason itself, not only "Action not possible".
+    expect(screen.getByText(/someone else must verify it/)).toBeInTheDocument();
   });
 
   it("says why a reopening is refused, not only that it is", async () => {

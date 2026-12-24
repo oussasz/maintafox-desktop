@@ -683,12 +683,13 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
         setVerificationNotes("");
         await refreshActiveWo();
       })
-      .catch((err: unknown) =>
+      .catch((err: unknown) => {
+        const reasons = appErrorReasons(err);
         setVerificationError({
-          title: describeAppError(err).title,
-          lifted: liftedByARule(appErrorReasons(err)),
-        }),
-      )
+          title: reasons.map((r) => r.text).join(" ") || describeAppError(err).title,
+          lifted: liftedByARule(reasons),
+        });
+      })
       .finally(() => setSavingVerification(false));
   }, [
     canEdit,
@@ -1343,7 +1344,11 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
             </div>
 
             {verificationError && <ErrorBanner message={verificationError.title} />}
-            {verificationError?.lifted ? <WorkingRulesLink /> : null}
+            {verificationError?.lifted ? (
+              <div>
+                <WorkingRulesLink />
+              </div>
+            ) : null}
 
             <Button
               onClick={() => setConfirmAction("verify")}

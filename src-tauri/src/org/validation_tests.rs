@@ -2634,6 +2634,23 @@ mod tests {
             "never set: the shared rule, moved"
         );
         assert_eq!(shown().await, Some((None, true)));
+        // Received on the former node, the "off" takes something away here: it is announced.
+        let old_plant_sync = text(
+            &db,
+            &format!("SELECT entity_sync_id FROM org_nodes WHERE id = {old_plant}"),
+        )
+        .await;
+        let announced = || async {
+            crate::settings::received_notice::plans_followed_the_shared_rule(
+                &db,
+                PLAN_SELF_APPROVAL_SETTING,
+                false,
+                &old_plant_sync,
+            )
+            .await
+            .expect("notice")
+        };
+        assert!(announced().await);
 
         exec(
             &db,
@@ -2645,6 +2662,7 @@ mod tests {
         .await;
         assert_eq!(rule().await, SelfApprovalRule::FourEyes, "set off before the publish");
         assert_eq!(shown().await, Some((None, false)), "and shown off");
+        assert!(!announced().await, "nothing left to take away");
 
         exec(
             &db,

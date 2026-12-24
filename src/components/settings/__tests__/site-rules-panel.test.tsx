@@ -321,6 +321,37 @@ describe("the working rules of a plant", () => {
     expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
   });
 
+  it("does not say that plans follow the shared rule when they are strict without it", async () => {
+    render(
+      <SiteRulesPanel onToast={vi.fn()} rule={PLAN_APPROVAL_SITE_RULE} textKey="planApproval" />,
+    );
+    expect(await screen.findByText("siteRules.notSet")).toBeInTheDocument();
+    expect(screen.queryByText("siteRules.planApproval.notSet")).toBeNull();
+  });
+
+  it("tells the page when a change of every site stops after the first", async () => {
+    svc.listSiteSettings.mockResolvedValue([SITES[0], second]);
+    svc.setSiteSetting
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce({ code: "DATABASE_ERROR" });
+    const onChanged = vi.fn();
+    render(
+      <SiteRulesPanel
+        onToast={vi.fn()}
+        rule={DECLARER_DECISION_SITE_RULE}
+        textKey="declarerDecision"
+        onChanged={onChanged}
+      />,
+    );
+    fireEvent.change(await screen.findByLabelText("siteRules.site"), { target: { value: "7" } });
+    const dialog = await flip();
+    fireEvent.click(within(dialog).getByRole("checkbox"));
+    fireEvent.click(within(dialog).getByText("siteRules.confirm"));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(svc.setSiteSetting).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
   it("changes this site only, or every site that differs when asked", async () => {
     svc.listSiteSettings.mockResolvedValue([SITES[0], second, already]);
     render(

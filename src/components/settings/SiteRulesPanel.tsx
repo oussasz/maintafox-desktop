@@ -209,7 +209,8 @@ export function SiteRulesPanel({
                     ) : site.value == null ? (
                       <span>
                         {t(
-                          rule === PLAN_APPROVAL_SITE_RULE
+                          // On without being set: the plans follow the shared rule.
+                          rule === PLAN_APPROVAL_SITE_RULE && site.default_value
                             ? "siteRules.planApproval.notSet"
                             : "siteRules.notSet",
                           { value: onOff(site.default_value) },
@@ -343,6 +344,8 @@ export function SiteRulesPanel({
             // dialog stays open and the global toast reports the refusal.
             await load();
             await loadEvents(site.site_node_id);
+            // Some sites may be changed already ("every site"): the page shows them.
+            onChanged?.();
             throw err;
           }
           onToast({ title: t("siteRules.saved"), variant: "success" });

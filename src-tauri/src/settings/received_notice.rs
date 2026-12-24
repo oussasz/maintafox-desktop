@@ -344,8 +344,10 @@ async fn site_rule(conn: &impl ConnectionTrait, entity_sync_id: &str, received: 
 }
 
 /// Whether the plans of this site could be decided alone here because the plan rule was not set there
-/// (`held`: it is) and the shared rule is on: the plan rule received off then takes that away.
-async fn plans_followed_the_shared_rule(
+/// (`held`: it is) and the shared rule is on: the plan rule received off then takes that away. A site
+/// that a publish of the organisation replaced here is read on the node replacing it, where its rules
+/// were moved.
+pub(crate) async fn plans_followed_the_shared_rule(
     conn: &impl ConnectionTrait,
     setting: &str,
     held: bool,
@@ -354,7 +356,19 @@ async fn plans_followed_the_shared_rule(
     if setting != PLAN_SELF_APPROVAL_SETTING || held {
         return Ok(false);
     }
-    let site = crate::permit::sync_check::local_id(conn, "org_nodes", site_sync).await?;
+    let site = conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!(
+                "SELECT live.id AS id FROM org_nodes live JOIN org_nodes former ON former.entity_sync_id = ? \
+                  WHERE live.deleted_at IS NULL AND (live.id = former.id OR former.id IN ({})) LIMIT 1",
+                crate::org::validation::NODES_REPLACED_BY_SQL.replace('?', "live.id")
+            ),
+            [site_sync.into()],
+        ))
+        .await?
+        .map(|r| r.try_get::<i64>("", "id").map_err(hook_err))
+        .transpose()?;
     Ok(match site {
         Some(site) => {
             crate::pm::four_eyes::follows_shared_rule(conn, site).await?

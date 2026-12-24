@@ -154,6 +154,22 @@ describe("DecideAlonePanel", () => {
     ]);
   });
 
+  it("stopped between two sites, counts no rule that is on at one of them only", async () => {
+    siteIds = [7, 8];
+    const write = svc.setSiteSetting.getMockImplementation();
+    svc.setSiteSetting.mockImplementation(async (i: { site_node_id: number }) => {
+      if (i.site_node_id === 8) throw { code: "DATABASE_ERROR" };
+      return write?.(i);
+    });
+    const props = show();
+    const dialog = await ask();
+    fireEvent.click(dialog.getByRole("button", { name: "siteRules.decideAlone.confirm" }));
+    expect(await dialog.findByText("siteRules.decideAlone.stopped 0/5")).toBeInTheDocument();
+    expect(stored.has(`${DECLARER_DECISION_SITE_RULE}@7`)).toBe(true);
+    // The panels below read again and show that site.
+    expect(props.onChanged).toHaveBeenCalledTimes(1);
+  });
+
   it("counts a rule only when it is on at every site, and stays until all five are", async () => {
     siteIds = [7, 8];
     for (const key of FIVE) stored.set(`${key}@7`, 1);

@@ -116,7 +116,7 @@ export function DecideAlonePanel({
         }
       }
     } catch (err) {
-      // What was written stays on; the rest is strict. The question stays open with the rules as
+      // What was written stays on. The question stays open with the rules as
       // they are now, so that a second try writes only what is missing.
       setStopped(true);
       onChanged();

@@ -3547,7 +3547,7 @@ Trend sense:
 neutral where the rule is on (one manager alone is the intended use), up-bad elsewhere
 
 Displayed:
-- Settings › Règles de travail, next to each of the two rules
+- Settings › Règles de travail, next to each of the rules that count them (requests, verification, plans, purchases)
 
 Status:
 Implemented (0.9.5)
