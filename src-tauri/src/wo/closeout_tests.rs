@@ -786,6 +786,7 @@ pub(crate) mod tests {
             reason: "Leak came back".into(),
             target_status: None,
             estimated_remaining_hours: None,
+            paper_permit_confirmed: false,
         };
         match closeout::reopen_wo(&db, reopen(closed_wo.row_version)).await {
             Err(AppError::ValidationFailed(errors)) => assert!(
@@ -936,6 +937,31 @@ pub(crate) mod tests {
         .await
         .expect("signer role");
         (wo_id, rv, signer)
+    }
+
+    /// The reliability module left the licence: an old critical analysis asks for no part.
+    #[tokio::test]
+    async fn without_the_reliability_module_an_old_analysis_asks_for_no_part() {
+        let db = setup().await;
+        let (wo_id, _, signer) = wo_needing_signer_override(&db).await;
+        let asked = |db: sea_orm::DatabaseConnection| async move {
+            let evidence = closeout::CloseEvidence {
+                closer_user_id: Some(signer),
+                no_downtime_attestation: None,
+                no_downtime_attestation_reason: None,
+                fmeca_override_reason: None,
+                fmeca_override_signer_id: None,
+                fmeca_override_signer_password: closeout::SignerPassword::Given(None),
+            };
+            let refusals = closeout::close_preflight(&db, wo_id, &evidence, 200)
+                .await
+                .expect("preflight")
+                .0;
+            refusals.iter().any(|r| r.contains("FMECA"))
+        };
+        assert!(asked(db.clone()).await, "asked for with the module");
+        crate::permit::module_gate_tests::licence(&db, "active", &["rams"]).await;
+        assert!(!asked(db.clone()).await, "not asked for without it");
     }
 
     async fn close_with_signer(

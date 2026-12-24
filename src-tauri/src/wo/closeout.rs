@@ -14,6 +14,7 @@
 use crate::activity::emitter;
 use crate::audit;
 use crate::auth::second_signer;
+use crate::entitlements::module_gate::{self, ModuleGate};
 use crate::errors::{AppError, AppResult};
 use crate::reliability::advanced_rams::queries as advanced_rams_queries;
 use crate::reliability::domain::RefreshReliabilityKpiSnapshotInput;
@@ -199,6 +200,11 @@ pub struct WoReopenInput {
     /// expected duration.
     #[serde(default)]
     pub estimated_remaining_hours: Option<f64>,
+    /// Reopening to in progress: the person confirms that the permit this work order needs is
+    /// handled on paper, where the permits module is not in the licence (`permit::paper`); stands in
+    /// for nothing elsewhere.
+    #[serde(default)]
+    pub paper_permit_confirmed: bool,
 }
 
 /// Input for updating root cause analysis fields on the WO.
@@ -1321,8 +1327,13 @@ pub(crate) async fn close_preflight(
     }
 
     // (b3) No hors-stock purchase still open (L3-04): receive it, or cancel the request or order
-    // with a reason, so the parts actual of the work order is complete.
-    let open_purchases = crate::inventory::non_stock::open_purchase_line_count(conn, wo_id).await?;
+    // with a reason, so the parts actual of the work order is complete. Not asked without the
+    // inventory module: nobody could receive or cancel the purchase.
+    let open_purchases = if module_gate::applies(conn, ModuleGate::NonStockPurchase).await? {
+        crate::inventory::non_stock::open_purchase_line_count(conn, wo_id).await?
+    } else {
+        0
+    };
     if open_purchases > 0 {
         preflight.add(format!(
             "GATE_CLOSEOUT_NON_STOCK_OPEN:count={open_purchases}: Clôture bloquée : {open_purchases} \
@@ -1434,8 +1445,12 @@ pub(crate) async fn close_preflight(
         }
     }
 
-    // (c3) Critical FMECA suggested-part requirement
-    if is_failure_required && policy.require_fmeca_parts_for_critical {
+    // (c3) Critical FMECA suggested-part requirement, of the reliability module: an old analysis asks
+    // for nothing once it is not in the licence.
+    if is_failure_required
+        && policy.require_fmeca_parts_for_critical
+        && module_gate::applies(conn, ModuleGate::FmecaParts).await?
+    {
         let row = conn
             .query_one(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
@@ -2067,8 +2082,8 @@ pub async fn reopen_wo(db: &DatabaseConnection, input: WoReopenInput) -> AppResu
     // Work restarts straight away: a plant rule that came from another PC and was not derived here,
     // while this PC's list gives another rule or permit type, is never restarted under (the rule
     // of a started work order is not changed by this PC): reopen it to planning, where it is
-    // judged again (check 6, C6-S2).
-    if target == WoStatus::InProgress {
+    // judged again (check 6, C6-S2). On paper the person confirms the permit itself, whatever the rule.
+    if target == WoStatus::InProgress && crate::permit::paper::on_paper(&txn, input.wo_id).await?.is_none() {
         if let Some((rule, permit_type)) =
             crate::permit::requirement_rules::received_rule_differs_here(&txn, input.wo_id).await?
         {
@@ -2082,7 +2097,15 @@ pub async fn reopen_wo(db: &DatabaseConnection, input: WoReopenInput) -> AppResu
     }
     // Work restarts: the same permit / LOTO gate as starting or resuming it.
     if target == WoStatus::InProgress {
-        crate::permit::wo_gate::assert_in_progress_permit_gate_with(&txn, input.wo_id, remaining, at).await?;
+        crate::permit::paper::pass_permit_gate(
+            &txn,
+            input.wo_id,
+            input.actor_id,
+            remaining,
+            at,
+            input.paper_permit_confirmed,
+        )
+        .await?;
         // Then the qualifications of the person reopening their own work, as at the start.
         crate::wo::execution::enforce_own_qualification(&txn, input.actor_id, input.wo_id).await?;
     }

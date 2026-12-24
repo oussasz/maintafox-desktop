@@ -182,6 +182,45 @@ async fn the_paper_permit_is_asked_again_when_the_work_resumes() {
     assert_eq!(confirmations(&db, wo_id).await, 2);
 }
 
+#[tokio::test]
+async fn the_paper_permit_is_asked_again_when_the_work_is_reopened() {
+    let db = setup().await;
+    let actor = admin(&db).await;
+    licence(&db, "active", &["permits"]).await;
+    let wo_id = ready_order_from_a_safety_request(&db, actor).await;
+    start(&db, wo_id, actor, true).await.expect("started");
+    exec(
+        &db,
+        &format!(
+            "UPDATE work_orders SET status_id = (SELECT id FROM work_order_statuses WHERE code = 'completed') WHERE id = {wo_id}"
+        ),
+    )
+    .await;
+    let reopen = |target: &'static str, confirmed: bool| {
+        let db = &db;
+        async move {
+            let row_version = scalar(db, &format!("SELECT row_version FROM work_orders WHERE id = {wo_id}")).await;
+            crate::wo::closeout::reopen_wo(
+                db,
+                crate::wo::closeout::WoReopenInput {
+                    wo_id,
+                    actor_id: actor,
+                    expected_row_version: row_version,
+                    reason: "La fuite est revenue".into(),
+                    target_status: Some(target.into()),
+                    estimated_remaining_hours: None,
+                    paper_permit_confirmed: confirmed,
+                },
+            )
+            .await
+        }
+    };
+    let err = reopen("in_progress", false).await.expect_err("asked first");
+    assert_eq!(code_of(&err), CODE_PAPER_PERMIT_TO_CONFIRM, "{err:?}");
+    reopen("in_progress", true).await.expect("reopened");
+    assert_eq!(confirmations(&db, wo_id).await, 2);
+}
+
 /// An order that needs no permit is never asked, with or without the module.
 #[tokio::test]
 async fn an_order_without_a_permit_requirement_starts_without_a_question() {
@@ -308,4 +347,186 @@ async fn without_training_and_personnel_the_people_are_not_listed() {
     let state = signed_in(&db, actor).await;
     let people = list_wo_labor_people_impl(&state).await.expect("people");
     assert!(!format!("{people:?}").contains("Technicien Un"), "{people:?}");
+}
+
+/// An order from a safety request, from the request to the close, with the modules `off` left out of
+/// the licence. What the modules in the licence ask for is given; nothing asks for the others.
+async fn whole_cycle_without(off: &[&str]) {
+    use crate::rbac::permissions::{DI_APPROVE, DI_VIEW, EQ_VIEW, OT_CLOSE, OT_EDIT, OT_VIEW};
+    use crate::wo::closeout_tests::tests::advance_to_completed_verified;
+    use crate::wo::execution::{assign_wo, pause_wo, plan_wo, WoAssignInput, WoPauseInput, WoPlanInput};
+    use crate::wo::workflow::actions::mark_ready::{mark_wo_ready, WoMarkReadyInput};
+    use crate::wo::workflow::actions::submit::{submit_wo, WoSubmitInput};
+
+    let db = setup().await;
+    let actor = admin(&db).await;
+    licence(&db, "active", off).await;
+    // The rights of the base work answer whatever is left out.
+    for right in [DI_VIEW, DI_APPROVE, OT_VIEW, OT_EDIT, OT_CLOSE, EQ_VIEW] {
+        crate::entitlements::queries::enforce_capability_for_permission(&db, right)
+            .await
+            .unwrap_or_else(|e| panic!("{off:?}: {right} {e:?}"));
+    }
+    let converted = convert_request(&db, actor, true).await;
+    let wo_id = converted.wo_id;
+    let mut wo = crate::wo::queries::get_work_order(&db, wo_id)
+        .await
+        .expect("read")
+        .expect("order");
+    assert!(wo.requires_permit, "{off:?}: the danger is stored without the module");
+    if wo.status_code.as_deref() == Some("draft") {
+        wo = submit_wo(
+            &db,
+            WoSubmitInput {
+                wo_id,
+                actor_id: actor,
+                expected_row_version: wo.row_version,
+            },
+        )
+        .await
+        .unwrap_or_else(|e| panic!("{off:?}: submit {e:?}"));
+    }
+    wo = plan_wo(
+        &db,
+        WoPlanInput {
+            wo_id,
+            actor_id: actor,
+            expected_row_version: wo.row_version,
+            planner_id: Some(actor),
+            planned_start: Some("2026-04-10T08:00:00Z".into()),
+            planned_end: Some("2026-04-10T16:00:00Z".into()),
+            shift: None,
+            shift_class_version_id: None,
+            clear_shift: false,
+            expected_duration_hours: Some(8.0),
+            planned_crew_size: None,
+            clear_crew_size: false,
+            planned_downtime_hours: None,
+            urgency_code: None,
+        },
+    )
+    .await
+    .unwrap_or_else(|e| panic!("{off:?}: plan {e:?}"));
+    wo = assign_wo(
+        &db,
+        WoAssignInput {
+            wo_id,
+            actor_id: actor,
+            expected_row_version: wo.row_version,
+            assigned_team_id: None,
+            primary_responsible_id: Some(actor),
+            scheduled_at: None,
+            override_reason: "seule personne présente".into(),
+        },
+    )
+    .await
+    .unwrap_or_else(|e| panic!("{off:?}: assign {e:?}"));
+    mark_wo_ready(
+        &db,
+        WoMarkReadyInput {
+            wo_id,
+            actor_id: actor,
+            expected_row_version: wo.row_version,
+        },
+    )
+    .await
+    .unwrap_or_else(|e| panic!("{off:?}: ready {e:?}"));
+
+    let state = signed_in(&db, actor).await;
+    let on_paper = off.contains(&"permits");
+    let started = start_wo_impl(&state, start_input(&db, wo_id, true).await).await;
+    if !on_paper {
+        // The opposite: with permits in the licence, the same order still waits for its permit.
+        let err = started.expect_err("a permit is required");
+        assert_eq!(code_of(&err), "PERMIT_REQUIRED_TO_START", "{off:?}: {err:?}");
+        return;
+    }
+    let started = started.unwrap_or_else(|e| panic!("{off:?}: start {e:?}"));
+    list_wo_labor_people_impl(&state)
+        .await
+        .unwrap_or_else(|e| panic!("{off:?}: people {e:?}"));
+
+    let reason = scalar(
+        &db,
+        "SELECT rv.id FROM reference_values rv JOIN reference_sets rs ON rs.id = rv.set_id AND rs.status = 'published' \
+         JOIN reference_domains d ON d.id = rs.domain_id \
+         WHERE UPPER(d.code) = 'WORK.DELAY_REASONS' AND UPPER(rv.code) = 'NO_PARTS' AND rv.is_active = 1 LIMIT 1",
+    )
+    .await;
+    let paused = pause_wo(
+        &db,
+        WoPauseInput {
+            wo_id,
+            actor_id: actor,
+            expected_row_version: started.row_version,
+            delay_reason_id: reason,
+            comment: None,
+        },
+    )
+    .await
+    .unwrap_or_else(|e| panic!("{off:?}: pause {e:?}"));
+    let resumed = resume_wo(
+        &db,
+        WoResumeInput {
+            wo_id,
+            actor_id: actor,
+            expected_row_version: paused.row_version,
+            estimated_remaining_hours: None,
+            paper_permit_confirmed: true,
+        },
+    )
+    .await
+    .unwrap_or_else(|e| panic!("{off:?}: resume {e:?}"));
+
+    // Hours, no parts used, failure coding, completion and verification by someone else.
+    let row_version = advance_to_completed_verified(&db, wo_id, resumed.row_version).await;
+    let closed = crate::wo::closeout::close_wo(
+        &db,
+        crate::wo::closeout::WoCloseInput {
+            wo_id,
+            actor_id: actor,
+            expected_row_version: row_version,
+            no_downtime_attestation: Some(true),
+            no_downtime_attestation_reason: Some("Machine à l'arrêt planifié".into()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap_or_else(|e| panic!("{off:?}: close {e:?}"));
+    assert_eq!(closed.status_code.as_deref(), Some("closed"), "{off:?}");
+    assert_eq!(confirmations(&db, wo_id).await, 2, "{off:?}: the start and the resume");
+}
+
+/// Every module sold separately, by its key in the licence.
+const OPTIONAL: [&str; 12] = [
+    "permits",
+    "training",
+    "personnel",
+    "inventory",
+    "planning",
+    "pm",
+    "inspections",
+    "reports",
+    "rams",
+    "finance",
+    "sync",
+    "erp",
+];
+
+/// Each module left out alone: only the permits module changes what the order's start asks.
+#[tokio::test]
+async fn no_single_missing_module_stops_a_safety_order() {
+    for module in OPTIONAL {
+        whole_cycle_without(&[module]).await;
+    }
+}
+
+/// The mixes a small company buys: the base alone, the base with the preventive module, everything
+/// without the reliability module and permits.
+#[tokio::test]
+async fn a_safety_order_goes_from_the_request_to_the_close_in_every_mix_without_permits() {
+    whole_cycle_without(&OPTIONAL).await;
+    let with_preventive: Vec<&str> = OPTIONAL.into_iter().filter(|m| *m != "pm").collect();
+    whole_cycle_without(&with_preventive).await;
+    whole_cycle_without(&["permits", "rams"]).await;
 }

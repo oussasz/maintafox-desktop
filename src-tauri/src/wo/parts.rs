@@ -26,6 +26,7 @@
 //!     not closed while a line has a quantity "à sortir" (`wo::closeout`). Free-text lines carry no
 //!     stock and are unchanged.
 
+use crate::entitlements::module_gate::{self, ModuleGate};
 use crate::errors::{AppError, AppResult};
 use crate::inventory::domain::{InventoryIssueInput, InventoryReleaseReservationInput, InventoryReserveInput};
 use crate::inventory::queries as inventory_queries;
@@ -1246,6 +1247,13 @@ fn refuse_if_non_stock(part: &WoPart) -> AppResult<()> {
     Ok(())
 }
 
+/// Whether an open purchase keeps this hors-stock line. Never without the inventory module: nobody
+/// could cancel or receive the purchase.
+async fn purchase_holds_line<C: ConnectionTrait>(conn: &C, wo_part_id: i64) -> AppResult<bool> {
+    Ok(module_gate::applies(conn, ModuleGate::NonStockPurchase).await?
+        && crate::inventory::non_stock::part_has_open_purchase(conn, wo_part_id).await?)
+}
+
 /// A hors-stock line is settled by its receipt. When its purchase ended without anything received
 /// (request refused or cancelled, order cancelled, delivery rejected), it is marked "not used"
 /// with a reason like any planned line, so the work order can still be completed.
@@ -1256,7 +1264,7 @@ async fn refuse_non_stock_not_used<C: ConnectionTrait>(conn: &C, part: &WoPart) 
     if part.non_stock_received_qty > 0.0 {
         return refuse_if_non_stock(part);
     }
-    if crate::inventory::non_stock::part_has_open_purchase(conn, part.id).await? {
+    if purchase_holds_line(conn, part.id).await? {
         return Err(part_line_refusal(
             part_line_codes::NON_STOCK_PURCHASE_OPEN,
             "The purchase of this hors-stock part is still open: cancel the request or the order first.",
@@ -1356,7 +1364,7 @@ pub async fn cancel_planned_part(
     use sea_orm::TransactionTrait;
     let txn = db.begin().await?;
     let part = check_planned_line_editable(&txn, input.wo_part_id).await?;
-    if part.is_non_stock && crate::inventory::non_stock::part_has_open_purchase(&txn, part.id).await? {
+    if part.is_non_stock && purchase_holds_line(&txn, part.id).await? {
         return Err(part_line_refusal(
             part_line_codes::NON_STOCK_PURCHASE_OPEN,
             "The purchase of this hors-stock part is still open: cancel the request or order first.",

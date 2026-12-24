@@ -369,6 +369,7 @@ mod tests {
                 reason: "Leak came back".into(),
                 target_status: None,
                 estimated_remaining_hours: None,
+                paper_permit_confirmed: false,
             },
         )
         .await

@@ -743,7 +743,7 @@ pub async fn active_envelope_verified_at(db: &DatabaseConnection) -> AppResult<O
     Ok(active_envelope(db).await?.and_then(|envelope| envelope.verified_at))
 }
 
-fn capability_from_permission(permission: &str) -> Option<&'static str> {
+pub(super) fn capability_from_permission(permission: &str) -> Option<&'static str> {
     // Module-level commercial capabilities. CRUD remains RBAC-owned.
     if permission.starts_with("eq.") {
         Some("equipment")

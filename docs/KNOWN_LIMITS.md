@@ -243,6 +243,23 @@ Each figure says which one it shows, and its list link applies the same rule.
 | A work order held here because its permit ended on another PC, then resumed on a PC whose clock runs behind this one, can be held again here at each resume until its "permit ended" review is dismissed (fails safe: the work stops and the open review explains why; dismissing the review ends it). The clock-free fix needs a marker stored on the review. | Safety | After v0.9.2 |
 | Every permit type the plant's rules give a work order is required (CMMS Advisor 2026-11-04, migration 279): the work order lists them, and its start and resume need a live permit of each type not lifted; each type is lifted on its own, with the permit-issue right at the work order's site and a reason (audited). A PC still on an older version knows only the work order's main rule (an energy isolation first): it asks for that permit type only, and a work order started or resumed there with only that permit is accepted here (its start is judged with the types that PC required), recorded as a safety finding naming the types it lacked. That PC also sends rows without the list of types: the types held here are kept, and a lifting of the main rule made there does not lift the other types (recorded). A lifting of the **primary** permit type (the main rule, the only one an older PC sees, in its legacy columns) by a permit issuer whose right covers only the work order's site (lead decision D-a) is refused as a sync conflict on a PC still on an older version, which requires the plant-wide permit-issue right, until every PC is upgraded; liftings of the other types never reach an older PC's judgement (it does not read the list of types). A real re-tick received from a PC that has meanwhile gained a new required type is not recognised as a re-tick, so the liftings held here are kept until that PC's clearing state arrives; nothing is lost on the gate side (the start still needs every type not lifted), but that moment is not recorded as a withdrawal. Every PC must run this version or later before the plant uses it in production. | Safety | Release (upgrade every PC before production) |
 
+## Modules outside the licence (owner decision 2026-12-24)
+
+A module that is not in a customer's licence never blocks the others: the gates ask what the licence
+includes (`entitlements/module_gate.rs`), not whether it is usable today. Where permits are not in the
+licence, an order that requires one starts, resumes and reopens only after the person confirms that the
+permit is handled on paper; the confirmation is kept in the order's history.
+
+| Limit | Impact | Handled in |
+|---|---|---|
+| A licence that includes permits, training, personnel or sync and has gone past its date (grace, then expired): these modules keep today's behaviour. The gates stay in force while the screens that would answer them may be read-only, so an order that requires a permit can wait until the licence is renewed. | Safety | Owner decision pending |
+| Training removed from a running licence: the qualifications already required by a job stay stored and are still judged at the assignment, although they can no longer be edited. | UX | Owner decision pending |
+| Permits removed from a running licence: a permit or an isolation lock still open can no longer be handed back or taken off in the program. A lock left in place, also on a cancelled permit, keeps refusing the start of its order. Close every permit and take off every lock before the module is removed. | Safety | Owner decision pending |
+| Without permits in the licence, a permit requirement set by a plant rule cannot be lifted for one order (lifting it needs the permits module): the person confirms the paper permit instead. | UX | Accepted |
+| An order started with a paper permit on a PC or phone whose licence has no permits, received by a device that still has the former licence with permits: the start waits there until that device receives the new licence. | Data | Accepted |
+| A PC or phone not yet updated keeps refusing the start of an order that requires a permit where permits are not in the licence. Update every device. | UX | Accepted |
+| Without inventory in the licence, "add a part" on the phone still opens on the stock list, which is refused; a part is written as free text on the PC. | UX | Later version |
+
 ## Preventive maintenance
 
 | Limit | Impact | Handled in |

@@ -27,6 +27,10 @@ pub enum ModuleGate {
     PlanningSlot,
     /// The preventive work orders generated in the background.
     PreventiveGeneration,
+    /// The part a critical FMECA line asks for, before the work order closes.
+    FmecaParts,
+    /// A hors-stock purchase still open, before the work order closes or its line is withdrawn.
+    NonStockPurchase,
 }
 
 impl ModuleGate {
@@ -36,6 +40,8 @@ impl ModuleGate {
             Self::Permit => "permits",
             Self::PlanningSlot => "planning",
             Self::PreventiveGeneration => "pm",
+            Self::FmecaParts => "rams",
+            Self::NonStockPurchase => "inventory",
         }
     }
 }

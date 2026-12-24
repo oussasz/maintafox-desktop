@@ -8983,6 +8983,7 @@ async fn reopen(
             reason: "Reprise du travail sur la pompe".into(),
             target_status: Some(target.into()),
             estimated_remaining_hours: None,
+            paper_permit_confirmed: false,
         },
     )
     .await

@@ -53,7 +53,7 @@ mod closeout_gates_tests;
 #[cfg(test)]
 mod closeout_sync_tests;
 #[cfg(test)]
-mod closeout_tests;
+pub(crate) mod closeout_tests;
 #[cfg(test)]
 mod depannage_tests;
 #[cfg(test)]

@@ -527,6 +527,20 @@ async fn an_open_hors_stock_purchase_blocks_the_close_until_it_is_cancelled() {
         "{refusals:?}"
     );
 
+    // The inventory module left the licence: nobody can end the purchase, so it holds nothing.
+    crate::permit::module_gate_tests::licence(&db, "active", &["inventory"]).await;
+    let refusals = crate::wo::closeout::close_preflight(&db, wo_id, &evidence, rpn)
+        .await
+        .expect("preflight")
+        .0;
+    assert!(
+        !refusals.iter().any(|r| r.starts_with("GATE_CLOSEOUT_NON_STOCK_OPEN")),
+        "{refusals:?}"
+    );
+    db.execute_unprepared("DELETE FROM entitlement_envelopes")
+        .await
+        .expect("no licence limit");
+
     transition_req(&db, &asked.requisition, "CANCELLED", requester).await;
     assert_eq!(non_stock::open_purchase_line_count(&db, wo_id).await.expect("open"), 0);
     let refusals = crate::wo::closeout::close_preflight(&db, wo_id, &evidence, rpn)

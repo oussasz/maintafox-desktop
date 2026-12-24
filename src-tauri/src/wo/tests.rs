@@ -1562,6 +1562,7 @@ mod tests {
                 reason: "Need final adjustment".into(),
                 target_status: None, // defaults to in_progress
                 estimated_remaining_hours: None,
+                paper_permit_confirmed: false,
             },
         )
         .await

@@ -3519,6 +3519,7 @@ async fn wo_gate_judges_late_work_on_the_moment_plus_the_duration_or_the_remaini
                 reason: "Leak came back".into(),
                 target_status: None,
                 estimated_remaining_hours: remaining,
+                paper_permit_confirmed: false,
             },
         )
     };

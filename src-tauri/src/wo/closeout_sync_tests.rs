@@ -2867,6 +2867,7 @@ async fn reopen_and_complete_again(db: &DatabaseConnection, wo_id: i64) {
             reason: "Leak came back".into(),
             target_status: None,
             estimated_remaining_hours: None,
+            paper_permit_confirmed: false,
         },
     )
     .await

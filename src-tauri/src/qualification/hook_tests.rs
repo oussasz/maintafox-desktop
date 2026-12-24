@@ -1013,6 +1013,7 @@ async fn reopen(
             reason: "La fuite est revenue".into(),
             target_status: Some(target.into()),
             estimated_remaining_hours: None,
+            paper_permit_confirmed: false,
         },
     )
     .await
