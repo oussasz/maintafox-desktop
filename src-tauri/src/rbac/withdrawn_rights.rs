@@ -93,7 +93,8 @@ pub(crate) async fn apply_at_start(conn: &impl ConnectionTrait) -> AppResult<()>
 /// account that is the plant's first administrator (`is_admin`), or that holds the permission
 /// through a grant and a role the server received. A delivered grant (no author) or role is never
 /// sent, so it does not count there, not even with a grant added here (`holdsTenantRight` and
-/// `roleRights` in the server's `authority.ts`).
+/// `roleRights` in the server's `authority.ts`). Only the role is known to be there: when the server
+/// refused the grant or the assignment itself, it refuses the record too (shown in the sync centre).
 async fn server_accepts(conn: &impl ConnectionTrait, user_id: i64, permission: &str) -> AppResult<bool> {
     use crate::rbac::resolver::{assignment_clock, permanent_binds, PERMANENT_ASSIGNMENT_IN_FORCE_SQL};
     let mut values: Vec<sea_orm::Value> = permanent_binds(&assignment_clock()).into();
