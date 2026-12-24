@@ -34,6 +34,7 @@ import { useSession } from "@/hooks/use-session";
 import { appErrorReason, appErrorReasons, appErrorText, describeAppError } from "@/lib/app-error";
 import { formatOrDash, formatPersonLabel } from "@/lib/display";
 import { useReadableLists } from "@/lib/list-access";
+import { notifyWoCostChanged } from "@/lib/wo-cost-events";
 import {
   checkWoPartStockAvailability,
   evaluateInventoryUnitCost,
@@ -612,6 +613,15 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
     }, [wo.id]);
 
     // Check material availability whenever parts change (planning status only)
+    // The sheet's cost line reads the planned cost and the shortage again when a saved part changes.
+    const savedParts = parts
+      .filter((p) => p.persisted && !isCancelledPart(p))
+      .map((p) => `${p.id}:${p.quantity_planned}:${p.is_required}`)
+      .join();
+    useEffect(() => {
+      notifyWoCostChanged(wo.id);
+    }, [wo.id, savedParts]);
+
     useEffect(() => {
       const hasPersisted = parts.some((p) => p.persisted && !isCancelledPart(p));
       if (!hasPersisted || statusCode !== "planning") {

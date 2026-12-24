@@ -360,6 +360,7 @@ describe("WoCostPanel", () => {
     expect(svc.getWoCostView).toHaveBeenCalledWith(42);
     // Closed: one line that already says what needs attention.
     expect(screen.getByText("No cost centre")).toBeInTheDocument();
+    expect(screen.getByText("1 other warning")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Estimate/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Details" }));
     const text = document.body.textContent ?? "";
@@ -369,6 +370,18 @@ describe("WoCostPanel", () => {
     expect(text).toContain("Without a cost centre the settlement will stay pending");
     expect(text).toContain("Overtime is not yet distinguished");
     expect(screen.getByRole("button", { name: /Estimate/ })).toBeInTheDocument();
+  });
+
+  it("names a double settlement on the closed line", async () => {
+    svc.getWoCostView.mockResolvedValue(
+      costView({ status_code: "closed" }, [settlement({ duplicate_active: true })]),
+    );
+    render(
+      <MemoryRouter>
+        <WoCostPanel woId={42} status="closed" rowVersion={3} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("Duplicate settlement: to be checked")).toBeInTheDocument();
   });
 
   it("reads the cost again after a plan or an assignment is saved, the status unchanged", async () => {

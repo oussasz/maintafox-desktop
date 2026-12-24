@@ -3,11 +3,12 @@
  * work order with a parts shortage; hidden without the right, on a closed order, or with no
  * shortage. Same command, pre-filled from the work order's part line.
  */
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { WoPartsRequisitionEntry } from "@/components/wo/WoPartsRequisitionEntry";
 import { WO_SHORTAGE_ANCHOR, WoShortageSection } from "@/components/wo/WoShortageSection";
+import { notifyWoCostChanged } from "@/lib/wo-cost-events";
 import { P } from "@shared/rbac/permissions.generated";
 
 const i18nMock = vi.hoisted(() => ({
@@ -127,6 +128,18 @@ describe("WoPartsRequisitionEntry", () => {
     expect(
       screen.queryByRole("button", { name: "planning.shortage.createRequisition" }),
     ).toBeNull();
+  });
+
+  it("reads the stock again when a part changes, and goes when nothing is short", async () => {
+    render(<WoPartsRequisitionEntry woId={42} statusCode="planning" shownInPlan />);
+    await screen.findByRole("button", { name: "planning.shortage.createRequisition" });
+    inv.checkWoPartStockAvailability.mockResolvedValue({
+      ...readiness,
+      is_fully_available: true,
+      shortages: [],
+    });
+    act(() => notifyWoCostChanged(42));
+    await waitFor(() => expect(screen.queryByRole("button")).toBeNull());
   });
 
   it("goes to the planning panel's block instead of showing a second one", async () => {

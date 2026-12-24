@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { usePlantWideAccess } from "@/components/wo/WoSiteScope";
 import { describeAppError } from "@/lib/app-error";
+import { notifyWoCostChanged } from "@/lib/wo-cost-events";
 import {
   createProcurementRequisitionFromWoPart,
   listWorkOrderRequisitionNumbers,
@@ -61,7 +62,10 @@ export function WoShortageSection({ woId, readiness }: WoShortageSectionProps) {
       setCreating(articleId);
       setLocalError(null);
       void createProcurementRequisitionFromWoPart(woId, articleId, qty, locationId)
-        .then((req) => setCreated((prev) => ({ ...prev, [articleId]: req.req_number })))
+        .then((req) => {
+          setCreated((prev) => ({ ...prev, [articleId]: req.req_number }));
+          notifyWoCostChanged(woId);
+        })
         .catch((err) => {
           setLocalError(describeAppError(err).title);
         })

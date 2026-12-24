@@ -776,7 +776,6 @@ export function PmPlanDetailDialog({
               <p className="text-xs text-text-muted" data-testid="pm-version-effect">
                 {t("guidance.versionEffect")}
               </p>
-              {siteReason ? <p className="text-xs text-text-muted">{siteReason}</p> : null}
               <DataTable
                 columns={versionColumns}
                 data={versions}

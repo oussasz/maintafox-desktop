@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { WO_SHORTAGE_ANCHOR, WoShortageSection } from "@/components/wo/WoShortageSection";
 import { usePlantWideAccess } from "@/components/wo/WoSiteScope";
+import { onWoCostChanged } from "@/lib/wo-cost-events";
 import {
   checkWoPartStockAvailability,
   listWorkOrderRequisitionNumbers,
@@ -51,6 +52,9 @@ export function WoPartsRequisitionEntry({
   const [readiness, setReadiness] = useState<WoMaterialReadiness | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [allRequested, setAllRequested] = useState(false);
+  // A part saved or cancelled, or a request raised, while the sheet is open.
+  const [changes, setChanges] = useState(0);
+  useEffect(() => onWoCostChanged(woId, () => setChanges((n) => n + 1)), [woId]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey re-reads the stock
   useEffect(() => {
@@ -77,7 +81,7 @@ export function WoPartsRequisitionEntry({
     return () => {
       cancelled = true;
     };
-  }, [woId, canProcure, open, refreshKey]);
+  }, [woId, canProcure, open, refreshKey, changes]);
 
   const short =
     readiness != null && !readiness.is_fully_available && readiness.shortages.length > 0;

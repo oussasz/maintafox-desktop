@@ -158,8 +158,11 @@ export function WoCostPanel({ woId, status, rowVersion, actions }: WoCostPanelPr
     notices.push({ key: "dup", tone: "danger", text: t("woCost.notice.duplicateSettlement") });
   }
 
-  // Said on the closed line: the missing cost centre by name, the other warnings by their number.
-  const otherWarnings = notices.filter((n) => n.key !== "cc" && n.tone !== "info").length;
+  // Said on the closed line: the missing cost centre and a double settlement by name, the other
+  // warnings by their number.
+  const otherWarnings = notices.filter(
+    (n) => n.key !== "cc" && n.key !== "dup" && n.tone !== "info",
+  ).length;
 
   return (
     <div className={LINE}>
@@ -176,10 +179,18 @@ export function WoCostPanel({ woId, status, rowVersion, actions }: WoCostPanelPr
           {t("woCost.summary.noCostCenter")}
         </p>
       ) : null}
+      {settlement?.duplicate_active ? (
+        <p className={cn("flex items-center gap-f5 text-sm font-medium", mfTone.danger.text)}>
+          <AlertTriangle className="size-f13 shrink-0" aria-hidden />
+          {t("woCost.summary.duplicateSettlement")}
+        </p>
+      ) : null}
       {otherWarnings > 0 ? (
         <p className={cn("flex items-center gap-f5 text-sm", mfTone.warning.text)}>
           <AlertTriangle className="size-f13 shrink-0" aria-hidden />
-          {t("woCost.summary.warnings", { count: otherWarnings })}
+          {t(b.cost_center ? "woCost.summary.warnings" : "woCost.summary.otherWarnings", {
+            count: otherWarnings,
+          })}
         </p>
       ) : null}
       {settlement ? (
