@@ -1094,6 +1094,10 @@
   },
   "detail": {
     "close": "Fermer",
+    "noTechnician": {
+      "message": "Aucun technicien nommé : cet OT n'apparaîtra sur aucun téléphone.",
+      "teamOnly": "Une équipe seule ne suffit pas : nommez un responsable."
+    },
     "loading": "Chargement de l'OT…",
     "backToOrigin": "Retour",
     "loadingHint": "Récupération des derniers détails de l'ordre de travail.",

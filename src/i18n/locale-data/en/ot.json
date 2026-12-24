@@ -1094,6 +1094,10 @@
   },
   "detail": {
     "close": "Close",
+    "noTechnician": {
+      "message": "No technician named: this work order will not appear on any phone.",
+      "teamOnly": "A crew alone is not enough: name a responsible person."
+    },
     "loading": "Loading work order…",
     "backToOrigin": "Back",
     "loadingHint": "Fetching the latest work order details.",
