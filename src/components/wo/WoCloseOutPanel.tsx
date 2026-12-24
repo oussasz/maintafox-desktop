@@ -75,11 +75,13 @@ import {
 import { formatPersonLabel } from "@/lib/display";
 import { permitOnPaper } from "@/lib/paper-permit";
 import { usePermissionText } from "@/lib/permission-labels";
+import { cn } from "@/lib/utils";
 import { type CodingField, type CodingProposal, noteAcceptedCoding } from "@/services/ai-service";
 import { getSetting } from "@/services/settings-service";
 import {
   CloseoutBlockingError,
   type WoAnalyticsSnapshot,
+  type WoVerification,
   closeWo,
   getWoAnalyticsSnapshot,
   getWoForCloseOut,
@@ -129,6 +131,14 @@ const VERIFIABLE_STATUSES = new Set(["completed"]);
 const CLOSEABLE_STATUSES = new Set(["completed"]);
 /** Tenant setting holding the reopen window after closure (days), PRD §6.5. */
 const REOPEN_WINDOW_SETTING = "wo.reopen_window_days";
+/** Where the dialog's footer button leads. */
+export const WO_VERIFICATION_ANCHOR = "wo-verification";
+export const WO_CLOSURE_ANCHOR = "wo-closure";
+const RECORDED_TONE: Record<string, string> = {
+  pass: "border-tone-success-border bg-tone-success-bg text-tone-success-fg",
+  fail: "border-destructive/50 bg-destructive/10 text-destructive",
+  monitor: "border-tone-warning-border bg-tone-warning-bg text-tone-warning-fg",
+};
 
 function SectionHeader({
   icon,
@@ -207,7 +217,7 @@ function SuccessBanner({ message }: { message: string }) {
 export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps) {
   const { t } = useTranslation("ot");
   const { t: tAi } = useTranslation("assistant");
-  const { currencyLabel } = useFormatters();
+  const { currencyLabel, formatDateTime } = useFormatters();
   const { t: tPermits } = useTranslation("permits");
   const { info } = useSession();
   // Reopen is offered from the user's rights at this work order's site.
@@ -288,6 +298,10 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   );
   const [returnToServiceConfirmed, setReturnToServiceConfirmed] = useState(false);
   const [verificationNotes, setVerificationNotes] = useState("");
+  /** The verifications on record: what was decided, by whom and when. */
+  const [verifications, setVerifications] = useState<WoVerification[]>([]);
+  // The form stays put away while a verification is on record, until the person asks for another.
+  const [verifyAgain, setVerifyAgain] = useState(false);
   /** A verification was made by the person who did the work, as the site allows. */
   const [selfVerified, setSelfVerified] = useState(false);
   const [savingVerification, setSavingVerification] = useState(false);
@@ -392,6 +406,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
           pm_due_at: snap.pm_due_at,
           permits: snap.permits,
         });
+        setVerifications(snap.verifications);
         // A verification a reopening made void says nothing about the work as it stands.
         setSelfVerified(
           snap.verifications.some((v) => v.self_verified === true && v.counts !== false),
@@ -673,6 +688,8 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     })
       .then(async ([verification, updatedWo]) => {
         setSelfVerified((was) => was || verification.self_verified === true);
+        setVerifications((list) => [...list.filter((v) => v.id !== verification.id), verification]);
+        setVerifyAgain(false);
         setCurrentWo(updatedWo);
         followOwnWrite(currentWo.row_version, updatedWo.row_version);
         setBlockingReasons((r) =>
@@ -786,6 +803,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
         if (!updated) return;
         setCurrentWo(updated);
         setSelfVerified(false);
+        setVerifications([]);
         followOwnWrite(currentWo.row_version, updated.row_version);
         setReopenReason("");
         setReopenRemaining("");
@@ -885,6 +903,12 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     closedDaysAgo <= reopenWindowDays;
   const canOfferReopen = statusCode === "completed" || closedWithinWindow;
   const closeoutProgress = completionGatesProgress(completionGates);
+  // The newest verification that still counts for the work as it stands.
+  const recorded = [...verifications].sort((a, b) => b.id - a.id).find((v) => v.counts !== false);
+  const recordedBy = recorded
+    ? (signerOptions.find((o) => o.value === String(recorded.verified_by_id))?.label ??
+      t("closeout.recorded.unknownPerson"))
+    : "";
   // "Cause non encore connue": refused by the policy, or what the close will then ask for.
   const causeUnknownRule = undeterminedCauseRule(completionGates);
   const causeUnknownRefused = causeUnknownRule?.allowed === false;
@@ -1292,103 +1316,155 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
 
         {/* 4b — Technical verification form */}
         {VERIFIABLE_STATUSES.has(statusCode) && (
-          <div className="space-y-4 rounded-card border border-surface-border p-4">
+          <div
+            id={WO_VERIFICATION_ANCHOR}
+            className="space-y-4 rounded-card border border-surface-border p-4"
+          >
             <h4 className="text-sm font-medium text-text-primary">
               {t("closeout.technicalVerification")}
             </h4>
 
-            <div className="space-y-2">
-              <Label>{t("closeout.verificationResult")}</Label>
-              <div className="flex gap-4">
-                {(
-                  [
-                    { value: "pass", label: t("closeout.resultPass"), cls: "text-tone-success-fg" },
-                    { value: "fail", label: t("closeout.resultFail"), cls: "text-destructive" },
-                    {
-                      value: "monitor",
-                      label: t("closeout.resultMonitor"),
-                      cls: "text-tone-warning-fg",
-                    },
-                  ] as const
-                ).map(({ value, label, cls }) => (
-                  <label key={value} className="flex cursor-pointer items-center gap-1.5">
-                    <input
-                      type="radio"
-                      name="verification-result"
-                      value={value}
-                      checked={verificationResult === value}
-                      onChange={() => setVerificationResult(value)}
+            {recorded ? (
+              <div
+                className={cn(
+                  "space-y-1 rounded-tile border p-3 text-sm",
+                  RECORDED_TONE[recorded.result] ?? RECORDED_TONE["monitor"],
+                )}
+                data-testid="wo-verification-recorded"
+              >
+                <p className="font-medium">
+                  {t("closeout.recorded.result", {
+                    result:
+                      recorded.result === "pass"
+                        ? t("closeout.resultPass")
+                        : recorded.result === "fail"
+                          ? t("closeout.resultFail")
+                          : t("closeout.resultMonitor"),
+                  })}
+                  {recorded.return_to_service_confirmed
+                    ? t("closeout.confirmVerifyReturnToService")
+                    : ""}
+                </p>
+                <p>
+                  {t("closeout.recorded.by", {
+                    who: recordedBy,
+                    date: formatDateTime(recorded.verified_at),
+                  })}
+                </p>
+                {recorded.notes ? (
+                  <p className="whitespace-pre-wrap break-words">{recorded.notes}</p>
+                ) : null}
+              </div>
+            ) : null}
+            {recorded && !verifyAgain ? (
+              canEdit ? (
+                <Button type="button" variant="outline" onClick={() => setVerifyAgain(true)}>
+                  {t("closeout.recorded.again")}
+                </Button>
+              ) : null
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <Label>{t("closeout.verificationResult")}</Label>
+                  <div className="flex gap-4">
+                    {(
+                      [
+                        {
+                          value: "pass",
+                          label: t("closeout.resultPass"),
+                          cls: "text-tone-success-fg",
+                        },
+                        { value: "fail", label: t("closeout.resultFail"), cls: "text-destructive" },
+                        {
+                          value: "monitor",
+                          label: t("closeout.resultMonitor"),
+                          cls: "text-tone-warning-fg",
+                        },
+                      ] as const
+                    ).map(({ value, label, cls }) => (
+                      <label key={value} className="flex cursor-pointer items-center gap-1.5">
+                        <input
+                          type="radio"
+                          name="verification-result"
+                          value={value}
+                          checked={verificationResult === value}
+                          onChange={() => setVerificationResult(value)}
+                          disabled={!canEdit || savingVerification}
+                          className="accent-primary"
+                        />
+                        <span className={`text-sm ${cls}`}>{label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                {verificationResult === "pass" && (
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="wo-rts-confirmed"
+                      checked={returnToServiceConfirmed}
+                      onCheckedChange={(v) => setReturnToServiceConfirmed(Boolean(v))}
                       disabled={!canEdit || savingVerification}
-                      className="accent-primary"
                     />
-                    <span className={`text-sm ${cls}`}>{label}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
+                    <Label htmlFor="wo-rts-confirmed" className="cursor-pointer">
+                      {t("closeout.returnToService")}
+                    </Label>
+                  </div>
+                )}
 
-            {verificationResult === "pass" && (
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id="wo-rts-confirmed"
-                  checked={returnToServiceConfirmed}
-                  onCheckedChange={(v) => setReturnToServiceConfirmed(Boolean(v))}
-                  disabled={!canEdit || savingVerification}
-                />
-                <Label htmlFor="wo-rts-confirmed" className="cursor-pointer">
-                  {t("closeout.returnToService")}
-                </Label>
-              </div>
+                <div className="space-y-2">
+                  <Label htmlFor="wo-ver-notes">{t("closeout.verificationNotes")}</Label>
+                  <Textarea
+                    id="wo-ver-notes"
+                    placeholder={t("closeout.verificationNotesPlaceholder")}
+                    value={verificationNotes}
+                    onChange={(e) => setVerificationNotes(e.target.value)}
+                    disabled={!canEdit || savingVerification}
+                    rows={2}
+                  />
+                </div>
+
+                {verificationError && <ErrorBanner message={verificationError.title} />}
+                {verificationError?.lifted ? (
+                  <div>
+                    <WorkingRulesLink />
+                  </div>
+                ) : null}
+
+                <Button
+                  onClick={() => setConfirmAction("verify")}
+                  disabled={
+                    !canEdit ||
+                    savingVerification ||
+                    !verificationResult ||
+                    (verificationResult === "pass" && !returnToServiceConfirmed)
+                  }
+                  title={verifyBlocker ?? undefined}
+                  aria-describedby={verifyBlocker ? "wo-verify-blocker" : undefined}
+                >
+                  {savingVerification ? (
+                    <Loader2 className="mr-2 animate-spin" />
+                  ) : (
+                    <ShieldCheck className="mr-2" />
+                  )}
+                  {t("closeout.submitVerification")}
+                </Button>
+                {verifyBlocker ? (
+                  <p id="wo-verify-blocker" className="text-xs text-text-muted">
+                    {verifyBlocker}
+                  </p>
+                ) : null}
+              </>
             )}
-
-            <div className="space-y-2">
-              <Label htmlFor="wo-ver-notes">{t("closeout.verificationNotes")}</Label>
-              <Textarea
-                id="wo-ver-notes"
-                placeholder={t("closeout.verificationNotesPlaceholder")}
-                value={verificationNotes}
-                onChange={(e) => setVerificationNotes(e.target.value)}
-                disabled={!canEdit || savingVerification}
-                rows={2}
-              />
-            </div>
-
-            {verificationError && <ErrorBanner message={verificationError.title} />}
-            {verificationError?.lifted ? (
-              <div>
-                <WorkingRulesLink />
-              </div>
-            ) : null}
-
-            <Button
-              onClick={() => setConfirmAction("verify")}
-              disabled={
-                !canEdit ||
-                savingVerification ||
-                !verificationResult ||
-                (verificationResult === "pass" && !returnToServiceConfirmed)
-              }
-              title={verifyBlocker ?? undefined}
-              aria-describedby={verifyBlocker ? "wo-verify-blocker" : undefined}
-            >
-              {savingVerification ? (
-                <Loader2 className="mr-2 animate-spin" />
-              ) : (
-                <ShieldCheck className="mr-2" />
-              )}
-              {t("closeout.submitVerification")}
-            </Button>
-            {verifyBlocker ? (
-              <p id="wo-verify-blocker" className="text-xs text-text-muted">
-                {verifyBlocker}
-              </p>
-            ) : null}
           </div>
         )}
 
         {/* 4c — Closure */}
         {CLOSEABLE_STATUSES.has(statusCode) && canClose && execution.blocker === null && (
-          <div className="space-y-4 rounded-card border border-surface-border p-4">
+          <div
+            id={WO_CLOSURE_ANCHOR}
+            className="space-y-4 rounded-card border border-surface-border p-4"
+          >
             <h4 className="text-sm font-medium text-text-primary">{t("closeout.closureTitle")}</h4>
             <p className="text-sm text-muted-foreground">{t("closeout.closureWarning")}</p>
 
@@ -1506,6 +1582,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
 
         {CLOSEABLE_STATUSES.has(statusCode) && closeBlocker && (
           <div
+            id={WO_CLOSURE_ANCHOR}
             className="space-y-2 rounded-card border border-surface-border p-4"
             data-testid="wo-close-blocked"
           >

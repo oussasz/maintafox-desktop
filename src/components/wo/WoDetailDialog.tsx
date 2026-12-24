@@ -13,6 +13,7 @@
 
 import {
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   ClipboardCheck,
   FileCheck2,
@@ -52,7 +53,11 @@ import { WoAssetDocumentsCard } from "@/components/wo/WoAssetDocumentsCard";
 import { WoAttachmentPanel } from "@/components/wo/WoAttachmentPanel";
 import { WoAuditTimeline } from "@/components/wo/WoAuditTimeline";
 import { WoCancelDialog } from "@/components/wo/WoCancelDialog";
-import { WoCloseOutPanel } from "@/components/wo/WoCloseOutPanel";
+import {
+  WO_CLOSURE_ANCHOR,
+  WO_VERIFICATION_ANCHOR,
+  WoCloseOutPanel,
+} from "@/components/wo/WoCloseOutPanel";
 import { WoCompletionDialog } from "@/components/wo/WoCompletionDialog";
 import { completionGatesProgress } from "@/components/wo/WoCompletionGatesChecklist";
 import { WoDeisolationBadge } from "@/components/wo/WoDeisolationBadge";
@@ -223,6 +228,16 @@ export function WoDetailDialog({
   useEffect(() => {
     setActiveTab(computedDefaultTab);
   }, [computedDefaultTab]);
+
+  /** The footer's next step: the closing tab, at the block to fill in. */
+  const goToCloseout = useCallback((anchor: string) => {
+    setActiveTab("closeout");
+    const show = () =>
+      document.getElementById(anchor)?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    // Again once the tab has read its lists, which push the block down.
+    window.setTimeout(show, 0);
+    window.setTimeout(show, 350);
+  }, []);
 
   const handleMarkReady = useCallback(async () => {
     const result = await lifecycle.markReady();
@@ -648,6 +663,8 @@ export function WoDetailDialog({
                   else setShowResumeDialog(true);
                 }}
                 onComplete={openCompletionDialog}
+                onVerify={() => goToCloseout(WO_VERIFICATION_ANCHOR)}
+                onGoToClose={() => goToCloseout(WO_CLOSURE_ANCHOR)}
                 onCancel={() => setShowCancelDialog(true)}
                 onJoin={() => {
                   if (joining) return;
@@ -735,6 +752,8 @@ interface FooterActionsProps {
   onHold: () => void;
   onResume: () => void;
   onComplete: () => void;
+  onVerify: () => void;
+  onGoToClose: () => void;
   onCancel: () => void;
   /** "Rejoindre": start one's own labour on a work order one does not carry out. */
   onJoin: () => void;
@@ -757,6 +776,8 @@ function FooterActions({
   onHold,
   onResume,
   onComplete,
+  onVerify,
+  onGoToClose,
   onCancel,
   onJoin,
 }: FooterActionsProps) {
@@ -890,6 +911,20 @@ function FooterActions({
         >
           <UserPlus />
           {t("join.action")}
+        </Button>
+      )}
+
+      {/* A finished work order is verified, then closed: the next of the two, one click away. */}
+      {s === "completed" && !wo.technically_verified_at && can(P.OT_EDIT) && (
+        <Button size="sm" onClick={onVerify} className="gap-1.5" data-testid="wo-next-step">
+          <ClipboardCheck />
+          {t("footer.verify")}
+        </Button>
+      )}
+      {s === "completed" && wo.technically_verified_at && can(P.OT_CLOSE) && (
+        <Button size="sm" onClick={onGoToClose} className="gap-1.5" data-testid="wo-next-step">
+          <ArrowRight />
+          {t("footer.goToClose")}
         </Button>
       )}
 

@@ -1015,6 +1015,12 @@
     "verificationNotesPlaceholder": "Observations, tests performed…",
     "submitVerification": "Submit verification",
     "closureTitle": "Close work order",
+    "recorded": {
+      "result": "Result: {{result}}",
+      "by": "Verified by {{who}} on {{date}}",
+      "unknownPerson": "another user",
+      "again": "New verification"
+    },
     "closureWarning": "Closure is irreversible (except via supervised reopen flow). Step-up authentication (PIN) is required.",
     "pinLabel": "PIN code (step-up auth)",
     "pinPlaceholder": "Enter PIN…",
@@ -1180,7 +1186,9 @@
     "assign": "Assign",
     "resume": "Resume",
     "submitForPlanning": "Submit for Planning",
-    "markReady": "Mark Ready"
+    "markReady": "Mark Ready",
+    "verify": "Verify the work",
+    "goToClose": "Go to closing"
   },
   "remainingTime": {
     "label": "Estimated remaining time (hours, optional)",

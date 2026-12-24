@@ -1015,6 +1015,12 @@
     "verificationNotesPlaceholder": "Observations, tests effectués…",
     "submitVerification": "Soumettre vérification",
     "closureTitle": "Fermeture de l'OT",
+    "recorded": {
+      "result": "Résultat : {{result}}",
+      "by": "Vérifié par {{who}} le {{date}}",
+      "unknownPerson": "un autre utilisateur",
+      "again": "Nouvelle vérification"
+    },
     "closureWarning": "La fermeture est irréversible (sauf via le flux de réouverture supervisé). Une authentification renforcée (PIN) est requise.",
     "pinLabel": "Code PIN (authentification renforcée)",
     "pinPlaceholder": "Saisir le PIN…",
@@ -1180,7 +1186,9 @@
     "assign": "Assigner",
     "resume": "Reprendre",
     "submitForPlanning": "Soumettre pour planification",
-    "markReady": "Marquer comme Prêt"
+    "markReady": "Marquer comme Prêt",
+    "verify": "Vérifier le travail",
+    "goToClose": "Aller à la fermeture"
   },
   "remainingTime": {
     "label": "Combien d’heures restent à travailler ? (facultatif)",
