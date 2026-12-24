@@ -420,12 +420,14 @@ describe("IPC argument keys", () => {
 
   it("accepts a plugin command only when a capability grants that very command", () => {
     const { desktop, android } = grantedPluginCommands();
-    expect(android.has("plugin:notification|notify")).toBe(true);
+    expect(android.has("plugin:notification|request_permission")).toBe(true);
+    // The engine raises the phone's notifications: the page may not.
+    expect(android.has("plugin:notification|notify")).toBe(false);
     expect(desktop.has("plugin:shell|open")).toBe(true);
     // Same plugin, not granted.
     expect(android.has("plugin:notification|cancel")).toBe(false);
     // Granted on the other platform only.
-    expect(desktop.has("plugin:notification|notify")).toBe(false);
+    expect(desktop.has("plugin:notification|request_permission")).toBe(false);
     expect(android.has("plugin:shell|open")).toBe(false);
   });
 
