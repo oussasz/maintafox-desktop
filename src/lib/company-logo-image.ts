@@ -32,8 +32,14 @@ const NAVY_LUMINANCE = 0.0135;
 const MIN_CONTRAST = 3;
 /** Under this contrast with paper, a drawing is as good as white. */
 const PAPER_CONTRAST = 1.5;
-/** Share of the drawing's outline that may be hard to see on navy. */
+/** Share of the drawing's edges that may be hard to see on navy. */
 const MAX_LOST = 0.08;
+/** Depth of the edges looked at, as a share of the height: a pale fringe is thinner. */
+const EDGE_DEPTH = 0.04;
+/** This close to the background that was removed, an edge is a shadow or a glow. */
+const GHOST = 64;
+/** Cards inside cards, at most. */
+const MAX_CARDS = 3;
 /** Largest picture decoded (a small file can hold a huge one). */
 const MAX_SOURCE_PIXELS = 60_000_000;
 /** Empty border given to the drawing while its white version is made: something is around it. */
@@ -87,12 +93,13 @@ export class CompanyLogoError extends Error {
   }
 }
 
+const CHANNEL = Array.from({ length: 256 }, (_, v) => {
+  const c = v / 255;
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+});
+
 function luminance(r: number, g: number, b: number): number {
-  const channel = (v: number) => {
-    const c = v / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  return 0.2126 * (CHANNEL[r] ?? 0) + 0.7152 * (CHANNEL[g] ?? 0) + 0.0722 * (CHANNEL[b] ?? 0);
 }
 
 function contrast(a: number, b: number): number {
@@ -186,80 +193,147 @@ export function analyseCompanyLogo(p: Pixels): LogoAnalysis | null {
   return { background: bg, drawing, markWidth, showName: !long };
 }
 
+/** White, grey, beige...: no brand colour. */
+function isNeutral(c: Rgba): boolean {
+  return Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]) < 64;
+}
+
 /** White paper: nothing of it belongs to the logo. */
 function isWhite(c: Rgba): boolean {
-  return luminance(c[0], c[1], c[2]) > 0.85;
+  return isNeutral(c) && luminance(c[0], c[1], c[2]) > 0.85;
 }
 
-/** White, light grey, beige...: a rectangle of it on navy is a plate, not a brand colour. */
+/** Light paper, or a scan of it. */
 function isPale(c: Rgba): boolean {
-  const range = Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]);
-  return range < 64 && luminance(c[0], c[1], c[2]) > 0.4;
+  return isNeutral(c) && luminance(c[0], c[1], c[2]) > 0.4;
 }
 
-/** Pixels of the drawing that touch the outside (see-through, or the edge of the picture). */
-function* outline(p: Pixels): Generator<Rgba> {
-  const solid = (x: number, y: number) =>
-    x >= 0 && y >= 0 && x < p.width && y < p.height && pixelAt(p, x, y)[3] >= 128;
-  for (let y = 0; y < p.height; y++) {
-    for (let x = 0; x < p.width; x++) {
-      if (!solid(x, y)) continue;
-      if (solid(x - 1, y) && solid(x + 1, y) && solid(x, y - 1) && solid(x, y + 1)) continue;
-      yield pixelAt(p, x, y);
+const readsOnMenu = (c: Rgba) =>
+  contrast(luminance(c[0], c[1], c[2]), NAVY_LUMINANCE) >= MIN_CONTRAST;
+
+/** How deep each pixel is in the drawing, up to `max`; 0 outside. The picture's edge is outside. */
+function depths(p: Pixels, max: number): Uint8Array {
+  const { width, height } = p;
+  const deep = new Uint8Array(width * height);
+  const limit = Math.min(255, max);
+  const at = (x: number, y: number) =>
+    x < 0 || y < 0 || x >= width || y >= height ? 0 : (deep[y * width + x] ?? 0);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      if ((p.data[i * 4 + 3] ?? 0) < 128) continue;
+      deep[i] = Math.min(limit, 1 + Math.min(at(x - 1, y), at(x, y - 1)));
     }
   }
+  for (let y = height - 1; y >= 0; y--) {
+    for (let x = width - 1; x >= 0; x--) {
+      const i = y * width + x;
+      if (deep[i]) deep[i] = Math.min(deep[i] ?? 0, 1 + Math.min(at(x + 1, y), at(x, y + 1)));
+    }
+  }
+  return deep;
 }
 
 /**
- * Share of a drawing that is lost on a ground of that luminance. Its outline is measured, not its
- * surface: a small dark name beside a large orange icon counts, a dark detail inside the icon does
- * not.
+ * Share of a drawing's edges that is lost on a ground of that luminance. The edges are measured,
+ * not the surface: a small dark name beside a large orange icon counts, a dark detail inside the
+ * icon does not. They are deeper than the pale fringe of a logo badly cut out of white, or the
+ * shadow around it (`ghost`), which would hide that the logo itself is lost.
  */
-function lostOn(p: Pixels, ground: number, needed: number): number {
-  let length = 0;
-  let weak = 0;
-  for (const c of outline(p)) {
-    length += 1;
-    if (contrast(luminance(c[0], c[1], c[2]), ground) < needed) weak += 1;
+function lostOn(
+  p: Pixels,
+  ground: number,
+  needed: number,
+  reach: number,
+  ghost: (i: number) => boolean = () => false,
+): number {
+  const depth = Math.max(2 * reach, Math.round(p.height * EDGE_DEPTH));
+  const deep = depths(p, depth + 1);
+  let edge = 0;
+  let lost = 0;
+  for (let i = 0; i < deep.length; i++) {
+    const d = deep[i] ?? 0;
+    if (d === 0 || d > depth) continue;
+    edge += 1;
+    const l = luminance(p.data[i * 4] ?? 0, p.data[i * 4 + 1] ?? 0, p.data[i * 4 + 2] ?? 0);
+    if (contrast(l, ground) < needed || ghost(i)) lost += 1;
   }
-  return length === 0 ? 1 : weak / length;
+  return edge === 0 ? 1 : lost / edge;
 }
 
-/** A transparent picture whose logo stands on a pale card: the same on a plain background. */
-function withoutCard(p: Pixels): Pixels {
-  if (background(p) !== "none") return p;
+/** The colour of the pale card a drawing on a transparent background stands on, if any. */
+function cardOf(p: Pixels): Rgba | null {
+  const deep = depths(p, 2);
   const bins = new Map<number, { colour: Rgba; count: number }>();
-  let length = 0;
-  for (const c of outline(p)) {
-    length += 1;
+  const edge: Rgba[] = [];
+  const box = { left: p.width, right: -1, top: p.height, bottom: -1 };
+  let solid = 0;
+  for (let i = 0; i < deep.length; i++) {
+    if (!deep[i]) continue;
+    solid += 1;
+    const [x, y] = [i % p.width, Math.floor(i / p.width)];
+    box.left = Math.min(box.left, x);
+    box.right = Math.max(box.right, x);
+    box.top = Math.min(box.top, y);
+    box.bottom = y;
+    if (deep[i] !== 1) continue;
+    const c = pixelAt(p, x, y);
+    edge.push(c);
     const key = ((c[0] >> 4) << 8) | ((c[1] >> 4) << 4) | (c[2] >> 4);
     const bin = bins.get(key);
     if (bin) bin.count += 1;
     else bins.set(key, { colour: c, count: 1 });
   }
-  const [most] = [...bins.values()].sort((a, b) => b.count - a.count);
-  if (!most || most.count < length * 0.5 || !isPale(most.colour)) return p;
-  const card = most.colour;
-  const box = analyseCompanyLogo(p)?.drawing;
-  let solid = 0;
+  const card = [...bins.values()].sort((a, b) => b.count - a.count)[0]?.colour;
+  if (!card || !isNeutral(card) || !readsOnMenu(card)) return null;
+  if (edge.filter((c) => distance(c, card) < INK).length < edge.length * 0.5) return null;
+  const surface = (box.right - box.left + 1) * (box.bottom - box.top + 1);
+  if (solid < surface * 0.9) return null;
   let own = 0;
-  const data = new Uint8ClampedArray(p.data.length);
-  for (let i = 0; i < p.data.length; i += 4) {
-    const c: Rgba = [p.data[i] ?? 0, p.data[i + 1] ?? 0, p.data[i + 2] ?? 0, p.data[i + 3] ?? 0];
-    if (c[3] >= 128) {
-      solid += 1;
-      if (distance(c, card) < INK) own += 1;
-    }
-    for (let k = 0; k < 3; k++) {
-      data[i + k] = (card[k] ?? 0) + (((c[k] ?? 0) - (card[k] ?? 0)) * c[3]) / 255;
-    }
-    data[i + 3] = 255;
+  for (let i = 0; i < deep.length; i++) {
+    if (deep[i] && distance(pixelAt(p, i % p.width, Math.floor(i / p.width)), card) < INK) own += 1;
   }
-  const surface = (box?.width ?? 0) * (box?.height ?? 0);
-  if (solid < surface * 0.9 || own < surface * 0.35) return p;
-  const plain = { ...p, data };
-  // Nothing on it: the pale shape is the logo itself.
-  return analyseCompanyLogo(plain) ? plain : p;
+  return own >= surface * 0.35 ? card : null;
+}
+
+/** A transparent picture on a plain ground. */
+function onGround(p: Pixels, ground: Rgba): Pixels {
+  const data = new Uint8ClampedArray(p.data.length);
+  for (let i = 0; i < data.length; i++) {
+    const back = ground[i % 4] ?? 0;
+    const alpha = p.data[i - (i % 4) + 3] ?? 0;
+    data[i] = i % 4 === 3 ? 255 : back + (((p.data[i] ?? 0) - back) * alpha) / 255;
+  }
+  return { ...p, data };
+}
+
+/** The card alone: the paper around it, and the rim where both mix, take its colour. */
+function cardAlone(p: Pixels, card: Rgba, paper: Rgba, rim: number): Pixels {
+  const { width, height } = p;
+  const inside = { ...p, data: new Uint8ClampedArray(p.data.length).fill(255) };
+  const isPaper = (i: number) =>
+    inside.data[i * 4 + 3] === 255 &&
+    distance(pixelAt(p, i % width, Math.floor(i / width)), paper) < INK;
+  const stack: number[] = [];
+  const visit = (i: number) => {
+    if (!isPaper(i)) return;
+    inside.data[i * 4 + 3] = 0;
+    stack.push(i);
+  };
+  for (let x = 0; x < width; x++) [x, (height - 1) * width + x].forEach(visit);
+  for (let y = 0; y < height; y++) [y * width, y * width + width - 1].forEach(visit);
+  while (stack.length > 0) {
+    const i = stack.pop() as number;
+    const x = i % width;
+    if (x > 0) visit(i - 1);
+    if (x < width - 1) visit(i + 1);
+    if (i >= width) visit(i - width);
+    if (i + width < width * height) visit(i + width);
+  }
+  const deep = depths(inside, rim + 1);
+  const data = new Uint8ClampedArray(p.data);
+  for (let i = 0; i < deep.length; i++) if ((deep[i] ?? 0) <= rim) data.set(card, i * 4);
+  return { ...p, data };
 }
 
 /**
@@ -429,8 +503,7 @@ function onPaper(p: Pixels, bg: Rgba): Pixels {
 }
 
 /** `reach`: how far an edge spreads, in pixels. Null when the picture is empty. */
-export function lookAtLogo(source: Pixels, reach: number): LogoLook | null {
-  const p = withoutCard(source);
+export function lookAtLogo(p: Pixels, reach: number, cards = 0): LogoLook | null {
   const found = analyseCompanyLogo(p);
   if (!found) return null;
   const { background: bg, drawing: box, markWidth, showName } = found;
@@ -439,19 +512,28 @@ export function lookAtLogo(source: Pixels, reach: number): LogoLook | null {
     const look = { original: p, alone: false, readsOnNavy: false, onNavy: null, white: null };
     return { ...look, markWidth, showName };
   }
-  const drawing = cutOut(bg === "none" ? p : removeBackground(p, bg, reach), box);
-  const reads = lostOn(drawing, NAVY_LUMINANCE, MIN_CONTRAST) < MAX_LOST;
+  const source = cutOut(p, box);
+  const drawing = bg === "none" ? source : cutOut(removeBackground(p, bg, reach), box);
+
+  const card = cards < MAX_CARDS ? cardOf(drawing) : null;
+  if (card) {
+    const plain = bg === "none" ? onGround(drawing, card) : cardAlone(source, card, bg, reach);
+    const look = lookAtLogo(plain, reach, cards + 1);
+    // Null: nothing on it, the pale shape is the logo itself.
+    if (look) return look;
+  }
+
+  const ghost = (i: number) =>
+    bg !== "none" &&
+    distance(pixelAt(source, i % source.width, Math.floor(i / source.width)), bg) < GHOST;
+  const reads = lostOn(drawing, NAVY_LUMINANCE, MIN_CONTRAST, reach, ghost) < MAX_LOST;
   // A coloured background is part of the logo; a pale one only when the drawing needs it on paper.
   const alone =
-    bg === "none" || isWhite(bg) || (isPale(bg) && lostOn(drawing, 1, PAPER_CONTRAST) < 0.5);
-  const tileReads =
-    bg !== "none" &&
-    !isPale(bg) &&
-    contrast(luminance(bg[0], bg[1], bg[2]), NAVY_LUMINANCE) >= MIN_CONTRAST;
+    bg === "none" || isWhite(bg) || (isPale(bg) && lostOn(drawing, 1, PAPER_CONTRAST, reach) < 0.5);
   return {
     original: alone ? drawing : p,
     alone,
-    readsOnNavy: alone ? reads : tileReads,
+    readsOnNavy: alone ? reads : !isNeutral(bg) && readsOnMenu(bg),
     onNavy: reads ? drawing : null,
     white:
       alone && bg !== "none" ? whiteVersion(onPaper(p, bg), PAPER, box) : whiteVersion(p, bg, box),

@@ -170,6 +170,58 @@ describe("lookAtLogo", () => {
     expect(dark.onNavy).not.toBeNull();
   });
 
+  it("sees a dark logo behind the pale fringe of a bad cut-out", () => {
+    const fringe = picture(180, 80, CLEAR, [
+      [8, 8, 44, 64, WHITE],
+      [10, 10, 40, 60, NAVY],
+      [68, 8, 104, 64, WHITE],
+      [70, 10, 100, 60, NAVY],
+    ]);
+    expect(look(fringe)).toMatchObject({ readsOnNavy: false, onNavy: null });
+  });
+
+  it("does not take a soft shadow on white for a light logo", () => {
+    const shadow = [...Array(12).keys()].map((i): Shape => {
+      const grey = 245 - i * 10;
+      return [8 + i, 8 + i, 104 - 2 * i, 104 - 2 * i, [grey, grey, grey, 255]];
+    });
+    const soft = picture(120, 120, WHITE, [...shadow, [20, 20, 80, 80, ORANGE]]);
+    expect(look(soft)).toMatchObject({ readsOnNavy: false, onNavy: null });
+  });
+
+  it("takes off a pale card that stands on white paper", () => {
+    const beige: Rgba = [242, 232, 213, 255];
+    const grey: Rgba = [150, 150, 150, 255];
+    for (const card of [beige, grey]) {
+      const letters = look(
+        picture(220, 120, WHITE, [
+          [10, 10, 200, 100, card],
+          [60, 40, 20, 40, NAVY],
+          [100, 40, 20, 40, NAVY],
+        ]),
+      );
+      expect(letters).toMatchObject({ readsOnNavy: false, onNavy: null });
+      expect(letters.white).toMatchObject({ width: 60, height: 40 });
+      expect([alpha(letters.white, 5, 20), alpha(letters.white, 30, 20)]).toEqual([255, 0]);
+    }
+    const shape = look(
+      picture(220, 120, WHITE, [
+        [10, 10, 200, 100, beige],
+        [60, 30, 60, 60, ORANGE],
+      ]),
+    );
+    expect(shape).toMatchObject({ readsOnNavy: true, original: { width: 60, height: 60 } });
+  });
+
+  it("keeps a yellow background: it is a colour, not paper", () => {
+    const yellow: Rgba = [255, 255, 0, 255];
+    const found = look(picture(80, 80, yellow, [[20, 20, 40, 40, NAVY]]));
+    expect(found).toMatchObject({ readsOnNavy: true, original: { width: 80, height: 80 } });
+    // A plain grey one is a plate on navy.
+    const grey: Rgba = [150, 150, 150, 255];
+    expect(look(picture(80, 80, grey, [[20, 20, 40, 40, NAVY]])).readsOnNavy).toBe(false);
+  });
+
   it("cuts the light drawing out of a dark tile with sharp edges", () => {
     const tile = picture(100, 100, CLEAR, [
       [10, 10, 80, 80, RED],
