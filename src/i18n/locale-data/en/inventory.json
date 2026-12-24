@@ -1207,7 +1207,7 @@
       "selectArticle": "Select an article",
       "stockHint": "Available {{available}} {{unit}} · reorder point {{reorderPoint}}",
       "location": "Delivery location",
-      "noLocation": "No preferred location",
+      "noLocation": "No preference",
       "quantity": "Quantity",
       "source": "Reason for the request",
       "sourceHint": "Requisitions for a work order are raised from the work order so they stay linked to it.",

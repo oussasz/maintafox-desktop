@@ -1207,7 +1207,7 @@
       "selectArticle": "Choisir un article",
       "stockHint": "Disponible {{available}} {{unit}} · point de commande {{reorderPoint}}",
       "location": "Emplacement de livraison",
-      "noLocation": "Aucun emplacement préféré",
+      "noLocation": "Sans préférence",
       "quantity": "Quantité",
       "source": "Motif de la demande",
       "sourceHint": "Les demandes pour un OT se créent depuis l'ordre de travail pour rester liées à celui-ci.",
