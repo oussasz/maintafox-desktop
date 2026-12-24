@@ -10,6 +10,7 @@ import { create } from "zustand";
 
 import { appErrorReason } from "@/lib/app-error";
 import { createLatestRequestGuard } from "@/lib/latest-request";
+import type { WorkMix } from "@/lib/list-links";
 import { isStepUpCancelledError } from "@/lib/step-up-bridge";
 import { closeWo } from "@/services/wo-closeout-service";
 import {
@@ -27,7 +28,6 @@ import {
   updateWoDraft,
 } from "@/services/wo-service";
 import { isStepUpRequiredError } from "@/utils/errors";
-import type { WorkMix } from "@/lib/list-links";
 import type {
   AssetSearchResult,
   WoAssignInput,

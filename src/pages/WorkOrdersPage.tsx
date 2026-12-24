@@ -64,7 +64,6 @@ import {
   LIST_PARAM,
   type ListScope,
   type RamsFailureLink,
-  type WorkMix,
   idParam,
   instantParam,
   mixParam,
@@ -229,38 +228,13 @@ export function WorkOrdersPage() {
   const mixFilter = useWoStore((s) => s.filterMix);
   const setMixFilter = useWoStore((s) => s.setFilterMix);
   /** With a work-mix link: the period the indicator counted (completed in it); chip, clearable. */
-  const [completedWindow, setCompletedWindow] = useState<{ from: string; to: string } | null>(
-    kept.completed_from && kept.completed_to
-      ? { from: kept.completed_from, to: kept.completed_to }
-      : null,
-  );
+  const [completedWindow, setCompletedWindow] = useState<{ from: string; to: string } | null>(null);
   /** From a RAMS failure figure: the OTs behind the failures it counts (chip, clearable). */
-  const [ramsFailures, setRamsFailures] = useState<RamsFailureLink | null>(
-    kept.rams_failures
-      ? {
-          from: kept.rams_failures.period_start,
-          to: kept.rams_failures.period_end,
-          classId: kept.rams_failures.equipment_class_id ?? null,
-          orgNodeId: kept.rams_failures.org_node_id ?? null,
-        }
-      : null,
-  );
+  const [ramsFailures, setRamsFailures] = useState<RamsFailureLink | null>(null);
   /** From an equipment link: one asset (chip shows its code). */
   const [equipmentFilter, setEquipmentFilter] = useState<{ id: number; label: string } | null>(
-    kept.equipment_id != null ? { id: kept.equipment_id, label: `#${kept.equipment_id}` } : null,
+    null,
   );
-
-  // Name the asset of a filter kept from an earlier visit (the chip holds only its number).
-  useEffect(() => {
-    const id = kept.equipment_id;
-    if (id == null) return;
-    void getAssetByIdSilent(id).then((asset) => {
-      if (!asset) return;
-      setEquipmentFilter((current) =>
-        current?.id === id ? { id, label: `${asset.asset_code} — ${asset.asset_name}` } : current,
-      );
-    });
-  }, [kept]);
 
   const onSearchChange = useCallback(
     (val: string) => {
@@ -300,7 +274,7 @@ export function WorkOrdersPage() {
       setFilter({ type_codes: val ? [val] : null });
       void loadWos();
     },
-    [setFilter, loadWos],
+    [setFilter, loadWos, setMixFilter],
   );
 
   const handlePriorityFilter = useCallback(
@@ -340,7 +314,7 @@ export function WorkOrdersPage() {
       rams_failures: null,
     });
     void loadWos();
-  }, [setFilter, loadWos]);
+  }, [setFilter, loadWos, setMixFilter]);
 
   const handlePlannerFilter = useCallback(
     (val: string | null) => {
@@ -373,7 +347,7 @@ export function WorkOrdersPage() {
       setFilter({ type_codes: null, completed_from: null, completed_to: null });
       void loadWos();
     },
-    [setFilter, loadWos],
+    [setFilter, loadWos, setMixFilter],
   );
 
   const handleCompletedFilter = useCallback(
@@ -438,6 +412,7 @@ export function WorkOrdersPage() {
       ? woTypes.filter((wt) => natureInMix(wt.nature, mix)).map((wt) => wt.code)
       : null;
     setSearchInput("");
+    setPlannerFilter(null);
     setStatusFilter(status);
     setLifecycleFilter(null);
     setTypeFilter(mix ? null : type);
@@ -449,6 +424,7 @@ export function WorkOrdersPage() {
     setEquipmentFilter(equipmentId != null ? { id: equipmentId, label: `#${equipmentId}` } : null);
     setFilter({
       search: null,
+      planner_unassigned: null,
       status_codes: status ? [status] : null,
       lifecycle_states: null,
       // The list applies the same rule as the count the link came from.
@@ -499,7 +475,7 @@ export function WorkOrdersPage() {
       ),
       { replace: true },
     );
-  }, [searchParams, setSearchParams, setFilter, loadWos, woTypes]);
+  }, [searchParams, setSearchParams, setFilter, loadWos, setMixFilter, woTypes]);
 
   const filterDefs = useMemo<SmartFilterDef[]>(
     () => [

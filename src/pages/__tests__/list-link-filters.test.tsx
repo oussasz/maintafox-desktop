@@ -103,7 +103,8 @@ describe("request list links", () => {
 
 // Leaving a list and coming back: the store kept the filter, so the page has to show it.
 describe("a list that is still narrowed after coming back", () => {
-  const resetButton = () => screen.getByRole("button", { name: /smartFilter\.reset|reset filters|réinitialiser/i });
+  const resetButton = () =>
+    screen.getByRole("button", { name: /smartFilter\.reset|reset filters|réinitialiser/i });
 
   it("work orders: shows the searched text and lets it be reset", async () => {
     useWoStore.getState().setFilter({ search: "OT-0042" });
@@ -121,6 +122,19 @@ describe("a list that is still narrowed after coming back", () => {
     expect(resetButton()).toBeEnabled();
     fireEvent.click(resetButton());
     expect(useWoStore.getState().filter.overdue_only).toBeNull();
+  });
+
+  it("work orders: a filter that lives only as long as its link leaves no chip behind", async () => {
+    useWoStore.getState().setFilter({
+      equipment_id: 12,
+      completed_from: "2026-01-01T00:00:00Z",
+      completed_to: "2026-02-01T00:00:00Z",
+    });
+    renderAt("/work-orders", <WorkOrdersPage />);
+    await waitFor(() => expect(useWoStore.getState().filter.equipment_id).toBeNull());
+    expect(useWoStore.getState().filter.completed_from).toBeNull();
+    expect(screen.queryByText("#12")).toBeNull();
+    expect(resetButton()).toBeDisabled();
   });
 
   it("requests: shows the searched text and lets it be reset", async () => {
