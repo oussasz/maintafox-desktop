@@ -681,6 +681,75 @@ pub async fn get_entitlement_summary(db: &impl ConnectionTrait) -> AppResult<Ent
     })
 }
 
+/// What the signed licence in force says about use without a network.
+pub(crate) struct SignedOfflineTerms {
+    pub state: String,
+    pub valid_until: chrono::DateTime<chrono::Utc>,
+    /// The licence's `offline_grace_hours`. The control plane signs it as an instant
+    /// (`offline_grace_until`): that long after the licence's end date or, for a licence without one
+    /// (its `valid_until` is then far beyond), after the envelope was issued.
+    pub period: chrono::Duration,
+}
+
+/// [`SignedOfflineTerms`] of the envelope in force; `None` without an envelope, or when its signature
+/// does not verify now over the terms stored here, or its instants cannot be read.
+pub(crate) async fn signed_offline_terms(db: &impl ConnectionTrait) -> AppResult<Option<SignedOfflineTerms>> {
+    let Some(stored) = active_envelope(db).await? else {
+        return Ok(None);
+    };
+    let signed = EntitlementEnvelopeInput {
+        envelope_id: stored.envelope_id,
+        previous_envelope_id: stored.previous_envelope_id,
+        lineage_version: stored.lineage_version,
+        issuer: stored.issuer,
+        key_id: stored.key_id,
+        signature_alg: stored.signature_alg,
+        tier: stored.tier,
+        state: stored.state,
+        channel: stored.channel,
+        machine_slots: stored.machine_slots,
+        feature_flags_json: stored.feature_flags_json,
+        capabilities_json: stored.capabilities_json,
+        policy_json: stored.policy_json,
+        issued_at: stored.issued_at,
+        valid_from: stored.valid_from,
+        valid_until: stored.valid_until,
+        offline_grace_until: stored.offline_grace_until,
+        signature: stored.signature,
+    };
+    let check = verify_entitlement_signature(
+        &signed.issuer,
+        &signed.key_id,
+        canonical_payload(&signed).as_bytes(),
+        &signed.signature,
+    );
+    if check != SignatureCheck::Verified {
+        return Ok(None);
+    }
+    let instant = |value: &str| {
+        chrono::DateTime::parse_from_rfc3339(value)
+            .ok()
+            .map(|instant| instant.with_timezone(&chrono::Utc))
+    };
+    let (Some(issued_at), Some(valid_until), Some(grace_until)) = (
+        instant(&signed.issued_at),
+        instant(&signed.valid_until),
+        instant(&signed.offline_grace_until),
+    ) else {
+        return Ok(None);
+    };
+    let counted_from = if grace_until >= valid_until {
+        valid_until
+    } else {
+        issued_at
+    };
+    Ok(Some(SignedOfflineTerms {
+        state: signed.state,
+        valid_until,
+        period: grace_until - counted_from,
+    }))
+}
+
 pub async fn check_entitlement_capability(
     db: &DatabaseConnection,
     capability: String,

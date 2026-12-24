@@ -28,10 +28,14 @@ the Phase 3 sync device challenge. It is generated once on first launch and neve
   -> register_device_trust() called -> updates last_seen_at
 
 [offline login attempt]
-  -> check_offline_access(user_id, fingerprint)
-  -> if no trust record -> DENIED
-  -> if trust revoked -> DENIED
-  -> if last_seen_at + grace_hours < now -> DENIED (grace expired)
+  -> auth::offline_sign_in::check(user_id, fingerprint, now)
+  -> no trust record for this person on this device -> OFFLINE_FIRST_SIGN_IN
+  -> trust revoked, or an activation contract that refuses -> OFFLINE_DEVICE_REFUSED
+  -> no licence, or no signed offline period that verifies -> OFFLINE_LICENCE_UNCONFIRMED
+  -> licence revoked or suspended / past its end date / refused -> OFFLINE_LICENCE_REVOKED /
+     OFFLINE_LICENCE_EXPIRED / OFFLINE_LICENCE_REFUSED
+  -> last contact with the licence server + period < now -> OFFLINE_PERIOD_ENDED
+  -> clock earlier than the last contact or the last use -> OFFLINE_CLOCK_BACK
   -> else -> ALLOWED
 
 [admin revokes device]
@@ -43,15 +47,23 @@ the Phase 3 sync device challenge. It is generated once on first launch and neve
 
 ## Offline Grace Policy
 
-The grace window is configurable per tenant:
+The period comes from the customer's licence, set by the vendor:
 
-| Config key | Default | Maximum |
+| Licence value | Default | Maximum at sign-in |
 |-----------|---------|---------|
 | `offline_grace_hours` | 72 (3 days) | 168 (7 days) |
 
-The maximum of 168 hours is enforced at the application level regardless of what value
-is stored in `system_config`. This prevents a database edit from extending the grace
-window beyond policy limits -- even if the database is decrypted by an attacker.
+It is counted from the last contact with the licence server; every contact starts it again.
+The value used is the one signed in the entitlement envelope (`offline_grace_until`), whose
+signature is verified again at each offline sign-in, or the licence's own when it is shorter.
+The maximum of 168 hours is enforced at the application level, whatever the licence says.
+
+The last use of the app is kept on the device (`system_config`, never synced). The period is
+counted to the latest instant known, so setting the clock back gives no time back.
+
+A refusal keeps its code; the sign-in screens translate it and say what to do.
+Unlocking a session and confirming a sensitive action need no network and are not subject to
+this policy.
 
 ## IPC Commands
 

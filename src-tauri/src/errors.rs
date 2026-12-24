@@ -151,6 +151,11 @@ pub enum AppError {
     #[error("{0}")]
     UpdateInProgress(String),
 
+    /// Sign-in without a network refused (`auth::offline_sign_in`): its code says why, and the sign-in
+    /// screens show it, with what to do, from that code.
+    #[error("{0}")]
+    OfflineSignInRefused(crate::auth::offline_sign_in::OfflineRefusal),
+
     /// Encrypted database cannot be opened: key missing from the OS credential store or wrong.
     /// The UI offers recovery-key entry (`DATABASE_KEY_UNAVAILABLE`).
     #[error("Database key unavailable: {0}")]
@@ -205,6 +210,7 @@ impl Serialize for AppError {
             Self::PasswordChangeRequired(_) => "PASSWORD_CHANGE_REQUIRED",
             Self::PasswordNotReceived(_) => "PASSWORD_NOT_RECEIVED",
             Self::UpdateInProgress(_) => "AUTH_UPDATE_IN_PROGRESS",
+            Self::OfflineSignInRefused(refusal) => refusal.code(),
             Self::Internal(_) => "INTERNAL_ERROR",
         };
         state.serialize_field("code", code)?;

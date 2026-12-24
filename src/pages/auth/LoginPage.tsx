@@ -42,6 +42,18 @@ import {
 import { ACCOUNT_LOCKED, sessionErrorText } from "@/store/session-store";
 import { AUTH_UPDATE_IN_PROGRESS } from "@/utils/errors";
 
+/** Why a sign-in without a network was refused (backend code) → its text under `login.offline`. */
+const OFFLINE_REFUSALS: Record<string, string> = {
+  OFFLINE_FIRST_SIGN_IN: "firstSignIn",
+  OFFLINE_DEVICE_REFUSED: "deviceRefused",
+  OFFLINE_LICENCE_UNCONFIRMED: "licenceUnconfirmed",
+  OFFLINE_LICENCE_REVOKED: "licenceRevoked",
+  OFFLINE_LICENCE_EXPIRED: "licenceExpired",
+  OFFLINE_LICENCE_REFUSED: "licenceRefused",
+  OFFLINE_PERIOD_ENDED: "periodEnded",
+  OFFLINE_CLOCK_BACK: "clockBack",
+};
+
 export function LoginPage() {
   const { t } = useTranslation("auth");
   const navigate = useNavigate();
@@ -94,6 +106,7 @@ export function LoginPage() {
 
   const tenantScopeDenied = session.errorCode === "TENANT_SCOPE_VIOLATION";
   const staleSessionClaims = session.errorCode === "SESSION_CLAIM_INVALID";
+  const offlineRefusal = session.errorCode ? OFFLINE_REFUSALS[session.errorCode] : undefined;
 
   const revalidateActivation = useCallback(async () => {
     setActivationCheckLoading(true);
@@ -347,6 +360,10 @@ export function LoginPage() {
           // The account arrived by sync without its password (a change refused on arrival).
           <AuthAlert tone="warning" title={t("login.passwordNotReceived.title")}>
             <p>{t("login.passwordNotReceived.message")}</p>
+          </AuthAlert>
+        ) : session.error && offlineRefusal ? (
+          <AuthAlert tone="warning" title={t(`login.offline.${offlineRefusal}.title`)}>
+            <p>{t(`login.offline.${offlineRefusal}.message`)}</p>
           </AuthAlert>
         ) : session.error && session.errorCode === AUTH_UPDATE_IN_PROGRESS ? (
           // An update is installing (pre-update backup until the restart): no sign-in now.

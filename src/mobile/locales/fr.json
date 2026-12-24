@@ -47,6 +47,26 @@
       "title": "Connexion refusée",
       "text": "Nom d'utilisateur ou mot de passe incorrect."
     },
+    "offlineFirstSignIn": {
+      "title": "Première connexion sur ce téléphone",
+      "text": "Connectez le téléphone au réseau, puis reconnectez-vous. Une seule fois suffit."
+    },
+    "offlineDevice": {
+      "title": "Téléphone non autorisé sans réseau",
+      "text": "Connectez le téléphone au réseau, puis reconnectez-vous. Si le refus continue, prévenez votre administrateur."
+    },
+    "offlineLicence": {
+      "title": "Licence à confirmer",
+      "text": "Connectez le téléphone au réseau, puis reconnectez-vous. Si le refus continue, prévenez votre administrateur."
+    },
+    "offlinePeriodEnded": {
+      "title": "Trop longtemps sans réseau",
+      "text": "Connectez le téléphone au réseau, puis reconnectez-vous."
+    },
+    "offlineClockBack": {
+      "title": "Date ou heure incorrecte",
+      "text": "Corrigez la date et l'heure du téléphone, ou connectez-le au réseau, puis reconnectez-vous."
+    },
     "wrongPassword": {
       "title": "Mot de passe incorrect",
       "text": "Réessayez."

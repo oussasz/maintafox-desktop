@@ -100,7 +100,7 @@ async fn offline_policy_denies_without_bootstrap_and_with_revocation() {
         .await
         .expect("decision");
     assert!(!decision.allowed);
-    assert_eq!(decision.denial_code.as_deref(), Some("bootstrap_required"));
+    assert_eq!(decision.denial_code.as_deref(), Some("OFFLINE_FIRST_SIGN_IN"));
 
     let fingerprint = crate::auth::device::derive_device_fingerprint().unwrap_or_else(|_| "unknown".to_string());
     crate::auth::device::register_device_trust(&db, 1, &fingerprint, None)
@@ -129,7 +129,7 @@ async fn offline_policy_denies_without_bootstrap_and_with_revocation() {
     let denied = queries::evaluate_offline_activation_policy(&db, 1, &fingerprint)
         .await
         .expect("denied decision");
-    assert_eq!(denied.denial_code.as_deref(), Some("device_revoked"));
+    assert_eq!(denied.denial_code.as_deref(), Some("OFFLINE_DEVICE_REFUSED"));
 }
 
 #[tokio::test]

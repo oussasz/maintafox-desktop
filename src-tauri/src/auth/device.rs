@@ -339,85 +339,9 @@ pub async fn revoke_device_trust(
     Ok(())
 }
 
-// ── Offline policy enforcement ────────────────────────────────────────────────
-
-/// Maximum offline grace hours that policy allows.
-/// Tenants cannot set a grace window longer than this.
+/// Longest time a device may be signed in to without a network, whatever the licence says
+/// (`auth::offline_sign_in`, docs/DEVICE_TRUST_CONTRACTS.md).
 pub const MAX_OFFLINE_GRACE_HOURS: i64 = 168; // 7 days
-
-/// Check whether the current device+user is allowed to log in offline.
-///
-/// Logic:
-///   1. If the device has no trust record → offline denied
-///   2. If the device trust is revoked → offline denied
-///   3. Read `offline_grace_hours` from `system_config` (default 72)
-///   4. If `last_seen_at` is within the grace window → offline allowed
-///
-/// Returns (`is_allowed`, `hours_remaining`).
-/// `hours_remaining` is None if the trust is not found or is revoked.
-pub async fn check_offline_access(
-    db: &DatabaseConnection,
-    user_id: i32,
-    fingerprint: &str,
-) -> AppResult<(bool, Option<i64>)> {
-    let trust = get_device_trust(db, user_id, fingerprint).await?;
-
-    let Some(trust) = trust else {
-        tracing::debug!(user_id, "device::offline_denied — no trust record");
-        return Ok((false, None));
-    };
-
-    if trust.is_revoked {
-        tracing::warn!(user_id, "device::offline_denied — device revoked");
-        return Ok((false, None));
-    }
-
-    // Read the configured grace window from system_config
-    let grace_hours = read_offline_grace_hours(db).await?;
-
-    let last_seen = trust.last_seen_at.as_deref().or(Some(trust.trusted_at.as_str()));
-
-    let Some(last_seen_str) = last_seen else {
-        return Ok((false, None));
-    };
-
-    let last_seen_dt = chrono::DateTime::parse_from_rfc3339(last_seen_str)
-        .map_err(|e| AppError::Internal(anyhow::anyhow!("invalid last_seen_at in trusted_devices: {e}")))?
-        .with_timezone(&Utc);
-
-    let deadline = last_seen_dt + chrono::Duration::hours(grace_hours);
-    let now = Utc::now();
-
-    if now < deadline {
-        let remaining = (deadline - now).num_hours();
-        tracing::debug!(user_id, remaining_hours = remaining, "device::offline_allowed");
-        Ok((true, Some(remaining)))
-    } else {
-        tracing::info!(user_id, "device::offline_denied — grace window expired");
-        Ok((false, Some(0)))
-    }
-}
-
-/// Read the `offline_grace_hours` value from `system_config`.
-/// Returns the default (72) if the key is absent or unparseable.
-/// Caps at `MAX_OFFLINE_GRACE_HOURS` to prevent policy bypass via DB edit.
-async fn read_offline_grace_hours(db: &DatabaseConnection) -> AppResult<i64> {
-    let row = db
-        .query_one(Statement::from_sql_and_values(
-            DbBackend::Sqlite,
-            "SELECT value FROM system_config WHERE key = 'offline_grace_hours'",
-            [],
-        ))
-        .await
-        .map_err(|e| AppError::Database(sea_orm::DbErr::Custom(e.to_string())))?;
-
-    let hours: i64 = row
-        .and_then(|r| r.try_get::<String>("", "value").ok())
-        .and_then(|v| v.parse::<i64>().ok())
-        .unwrap_or(72);
-
-    Ok(hours.min(MAX_OFFLINE_GRACE_HOURS))
-}
 
 // ── Network availability ──────────────────────────────────────────────────────
 

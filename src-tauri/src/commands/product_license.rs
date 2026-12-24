@@ -743,6 +743,36 @@ fn stored_status_is_usable(record: &ProductLicenseStateRecord) -> bool {
     )
 }
 
+/// What the licence stored here says about signing in without a network (`auth::offline_sign_in`).
+pub(crate) struct OfflineLicence {
+    /// The status as recorded: the offline period is counted by the caller.
+    pub status: ProductLicenseActivationStatus,
+    /// The licence's end date; `None` when it has none or it cannot be read (the signed envelope
+    /// carries it too).
+    pub expires_at: Option<DateTime<Utc>>,
+    /// The claim's `offline_grace_hours`.
+    pub period: Option<Duration>,
+    /// Last successful contact with the control plane ([`last_contact_at`]), as recorded.
+    pub last_contact: Option<String>,
+}
+
+/// [`OfflineLicence`] of this device; `None` when it holds no complete activation.
+pub(crate) async fn offline_licence(db: &DatabaseConnection) -> AppResult<Option<OfflineLicence>> {
+    let Some(record) = load_state_record_from_db(db).await? else {
+        return Ok(None);
+    };
+    let last_contact = last_contact_at(&record).map(str::to_string);
+    Ok(record
+        .activation_claim
+        .filter(activation_claim_is_complete)
+        .map(|claim| OfflineLicence {
+            status: record.status,
+            expires_at: claim.expires_at.as_deref().and_then(parse_instant),
+            period: claim.offline_grace_hours.map(|hours| Duration::hours(i64::from(hours))),
+            last_contact,
+        }))
+}
+
 /// Status as enforced now: a usable activation (active or degraded) whose offline grace window has
 /// ended is reported as `DeniedOfflineGraceExpired` until the next successful contact
 /// ([`last_contact_at`]).

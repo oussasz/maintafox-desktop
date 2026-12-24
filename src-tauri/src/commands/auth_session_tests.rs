@@ -1223,9 +1223,8 @@ async fn every_other_end_of_a_session_signs_the_work_done_before() {
 }
 
 /// `username` can sign in on this PC, online or not: a role on this plant, this device trusted, the
-/// machine activated, their key known to the server. Returns the account's id and the key's id.
+/// licence in force, their key known to the server. Returns the account's id and the key's id.
 async fn ready_to_sign_in(db: &DatabaseConnection, username: &str) -> (i32, String) {
-    use crate::activation::domain::{ActivationPolicySnapshot, ApplyMachineActivationInput};
     use crate::auth::signing_keys;
     let id = technician(db, username).await;
     let assigned = db
@@ -1244,33 +1243,15 @@ async fn ready_to_sign_in(db: &DatabaseConnection, username: &str) -> (i32, Stri
         .await
         .expect("trusted device");
     // Read by an offline sign-in: the result does not depend on this PC's network.
-    let anchors = crate::activation::queries::current_anchor_hashes().expect("anchors");
-    let policy = ActivationPolicySnapshot {
-        fingerprint_max_drift: 1,
-        grace_hours: 72,
-        offline_allowed_states: vec!["active".to_string(), "grace".to_string()],
-        reconnect_revocation_blocking: true,
-    };
-    let activation = ApplyMachineActivationInput {
-        contract_id: "act-sign-in".to_string(),
-        machine_id: "machine-sign-in".to_string(),
-        slot_assignment_id: "slot-sign-in".to_string(),
-        slot_number: 1,
-        slot_limit: 3,
-        trust_score: 99,
-        vps_version: 1,
-        response_nonce: "nonce-sign-in".to_string(),
-        issued_at: Utc::now().to_rfc3339(),
-        expires_at: "2099-01-01T00:00:00Z".to_string(),
-        offline_grace_until: "2099-01-03T00:00:00Z".to_string(),
-        revocation_state: "active".to_string(),
-        revocation_reason: None,
-        anchor_hashes_json: serde_json::to_string(&anchors).expect("anchors"),
-        policy_snapshot_json: serde_json::to_string(&policy).expect("policy"),
-    };
-    crate::activation::queries::apply_machine_activation(db, activation, Some(i64::from(id)))
+    if crate::commands::product_license::stored_licence_record_for_tests(db)
         .await
-        .expect("machine activation");
+        .is_err()
+    {
+        crate::commands::product_license::record_activation_claim_for_tests(db, "tenant-test", "fp-1", "token-1")
+            .await
+            .expect("activation claim");
+    }
+    crate::auth::offline_sign_in::licence_in_force_for_tests(db, 72, Utc::now(), None).await;
     let hash = stored_hash(db, id).await;
     let key = signing_keys::unlock_or_create(db, i64::from(id), &format!("{username}-sync"), PASSWORD, &hash)
         .await
@@ -1912,5 +1893,186 @@ async fn an_expired_password_is_really_changed() {
     assert!(password::verify_password(NEW_PASSWORD, &hash).expect("verify"));
     assert_eq!(held(&state).await, Some(false));
     protected_command(&state).await.expect("at work again");
+    crate::auth::signing_keys::release_session_keys();
+}
+
+// ── Sign-in without a network (`auth::offline_sign_in`) ──────────────────────
+
+static NO_INSTALL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Signs `username` in with the right password, on a device without (or with) a network.
+async fn sign_in_on(state: &AppState, username: &str, network: fn() -> bool) -> Result<(), &'static str> {
+    match login_on_network(state, login_request(username, PASSWORD), &NO_INSTALL, network).await {
+        Ok(_) => Ok(()),
+        Err(AppError::OfflineSignInRefused(refusal)) => Err(refusal.code()),
+        Err(other) => panic!("another refusal: {other}"),
+    }
+}
+
+/// An activated PC with a real licence and no activation contract, and one person who already signed
+/// in on it with a network: what every customer has.
+async fn plant_pc(username: &str) -> AppState {
+    let db = crate::sync::test_support::started_db().await;
+    ready_to_sign_in(&db, username).await;
+    let contracts = scalar_i64(&db, "SELECT COUNT(*) AS v FROM machine_activation_contracts", vec![]).await;
+    assert_eq!(contracts, 0, "nothing writes a contract on a customer's PC");
+    AppState::new(db)
+}
+
+/// The defect of 0.9.5: with a licence in force, a known person was refused as soon as the network
+/// was gone. They sign in, and the sign-in is audited as made offline.
+#[tokio::test]
+async fn a_known_person_signs_in_without_a_network() {
+    let state = plant_pc("offline_known").await;
+    assert_eq!(sign_in_on(&state, "offline_known", || false).await, Ok(()));
+    assert!(state.session.read().await.current.is_some());
+    let audited = scalar_i64(
+        &state.db,
+        "SELECT COUNT(*) AS v FROM audit_events WHERE summary = 'Successful login' AND detail_json = ?",
+        vec![r#"{"offline":true}"#.into()],
+    )
+    .await;
+    assert_eq!(audited, 1);
+    crate::auth::signing_keys::release_session_keys();
+}
+
+/// The first sign-in of another person on this PC needs a network once; after it, none.
+#[tokio::test]
+async fn a_second_person_needs_the_network_for_their_first_sign_in_only() {
+    let state = plant_pc("offline_first").await;
+    let (second, _) = ready_to_sign_in(&state.db, "offline_second").await;
+    state
+        .db
+        .execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "DELETE FROM trusted_devices WHERE user_id = ?",
+            [second.into()],
+        ))
+        .await
+        .expect("never signed in here");
+
+    assert_eq!(
+        sign_in_on(&state, "offline_second", || false).await,
+        Err("OFFLINE_FIRST_SIGN_IN")
+    );
+    assert!(state.session.read().await.current.is_none(), "no session");
+    assert_eq!(sign_in_on(&state, "offline_second", || true).await, Ok(()));
+    assert_eq!(sign_in_on(&state, "offline_second", || false).await, Ok(()));
+    crate::auth::signing_keys::release_session_keys();
+}
+
+/// Past the licence's period the right password is refused, audited with the reason, and no session is
+/// opened; setting the clock back afterwards does not help, a new contact does.
+#[tokio::test]
+async fn past_the_licence_period_the_sign_in_is_refused_until_the_next_contact() {
+    use crate::commands::product_license::set_licence_contact_for_tests;
+    let state = plant_pc("offline_late").await;
+    let contact = |hours_ago: i64| (Utc::now() - TimeDelta::hours(hours_ago)).to_rfc3339();
+    set_licence_contact_for_tests(&state.db, 72, &contact(73))
+        .await
+        .expect("contact");
+
+    assert_eq!(
+        sign_in_on(&state, "offline_late", || false).await,
+        Err("OFFLINE_PERIOD_ENDED")
+    );
+    assert!(state.session.read().await.current.is_none(), "no session");
+    let audited = scalar_i64(
+        &state.db,
+        "SELECT COUNT(*) AS v FROM audit_events WHERE event_type = ? AND detail_json LIKE '%OFFLINE_PERIOD_ENDED%'",
+        vec![crate::audit::event_type::LOGIN_FAILURE.into()],
+    )
+    .await;
+    assert_eq!(audited, 1);
+
+    // The refused attempt was recorded: seen from an earlier clock, the period is still over.
+    let device = crate::auth::device::derive_device_fingerprint().unwrap_or_else(|_| "unknown-fingerprint".into());
+    let id = scalar_i64(
+        &state.db,
+        "SELECT id AS v FROM user_accounts WHERE username = 'offline_late'",
+        vec![],
+    )
+    .await;
+    let earlier = Utc::now() - TimeDelta::hours(70);
+    let set_back = crate::auth::offline_sign_in::check(&state.db, i32::try_from(id).expect("fits"), &device, earlier)
+        .await
+        .expect("check");
+    assert_eq!(
+        set_back.map_err(|refusal| refusal.code()).err(),
+        Some("OFFLINE_PERIOD_ENDED")
+    );
+
+    set_licence_contact_for_tests(&state.db, 72, &contact(0))
+        .await
+        .expect("contact");
+    assert_eq!(sign_in_on(&state, "offline_late", || false).await, Ok(()));
+    crate::auth::signing_keys::release_session_keys();
+}
+
+/// A wrong password offline is a wrong password: the refusal says nothing of the licence.
+#[tokio::test]
+async fn a_wrong_password_offline_never_reaches_the_offline_rule() {
+    use crate::commands::product_license::set_licence_contact_for_tests;
+    let state = plant_pc("offline_wrong").await;
+    let long_ago = (Utc::now() - TimeDelta::days(30)).to_rfc3339();
+    set_licence_contact_for_tests(&state.db, 72, &long_ago)
+        .await
+        .expect("contact");
+    let refused = login_on_network(&state, login_request("offline_wrong", "not-it"), &NO_INSTALL, || false).await;
+    assert!(matches!(refused, Err(AppError::Auth(_))));
+}
+
+/// Work in an open session counts as use of the app: the clock cannot be set back before it.
+#[tokio::test]
+async fn activity_in_a_session_moves_the_last_use_forward() {
+    let state = plant_pc("offline_active").await;
+    let before = Utc::now();
+    assert_eq!(sign_in_on(&state, "offline_active", || false).await, Ok(()));
+    state
+        .db
+        .execute_unprepared("DELETE FROM system_config WHERE key = 'offline_sign_in.last_use'")
+        .await
+        .expect("only the activity counts");
+    touch_session_impl(&state).await.expect("activity");
+    let recorded = state
+        .db
+        .query_one(Statement::from_string(
+            DbBackend::Sqlite,
+            "SELECT value FROM system_config WHERE key = 'offline_sign_in.last_use'",
+        ))
+        .await
+        .expect("query")
+        .expect("recorded")
+        .try_get::<String>("", "value")
+        .expect("value");
+    let recorded: serde_json::Value = serde_json::from_str(&recorded).expect("json");
+    let used_at =
+        chrono::DateTime::parse_from_rfc3339(recorded["used_at"].as_str().expect("used_at")).expect("instant");
+    assert!(used_at >= before, "{used_at} < {before}");
+    crate::auth::signing_keys::release_session_keys();
+}
+
+/// Unlocking after the idle lock and confirming a sensitive action ask the password of the open
+/// session only: neither the network nor the licence's offline period is in the way of the work begun.
+#[tokio::test]
+async fn unlock_and_confirmation_need_no_network() {
+    use crate::commands::product_license::set_licence_contact_for_tests;
+    let state = plant_pc("offline_unlock").await;
+    assert_eq!(sign_in_on(&state, "offline_unlock", || false).await, Ok(()));
+    let long_ago = (Utc::now() - TimeDelta::days(30)).to_rfc3339();
+    set_licence_contact_for_tests(&state.db, 72, &long_ago)
+        .await
+        .expect("contact");
+
+    unlock_session_under(
+        &state,
+        UnlockSessionRequest {
+            password: PASSWORD.into(),
+        },
+        &NO_INSTALL,
+    )
+    .await
+    .expect("unlock");
+    step_up(&state, PASSWORD).await.expect("confirmation");
     crate::auth::signing_keys::release_session_keys();
 }

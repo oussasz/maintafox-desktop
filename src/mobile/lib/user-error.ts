@@ -10,6 +10,11 @@ export type UserErrorKind =
   | "serverUnreachable"
   | "serverError"
   | "badCredentials"
+  | "offlineFirstSignIn"
+  | "offlineDevice"
+  | "offlineLicence"
+  | "offlinePeriodEnded"
+  | "offlineClockBack"
   | "wrongPassword"
   | "accountLocked"
   | "sessionExpired"
@@ -92,6 +97,15 @@ const ENGINE_CODES: Record<string, UserErrorKind> = {
   NOT_FOUND: "notFound",
   VALIDATION_FAILED: "validation",
   DATABASE_KEY_UNAVAILABLE: "databaseKey",
+  // Sign-in without a network (`auth::offline_sign_in`).
+  OFFLINE_FIRST_SIGN_IN: "offlineFirstSignIn",
+  OFFLINE_DEVICE_REFUSED: "offlineDevice",
+  OFFLINE_LICENCE_UNCONFIRMED: "offlineLicence",
+  OFFLINE_LICENCE_REVOKED: "licenseRevoked",
+  OFFLINE_LICENCE_EXPIRED: "licenseExpired",
+  OFFLINE_LICENCE_REFUSED: "licenseDenied",
+  OFFLINE_PERIOD_ENDED: "offlinePeriodEnded",
+  OFFLINE_CLOCK_BACK: "offlineClockBack",
 };
 
 /**
