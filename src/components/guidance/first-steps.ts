@@ -14,9 +14,11 @@ export const FIRST_STEPS = [
 ] as const;
 export type FirstStepId = (typeof FIRST_STEPS)[number];
 
-/** What must exist first (a person needs a team, an order needs a machine, …). */
+/**
+ * What must exist first (a person needs a team, an order needs a machine, …). A machine waits for
+ * nothing: the site is advised first, not required (CMMS Advisor 2026-12-24, D3).
+ */
 const NEEDS: Partial<Record<FirstStepId, FirstStepId>> = {
-  machine: "site",
   technician: "team",
   order: "machine",
   close_order: "order",

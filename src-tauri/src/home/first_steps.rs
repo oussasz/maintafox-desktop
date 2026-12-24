@@ -16,6 +16,8 @@ use crate::errors::AppResult;
 /// First version with the guidance: the date this PC applied this migration separates a plant that
 /// existed before the update from a plant started with it.
 const GUIDANCE_SINCE_MIGRATION: &str = "m20261224_000312_technician_model_phone_rights";
+/// The day of that migration: a PC that says it applied it earlier had a wrong clock.
+const GUIDANCE_WRITTEN_ON: &str = "2026-12-24T00:00:00Z";
 
 /// Which steps the person can do themselves: right, licence and module (checked by the command).
 #[derive(Debug, Clone, Copy, Default)]
@@ -210,19 +212,27 @@ async fn not_started(db: &DatabaseConnection) -> AppResult<bool> {
     })
 }
 
-/// The oldest account, deleted ones included, is not older than the guidance on this PC. An
-/// unreadable date, no account or no migration date means "not new": nothing opens by itself.
+/// Every account, deleted ones included, is at least as recent as the guidance on this PC. An
+/// account received and not applied yet, or no migration date, means "not new": nothing opens by
+/// itself.
 async fn is_new_plant(db: &DatabaseConnection) -> AppResult<bool> {
     let Some(row) = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT applied_at FROM seaql_migrations WHERE version = ?",
+            "SELECT applied_at, \
+                 EXISTS (SELECT 1 FROM sync_inbox \
+                         WHERE entity_type = 'user_accounts' AND apply_status <> 'applied') \
+                 OR EXISTS (SELECT 1 FROM sync_conflicts WHERE entity_type = 'user_accounts') AS waiting \
+             FROM seaql_migrations WHERE version = ?",
             [GUIDANCE_SINCE_MIGRATION.into()],
         ))
         .await?
     else {
         return Ok(false);
     };
+    if decode::<i64>(&row, "waiting")? == 1 {
+        return Ok(false);
+    }
     let Some(since) = DateTime::<Utc>::from_timestamp(decode::<i64>(&row, "applied_at")?, 0) else {
         return Ok(false);
     };
@@ -231,17 +241,25 @@ async fn is_new_plant(db: &DatabaseConnection) -> AppResult<bool> {
             DbBackend::Sqlite,
             "SELECT created_at FROM user_accounts".to_string(),
         ))
-        .await?;
-    if accounts.is_empty() {
-        return Ok(false);
-    }
-    for account in &accounts {
-        let created = decode::<Option<String>>(account, "created_at")?;
-        if !created.as_deref().and_then(account_date).is_some_and(|d| d >= since) {
-            return Ok(false);
-        }
-    }
-    Ok(true)
+        .await?
+        .iter()
+        .map(|row| decode::<Option<String>>(row, "created_at"))
+        .collect::<AppResult<Vec<_>>>()?;
+    Ok(all_newer(since, Utc::now(), &accounts))
+}
+
+/// Whether the accounts were all created with the guidance already there. Any doubt is a no: no
+/// account, an unreadable date, or a clock that was wrong (the migration applied before the day it
+/// was written, an account created after now).
+pub(super) fn all_newer(since: DateTime<Utc>, now: DateTime<Utc>, created: &[Option<String>]) -> bool {
+    let written = account_date(GUIDANCE_WRITTEN_ON);
+    !created.is_empty()
+        && written.is_some_and(|day| since >= day)
+        && created.iter().all(|date| {
+            date.as_deref()
+                .and_then(account_date)
+                .is_some_and(|d| d >= since && d <= now)
+        })
 }
 
 /// `2026-12-24T08:00:00Z`, or the UTC form `SQLite` writes (`2026-12-24 08:00:00`).

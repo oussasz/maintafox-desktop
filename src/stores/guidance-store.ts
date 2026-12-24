@@ -61,6 +61,8 @@ const NOBODY = {
 };
 
 export const useGuidanceStore = create<GuidanceState>()((set, get) => {
+  /** The last question asked: an older answer that arrives late is dropped. */
+  let asked = 0;
   const remember = (change: (p: PersonGuidance) => PersonGuidance) => {
     const key = get().personKey;
     if (key) set({ person: writePerson(key, change) });
@@ -81,10 +83,11 @@ export const useGuidanceStore = create<GuidanceState>()((set, get) => {
     refreshStatus: async () => {
       const key = get().personKey;
       if (!key) return;
+      const question = ++asked;
       try {
         const status = await getFirstSteps();
         // Somebody else signed in meanwhile: this answer is not theirs.
-        if (get().personKey === key) set({ status });
+        if (get().personKey === key && question === asked) set({ status });
       } catch {
         // The last answer stays; with none, nothing opens by itself and no list is shown.
       }
@@ -93,6 +96,7 @@ export const useGuidanceStore = create<GuidanceState>()((set, get) => {
     // Remembered when it is shown, not when it is answered: closing the window, a lock or a crash
     // never makes it come back.
     openWelcome: () => {
+      if (!get().personKey) return;
       set({ welcomeOpen: true, offered: null });
       remember((p) => ({
         ...p,

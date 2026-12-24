@@ -43,26 +43,20 @@ describe("the order of the first steps", () => {
     const v = view(status({}));
     expect(states(v)).toEqual([
       "site:current",
-      "machine:locked",
+      "machine:open",
       "team:open",
       "technician:locked",
       "order:locked",
       "close_order:locked",
     ]);
-    expect(v.steps.map((s) => s.waitsFor)).toEqual([
-      null,
-      "site",
-      null,
-      "team",
-      "machine",
-      "order",
-    ]);
+    expect(v.steps.map((s) => s.waitsFor)).toEqual([null, null, null, "team", "machine", "order"]);
     expect(v.doneCount).toBe(0);
   });
 
   it("leads from a waiting step to the first one missing before it", () => {
-    expect(stepToOpen(view(status({})), "close_order")).toBe("site");
-    expect(stepToOpen(view(status({ site: done("Usine") })), "close_order")).toBe("machine");
+    expect(stepToOpen(view(status({})), "close_order")).toBe("machine");
+    expect(stepToOpen(view(status({ machine: done("PMP-01") })), "close_order")).toBe("order");
+    expect(stepToOpen(view(status({})), "machine")).toBe("machine");
     expect(stepToOpen(view(status({})), "technician")).toBe("team");
     expect(stepToOpen(view(status({})), "team")).toBe("team");
   });

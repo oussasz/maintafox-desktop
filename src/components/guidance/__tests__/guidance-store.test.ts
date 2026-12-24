@@ -85,11 +85,22 @@ describe("guidance store", () => {
     expect(store().status).toBeNull();
   });
 
+  it("keeps the newest answer when two arrive in the wrong order", async () => {
+    const answers: ((s: FirstSteps) => void)[] = [];
+    getFirstSteps.mockImplementation(() => new Promise((resolve) => void answers.push(resolve)));
+    const both = [store().refreshStatus(), store().refreshStatus()];
+    answers[1]?.({ ...STATUS, machine_exists: true });
+    answers[0]?.(STATUS);
+    await Promise.all(both);
+    expect(store().status?.machine_exists).toBe(true);
+  });
+
   it("asks and remembers nothing while nobody is signed in", async () => {
     store().forget();
     await store().refreshStatus();
     store().openWelcome();
     expect(getFirstSteps).not.toHaveBeenCalled();
+    expect(store().welcomeOpen).toBe(false);
     expect(window.localStorage.getItem("maintafox.guidance")).toBeNull();
   });
 });

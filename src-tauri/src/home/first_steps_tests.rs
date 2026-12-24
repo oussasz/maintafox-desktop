@@ -3,7 +3,7 @@
 
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 
-use super::first_steps::{build_first_steps, FirstStepState, FirstSteps, FirstStepsAccess, FirstStepsList};
+use super::first_steps::{all_newer, build_first_steps, FirstStepState, FirstSteps, FirstStepsAccess, FirstStepsList};
 
 const EVERYTHING: FirstStepsAccess = FirstStepsAccess {
     sets_up: true,
@@ -250,14 +250,14 @@ async fn a_plant_is_new_only_when_every_account_is_newer_than_the_guidance() {
     let db = new_plant().await;
     exec(
         &db,
-        "UPDATE seaql_migrations SET applied_at = strftime('%s', '2026-12-24 08:00:00') \
+        "UPDATE seaql_migrations SET applied_at = strftime('%s', '2026-12-24 00:01:00') \
          WHERE version = 'm20261224_000312_technician_model_phone_rights'",
     )
     .await;
     for (created, expected) in [
-        ("2026-12-24T08:00:00Z", true),
-        ("2026-12-24 08:05:00", true),
-        ("2026-12-24T07:59:59Z", false),
+        ("2026-12-24T00:01:00Z", true),
+        ("2026-12-24 00:02:00", true),
+        ("2026-12-24T00:00:59Z", false),
         ("not a date", false),
     ] {
         exec(&db, &format!("UPDATE user_accounts SET created_at = '{created}'")).await;
@@ -265,7 +265,7 @@ async fn a_plant_is_new_only_when_every_account_is_newer_than_the_guidance() {
     }
 
     // One older account, even deleted, makes it an existing plant.
-    exec(&db, "UPDATE user_accounts SET created_at = '2026-12-25T08:00:00Z'").await;
+    exec(&db, "UPDATE user_accounts SET created_at = '2026-12-24T00:02:00Z'").await;
     exec(
         &db,
         "INSERT INTO user_accounts (entity_sync_id, username, display_name, identity_mode, is_active, is_admin, \
@@ -275,13 +275,45 @@ async fn a_plant_is_new_only_when_every_account_is_newer_than_the_guidance() {
     .await;
     assert!(!read(&db).await.new_plant);
 
-    // The date of the guidance is unknown: silent.
     exec(&db, "DELETE FROM user_accounts WHERE username = 'old'").await;
     assert!(read(&db).await.new_plant);
+
+    // An account received from the server and not applied yet may be an older one.
+    exec(
+        &db,
+        "INSERT INTO sync_inbox (server_batch_id, checkpoint_token, entity_type, entity_sync_id, operation, \
+         row_version, payload_json, payload_hash, apply_status) \
+         VALUES ('b-1', 'cp-1', 'user_accounts', 'fs-waiting', 'upsert', 1, '{}', 'h-1', 'pending')",
+    )
+    .await;
+    assert!(!read(&db).await.new_plant);
+    exec(&db, "DELETE FROM sync_inbox WHERE entity_sync_id = 'fs-waiting'").await;
+
+    // The date of the guidance is unknown: silent.
     exec(
         &db,
         "DELETE FROM seaql_migrations WHERE version = 'm20261224_000312_technician_model_phone_rights'",
     )
     .await;
     assert!(!read(&db).await.new_plant);
+}
+
+#[test]
+fn a_wrong_clock_never_makes_an_existing_plant_new() {
+    let at = |text: &str| text.parse::<chrono::DateTime<chrono::Utc>>().expect("date");
+    let accounts = |dates: &[&str]| dates.iter().map(|d| Some((*d).to_string())).collect::<Vec<_>>();
+    let now = at("2027-01-10T08:00:00Z");
+    let since = at("2027-01-05T08:00:00Z");
+
+    assert!(all_newer(since, now, &accounts(&["2027-01-05T08:10:00Z"])));
+    // The PC believed it was 2020 when it was updated: every real account looks newer.
+    assert!(!all_newer(
+        at("2020-01-01T00:00:00Z"),
+        now,
+        &accounts(&["2026-03-01T08:00:00Z"])
+    ));
+    // An account from the future: one of the two clocks is wrong.
+    assert!(!all_newer(since, now, &accounts(&["2027-02-01T08:00:00Z"])));
+    assert!(!all_newer(since, now, &accounts(&[])));
+    assert!(!all_newer(since, now, &[None]));
 }
