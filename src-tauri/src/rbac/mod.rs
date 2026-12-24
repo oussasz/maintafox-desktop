@@ -43,4 +43,6 @@ pub fn name_shown_in_plant_role_screens(name: &str) -> bool {
 }
 
 #[cfg(test)]
+mod default_roles_tests;
+#[cfg(test)]
 mod tests;
