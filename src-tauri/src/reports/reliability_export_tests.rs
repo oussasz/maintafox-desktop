@@ -21,6 +21,18 @@ async fn scalar(db: &DatabaseConnection, sql: &str) -> i64 {
         .expect("i64")
 }
 
+async fn legacy_code(db: &DatabaseConnection, id: i64, code: &str, label: &str) {
+    exec(
+        db,
+        &format!(
+            "INSERT OR REPLACE INTO failure_codes (id, entity_sync_id, hierarchy_id, parent_id, code, label, \
+             code_type, is_active, row_version) VALUES ({id}, 'fc:re:{code}', \
+             (SELECT id FROM failure_hierarchies ORDER BY id LIMIT 1), NULL, '{code}', '{label}', 'mode', 1, 1)"
+        ),
+    )
+    .await;
+}
+
 /// Equipment FAN-07 with failures: 3 x "Bearing seizure" (2 h downtime each), 1 x "Belt slip"
 /// (10 h), 1 unclassified, 1 planned replacement (excluded); one FMECA item with criticality.
 async fn setup() -> (DatabaseConnection, i64) {
@@ -36,14 +48,17 @@ async fn setup() -> (DatabaseConnection, i64) {
         "INSERT INTO equipment (entity_sync_id, asset_id_code, name, lifecycle_status, installed_at_node_id, \
          created_at, updated_at) VALUES ('re-eq', 'FAN-07', 'Ventilateur de refroidissement', 'active_in_service', 1, \
          datetime('now'), datetime('now'))",
-        "INSERT INTO failure_codes (entity_sync_id, hierarchy_id, parent_id, code, label, code_type, is_active, \
-         row_version) VALUES ('fc:re:bear', (SELECT id FROM failure_hierarchies ORDER BY id LIMIT 1), NULL, \
-         'RE_BEAR', 'Bearing seizure', 'mode', 1, 1)",
-        "INSERT INTO failure_codes (entity_sync_id, hierarchy_id, parent_id, code, label, code_type, is_active, \
-         row_version) VALUES ('fc:re:belt', (SELECT id FROM failure_hierarchies ORDER BY id LIMIT 1), NULL, \
-         'RE_BELT', 'Belt slip', 'mode', 1, 1)",
     ] {
         exec(&db, sql).await;
+    }
+    // Failure modes are governed reference values. Each has an old `failure_codes` entry holding the
+    // same number under another name: ids are plain integers in both tables.
+    for (code, label) in [("RE_BEAR", "Bearing seizure"), ("RE_BELT", "Belt slip")] {
+        crate::wo::closeout_reference_catalog::ensure_value(&db, "WORK.FAILURE_MODES", code, label, None, None, 90)
+            .await
+            .expect("failure mode");
+        let id = scalar(&db, &format!("SELECT id FROM reference_values WHERE code = '{code}'")).await;
+        legacy_code(&db, id, &format!("OLD_{code}"), "Borrowed name").await;
     }
     let eq = scalar(&db, "SELECT id FROM equipment WHERE asset_id_code = 'FAN-07'").await;
     let events = [
@@ -58,7 +73,7 @@ async fn setup() -> (DatabaseConnection, i64) {
         let mode_sql = if mode.is_empty() {
             "NULL".to_string()
         } else {
-            format!("(SELECT id FROM failure_codes WHERE code = '{mode}')")
+            format!("(SELECT id FROM reference_values WHERE code = '{mode}')")
         };
         exec(
             &db,
@@ -111,6 +126,55 @@ async fn pareto_by_count_excludes_planned_and_ranks_modes() {
         .rows
         .iter()
         .any(|r| r.failure_mode_id.is_none() && r.failure_count == 1));
+}
+
+#[tokio::test]
+async fn pareto_names_a_mode_from_the_governed_list_only() {
+    let (db, eq) = setup().await;
+    // An old id that is no failure mode, while another list holds a value with the same number.
+    let other = scalar(
+        &db,
+        "SELECT rv.id FROM reference_values rv JOIN reference_sets rs ON rs.id = rv.set_id \
+           JOIN reference_domains d ON d.id = rs.domain_id \
+          WHERE UPPER(TRIM(d.code)) <> 'WORK.FAILURE_MODES' ORDER BY rv.id DESC LIMIT 1",
+    )
+    .await;
+    legacy_code(&db, other, "OLD_ONLY", "Legacy only").await;
+    exec(
+        &db,
+        &format!(
+            "INSERT INTO failure_events (entity_sync_id, source_type, source_id, equipment_id, failed_at, \
+             downtime_duration_hours, is_planned, failure_mode_id, created_at, updated_at) \
+             VALUES ('re-fe-7', 'manual', 7, {eq}, '2026-06-20T08:00:00Z', 0.0, 0, {other}, \
+             '2026-06-20T08:00:00Z', '2026-06-20T08:00:00Z')"
+        ),
+    )
+    .await;
+
+    let p = get_failure_mode_pareto(
+        &db,
+        FailureModeParetoInput {
+            metric: "count".into(),
+            equipment_id: Some(eq),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("pareto");
+    let named: Vec<(Option<&str>, i64)> = p
+        .rows
+        .iter()
+        .map(|r| (r.mode_label.as_deref(), r.failure_count))
+        .collect();
+    assert_eq!(
+        named,
+        vec![(Some("Bearing seizure"), 3), (None, 2), (Some("Belt slip"), 1)],
+        "the legacy failure counts with the uncoded one"
+    );
+    assert!(p
+        .rows
+        .iter()
+        .all(|r| r.mode_label.is_some() == r.failure_mode_id.is_some()));
 }
 
 #[tokio::test]

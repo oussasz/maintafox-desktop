@@ -1173,6 +1173,48 @@ pub fn readiness_message(assessment: &WoQualificationAssessment, english: bool) 
     Some(format!("{head} — {}.", parts.join(" ; ")))
 }
 
+/// What the readiness check of a work order says about its crew.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CrewReadiness {
+    Qualified,
+    /// Members of the assigned team would be refused at the start: said, without blocking.
+    StartRefused(String),
+    /// Something required is missing on the people on the job.
+    Blocked(String),
+}
+
+/// The crew of a work order as its readiness check judges it: the people on the job
+/// ([`assess_work_order`]) block it; the members of the assigned team the start would refuse
+/// ([`people_starting_work_order`]) are named, so the check never ticks for them. They do not block:
+/// their override is recorded from « ready » on, and the start refuses each of them anyway.
+pub async fn crew_readiness(db: &impl ConnectionTrait, wo_id: i64) -> AppResult<CrewReadiness> {
+    let assessment = assess_work_order(db, wo_id).await?;
+    let english = tenant_writes_english(db).await?;
+    if let Some(message) = readiness_message(&assessment, english) {
+        return Ok(CrewReadiness::Blocked(message));
+    }
+    let lacks = if english { "lacks" } else { "manque" };
+    let refused: Vec<String> = people_starting_work_order(db, wo_id)
+        .await?
+        .people
+        .iter()
+        .filter(|p| !p.qualified)
+        .map(|p| {
+            let missing = p.gaps.iter().map(|g| g.label.as_str()).collect::<Vec<_>>().join(", ");
+            format!("{} ({lacks} {missing})", p.full_name)
+        })
+        .collect();
+    if refused.is_empty() {
+        return Ok(CrewReadiness::Qualified);
+    }
+    let names = refused.join(" ; ");
+    Ok(CrewReadiness::StartRefused(if english {
+        format!("Start refused to: {names} (not blocking).")
+    } else {
+        format!("Démarrage refusé à : {names} (non bloquant).")
+    }))
+}
+
 /// One person against a work order's personal (`each`) requirements — used before booking or
 /// assigning them.
 pub async fn check_person_for_work_order(

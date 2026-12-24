@@ -1511,8 +1511,8 @@ async fn commitment_rejects_when_work_order_not_planning_or_ready() {
         },
     )
     .await
-    .expect_err("draft WO must fail write-back");
-    assert!(format!("{err:?}").contains("planning or ready"));
+    .expect_err("a draft is not to be scheduled");
+    assert!(format!("{err:?}").contains("PLANNING_NOT_TO_SCHEDULE"), "{err:?}");
 
     let commitment_count: i64 = db
         .query_one(Statement::from_sql_and_values(
@@ -6752,4 +6752,183 @@ async fn a_committed_closed_or_cancelled_work_order_is_not_proposed() {
     .expect("cancel");
 
     assert_eq!(proposed_ids(&db, "2026-10-01", "2026-10-02", None).await, vec![open]);
+}
+
+async fn backlog_of(db: &DatabaseConnection, source_type: &str) -> Vec<i64> {
+    let mut sources: Vec<i64> = queries::list_schedule_candidates(
+        db,
+        ScheduleCandidateFilter {
+            source_type: Some(source_type.to_string()),
+            readiness_status: None,
+            assigned_personnel_id: None,
+            include_resolved_conflicts: Some(true),
+            limit: Some(50),
+        },
+    )
+    .await
+    .expect("backlog")
+    .iter()
+    .map(|c| c.source_id)
+    .collect();
+    sources.sort_unstable();
+    sources
+}
+
+async fn refresh_all(db: &DatabaseConnection) {
+    queries::refresh_schedule_candidates(
+        db,
+        RefreshScheduleCandidatesInput {
+            include_work_orders: Some(true),
+            include_pm_occurrences: Some(true),
+            include_approved_di: Some(true),
+            limit_per_source: Some(50),
+        },
+    )
+    .await
+    .expect("refresh candidates");
+}
+
+async fn candidate_of(db: &DatabaseConnection, source_type: &str, source_id: i64) -> i64 {
+    scalar(
+        db,
+        &format!("SELECT id FROM schedule_candidates WHERE source_type = '{source_type}' AND source_id = {source_id}"),
+    )
+    .await
+}
+
+async fn refusal_of(db: &DatabaseConnection, actor: i64, candidate: i64, team: i64) -> String {
+    let refused = scheduling::create_schedule_commitment(
+        db,
+        actor,
+        commit_input(candidate, team, "2026-10-01T08:00", "2026-10-01T10:00"),
+    )
+    .await
+    .expect_err("no longer to be scheduled");
+    format!("{refused:?}")
+}
+
+async fn set_wo_status(db: &DatabaseConnection, wo_id: i64, status: &str) {
+    exec_sql(
+        db,
+        &format!(
+            "UPDATE work_orders SET status_id = (SELECT id FROM work_order_statuses WHERE code = '{status}') \
+             WHERE id = {wo_id}"
+        ),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn an_order_closed_cancelled_or_started_is_left_out_of_every_count_until_it_returns() {
+    let db = setup_db().await;
+    let team_id = get_any_team_id(&db).await;
+    let (open, actor) = create_planning_wo(&db, "Still open").await;
+    let (closed, _) = create_planning_wo(&db, "Closed since").await;
+    let (cancelled, _) = create_planning_wo(&db, "Cancelled since").await;
+    let (started, _) = create_planning_wo(&db, "Started since").await;
+    refresh_all(&db).await;
+    assert_eq!(
+        backlog_of(&db, "work_order").await,
+        vec![open, closed, cancelled, started]
+    );
+
+    // One was committed and finished before: its commitment stays, closed.
+    let candidate = candidate_of(&db, "work_order", closed).await;
+    exec_sql(
+        &db,
+        &format!(
+            "INSERT INTO schedule_commitments (schedule_candidate_id, source_type, source_id, schedule_period_start, \
+             schedule_period_end, committed_start, committed_end, assigned_team_id, status) \
+             VALUES ({candidate}, 'work_order', {closed}, '2026-10-01', '2026-10-01', '2026-10-01T08:00:00Z', \
+             '2026-10-01T10:00:00Z', {team_id}, 'closed')"
+        ),
+    )
+    .await;
+
+    // Changed after the backlog was last recalculated: the rows stay in the table.
+    set_wo_status(&db, closed, "closed").await;
+    set_wo_status(&db, cancelled, "cancelled").await;
+    exec_sql(
+        &db,
+        &format!("UPDATE work_orders SET cancelled_at = '2026-09-01T00:00:00Z' WHERE id = {cancelled}"),
+    )
+    .await;
+    set_wo_status(&db, started, "in_progress").await;
+
+    for refreshed in [false, true] {
+        if refreshed {
+            refresh_all(&db).await;
+        }
+        assert_eq!(backlog_of(&db, "work_order").await, vec![open]);
+        assert_eq!(proposed_ids(&db, "2026-10-01", "2026-10-02", None).await, vec![open]);
+        let page = queries::get_schedule_backlog_snapshot(
+            &db,
+            ScheduleCandidateFilter {
+                source_type: None,
+                readiness_status: None,
+                assigned_personnel_id: None,
+                include_resolved_conflicts: Some(true),
+                limit: Some(2_000),
+            },
+        )
+        .await
+        .expect("page backlog");
+        let home = crate::home::planning::backlog(&db).await.expect("home backlog");
+        assert_eq!((page.candidate_count, home.candidates), (1, 1));
+        assert_eq!((home.ready, home.blocked), (page.ready_count, page.blocked_count));
+    }
+
+    for wo_id in [closed, cancelled, started] {
+        let candidate = candidate_of(&db, "work_order", wo_id).await;
+        let refused = refusal_of(&db, actor, candidate, team_id).await;
+        assert!(refused.contains("PLANNING_NOT_TO_SCHEDULE"), "{refused}");
+    }
+
+    // Reopened to planning: back in every list, without a recalculation.
+    set_wo_status(&db, closed, "planning").await;
+    assert_eq!(backlog_of(&db, "work_order").await, vec![open, closed]);
+    assert_eq!(
+        proposed_ids(&db, "2026-10-01", "2026-10-02", None).await,
+        vec![open, closed]
+    );
+    let home = crate::home::planning::backlog(&db).await.expect("home backlog");
+    assert_eq!(home.candidates, 2);
+}
+
+#[tokio::test]
+async fn an_occurrence_or_request_no_longer_waiting_leaves_the_backlog() {
+    let db = setup_db().await;
+    let team_id = get_any_team_id(&db).await;
+    let occurrence = pm_occurrence_with_skills(&db, "[]").await;
+    exec_sql(
+        &db,
+        &format!("UPDATE pm_occurrences SET status = 'generated' WHERE id = {occurrence}"),
+    )
+    .await;
+    insert_approved_di(&db, "DI-PLAN-GONE").await;
+    let request = scalar(&db, "SELECT id FROM intervention_requests WHERE code = 'DI-PLAN-GONE'").await;
+    refresh_all(&db).await;
+    assert_eq!(backlog_of(&db, "pm_occurrence").await, vec![occurrence]);
+    assert_eq!(backlog_of(&db, "inspection_follow_up").await, vec![request]);
+
+    let pm_candidate = candidate_of(&db, "pm_occurrence", occurrence).await;
+    let di_candidate = candidate_of(&db, "inspection_follow_up", request).await;
+    exec_sql(
+        &db,
+        &format!("UPDATE pm_occurrences SET status = 'completed' WHERE id = {occurrence}"),
+    )
+    .await;
+    exec_sql(
+        &db,
+        &format!("UPDATE intervention_requests SET status = 'rejected' WHERE id = {request}"),
+    )
+    .await;
+
+    assert!(backlog_of(&db, "pm_occurrence").await.is_empty());
+    assert!(backlog_of(&db, "inspection_follow_up").await.is_empty());
+    assert_eq!(crate::home::planning::backlog(&db).await.expect("home").candidates, 0);
+    for candidate in [pm_candidate, di_candidate] {
+        let refused = refusal_of(&db, 1, candidate, team_id).await;
+        assert!(refused.contains("PLANNING_NOT_TO_SCHEDULE"), "{refused}");
+    }
 }

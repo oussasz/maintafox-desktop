@@ -312,7 +312,7 @@ describe("planning-store", () => {
   // ── Backlog ───────────────────────────────────────────────────────────────
 
   describe("loadBacklog", () => {
-    it("requests 300 candidates including resolved conflicts and stores the snapshot", async () => {
+    it("reads as many candidates as the home cards, blocked work included, and stores them", async () => {
       const d = deferred<ScheduleBacklogSnapshot>();
       vi.mocked(getScheduleBacklogSnapshot).mockReturnValueOnce(d.promise);
       usePlanningStore.setState({ error: "old" });
@@ -326,7 +326,7 @@ describe("planning-store", () => {
       await p;
 
       expect(getScheduleBacklogSnapshot).toHaveBeenCalledWith({
-        limit: 300,
+        limit: 2_000,
         include_resolved_conflicts: true,
       });
       expect(usePlanningStore.getState().backlog).toEqual(backlog);

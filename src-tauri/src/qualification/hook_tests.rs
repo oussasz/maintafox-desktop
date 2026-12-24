@@ -1123,3 +1123,41 @@ async fn a_missing_permit_is_said_before_the_qualification() {
         .expect_err("no permit, no qualification");
     assert_eq!(codes(refused), vec!["PERMIT_REQUIRED_TO_START".to_string()]);
 }
+
+async fn crew_check(db: &DatabaseConnection, wo: i64) -> (String, bool, String) {
+    let report = crate::wo::workflow::readiness::evaluate_wo_readiness(db, wo)
+        .await
+        .expect("readiness");
+    let crew = report
+        .checks
+        .into_iter()
+        .find(|c| c.code == "crew_qualified")
+        .expect("rule");
+    (crew.outcome, crew.blocking, crew.message.unwrap_or_default())
+}
+
+/// A crew member is judged when they start, so the pre-start check does not tick for them: it names
+/// them without blocking (their override comes after « ready »). An assigned person still blocks.
+#[tokio::test]
+async fn the_readiness_check_names_the_crew_the_start_refuses_without_blocking() {
+    let db = setup().await;
+    let hab = cert(&db, "HAB-T").await;
+    let team = crew_of_the_technician(&db).await;
+    let wo = ready_work_order(&db, &format!("assigned_team_id = {team}")).await;
+    require_on_wo(&db, wo, hab).await;
+
+    let (outcome, blocking, message) = crew_check(&db, wo).await;
+    assert_eq!((outcome.as_str(), blocking), ("warn", false), "{message}");
+    for said in ["Nadia Technicienne", "Habilitation BR", "(non bloquant)"] {
+        assert!(message.contains(said), "{message}");
+    }
+    start(&db, wo, TECH_USER).await.expect_err("as the check says");
+
+    let assigned = ready_work_order(&db, &format!("primary_responsible_id = {TECH_USER}")).await;
+    require_on_wo(&db, assigned, hab).await;
+    let (outcome, blocking, message) = crew_check(&db, assigned).await;
+    assert_eq!((outcome.as_str(), blocking), ("fail", true), "{message}");
+
+    set_certificate(&db, hab, 30).await;
+    assert_eq!(crew_check(&db, wo).await.0, "pass");
+}

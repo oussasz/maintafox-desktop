@@ -111,6 +111,7 @@
     "unassignedLaneHint": "Team — not yet assigned to a person"
   },
   "commitment": {
+    "notToSchedule": "This work is no longer to be scheduled (already committed, started, closed or cancelled).",
     "formTitle": "Commit to schedule",
     "selectedCandidate": "Candidate",
     "start": "Committed start",
@@ -321,7 +322,7 @@
     "noRight": "You do not have the right to commit a work order."
   },
   "deepLink": {
-    "woNotInBacklog": "This work order is not in the planning backlog (not ready to plan yet, already committed or filtered out).",
+    "woNotInBacklog": "This work order is not in the planning backlog (not ready to plan yet, already committed, started, closed, cancelled or filtered out).",
     "openWo": "Open the work order",
     "dismiss": "Dismiss"
   },

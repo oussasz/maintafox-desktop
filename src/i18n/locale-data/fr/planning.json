@@ -111,6 +111,7 @@
     "unassignedLaneHint": "Équipe — pas encore affecté à une personne"
   },
   "commitment": {
+    "notToSchedule": "Ce travail n'est plus à planifier (déjà engagé, démarré, clôturé ou annulé).",
     "formTitle": "Engager au planning",
     "selectedCandidate": "Candidat",
     "start": "Début engagé",
@@ -321,7 +322,7 @@
     "noRight": "Vous n'avez pas le droit d'engager un OT."
   },
   "deepLink": {
-    "woNotInBacklog": "Cet ordre de travail n'est pas dans le backlog de planification (pas encore prêt à planifier, déjà engagé ou hors filtre).",
+    "woNotInBacklog": "Cet ordre de travail n'est pas dans le backlog de planification (pas encore prêt à planifier, déjà engagé, démarré, clôturé, annulé ou hors filtre).",
     "openWo": "Ouvrir l'ordre de travail",
     "dismiss": "Fermer"
   },

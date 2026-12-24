@@ -27,6 +27,9 @@ pub enum ReadinessPhase {
 pub enum ReadinessOutcome {
     Pass,
     Fail,
+    /// Something will be refused later: not ticked, never blocking, and not a mere recommendation
+    /// (the message says what).
+    Warn,
     Na,
 }
 

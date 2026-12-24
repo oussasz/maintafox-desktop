@@ -3444,3 +3444,69 @@ Status:
 Planned (fields persisted and queryable since migration 308; not computed yet)
 
 ---
+
+KPI Name:
+Planning backlog (home cards and planning page)
+
+Module:
+Planning
+
+Level:
+Operational
+
+Purpose:
+Work waiting for a slot, ready or blocked: the same numbers on the planning page and on the home cards.
+
+Formula:
+COUNT schedule candidates without a held commitment, by `readiness_status` (`ready` / `blocked`); the home card « blocked work orders » counts the blocked candidates whose source is a work order. Only work still to be scheduled is counted, judged when the figure is read (`planning::queries`, one rule for the refresh, every backlog read, the « to commit » bars and the start of a commitment): a work order in a planning status and not cancelled; an occurrence not scheduled, started, completed, cancelled or missed whose work order is not started or done; a request approved and not converted. A candidate left by an earlier calculation is not counted, and counts again if its source returns. Blocked work is always included (`include_resolved_conflicts`). The backlog is recalculated from the open work before it is counted for a person holding `plan.edit` plant-wide (planning page on opening; home cards on loading, using again a calculation under 60 s old, never on a change of period); anyone else reads the last calculation made on the PC.
+
+Inputs:
+- `schedule_candidates`, `scheduling_conflicts`, `schedule_commitments`, and their sources
+
+Required fields:
+- `schedule_candidates.source_type`, `source_id`, `readiness_status`
+
+Permission:
+`plan.view`
+
+Trend sense:
+up-bad (blocked)
+
+Displayed:
+- Planning page backlog, home « Depuis hier » and planner panel
+
+Status:
+Implemented
+
+KPI Name:
+Failure modes Pareto
+
+Module:
+Reliability
+
+Level:
+Tactical
+
+Purpose:
+Which failure modes cause the most failures, cost or downtime.
+
+Formula:
+Unplanned `failure_events` of the period grouped by failure mode; count, sum of work order / history cost, or sum of downtime hours. The mode is the value of the governed list `WORK.FAILURE_MODES` (`reference_values`); a failure without a mode, or holding an old id that is not in that list, counts as « no mode » and takes no other name.
+
+Inputs:
+- `failure_events`, `reference_values`, `work_orders.total_cost`, `wo_history_records` costs
+
+Required fields:
+- `failure_events.failure_mode_id`, `is_planned`
+
+Permission:
+As the failure mode Pareto read (reliability view)
+
+Trend sense:
+up-bad
+
+Displayed:
+- Role dashboards « Failure modes », reliability report (PDF, Excel)
+
+Status:
+Implemented

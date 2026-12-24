@@ -568,6 +568,7 @@
     "PLANNING_WEEK_STATUS": "This week's status does not allow this action: reload the schedule.",
     "PLANNING_WEEK_DAY_INVALID": "'{{day}}' is not a date (YYYY-MM-DD).",
     "PLANNING_ALREADY_COMMITTED": "This job already holds a slot in the schedule: reschedule it, or release its slot first.",
+    "PLANNING_NOT_TO_SCHEDULE": "This work is not to be scheduled: it was started, closed or cancelled, or is not ready for planning.",
     "PLANNING_COMMITMENT_REASON_REQUIRED": "Give the reason the slot is released or the commitment cancelled.",
     "PLANNING_COMMITMENT_FROZEN": "This job is in a frozen week: it changes only through a recorded break-in.",
     "PLANNING_COMMITMENT_NOT_ACTIVE": "This commitment is no longer active.",
