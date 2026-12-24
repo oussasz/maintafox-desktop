@@ -20,6 +20,7 @@ import {
   type LogoMenuStyle,
   setCompanyLogo,
 } from "@/services/company-logo-service";
+import { clearDocumentBrandingLogo } from "@/services/settings-service";
 import { useCompanyLogoStore } from "@/store/company-logo-store";
 
 interface CompanyLogoSettingsPanelProps {
@@ -82,6 +83,9 @@ export function CompanyLogoSettingsPanel({ onToast }: CompanyLogoSettingsPanelPr
   const save = async (logo: CompanyLogo | null) => {
     setBusy(true);
     try {
+      // A document logo of an earlier version would come back on prints. First: if this fails,
+      // the logo and its remove button are still there.
+      if (!logo) await clearDocumentBrandingLogo();
       await setCompanyLogo(logo);
       setDraft(null);
       await refresh();
@@ -120,7 +124,9 @@ export function CompanyLogoSettingsPanel({ onToast }: CompanyLogoSettingsPanelPr
                 value: style,
                 label: t(`companyLogo.style.${style}`),
               }))}
-              onChange={(menuStyle) => setDraft({ ...shown, menuStyle })}
+              onChange={(menuStyle) => {
+                if (!busy) setDraft({ ...shown, menuStyle });
+              }}
             />
             {shown.menuStyle !== "name" ? (
               <div className="flex items-center gap-f13">

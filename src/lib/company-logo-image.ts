@@ -30,6 +30,14 @@ const SCALES = [1, 0.8, 0.6, 0.45, 0.3];
 const NAVY_LUMINANCE = 0.0135;
 /** Contrast a drawing needs to be seen (WCAG 1.4.11). */
 const MIN_CONTRAST = 3;
+/** Under this contrast with paper, a drawing is as good as white. */
+const PAPER_CONTRAST = 1.5;
+/** Share of the drawing's outline that may be hard to see on navy. */
+const MAX_LOST = 0.08;
+/** Largest picture decoded (a small file can hold a huge one). */
+const MAX_SOURCE_PIXELS = 60_000_000;
+/** Empty border given to the drawing while its white version is made: something is around it. */
+const PAD = 4;
 
 export interface Pixels {
   data: Uint8ClampedArray;
@@ -49,14 +57,24 @@ export interface LogoAnalysis {
   background: "none" | Rgba | null;
   /** The drawing alone, without its background and margins. */
   drawing: Box;
-  /** What is kept in the original colours: the drawing, or all of it when the background is coloured. */
-  crop: Box;
   /** Width of the icon at the left of a long logo, in drawing pixels; null when none stands apart. */
   markWidth: number | null;
   /** The logo is only an icon: the company name goes beside it. */
   showName: boolean;
-  /** Its own colours can be read on the menu's navy. */
+}
+
+/** What is made of a chosen file, before it is encoded. */
+export interface LogoLook extends Omit<LogoAnalysis, "drawing" | "background"> {
+  /** In its own colours, for the printed documents and, when it reads there, the menu. */
+  original: Pixels;
+  /** `original` is the drawing alone: the icon's width applies to it. */
+  alone: boolean;
+  /** Shown as it is on navy, it reads and brings no pale rectangle. */
   readsOnNavy: boolean;
+  /** The drawing without any plain background, when it reads on navy; for an own menu version. */
+  onNavy: Pixels | null;
+  /** In white, or null when no clean version can be made. */
+  white: Pixels | null;
 }
 
 /** `notWhite`: an own menu version that cannot be read on navy. */
@@ -104,8 +122,9 @@ function background(p: Pixels): "none" | Rgba | null {
   let clear = 0;
   for (let i = 3; i < p.data.length; i += 4) if ((p.data[i] ?? 0) < 16) clear += 1;
   if (corners.every((c) => c[3] < 16) || clear > p.width * p.height * 0.02) return "none";
-  const first = corners[0] as Rgba;
-  return corners.every((c) => c[3] > 239 && distance(c, first) < 24) ? first : null;
+  // The drawing may reach one corner: three alike are enough.
+  const alike = (c: Rgba) => corners.filter((o) => o[3] > 239 && distance(c, o) < INK).length;
+  return corners.find((c) => c[3] > 239 && alike(c) >= 3) ?? null;
 }
 
 /** Width of the icon that stands apart at the left: followed by a gap wider than between letters. */
@@ -138,9 +157,6 @@ export function analyseCompanyLogo(p: Pixels): LogoAnalysis | null {
   let right = -1;
   let top = p.height;
   let bottom = -1;
-  let seen = 0;
-  let weakOnNavy = 0;
-  let weakOnWhite = 0;
   for (let y = 0; y < p.height; y++) {
     for (let x = 0; x < p.width; x++) {
       const c = pixelAt(p, x, y);
@@ -149,19 +165,11 @@ export function analyseCompanyLogo(p: Pixels): LogoAnalysis | null {
       right = Math.max(right, x);
       top = Math.min(top, y);
       bottom = Math.max(bottom, y);
-      if (c[3] < 128) continue;
-      const l = luminance(c[0], c[1], c[2]);
-      seen += 1;
-      if (contrast(l, NAVY_LUMINANCE) < MIN_CONTRAST) weakOnNavy += 1;
-      if (contrast(l, 1) < MIN_CONTRAST) weakOnWhite += 1;
     }
   }
-  if (right < 0 || seen === 0) return null;
+  if (right < 0) return null;
 
   const drawing = { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
-  // A coloured or full picture brings its own background, part of the logo on paper: kept whole.
-  const ownBackground = bg === null || (bg !== "none" && !isWhite(bg));
-  const crop = ownBackground ? { x: 0, y: 0, width: p.width, height: p.height } : drawing;
   const long = drawing.width / drawing.height >= LONG_RATIO;
 
   let markWidth: number | null = null;
@@ -175,21 +183,83 @@ export function analyseCompanyLogo(p: Pixels): LogoAnalysis | null {
     markWidth = findMark(ink, drawing.height);
   }
 
-  return {
-    background: bg,
-    drawing,
-    crop,
-    markWidth,
-    showName: !long,
-    readsOnNavy:
-      bg !== null && bg !== "none" && ownBackground
-        ? contrast(luminance(bg[0], bg[1], bg[2]), NAVY_LUMINANCE) >= MIN_CONTRAST
-        : weakOnNavy / seen < 0.12 || weakOnNavy <= weakOnWhite,
-  };
+  return { background: bg, drawing, markWidth, showName: !long };
 }
 
+/** White paper: nothing of it belongs to the logo. */
 function isWhite(c: Rgba): boolean {
   return luminance(c[0], c[1], c[2]) > 0.85;
+}
+
+/** White, light grey, beige...: a rectangle of it on navy is a plate, not a brand colour. */
+function isPale(c: Rgba): boolean {
+  const range = Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]);
+  return range < 64 && luminance(c[0], c[1], c[2]) > 0.4;
+}
+
+/** Pixels of the drawing that touch the outside (see-through, or the edge of the picture). */
+function* outline(p: Pixels): Generator<Rgba> {
+  const solid = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x < p.width && y < p.height && pixelAt(p, x, y)[3] >= 128;
+  for (let y = 0; y < p.height; y++) {
+    for (let x = 0; x < p.width; x++) {
+      if (!solid(x, y)) continue;
+      if (solid(x - 1, y) && solid(x + 1, y) && solid(x, y - 1) && solid(x, y + 1)) continue;
+      yield pixelAt(p, x, y);
+    }
+  }
+}
+
+/**
+ * Share of a drawing that is lost on a ground of that luminance. Its outline is measured, not its
+ * surface: a small dark name beside a large orange icon counts, a dark detail inside the icon does
+ * not.
+ */
+function lostOn(p: Pixels, ground: number, needed: number): number {
+  let length = 0;
+  let weak = 0;
+  for (const c of outline(p)) {
+    length += 1;
+    if (contrast(luminance(c[0], c[1], c[2]), ground) < needed) weak += 1;
+  }
+  return length === 0 ? 1 : weak / length;
+}
+
+/** A transparent picture whose logo stands on a pale card: the same on a plain background. */
+function withoutCard(p: Pixels): Pixels {
+  if (background(p) !== "none") return p;
+  const bins = new Map<number, { colour: Rgba; count: number }>();
+  let length = 0;
+  for (const c of outline(p)) {
+    length += 1;
+    const key = ((c[0] >> 4) << 8) | ((c[1] >> 4) << 4) | (c[2] >> 4);
+    const bin = bins.get(key);
+    if (bin) bin.count += 1;
+    else bins.set(key, { colour: c, count: 1 });
+  }
+  const [most] = [...bins.values()].sort((a, b) => b.count - a.count);
+  if (!most || most.count < length * 0.5 || !isPale(most.colour)) return p;
+  const card = most.colour;
+  const box = analyseCompanyLogo(p)?.drawing;
+  let solid = 0;
+  let own = 0;
+  const data = new Uint8ClampedArray(p.data.length);
+  for (let i = 0; i < p.data.length; i += 4) {
+    const c: Rgba = [p.data[i] ?? 0, p.data[i + 1] ?? 0, p.data[i + 2] ?? 0, p.data[i + 3] ?? 0];
+    if (c[3] >= 128) {
+      solid += 1;
+      if (distance(c, card) < INK) own += 1;
+    }
+    for (let k = 0; k < 3; k++) {
+      data[i + k] = (card[k] ?? 0) + (((c[k] ?? 0) - (card[k] ?? 0)) * c[3]) / 255;
+    }
+    data[i + 3] = 255;
+  }
+  const surface = (box?.width ?? 0) * (box?.height ?? 0);
+  if (solid < surface * 0.9 || own < surface * 0.35) return p;
+  const plain = { ...p, data };
+  // Nothing on it: the pale shape is the logo itself.
+  return analyseCompanyLogo(plain) ? plain : p;
 }
 
 /**
@@ -201,7 +271,8 @@ export function removeBackground(p: Pixels, bg: Rgba, reach: number): Pixels {
   const { width, height } = p;
   const far = new Uint8Array(width * height);
   for (let i = 0; i < far.length; i++) {
-    far[i] = distance(pixelAt(p, i % width, Math.floor(i / width)), bg);
+    const c = pixelAt(p, i % width, Math.floor(i / width));
+    far[i] = c[3] < 16 ? 0 : distance(c, bg);
   }
   const strongest = (from: Uint8Array, length: number, step: number, at: (i: number) => number) => {
     const out = new Uint8Array(from.length);
@@ -264,10 +335,9 @@ interface Drawn {
   pixels: Pixels;
   /** How much the file was enlarged. */
   ratio: number;
-  found: LogoAnalysis;
 }
 
-/** The file, drawn at working size and analysed. */
+/** The file, drawn at working size. */
 async function readLogoFile(file: File): Promise<Drawn> {
   if (!COMPANY_LOGO_TYPES.includes(file.type)) throw new CompanyLogoError("type");
   if (file.size > COMPANY_LOGO_MAX_SOURCE_BYTES) throw new CompanyLogoError("tooLarge");
@@ -275,6 +345,9 @@ async function readLogoFile(file: File): Promise<Drawn> {
   if (!img.naturalWidth || !img.naturalHeight) throw new CompanyLogoError("unreadable");
 
   const vector = file.type === "image/svg+xml";
+  if (!vector && img.naturalWidth * img.naturalHeight > MAX_SOURCE_PIXELS) {
+    throw new CompanyLogoError("tooLarge");
+  }
   const fit = ANALYSIS_MAX_PX / Math.max(img.naturalWidth, img.naturalHeight);
   const ratio = vector ? fit : Math.min(MAX_ENLARGE, fit);
   const width = Math.max(1, Math.round(img.naturalWidth * ratio));
@@ -282,10 +355,7 @@ async function readLogoFile(file: File): Promise<Drawn> {
   const [, ctx] = canvas2d(width, height);
   ctx.drawImage(img, 0, 0, width, height);
   const { data } = ctx.getImageData(0, 0, width, height);
-  const pixels = { data, width, height };
-  const found = analyseCompanyLogo(pixels);
-  if (!found) throw new CompanyLogoError("unreadable");
-  return { pixels, ratio: vector ? 1 : Math.max(1, ratio), found };
+  return { pixels: { data, width, height }, ratio: vector ? 1 : Math.max(1, ratio) };
 }
 
 function cutOut(p: Pixels, box: Box): Pixels {
@@ -321,48 +391,97 @@ function encode(p: Pixels, markWidth: number | null): LogoPicture {
   throw new CompanyLogoError("tooLarge");
 }
 
-/** How far an edge spreads once the file is enlarged. */
-const edgeReach = (ratio: number) => Math.ceil(2 * ratio);
-
-/** The logo in white, or null when no clean version can be made. */
-function whiteVersion({ pixels, found }: Drawn): LogoPicture | null {
-  if (found.background === null) return null;
-  const drawing = cutOut(pixels, found.drawing);
-  const [r, g, b] = found.background === "none" ? [0, 0, 0] : found.background;
-  const mask = whiteLogoMask(drawing, found.background === "none" ? "none" : [r, g, b]);
+/** The drawing in white, or null when no clean version can be made. */
+function whiteVersion(p: Pixels, bg: "none" | Rgba, box: Box): Pixels | null {
+  const drawing = cutOut(p, box);
+  const width = box.width + 2 * PAD;
+  const height = box.height + 2 * PAD;
+  const data = new Uint8ClampedArray(width * height * 4);
+  if (bg !== "none") for (let i = 0; i < data.length; i += 4) data.set(bg, i);
+  for (let y = 0; y < box.height; y++) {
+    const row = drawing.data.subarray(y * box.width * 4, (y + 1) * box.width * 4);
+    data.set(row, ((y + PAD) * width + PAD) * 4);
+  }
+  const mask = whiteLogoMask(
+    { data, width, height },
+    bg === "none" ? "none" : [bg[0], bg[1], bg[2]],
+  );
   if (!mask) return null;
-  const data = new Uint8ClampedArray(mask.length * 4).fill(255);
-  mask.forEach((white, i) => {
-    data[i * 4 + 3] = white * 255;
-  });
-  return encode({ ...drawing, data }, found.markWidth);
+  const white = new Uint8ClampedArray(drawing.data.length).fill(255);
+  for (let y = 0; y < box.height; y++) {
+    for (let x = 0; x < box.width; x++) {
+      const on = mask[(y + PAD) * width + PAD + x] ?? 0;
+      white[(y * box.width + x) * 4 + 3] = on * 255;
+    }
+  }
+  return { ...drawing, data: white };
+}
+
+const PAPER: Rgba = [255, 255, 255, 255];
+
+/** The same on white paper: on beige, a white detail and the background are one. */
+function onPaper(p: Pixels, bg: Rgba): Pixels {
+  const data = new Uint8ClampedArray(p.data);
+  for (let i = 0; i < data.length; i++) {
+    if (i % 4 < 3) data[i] = ((p.data[i] ?? 0) * 255) / Math.max(1, bg[i % 4] ?? 0);
+  }
+  return { ...p, data };
+}
+
+/** `reach`: how far an edge spreads, in pixels. Null when the picture is empty. */
+export function lookAtLogo(source: Pixels, reach: number): LogoLook | null {
+  const p = withoutCard(source);
+  const found = analyseCompanyLogo(p);
+  if (!found) return null;
+  const { background: bg, drawing: box, markWidth, showName } = found;
+  // A picture without a plain background is never proposed on navy: it would be a rectangle there.
+  if (bg === null) {
+    const look = { original: p, alone: false, readsOnNavy: false, onNavy: null, white: null };
+    return { ...look, markWidth, showName };
+  }
+  const drawing = cutOut(bg === "none" ? p : removeBackground(p, bg, reach), box);
+  const reads = lostOn(drawing, NAVY_LUMINANCE, MIN_CONTRAST) < MAX_LOST;
+  // A coloured background is part of the logo; a pale one only when the drawing needs it on paper.
+  const alone =
+    bg === "none" || isWhite(bg) || (isPale(bg) && lostOn(drawing, 1, PAPER_CONTRAST) < 0.5);
+  const tileReads =
+    bg !== "none" &&
+    !isPale(bg) &&
+    contrast(luminance(bg[0], bg[1], bg[2]), NAVY_LUMINANCE) >= MIN_CONTRAST;
+  return {
+    original: alone ? drawing : p,
+    alone,
+    readsOnNavy: alone ? reads : tileReads,
+    onNavy: reads ? drawing : null,
+    white:
+      alone && bg !== "none" ? whiteVersion(onPaper(p, bg), PAPER, box) : whiteVersion(p, bg, box),
+    markWidth,
+    showName,
+  };
+}
+
+async function readLook(file: File): Promise<LogoLook> {
+  const { pixels, ratio } = await readLogoFile(file);
+  const look = lookAtLogo(pixels, Math.ceil(2 * ratio));
+  if (!look) throw new CompanyLogoError("unreadable");
+  return look;
 }
 
 /** Throws a `CompanyLogoError` that says why the file cannot be used. */
 export async function prepareCompanyLogo(file: File): Promise<CompanyLogo> {
-  const drawn = await readLogoFile(file);
-  const { pixels, ratio, found } = drawn;
-  const { background: bg, crop } = found;
-  const paper = bg !== null && bg !== "none" && isWhite(bg);
-  const kept = paper ? removeBackground(pixels, bg, edgeReach(ratio)) : pixels;
-  const white = whiteVersion(drawn);
+  const look = await readLook(file);
+  const white = look.white && encode(look.white, look.markWidth);
   return {
-    ...encode(cutOut(kept, crop), crop === found.drawing ? found.markWidth : null),
-    showName: found.showName,
-    menuStyle: found.readsOnNavy ? "original" : white ? "white" : "name",
+    ...encode(look.original, look.alone ? look.markWidth : null),
+    showName: look.showName,
+    menuStyle: look.readsOnNavy ? "original" : white ? "white" : "name",
     white,
   };
 }
 
-/** The administrator's own version for the menu: any picture that can be read on navy. */
+/** The administrator's own version for the menu: any drawing that can be read on navy. */
 export async function prepareMenuLogo(file: File): Promise<LogoPicture> {
-  const { pixels, ratio, found } = await readLogoFile(file);
-  const { background: bg, drawing } = found;
-  const clear =
-    bg === null || bg === "none" ? pixels : removeBackground(pixels, bg, edgeReach(ratio));
-  const alone = cutOut(clear, drawing);
-  if (bg === null || !analyseCompanyLogo(alone)?.readsOnNavy) {
-    throw new CompanyLogoError("notWhite");
-  }
-  return encode(alone, found.markWidth);
+  const look = await readLook(file);
+  if (!look.onNavy) throw new CompanyLogoError("notWhite");
+  return encode(look.onNavy, look.markWidth);
 }

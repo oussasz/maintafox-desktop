@@ -23,6 +23,8 @@ const EDGE = 3;
 const MAX_SOFT_EDGES = 0.25;
 const MAX_LOST_EDGES = 0.1;
 const MAX_AREAS = 4000;
+/** Before the specks are given back; more is a dithered picture, too heavy to follow. */
+const MAX_RAW_AREAS = 60_000;
 /** Gap between two white areas, as a share of the logo's height (about 1 px in the menu). */
 const GAP = 0.034;
 
@@ -96,14 +98,20 @@ function mainColours(p: Pixels, sample: Uint8Array): Rgb[] | null {
   return kept.map((o) => o.colour);
 }
 
-/** Connected areas of one label. */
-function findAreas(labels: Uint8Array, plain: Uint8Array, width: number, height: number): Areas {
+/** Connected areas of one label; null when there are too many. */
+function findAreas(
+  labels: Uint8Array,
+  plain: Uint8Array,
+  width: number,
+  height: number,
+): Areas | null {
   const of = new Int32Array(labels.length).fill(-1);
   const areas: Areas = { of, label: [], size: [], plain: [], borders: [] };
   const stack: number[] = [];
   for (let start = 0; start < labels.length; start++) {
     if (of[start] !== -1) continue;
     const id = areas.label.length;
+    if (id >= MAX_RAW_AREAS) return null;
     const label = labels[start] ?? OUTSIDE;
     let size = 0;
     let flat = 0;
@@ -282,9 +290,10 @@ export function whiteLogoMask(p: Pixels, background: "none" | Rgb): Uint8Array |
 
   const speck = Math.max(12, Math.round(count * 0.00004));
   let areas = findAreas(labels, plain, width, height);
-  for (let pass = 0; pass < 3 && removeStrips(labels, areas, width, speck); pass++) {
+  for (let pass = 0; pass < 3 && areas && removeStrips(labels, areas, width, speck); pass++) {
     areas = findAreas(labels, plain, width, height);
   }
+  if (!areas) return null;
   if (areas.label.length > MAX_AREAS || !labels.some((label) => label !== OUTSIDE)) return null;
   if (softEdges(p, labels, known) > MAX_SOFT_EDGES) return null;
 

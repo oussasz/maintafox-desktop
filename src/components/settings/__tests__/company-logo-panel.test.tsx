@@ -5,6 +5,8 @@ vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => k
 
 const service = vi.hoisted(() => ({ getCompanyLogo: vi.fn(), setCompanyLogo: vi.fn() }));
 vi.mock("@/services/company-logo-service", () => service);
+const settings = vi.hoisted(() => ({ clearDocumentBrandingLogo: vi.fn() }));
+vi.mock("@/services/settings-service", () => settings);
 const licence = vi.hoisted(() => ({ getActivationLicenseMetadata: vi.fn() }));
 vi.mock("@/services/product-license-service", () => licence);
 const image = vi.hoisted(() => ({ prepareCompanyLogo: vi.fn(), prepareMenuLogo: vi.fn() }));
@@ -95,6 +97,7 @@ describe("CompanyLogoSettingsPanel", () => {
     expect(await screen.findByRole("img")).toHaveAttribute("src", WHITE.dataUrl);
     fireEvent.click(button("companyLogo.save"));
     await waitFor(() => expect(service.setCompanyLogo).toHaveBeenCalledWith(LOGO));
+    expect(settings.clearDocumentBrandingLogo).not.toHaveBeenCalled();
   });
 
   it("does not save a name the licence does not give", async () => {
@@ -113,5 +116,20 @@ describe("CompanyLogoSettingsPanel", () => {
       screen.getAllByRole("button", { name: "companyLogo.remove" }).at(-1) as Element,
     );
     await waitFor(() => expect(service.setCompanyLogo).toHaveBeenCalledWith(null));
+    // The document logo of an earlier version goes with it.
+    expect(settings.clearDocumentBrandingLogo).toHaveBeenCalledOnce();
+  });
+
+  it("changes nothing when the old document logo cannot be removed", async () => {
+    settings.clearDocumentBrandingLogo.mockRejectedValue(new Error("refused"));
+    await open(LOGO);
+    fireEvent.click(await screen.findByRole("button", { name: "companyLogo.remove" }));
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "companyLogo.remove" }).at(-1) as Element,
+    );
+    await waitFor(() =>
+      expect(onToast).toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive" })),
+    );
+    expect(service.setCompanyLogo).not.toHaveBeenCalled();
   });
 });

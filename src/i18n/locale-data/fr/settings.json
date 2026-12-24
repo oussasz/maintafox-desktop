@@ -120,7 +120,7 @@
       "notWhite": "Cette version ne se lit pas sur le bleu du menu. Choisissez un logo blanc ou clair, sur fond transparent ou uni."
     },
     "removeConfirmTitle": "Retirer le logo ?",
-    "removeConfirmBody": "Le logo Maintafox revient en haut du menu, sur tous les postes."
+    "removeConfirmBody": "Le logo Maintafox revient en haut du menu, sur tous les postes. Les documents imprimés n'ont plus de logo."
   },
   "documentHeader": {
     "emptyPrintWarning": "Document imprimé sans en-tête d'entreprise",

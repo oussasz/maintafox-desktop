@@ -100,7 +100,8 @@ export function RailBrand({ logo, companyName, expanded, fadeStyle }: RailBrandP
           className="flex size-[42px] shrink-0 items-center justify-center text-2xl font-bold"
           title={companyName}
         >
-          {companyName.charAt(0).toLocaleUpperCase()}
+          <span aria-hidden>{companyName.charAt(0).toLocaleUpperCase()}</span>
+          <span className="sr-only">{companyName}</span>
         </span>
       ) : box && usable ? (
         // The clip hides the rest of a long logo while the menu is folded.

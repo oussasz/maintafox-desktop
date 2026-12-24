@@ -30,7 +30,7 @@ export const useCompanyLogoStore = create<CompanyLogoStore>()((set, get) => ({
     }
   },
   loadCompanyName: async () => {
-    const licence = await getActivationLicenseMetadata().catch(() => null);
+    const licence = await getActivationLicenseMetadata({ notifyOnError: false }).catch(() => null);
     const companyName = licence?.company_display_name?.trim() || null;
     // Read again each time: a licence renewed meanwhile may carry another name.
     if (companyName !== null && companyName !== get().companyName) set({ companyName });

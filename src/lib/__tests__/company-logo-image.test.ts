@@ -1,12 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { type Pixels, analyseCompanyLogo, removeBackground } from "@/lib/company-logo-image";
+import {
+  type Pixels,
+  analyseCompanyLogo,
+  lookAtLogo,
+  removeBackground,
+} from "@/lib/company-logo-image";
 
 type Rgba = [number, number, number, number];
 const CLEAR: Rgba = [0, 0, 0, 0];
 const WHITE: Rgba = [255, 255, 255, 255];
 const NAVY: Rgba = [20, 40, 80, 255];
 const GREEN: Rgba = [34, 181, 115, 255];
+const ORANGE: Rgba = [247, 148, 29, 255];
+const GREY: Rgba = [232, 232, 232, 255];
+const RED: Rgba = [138, 26, 43, 255];
 
 /** A picture of one background with rectangles `[x, y, width, height, colour]` on it. */
 function picture(
@@ -32,10 +40,8 @@ describe("analyseCompanyLogo", () => {
     expect(found).toEqual({
       background: "none",
       drawing,
-      crop: drawing,
       markWidth: null,
       showName: true,
-      readsOnNavy: true,
     });
   });
 
@@ -47,7 +53,7 @@ describe("analyseCompanyLogo", () => {
     const found = analyseCompanyLogo(
       picture(200, 60, CLEAR, [[10, 10, 40, 40, GREEN], ...letters]),
     );
-    expect(found).toMatchObject({ markWidth: 40, showName: false, readsOnNavy: true });
+    expect(found).toMatchObject({ markWidth: 40, showName: false });
   });
 
   it("finds no icon in a name whose letters are evenly spaced", () => {
@@ -57,30 +63,124 @@ describe("analyseCompanyLogo", () => {
     expect(analyseCompanyLogo(picture(150, 40, CLEAR, letters))?.markWidth).toBeNull();
   });
 
-  it("says when the colours vanish on navy, on a transparent or a white picture", () => {
-    const read = (p: Pixels) => analyseCompanyLogo(p)?.readsOnNavy;
-    expect(read(picture(60, 60, CLEAR, [[5, 5, 50, 50, NAVY]]))).toBe(false);
-    expect(read(picture(60, 60, WHITE, [[5, 5, 50, 50, NAVY]]))).toBe(false);
-    expect(read(picture(60, 60, WHITE, [[5, 5, 50, 50, GREEN]]))).toBe(true);
-  });
-
-  it("keeps a coloured background with the logo, and knows the drawing in it", () => {
-    const whole = { x: 0, y: 0, width: 60, height: 60 };
-    const drawing = { x: 20, y: 20, width: 20, height: 20 };
-    const shape: [number, number, number, number, Rgba][] = [[20, 20, 20, 20, WHITE]];
-    expect(analyseCompanyLogo(picture(60, 60, NAVY, shape))).toMatchObject({
-      crop: whole,
-      drawing,
-      readsOnNavy: false,
-    });
-    expect(analyseCompanyLogo(picture(60, 60, GREEN, shape))).toMatchObject({
-      crop: whole,
-      readsOnNavy: true,
-    });
-  });
-
   it("refuses an empty picture", () => {
     expect(analyseCompanyLogo(picture(20, 20, CLEAR, []))).toBeNull();
+  });
+});
+
+type Shape = [number, number, number, number, Rgba];
+
+describe("lookAtLogo", () => {
+  const look = (p: Pixels) => {
+    const found = lookAtLogo(p, 2);
+    if (!found) throw new Error("empty");
+    return found;
+  };
+  const alpha = (p: Pixels | null, x: number, y: number) => p?.data[(y * p.width + x) * 4 + 3];
+  /** A large orange icon, and a much smaller name in dark letters. */
+  const iconAndName: Shape[] = [
+    [10, 10, 60, 60, ORANGE],
+    ...[0, 1, 2, 3, 4].map((i): Shape => [90 + i * 16, 30, 8, 24, NAVY]),
+  ];
+
+  it("keeps the colours that read on navy", () => {
+    for (const ground of [CLEAR, WHITE]) {
+      const found = look(picture(80, 80, ground, [[10, 10, 60, 60, GREEN]]));
+      expect(found.readsOnNavy).toBe(true);
+      expect([found.original.width, found.original.height]).toEqual([60, 60]);
+    }
+    // A dark detail inside a light shape does not count.
+    const badge = picture(80, 80, CLEAR, [
+      [10, 10, 60, 60, ORANGE],
+      [30, 30, 20, 20, NAVY],
+    ]);
+    expect(look(badge).readsOnNavy).toBe(true);
+  });
+
+  it("gives a white version when a dark name would vanish beside a large light icon", () => {
+    for (const ground of [CLEAR, WHITE, GREY]) {
+      const found = look(picture(180, 80, ground, iconAndName));
+      expect(found.readsOnNavy).toBe(false);
+      expect(found.onNavy).toBeNull();
+      // The icon and a letter are white, nothing is left between them.
+      expect([5, 85, 70].map((x) => alpha(found.white, x, 25))).toEqual([255, 255, 0]);
+    }
+  });
+
+  it("removes a pale background, and keeps it on paper under a white drawing", () => {
+    const green = look(picture(80, 80, GREY, [[20, 20, 40, 40, GREEN]]));
+    expect(green).toMatchObject({ readsOnNavy: true, original: { width: 40, height: 40 } });
+    const grey: Rgba = [190, 190, 190, 255];
+    const white = look(picture(80, 80, grey, [[20, 20, 40, 40, WHITE]]));
+    expect(white).toMatchObject({ readsOnNavy: false, original: { width: 80, height: 80 } });
+    expect(white.white).not.toBeNull();
+  });
+
+  it("reads a white detail on beige as the background", () => {
+    const beige: Rgba = [242, 232, 213, 255];
+    const { white } = look(
+      picture(120, 120, beige, [
+        [20, 20, 80, 80, ORANGE],
+        // The edge between white and orange has the beige of the background.
+        [40, 40, 40, 40, beige],
+        [42, 42, 36, 36, WHITE],
+      ]),
+    );
+    expect([alpha(white, 5, 5), alpha(white, 40, 40)]).toEqual([255, 0]);
+  });
+
+  it("knows the background when the drawing reaches one corner", () => {
+    const found = look(picture(80, 80, WHITE, [[0, 0, 40, 40, RED]]));
+    expect(found).toMatchObject({ readsOnNavy: false, original: { width: 40, height: 40 } });
+    expect(found.white).not.toBeNull();
+  });
+
+  it("proposes nothing of a picture without a plain background", () => {
+    const uneven = picture(80, 80, WHITE, [
+      [0, 0, 80, 20, GREY],
+      [0, 0, 20, 20, [190, 190, 190, 255]],
+      [60, 60, 20, 20, [160, 160, 160, 255]],
+      [30, 30, 20, 20, NAVY],
+    ]);
+    expect(look(uneven)).toMatchObject({ readsOnNavy: false, onNavy: null, white: null });
+  });
+
+  it("takes off a white card inside a transparent picture", () => {
+    const card = picture(200, 100, CLEAR, [
+      [10, 10, 180, 80, WHITE],
+      ...iconAndName.map(([x, y, w, h, c]): Shape => [x + 10, y + 5, w, h, c]),
+    ]);
+    const found = look(card);
+    expect(found.readsOnNavy).toBe(false);
+    expect(found.onNavy).toBeNull();
+    expect([5, 85, 70].map((x) => alpha(found.white, x, 25))).toEqual([255, 255, 0]);
+    // The logo can be a white shape itself.
+    expect(look(picture(80, 80, CLEAR, [[10, 10, 60, 60, WHITE]])).readsOnNavy).toBe(true);
+  });
+
+  it("keeps a coloured background, and its light drawing when it is made white", () => {
+    const shape: Shape[] = [[30, 30, 20, 20, WHITE]];
+    expect(look(picture(80, 80, GREEN, shape))).toMatchObject({
+      readsOnNavy: true,
+      original: { width: 80, height: 80 },
+    });
+    const dark = look(picture(80, 80, RED, shape));
+    expect(dark).toMatchObject({ readsOnNavy: false, original: { width: 80, height: 80 } });
+    expect(dark.white).toMatchObject({ width: 20, height: 20 });
+    expect(dark.onNavy).not.toBeNull();
+  });
+
+  it("cuts the light drawing out of a dark tile with sharp edges", () => {
+    const tile = picture(100, 100, CLEAR, [
+      [10, 10, 80, 80, RED],
+      [35, 35, 30, 30, WHITE],
+    ]);
+    const { white } = look(tile);
+    expect([alpha(white, 5, 5), alpha(white, 40, 40)]).toEqual([255, 0]);
+  });
+
+  it("is null for an empty picture", () => {
+    expect(lookAtLogo(picture(20, 20, WHITE, []), 2)).toBeNull();
   });
 });
 
@@ -102,5 +202,12 @@ describe("removeBackground", () => {
     expect(edge[3]).toBeGreaterThan(90);
     expect(edge[3]).toBeLessThan(170);
     expect(edge[0]).toBeLessThan(60);
+  });
+  it("leaves the see-through pixels alone", () => {
+    const speck = picture(40, 40, WHITE, [
+      [10, 10, 20, 20, NAVY],
+      [2, 2, 2, 2, CLEAR],
+    ]);
+    expect(removeBackground(speck, WHITE, 2).data[(2 * 40 + 2) * 4 + 3]).toBe(0);
   });
 });
