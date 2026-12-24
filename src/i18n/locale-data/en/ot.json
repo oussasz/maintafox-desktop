@@ -1189,6 +1189,7 @@
     "submitForPlanning": "Submit for Planning",
     "markReady": "Mark Ready",
     "verify": "Verify the work",
+    "verifyAgain": "Verify again",
     "goToClose": "Go to closing"
   },
   "remainingTime": {

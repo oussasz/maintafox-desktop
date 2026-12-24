@@ -1189,6 +1189,7 @@
     "submitForPlanning": "Soumettre pour planification",
     "markReady": "Marquer comme Prêt",
     "verify": "Vérifier le travail",
+    "verifyAgain": "Vérifier à nouveau",
     "goToClose": "Aller à la fermeture"
   },
   "remainingTime": {

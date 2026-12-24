@@ -86,6 +86,7 @@ import { describeAppError } from "@/lib/app-error";
 import { formatAssetLabel } from "@/lib/display";
 import { listLinks } from "@/lib/list-links";
 import { permitOnPaper } from "@/lib/paper-permit";
+import { listWoChangeEvents } from "@/services/wo-audit-service";
 import { joinWo } from "@/services/wo-execution-service";
 import { evaluateWoCompletionGates } from "@/services/wo-service";
 import { pushAppToast } from "@/store/app-toast-store";
@@ -213,6 +214,28 @@ export function WoDetailDialog({
     canEditWo && wo != null && !ATTACHMENT_UPLOAD_DENY.has(wo.status_code ?? "");
   // `delete_wo_attachment` requires ot.admin (backend), not the edit right used for upload.
   const canDeleteAttachments = canUploadAttachments && can(P.OT_ADMIN);
+
+  // A finished order checked but not verified ("to watch", "failed"): a new check is expected.
+  // The order itself keeps no trace of such a check; its history does, since the last reopening.
+  const [checkAgain, setCheckAgain] = useState(false);
+  useEffect(() => {
+    setCheckAgain(false);
+    if (wo?.status_code !== "completed" || wo.technically_verified_at) return;
+    let cancelled = false;
+    listWoChangeEvents(wo.id)
+      .then((events) => {
+        const last = [...events]
+          .reverse()
+          .find((e) => e.action === "verification_saved" || e.action === "reopened");
+        if (!cancelled) setCheckAgain(last?.action === "verification_saved");
+      })
+      .catch(() => {
+        /* the general wording stays */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [wo]);
 
   const computedDefaultTab = useMemo(() => {
     if (!wo) return "plan";
@@ -664,6 +687,7 @@ export function WoDetailDialog({
                   else setShowResumeDialog(true);
                 }}
                 onComplete={openCompletionDialog}
+                checkAgain={checkAgain}
                 onVerify={() => goToCloseout(WO_VERIFICATION_ANCHOR)}
                 onGoToClose={() => goToCloseout(WO_CLOSURE_ANCHOR)}
                 onCancel={() => setShowCancelDialog(true)}
@@ -753,6 +777,8 @@ interface FooterActionsProps {
   onHold: () => void;
   onResume: () => void;
   onComplete: () => void;
+  /** A check is on record and the work is still not verified. */
+  checkAgain: boolean;
   onVerify: () => void;
   onGoToClose: () => void;
   onCancel: () => void;
@@ -777,6 +803,7 @@ function FooterActions({
   onHold,
   onResume,
   onComplete,
+  checkAgain,
   onVerify,
   onGoToClose,
   onCancel,
@@ -919,7 +946,7 @@ function FooterActions({
       {s === "completed" && !wo.technically_verified_at && can(P.OT_EDIT) && (
         <Button size="sm" onClick={onVerify} className="gap-1.5" data-testid="wo-next-step">
           <ClipboardCheck />
-          {t("footer.verify")}
+          {checkAgain ? t("footer.verifyAgain") : t("footer.verify")}
         </Button>
       )}
       {s === "completed" && wo.technically_verified_at && can(P.OT_CLOSE) && (
