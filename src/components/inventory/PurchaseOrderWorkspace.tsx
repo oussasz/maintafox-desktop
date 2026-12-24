@@ -9,7 +9,11 @@ import { useTranslation } from "react-i18next";
 import { PermissionGate } from "@/components/PermissionGate";
 import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
 import { printPoFiche } from "@/components/inventory/PoPrintFiche";
-import { ApproverRolesLine, useApprovalBlocker } from "@/components/inventory/ProcurementApproval";
+import {
+  ApprovalBlockerNote,
+  ApproverRolesLine,
+  useApprovalBlocker,
+} from "@/components/inventory/ProcurementApproval";
 import { isReceivablePurchaseOrder } from "@/components/inventory/ReceiveGoodsDialog";
 import { StockImpactPreview } from "@/components/inventory/StockImpactPreview";
 import { poLateDays } from "@/components/inventory/po-late";
@@ -301,7 +305,11 @@ export function PurchaseOrderWorkspace({
   const order = detail?.order;
   const cancelTarget = order ? purchaseOrderCancelTarget(order.status) : null;
   /** Why the signed-in user cannot approve this order (null: they may try; limits checked server-side). */
-  const approvalBlocker = useApprovalBlocker(order?.ordered_by_id ?? null);
+  const approval = useApprovalBlocker(
+    order?.ordered_by_id ?? null,
+    order?.author_may_approve === true,
+  );
+  const approvalBlocker = approval.reason;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -317,6 +325,9 @@ export function PurchaseOrderWorkspace({
                   flow="procurement"
                   code={order.status}
                 />
+                {order.self_approved ? (
+                  <StatusChip label={t("procurement.approval.selfApproved")} tone="warning" />
+                ) : null}
                 {lateDays != null ? (
                   <Badge tone="danger">
                     {t("procurement.poWorkspace.lateByDays", { count: lateDays })}
@@ -345,11 +356,7 @@ export function PurchaseOrderWorkspace({
                     documentId={order.id}
                     reloadKey={order.row_version}
                   />
-                  {approvalBlocker ? (
-                    <p id="po-approval-blocker" className="text-xs text-text-muted">
-                      {approvalBlocker}
-                    </p>
-                  ) : null}
+                  <ApprovalBlockerNote id="po-approval-blocker" blocker={approval} />
                 </div>
               ) : null}
               <Tabs defaultValue="general">

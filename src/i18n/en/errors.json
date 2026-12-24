@@ -1,4 +1,8 @@
 {
+  "workingRulesLink": {
+    "open": "Open Working rules",
+    "ask": "Ask an administrator."
+  },
   "generic": {
     "invalidData": "The app received data in an unexpected format and could not show it.",
     "unexpected": "An unexpected error occurred.",

@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   DECLARER_DECISION_SITE_RULE,
+  PLAN_APPROVAL_SITE_RULE,
+  PURCHASE_APPROVAL_SITE_RULE,
   SELF_APPROVAL_SITE_RULE,
   SELF_VERIFICATION_SITE_RULE,
   SiteRulesPanel,
@@ -288,6 +290,66 @@ describe("the working rules of a plant", () => {
     expect(svc.listSiteSettings).toHaveBeenCalledWith(SELF_VERIFICATION_SITE_RULE);
     const dialog = await flip();
     expect(within(dialog).queryByRole("checkbox")).toBeNull();
+  });
+
+  it("says the purchase rule has no effect until every site has it on", async () => {
+    svc.listSiteSettings.mockResolvedValue([{ ...SITES[0], value: true }, second]);
+    const panel = (
+      <SiteRulesPanel
+        onToast={vi.fn()}
+        rule={PURCHASE_APPROVAL_SITE_RULE}
+        textKey="purchaseApproval"
+      />
+    );
+    const { unmount } = render(panel);
+    fireEvent.change(await screen.findByLabelText("siteRules.site"), { target: { value: "7" } });
+    expect(await screen.findByText("siteRules.purchaseApproval.waitsForSites")).toBeInTheDocument();
+    unmount();
+
+    svc.listSiteSettings.mockResolvedValue([{ ...SITES[0], value: true }, already]);
+    render(panel);
+    fireEvent.change(await screen.findByLabelText("siteRules.site"), { target: { value: "7" } });
+    expect(await screen.findByText("siteRules.purchaseApproval.active")).toBeInTheDocument();
+  });
+
+  it("says that plans follow the shared rule while their own is not set", async () => {
+    svc.listSiteSettings.mockResolvedValue([{ ...SITES[0], default_value: true }]);
+    render(
+      <SiteRulesPanel onToast={vi.fn()} rule={PLAN_APPROVAL_SITE_RULE} textKey="planApproval" />,
+    );
+    expect(await screen.findByText("siteRules.planApproval.notSet")).toBeInTheDocument();
+    expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("does not say that plans follow the shared rule when they are strict without it", async () => {
+    render(
+      <SiteRulesPanel onToast={vi.fn()} rule={PLAN_APPROVAL_SITE_RULE} textKey="planApproval" />,
+    );
+    expect(await screen.findByText("siteRules.notSet")).toBeInTheDocument();
+    expect(screen.queryByText("siteRules.planApproval.notSet")).toBeNull();
+  });
+
+  it("tells the page when a change of every site stops after the first", async () => {
+    svc.listSiteSettings.mockResolvedValue([SITES[0], second]);
+    svc.setSiteSetting
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce({ code: "DATABASE_ERROR" });
+    const onChanged = vi.fn();
+    render(
+      <SiteRulesPanel
+        onToast={vi.fn()}
+        rule={DECLARER_DECISION_SITE_RULE}
+        textKey="declarerDecision"
+        onChanged={onChanged}
+      />,
+    );
+    fireEvent.change(await screen.findByLabelText("siteRules.site"), { target: { value: "7" } });
+    const dialog = await flip();
+    fireEvent.click(within(dialog).getByRole("checkbox"));
+    fireEvent.click(within(dialog).getByText("siteRules.confirm"));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(svc.setSiteSetting).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("changes this site only, or every site that differs when asked", async () => {

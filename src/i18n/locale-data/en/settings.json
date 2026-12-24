@@ -709,14 +709,55 @@
       "confirmOnBody": "At {{site}}, breakdowns not validated will be approved automatically at their close, with no validator. Other sites keep the validation.",
       "confirmOffBody": "At {{site}}, each breakdown must again be validated by an approver of the site before its close."
     },
+    "planApproval": {
+      "title": "Maintenance plans",
+      "label": "Let the author of a plan approve and publish it",
+      "help": "These plans are marked \"without a second person\". Changes nothing for work permits.",
+      "active": "The author of a plan may decide alone at this site",
+      "notSet": "Not set at this site: {{value}}, like the rule \"Approval by a second person\".",
+      "confirmOnBody": "At {{site}}, the person who writes or proposes a maintenance plan will be able to approve it and publish its versions themselves. Work permits do not change.",
+      "confirmOffBody": "At {{site}}, another person must approve each maintenance plan and publish each version, even if the rule \"Approval by a second person\" is lifted."
+    },
+    "purchaseApproval": {
+      "title": "Purchases",
+      "label": "Let the author of a purchase approve it",
+      "help": "Covers purchase requests and orders, once the rule is on at every site. The approval limit of the role always applies. These purchases are marked \"Self-approved\".",
+      "active": "The author of a purchase may approve it",
+      "waitsForSites": "No effect yet: on at {{on}} of {{total}} sites, all are needed",
+      "confirmOnBody": "The person who creates a purchase request or an order will be able to approve it themselves, within their limit, once every site has this rule on.",
+      "confirmOffBody": "Another person must again approve each purchase request and each order, for the whole plant."
+    },
+    "decideAlone": {
+      "title": "Do you decide alone?",
+      "button": "I decide alone",
+      "count": "{{on}} of {{total}} rules",
+      "help": "Switch on at once the five rules that keep you from being stopped for lack of a second person.",
+      "allOn": "The five rules are on at every site. Switch one off below as soon as a second person joins.",
+      "unchanged": "Does not change: work permits, isolations, reliability decisions, stock counts.",
+      "adminOnly": "Only an administrator can switch these rules on.",
+      "confirmTitle": "Decide alone?",
+      "confirmBody": "These rules will be switched on. Each decision made alone stays marked.",
+      "confirmBodySites": "These rules will be switched on at the {{n}} sites. Each decision made alone stays marked.",
+      "confirm": "Switch the rules on",
+      "defaultReason": "One manager decides alone in this plant.",
+      "saved": "The five rules are on",
+      "stopped": "Stopped before the end: {{on}} of {{total}} rules are on everywhere. The others are not on at every site yet.",
+      "rules": {
+        "declarerDecision": "Approve and convert your own requests",
+        "selfVerification": "Verify the work you did",
+        "depannageValidation": "Approve breakdowns automatically at their close",
+        "planApproval": "Approve and publish your own maintenance plans",
+        "purchaseApproval": "Approve your own purchases"
+      }
+    },
     "selfApproval": {
-      "label": "Allow self-approval of reliability decisions, work permits, maintenance plans and stock counts",
-      "help": "Off (recommended): a second person approves every reliability decision, every work permit and every maintenance plan of this site, and publishes every plan version (four-eyes: not the person who wrote or submitted it). A stock count above the tolerance is approved by someone other than its counter; this rule lifts that too when the organisation has only one planning site. Turn on only for a site where one person both prepares and approves; such approvals are marked \"self-approval (site without four-eyes)\" on the permit and \"Self-approved\" on the decision, and flagged on the plan and the count.",
+      "label": "Allow self-approval of reliability decisions, work permits and stock counts",
+      "help": "Off (recommended): a second person approves every reliability decision and every work permit of this site (four-eyes: not the person who wrote or submitted it). Also covers plans while the rule \"Maintenance plans\" is not set. A stock count above the tolerance is approved by someone other than its counter; this rule lifts that too when the organisation has only one planning site. Turn on only for a site where one person both prepares and approves; such approvals are marked \"self-approval (site without four-eyes)\" on the permit and \"Self-approved\" on the decision, and flagged on the plan and the count.",
       "active": "Four-eyes lifted at this site"
     },
     "confirmTitle": "Change the rule for {{site}}?",
-    "confirmOnBody": "The person who proposes a reliability decision, writes or submits a work permit, or writes or proposes a maintenance plan at {{site}} will be able to approve it, and to publish their own plan version. If {{site}} is the only planning site, a counter can also approve their own stock count above the tolerance. Other sites keep four-eyes.",
-    "confirmOffBody": "Reliability decisions, work permits, maintenance plans and stock counts above the tolerance at {{site}} will again need a second person to approve them.",
+    "confirmOnBody": "The person who proposes a reliability decision, or writes or submits a work permit at {{site}} will be able to approve it. Also covers the author of a plan while the rule \"Maintenance plans\" is not set. If {{site}} is the only planning site, a counter can also approve their own stock count above the tolerance. Other sites keep four-eyes.",
+    "confirmOffBody": "Reliability decisions, work permits and stock counts above the tolerance at {{site}} will again need a second person to approve them; plans too, while the rule \"Maintenance plans\" is not set.",
     "confirm": "Change the rule",
     "reason": "Reason for the change",
     "reasonHint": "At least {{min}} characters; kept in the history with your name and the time.",

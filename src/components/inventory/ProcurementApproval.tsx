@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { WorkingRulesLink } from "@/components/settings/WorkingRulesLink";
 import { usePermissions } from "@/hooks/use-permissions";
 import {
   type ApprovalDocumentType,
@@ -17,19 +18,44 @@ import {
 import { useSessionStore } from "@/store/session-store";
 import { P } from "@shared/rbac/permissions.generated";
 
+/** Why "Approuver" is greyed on a document (translated; null: nothing in the interface stops it). */
+interface ApprovalBlocker {
+  reason: string | null;
+  /** The only obstacle is that the signed-in user wrote it, which a working rule lifts. */
+  ownDocument: boolean;
+}
+
 /**
- * Why the signed-in user cannot approve or reject a document whose author is `authorId`
- * (translated), or null when nothing in the interface stands in the way (the backend still
- * checks the approval limit).
+ * Whether the signed-in user can approve a document written by `authorId`; `authorMayApprove`: the
+ * sites let its author approve it (`author_may_approve`). The backend still checks the approval limit.
  */
-export function useApprovalBlocker(authorId: number | null): string | null {
-  return useApprovalBlockerFor()(authorId);
+export function useApprovalBlocker(
+  authorId: number | null,
+  authorMayApprove: boolean,
+): ApprovalBlocker {
+  const blockerFor = useApprovalBlockerFor();
+  const reason = blockerFor(authorId, !authorMayApprove);
+  return { reason, ownDocument: reason !== null && blockerFor(authorId, false) === null };
+}
+
+/** The reason under the open document, with the way out when a rule lifts it. */
+export function ApprovalBlockerNote({ id, blocker }: { id: string; blocker: ApprovalBlocker }) {
+  if (blocker.reason === null) return null;
+  return (
+    <div className="space-y-1">
+      <p id={id} className="text-xs text-text-muted">
+        {blocker.reason}
+      </p>
+      {blocker.ownDocument ? <WorkingRulesLink /> : null}
+    </div>
+  );
 }
 
 /**
  * The same rule for many documents at once (list row menus): returns a function from a document's
  * author to the reason the signed-in user cannot approve / reject it, or null.
- * - `requireAuthorDiffers`: false for rejecting, which only needs the rights.
+ * - `requireAuthorDiffers`: false for rejecting, which only needs the rights, and where the sites let
+ *   the author approve (`author_may_approve`).
  */
 export function useApprovalBlockerFor(): (
   authorId: number | null,

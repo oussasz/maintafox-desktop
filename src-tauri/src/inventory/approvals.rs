@@ -4,7 +4,9 @@
 //! 1. Approval right: the approver holds `inv.approve` (distinct from `inv.procure`, which
 //!    creates and manages documents).
 //! 2. Separation of duties: the requester of a requisition, or the buyer who created a purchase
-//!    order, cannot approve it.
+//!    order, cannot approve it, unless every planning site switched on
+//!    [`PURCHASE_SELF_APPROVAL_SETTING`]. The amount limit still applies then. Such an approval is
+//!    known from its author and its approver; nothing else is stored.
 //! 3. Amount limit, fail closed: the approver must hold a role whose active limit
 //!    (`procurement_approval_limits`, tenant currency, NULL = unlimited) covers the document
 //!    amount. A user whose roles have no limit for that document type cannot approve it, even when
@@ -426,7 +428,19 @@ fn label(document_type: &str) -> &'static str {
     }
 }
 
-/// Checks the approval right, separation of duties and the approver's limit before an approval.
+/// Per-site rule: the author of a requisition or a purchase order may approve it (CMMS Advisor
+/// 2026-12-24). Its own rule: buying a part never lifts the second person on a permit or a plan.
+pub const PURCHASE_SELF_APPROVAL_SETTING: &str = "inventory.allow_purchase_self_approval";
+
+/// Whether the author of a purchase document may approve it now. A purchase belongs to no site, so
+/// every planning site must have the rule on. Read at the moment of the approval: a document already
+/// waiting follows the rule as it is then.
+pub(crate) async fn author_may_approve<C: ConnectionTrait>(db: &C) -> AppResult<bool> {
+    crate::settings::site::on_at_every_site(db, PURCHASE_SELF_APPROVAL_SETTING).await
+}
+
+/// Checks the approval right, separation of duties (unless the sites lifted it,
+/// [`author_may_approve`]) and the approver's limit before an approval.
 pub async fn ensure_can_approve<C: ConnectionTrait>(
     db: &C,
     document_type: &str,
@@ -435,7 +449,7 @@ pub async fn ensure_can_approve<C: ConnectionTrait>(
     approver_id: Option<i64>,
 ) -> AppResult<()> {
     let approver = ensure_approval_right(db, approver_id).await?;
-    if author_id == Some(approver) {
+    if author_id == Some(approver) && !author_may_approve(db).await? {
         return Err(AppError::ValidationFailed(vec![format!(
             "GATE_PROC_SELF_APPROVAL: you created this {}; another person must approve it.",
             label(document_type)

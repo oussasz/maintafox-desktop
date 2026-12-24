@@ -709,14 +709,55 @@
       "confirmOnBody": "À {{site}}, les dépannages non validés seront approuvés automatiquement à leur clôture, sans validateur. Les autres sites gardent la validation.",
       "confirmOffBody": "À {{site}}, chaque dépannage devra de nouveau être validé par un approbateur du site avant sa clôture."
     },
+    "planApproval": {
+      "title": "Plans de maintenance",
+      "label": "Autoriser l'auteur d'un plan à l'approuver et à le publier",
+      "help": "Ces plans sont marqués « sans second regard ». Ne change rien aux permis de travail.",
+      "active": "L'auteur d'un plan peut décider seul sur ce site",
+      "notSet": "Non réglé sur ce site : {{value}}, comme la règle « Approbation par une deuxième personne ».",
+      "confirmOnBody": "À {{site}}, la personne qui rédige ou propose un plan de maintenance pourra l'approuver et publier ses versions elle-même. Les permis de travail ne changent pas.",
+      "confirmOffBody": "À {{site}}, une autre personne devra approuver chaque plan de maintenance et publier chaque version, même si la règle « Approbation par une deuxième personne » est levée."
+    },
+    "purchaseApproval": {
+      "title": "Achats",
+      "label": "Autoriser l'auteur d'un achat à l'approuver",
+      "help": "Vaut pour les demandes d'achat et les commandes, une fois la règle activée sur tous les sites. Le plafond d'approbation du rôle s'applique toujours. Ces achats sont marqués « Auto-approuvé ».",
+      "active": "L'auteur d'un achat peut l'approuver",
+      "waitsForSites": "Sans effet tant que tous les sites ne l'ont pas : {{on}} sur {{total}}",
+      "confirmOnBody": "La personne qui crée une demande d'achat ou une commande pourra l'approuver elle-même, dans la limite de son plafond, quand tous les sites auront activé cette règle.",
+      "confirmOffBody": "Une autre personne devra de nouveau approuver chaque demande d'achat et chaque commande, pour toute l'usine."
+    },
+    "decideAlone": {
+      "title": "Vous décidez seul ?",
+      "button": "Je décide seul",
+      "count": "Règles activées : {{on}} sur {{total}}",
+      "help": "Activez en une fois les cinq règles qui évitent de vous arrêter faute d'une deuxième personne.",
+      "allOn": "Les cinq règles sont activées sur tous les sites. Désactivez-en une ci-dessous dès qu'une deuxième personne arrive.",
+      "unchanged": "Ne change pas : permis de travail, consignations, décisions de fiabilité, inventaires.",
+      "adminOnly": "Seul un administrateur peut activer ces règles.",
+      "confirmTitle": "Décider seul ?",
+      "confirmBody": "Ces règles seront activées. Chaque décision prise seul reste marquée.",
+      "confirmBodySites": "Ces règles seront activées sur les {{n}} sites. Chaque décision prise seul reste marquée.",
+      "confirm": "Activer les règles",
+      "defaultReason": "Un seul responsable décide dans l'usine.",
+      "saved": "Les cinq règles sont activées",
+      "stopped": "Arrêté avant la fin. Règles activées partout : {{on}} sur {{total}}. Les autres ne le sont pas encore sur tous les sites.",
+      "rules": {
+        "declarerDecision": "Approuver et convertir vos propres demandes",
+        "selfVerification": "Vérifier le travail que vous avez fait",
+        "depannageValidation": "Approuver les dépannages automatiquement à leur clôture",
+        "planApproval": "Approuver et publier vos propres plans de maintenance",
+        "purchaseApproval": "Approuver vos propres achats"
+      }
+    },
     "selfApproval": {
-      "label": "Autoriser l'auto-approbation des décisions de fiabilité, des permis de travail, des plans de maintenance et des inventaires",
-      "help": "Désactivé (recommandé) : une deuxième personne approuve chaque décision de fiabilité, chaque permis de travail et chaque plan de maintenance de ce site, et publie chaque version de plan (quatre yeux : pas la personne qui l'a rédigé ou soumis). Un écart d'inventaire au-delà de la tolérance est approuvé par une autre personne que celle qui a compté ; activé, ce réglage lève aussi cette obligation quand l'organisation n'a qu'un seul site de planification. À activer seulement pour un site où la même personne prépare et approuve ; ces approbations sont signalées « auto-approbation (site sans 4 yeux) » sur le permis et « Auto-approuvée » sur la décision, et marquées sur le plan et le comptage.",
+      "label": "Autoriser l'auto-approbation des décisions de fiabilité, des permis de travail et des inventaires",
+      "help": "Désactivé (recommandé) : une deuxième personne approuve chaque décision de fiabilité et chaque permis de travail de ce site (quatre yeux : pas la personne qui l'a rédigé ou soumis). Vaut aussi pour les plans tant que la règle « Plans de maintenance » n'est pas réglée. Un écart d'inventaire au-delà de la tolérance est approuvé par une autre personne que celle qui a compté ; activé, ce réglage lève aussi cette obligation quand l'organisation n'a qu'un seul site de planification. À activer seulement pour un site où la même personne prépare et approuve ; ces approbations sont signalées « auto-approbation (site sans 4 yeux) » sur le permis et « Auto-approuvée » sur la décision, et marquées sur le plan et le comptage.",
       "active": "Quatre yeux levé sur ce site"
     },
     "confirmTitle": "Modifier la règle de {{site}} ?",
-    "confirmOnBody": "La personne qui propose une décision de fiabilité, qui rédige ou soumet un permis de travail, ou qui rédige ou propose un plan de maintenance à {{site}} pourra l'approuver, et publier sa propre version de plan. Si {{site}} est le seul site de planification, la personne qui compte pourra aussi approuver son propre écart d'inventaire au-delà de la tolérance. Les autres sites gardent les quatre yeux.",
-    "confirmOffBody": "Les décisions de fiabilité, les permis de travail, les plans de maintenance et les écarts d'inventaire au-delà de la tolérance de {{site}} demanderont de nouveau l'approbation d'une deuxième personne.",
+    "confirmOnBody": "La personne qui propose une décision de fiabilité, ou qui rédige ou soumet un permis de travail à {{site}} pourra l'approuver. Vaut aussi pour l'auteur d'un plan tant que la règle « Plans de maintenance » n'est pas réglée. Si {{site}} est le seul site de planification, la personne qui compte pourra aussi approuver son propre écart d'inventaire au-delà de la tolérance. Les autres sites gardent les quatre yeux.",
+    "confirmOffBody": "Les décisions de fiabilité, les permis de travail et les écarts d'inventaire au-delà de la tolérance de {{site}} demanderont de nouveau l'approbation d'une deuxième personne ; les plans aussi, tant que la règle « Plans de maintenance » n'est pas réglée.",
     "confirm": "Modifier la règle",
     "reason": "Motif du changement",
     "reasonHint": "Au moins {{min}} caractères ; conservé dans l'historique avec votre nom et l'heure.",
