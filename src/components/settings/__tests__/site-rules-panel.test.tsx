@@ -191,6 +191,14 @@ describe("SiteRulesPanel", () => {
     await waitFor(() => expect(svc.listSiteSettingEvents).toHaveBeenCalledTimes(2));
   });
 
+  it("does not read again while a change waits for its confirmation", async () => {
+    svc.listSiteSettings.mockResolvedValue([SITES[0]]);
+    render(<SiteRulesPanel onToast={() => undefined} />);
+    fireEvent.click(await screen.findByRole("switch"));
+    act(() => useAppStore.getState().setSyncStatus({ lastSyncAt: "2026-12-24T11:00:00Z" }));
+    expect(svc.listSiteSettings).toHaveBeenCalledTimes(1);
+  });
+
   it("says when the stored rule cannot be read (the default applies)", async () => {
     svc.listSiteSettings.mockResolvedValueOnce([{ ...SITES[0], value_unreadable: true }]);
     render(<SiteRulesPanel onToast={() => undefined} />);
