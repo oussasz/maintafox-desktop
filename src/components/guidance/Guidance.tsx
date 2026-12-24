@@ -40,6 +40,8 @@ const MIN_STOPS_OFFERED = 2;
 const LOOK_MS = 250;
 /** How long a screen may take to draw before a requested tour is given up (10 s). */
 const MAX_LOOKS = 40;
+/** Looks in a row with the same stops: the screen has finished drawing. */
+const STEADY_LOOKS = 3;
 
 function focusGuideButton(): void {
   document.getElementById(GUIDE_BUTTON_ID)?.focus();
@@ -61,7 +63,8 @@ function focusFirstStep(): void {
     window.clearInterval(id);
     if (!list || windowOpen || !free) return;
     list.scrollIntoView?.({ block: "nearest" });
-    list.querySelector<HTMLElement>('[aria-current="step"] button')?.focus();
+    // The step itself, never the second way beside it ("Je travaille seul" is an answer).
+    list.querySelector<HTMLElement>('[aria-current="step"] [data-step-action]')?.focus();
   }, LOOK_MS);
 }
 
@@ -117,17 +120,27 @@ export function Guidance() {
     ready && !rightsLoading && !menuOpen
       ? automaticGuidance(status, person, tour?.id ?? null)
       : null;
-  useAutomaticGuidance(wanted, pathname, () => stopsOnScreen() >= MIN_STOPS_OFFERED);
+  // The organisation of a company without a site shows its next click (`FirstSiteGuide`): one help
+  // at a time, its tour waits for a later visit.
+  const firstSite = tour?.id === "org" && status?.list?.site?.done === false;
+  useAutomaticGuidance(wanted, pathname, () => !firstSite && stopsOnScreen() >= MIN_STOPS_OFFERED);
 
   // Asked for from the help page: starts once the screen has drawn what it explains.
   const asked = tour !== null && isTourRequest(arrival, tour.id) ? tour : null;
   useEffect(() => {
     if (asked === null) return;
     let looks = 0;
+    let before = 0;
+    let steady = 0;
     const id = window.setInterval(() => {
+      // Read first; the tour that was asked for comes right after.
+      if (isSafetyNoticeShown()) return;
       looks += 1;
-      const drawn = asked.stops.some((s) => findStopTarget(s) !== null);
-      if (!drawn && looks < MAX_LOOKS) return;
+      const now = asked.stops.filter((s) => findStopTarget(s) !== null).length;
+      steady = now > 0 && now === before ? steady + 1 : 1;
+      before = now;
+      const drawn = now > 0;
+      if ((!drawn || steady < STEADY_LOOKS) && looks < MAX_LOOKS) return;
       window.clearInterval(id);
       // Going back to this page later does not start it again.
       void navigate({ pathname, search }, { replace: true, state: null });
@@ -148,10 +161,16 @@ export function Guidance() {
     focusFirstStep();
   }, [navigate, store]);
 
+  /** The keyboard was on the offer that goes away: back to the "?" it hung from. */
+  const ignoreOffer = useCallback(() => {
+    if (document.activeElement?.closest('[data-testid="tour-offer"]')) focusGuideButton();
+    store.getState().closeOffer();
+  }, [store]);
+
   const items: GuideMenuItem[] = [];
+  const safety = menuOpen && isSafetyNoticeShown();
   if (ready && menuOpen && tour) {
     const stops = stopsOnScreen();
-    const safety = isSafetyNoticeShown();
     if (stops > 0) {
       items.push({
         id: "tour",
@@ -180,7 +199,8 @@ export function Guidance() {
       id: "welcome",
       icon: Hand,
       title: t("menu.welcome"),
-      detail: t("menu.welcomeDetail"),
+      detail: safety ? t("menu.safetyFirst") : t("menu.welcomeDetail"),
+      disabled: safety,
       onSelect: () => store.getState().openWelcome(),
     });
   }
@@ -212,6 +232,7 @@ export function Guidance() {
         open={menuOpen}
         onOpenChange={(open) => {
           if (open) store.getState().closeOffer();
+          else if (document.activeElement?.closest("[data-mf-popover-content]")) focusGuideButton();
           setMenuOpen(open);
         }}
         items={items.map((item) => ({
@@ -238,7 +259,7 @@ export function Guidance() {
             focusGuideButton();
             store.getState().closeOffer();
           }}
-          onIgnore={store.getState().closeOffer}
+          onIgnore={ignoreOffer}
         />
       ) : null}
       {ready && steps ? (

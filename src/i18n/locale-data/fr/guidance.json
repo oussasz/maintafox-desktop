@@ -100,7 +100,8 @@
     "complete": {
       "text": "Tout est en place. Chaque ordre clôturé enrichit l'historique de vos machines.",
       "close": "Fermer la liste"
-    }
+    },
+    "notAlone": "Je ne suis plus seul"
   },
   "tours": {
     "home": {
@@ -182,11 +183,11 @@
       },
       "requests-queues": {
         "title": "Les files",
-        "body": "Chaque file montre les demandes qui attendent la même décision."
+        "body": "Elles rangent les demandes selon ce qui reste à décider."
       },
       "requests-list": {
         "title": "La demande",
-        "body": "Cliquez sur une ligne pour la suivre. Approuvée, elle devient un ordre de travail."
+        "body": "Cliquez sur une ligne pour la suivre. Une fois approuvée, convertissez-la en ordre de travail."
       }
     },
     "pm": {

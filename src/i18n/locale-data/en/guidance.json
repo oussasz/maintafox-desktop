@@ -100,7 +100,8 @@
     "complete": {
       "text": "Everything is in place. Each closed order adds to the history of your machines.",
       "close": "Close the list"
-    }
+    },
+    "notAlone": "I no longer work alone"
   },
   "tours": {
     "home": {
@@ -182,11 +183,11 @@
       },
       "requests-queues": {
         "title": "The queues",
-        "body": "Each queue shows the requests waiting for the same decision."
+        "body": "They sort the requests by what is still to decide."
       },
       "requests-list": {
         "title": "The request",
-        "body": "Click a row to follow it. Once approved, it becomes a work order."
+        "body": "Click a row to follow it. Once it is approved, convert it to a work order."
       }
     },
     "pm": {

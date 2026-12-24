@@ -37,7 +37,14 @@ function AbandonDraftButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-function PublishDraftButton({ draftModelId }: { draftModelId: number }) {
+/** `inGuide`: the same button inside the first-site guide; the marks stay on the one of the bar. */
+export function PublishDraftButton({
+  draftModelId,
+  inGuide = false,
+}: {
+  draftModelId: number;
+  inGuide?: boolean;
+}) {
   const { t } = useTranslation("org");
   const { withStepUp, StepUpDialogElement } = useStepUp();
   const validation = useOrgGovernanceStore((s) => s.publishValidation);
@@ -67,8 +74,7 @@ function PublishDraftButton({ draftModelId }: { draftModelId: number }) {
         disabled={!canPublish}
         onClick={() => void handlePublish()}
         className="gap-1.5"
-        data-testid="publish-button"
-        data-guide="org-publish"
+        {...(inGuide ? {} : { "data-testid": "publish-button", "data-guide": "org-publish" })}
       >
         {validationLoading ? (
           <Loader2 className="animate-spin" aria-hidden />

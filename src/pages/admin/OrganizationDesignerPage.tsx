@@ -13,6 +13,7 @@ import { PermissionGate } from "@/components/PermissionGate";
 import { RefreshButton } from "@/components/layout/ModuleHeaderControls";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
 import { DraftStatusBanner } from "@/components/org/DraftStatusBanner";
+import { FirstSiteGuide } from "@/components/org/FirstSiteGuide";
 import { ImpactPreviewDrawer } from "@/components/org/ImpactPreviewDrawer";
 import { NodeTypeManagerPanel } from "@/components/org/NodeTypeManagerPanel";
 import { OrgDesignerLifecycleBar } from "@/components/org/OrgDesignerLifecycleBar";
@@ -31,6 +32,8 @@ import { countRecordsWithoutSite, noSiteToReview } from "@/services/site-assignm
 import { isOrgStructureDesignMode, useOrgDesignerStore } from "@/stores/org-designer-store";
 import { useOrgGovernanceStore } from "@/stores/org-governance-store";
 import { P } from "@shared/rbac/permissions.generated";
+
+const FIRST_SITE_CODE = "SITE-1";
 
 export function OrganizationDesignerPage() {
   const { t } = useTranslation("org");
@@ -94,22 +97,28 @@ export function OrganizationDesignerPage() {
 
   const [createNodeOpen, setCreateNodeOpen] = useState(false);
   const [createNodeMode, setCreateNodeMode] = useState<"root" | "child">("root");
+  /**
+   * The company, while its first site is added from the guide. The unit is not selected for that:
+   * on a narrow window its details would open over the window being filled in.
+   */
+  const [firstSiteUnder, setFirstSiteUnder] = useState<number | null>(null);
   /** Bumps when draft types/rules change so create-dialog reloads allowed children. */
   const [schemaRevision, setSchemaRevision] = useState(0);
   const selectedNodeId = useOrgDesignerStore((s) => s.selectedNodeId);
   const setSelectedNodeId = useOrgDesignerStore((s) => s.setSelectedNodeId);
 
-  const selectedNodeRow = useMemo(() => {
-    if (!snapshot || selectedNodeId == null) return null;
-    return snapshot.nodes.find((n) => n.node_id === selectedNodeId) ?? null;
-  }, [snapshot, selectedNodeId]);
+  const parentNodeId = firstSiteUnder ?? selectedNodeId;
+  const parentNodeRow = useMemo(() => {
+    if (!snapshot || parentNodeId == null) return null;
+    return snapshot.nodes.find((n) => n.node_id === parentNodeId) ?? null;
+  }, [snapshot, parentNodeId]);
 
   const onNodeCreated = useCallback(
     async (nodeId: number) => {
       await loadSnapshot();
-      setSelectedNodeId(nodeId);
+      if (firstSiteUnder === null) setSelectedNodeId(nodeId);
     },
-    [loadSnapshot, setSelectedNodeId],
+    [loadSnapshot, setSelectedNodeId, firstSiteUnder],
   );
 
   /** After draft schema mutations: refresh tree snapshot, re-run publish validation, reload create-dialog rules. */
@@ -214,6 +223,15 @@ export function OrganizationDesignerPage() {
         </div>
       ) : null}
 
+      <FirstSiteGuide
+        onAddSite={(companyNodeId) => {
+          setFirstSiteUnder(companyNodeId);
+          setCreateNodeMode("child");
+          setCreateNodeOpen(true);
+        }}
+        onLevelsChanged={refreshAfterSchemaChange}
+      />
+
       <OrgDesignerLifecycleBar />
 
       <DraftStatusBanner
@@ -261,10 +279,12 @@ export function OrganizationDesignerPage() {
                   canAddDraftNodes={canAddDraftNodes}
                   showNoActiveModelHint={false}
                   onAddRoot={() => {
+                    setFirstSiteUnder(null);
                     setCreateNodeMode("root");
                     setCreateNodeOpen(true);
                   }}
                   onAddChild={() => {
+                    setFirstSiteUnder(null);
                     setCreateNodeMode("child");
                     setCreateNodeOpen(true);
                   }}
@@ -280,9 +300,10 @@ export function OrganizationDesignerPage() {
           open={createNodeOpen}
           onOpenChange={setCreateNodeOpen}
           mode={createNodeMode}
-          parentNode={createNodeMode === "child" ? selectedNodeRow : null}
+          parentNode={createNodeMode === "child" ? parentNodeRow : null}
           structureModelId={draftModelId}
           schemaRevision={schemaRevision}
+          suggestedCode={firstSiteUnder === null ? "" : FIRST_SITE_CODE}
           onCreated={onNodeCreated}
         />
       )}

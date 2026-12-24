@@ -200,6 +200,7 @@ function Row({
           type="button"
           variant={state === "current" ? "default" : "outline"}
           className="shrink-0"
+          data-step-action=""
           onClick={() => onOpen(step.id)}
         >
           {step.action}

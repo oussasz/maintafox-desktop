@@ -3,7 +3,7 @@
  * and a small card says what it is for. Presentation only (`GuidedTour` decides what is shown).
  */
 import { ArrowLeft } from "lucide-react";
-import { type RefObject, useLayoutEffect, useState } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -68,6 +68,12 @@ export function TourStopView(props: TourStopViewProps) {
     };
     // `index`: another stop is another card.
   }, [cardRef, top, left, width, height, index]);
+
+  // The new stop is read out: focus moves to its card, once it is visible (a hidden one takes none).
+  const placed = place !== null;
+  useEffect(() => {
+    if (placed) cardRef.current?.focus();
+  }, [cardRef, placed, index]);
 
   return (
     <div className="fixed inset-0 z-[210]" data-testid="tour-layer">

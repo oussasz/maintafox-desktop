@@ -184,11 +184,23 @@ describe("the welcome", () => {
     expect(welcome()).toBeInTheDocument();
   });
 
-  it("waits while something is typed or another window is open", async () => {
+  it("waits while something is typed", async () => {
     open();
     fireEvent.input(screen.getByLabelText("field"), { target: { value: "x" } });
     await wait(5000);
     expect(welcome()).not.toBeInTheDocument();
+  });
+
+  it("waits while another window is open", async () => {
+    const other = document.createElement("div");
+    other.setAttribute("role", "dialog");
+    document.body.append(other);
+    open();
+    await wait(5000);
+    expect(welcome()).not.toBeInTheDocument();
+    other.remove();
+    await wait();
+    expect(welcome()).toBeInTheDocument();
   });
 
   it("leaves when another window opens over the page", async () => {
@@ -263,7 +275,8 @@ describe("the tour of a screen", () => {
     await wait();
     fireEvent.click(screen.getByRole("button", { name: "offer.start" }));
     await wait(300);
-    fireEvent.click(screen.getByRole("button", { name: "tour.next" }));
+    // The card has the focus: Enter goes on.
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Enter" });
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     expect(screen.queryByText("tours.equipment.equipment-views.title")).not.toBeInTheDocument();
     menu();
@@ -303,6 +316,28 @@ describe("the tour of a screen", () => {
     expect(screen.getByText("tours.equipment.equipment-create.title")).toBeInTheDocument();
   });
 
+  it("asked from the help page, waits for the safety notice to be read", async () => {
+    const notice = document.createElement("div");
+    notice.dataset["testid"] = "safety-rule-notices";
+    document.body.append(notice);
+    open("/equipment", tourRequest("equipment"));
+    await wait(5000);
+    const title = "tours.equipment.equipment-create.title";
+    expect(screen.queryByText(title)).not.toBeInTheDocument();
+    notice.remove();
+    await wait(1000);
+    expect(screen.getByText(title)).toBeInTheDocument();
+  });
+
+  it("gives the keyboard back to the ? when Escape takes the offer away", async () => {
+    open("/equipment");
+    await wait();
+    screen.getByRole("button", { name: "offer.start" }).focus();
+    fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+    expect(offer()).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "guide.open" })).toHaveFocus();
+  });
+
   it("waits for the screen to be drawn before it is offered", async () => {
     open("/personnel");
     await wait(5000);
@@ -334,7 +369,67 @@ describe("one thing at a time", () => {
   });
 });
 
+describe("the ? menu", () => {
+  it("is used with the keyboard alone", async () => {
+    world.status = { ...NEW_PLANT, not_started: false };
+    useGuidanceStore.getState().identify("plant", 1);
+    open();
+    menu();
+    await wait(250);
+    const at = () => document.activeElement?.textContent;
+    expect(at()).toContain("menu.tour");
+    const press = (key: string, more = {}) =>
+      fireEvent.keyDown(document.activeElement as Element, { key, ...more });
+    press("Tab");
+    expect(at()).toContain("menu.steps");
+    press("ArrowDown");
+    expect(at()).toContain("menu.help");
+    press("Tab");
+    expect(at()).toContain("menu.tour");
+    press("Tab", { shiftKey: true });
+    expect(at()).toContain("menu.help");
+    press("Escape");
+    expect(screen.queryByText("menu.help")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "guide.open" })).toHaveFocus();
+  });
+
+  it("opens no welcome over a safety notice", async () => {
+    world.status = { ...NEW_PLANT, new_plant: false, list: null };
+    const notice = document.createElement("div");
+    notice.dataset["testid"] = "safety-rule-notices";
+    document.body.append(notice);
+    open();
+    await wait(500);
+    menu();
+    expect(screen.getByText("menu.welcome").closest("button")).toBeDisabled();
+    notice.remove();
+  });
+});
+
 describe("the first steps on the home page", () => {
+  it("put the keyboard on the step itself, and working alone can be taken back", async () => {
+    const done = { done: true, done_with: "x" };
+    world.status = {
+      ...NEW_PLANT,
+      list: {
+        ...NEW_PLANT.list,
+        site: done,
+        machine: done,
+        team: done,
+        only_administrator_person: "Admin",
+      },
+    };
+    open();
+    await wait();
+    fireEvent.click(screen.getByRole("button", { name: "welcome.start" }));
+    await wait(1000);
+    expect(screen.getByRole("button", { name: /steps\.technician\.action/ })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "steps.alone" }));
+    expect(screen.queryByRole("button", { name: "steps.alone" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "steps.notAlone" }));
+    expect(screen.getByRole("button", { name: "steps.alone" })).toBeInTheDocument();
+  });
+
   it("open the real screens, hide, and come back from the ?", async () => {
     open();
     await wait();

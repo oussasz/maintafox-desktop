@@ -50,6 +50,8 @@ export function HomeFirstSteps() {
     };
     if (step.askAlone) {
       row.aside = { label: t("steps.alone"), onSelect: () => setAlone(true) };
+    } else if (step.saidAlone) {
+      row.aside = { label: t("steps.notAlone"), onSelect: () => setAlone(false) };
     } else if (
       step.id === "close_order" &&
       step.state === "current" &&

@@ -328,3 +328,148 @@ fn a_wrong_clock_never_makes_an_existing_plant_new() {
     assert!(!all_newer(since, now, &accounts(&[])));
     assert!(!all_newer(since, now, &[None]));
 }
+
+/// The four clicks of the Organisation screen's guide (`FirstSiteGuide.tsx`, `first-site.ts`), on a
+/// company exactly as its activation leaves it: draft, levels and rules, site, publication. A
+/// person must never be stopped on the way.
+#[tokio::test]
+async fn a_company_just_activated_reaches_its_first_site_in_service() {
+    use crate::org::node_types::{create_node_type, CreateNodeTypePayload};
+    use crate::org::nodes::{create_org_node, CreateOrgNodePayload};
+    use crate::org::relationship_rules::{create_rule, CreateRelationshipRulePayload};
+    use crate::org::structure_model::{fork_draft_from_published, CreateStructureModelPayload};
+    use crate::org::validation::{publish_model_with_remap, validate_draft_model_for_publish};
+
+    async fn id(db: &DatabaseConnection, sql: String) -> i64 {
+        db.query_one(Statement::from_string(DbBackend::Sqlite, sql.clone()))
+            .await
+            .unwrap_or_else(|e| panic!("{sql}: {e}"))
+            .unwrap_or_else(|| panic!("{sql}: no row"))
+            .try_get_by_index::<i64>(0)
+            .unwrap_or_else(|e| panic!("{sql}: {e}"))
+    }
+
+    let db = crate::db::test_db::seeded().await;
+    let record = serde_json::json!({
+        "schema_version": 1,
+        "key_sha256": "test",
+        "submitted_at": "2026-12-24T08:00:00Z",
+        "status": "active",
+        "pending_online_validation": false,
+        "activation_claim": {
+            "tenant_id": "tenant-fs",
+            "license_id": "licence-fs",
+            "machine_fingerprint": "pc-fs",
+            "activation_token": "token-fs",
+            "tenant_display_name": "Briqueterie du Centre",
+        },
+        "reconciliation": { "retry_attempt": 0 },
+        "diagnostics": [],
+        "company_display_name": "Briqueterie du Centre",
+    });
+    crate::settings::set_setting(
+        &db,
+        "product.license_onboarding",
+        "device",
+        &record.to_string(),
+        None,
+        "test activation",
+    )
+    .await
+    .expect("licence record");
+    crate::db::tenant_bootstrap::bootstrap_from_activation_claim(&db, None)
+        .await
+        .expect("tenant bootstrap");
+    assert_eq!(list(&db).await.site, to_do());
+
+    let admin = i32::try_from(id(&db, "SELECT id FROM user_accounts WHERE username = 'admin'".into()).await)
+        .expect("administrator id");
+    let draft = fork_draft_from_published(&db, &CreateStructureModelPayload { description: None }, admin)
+        .await
+        .expect("draft")
+        .id;
+    let company_level = id(
+        &db,
+        format!("SELECT id FROM org_node_types WHERE structure_model_id = {draft} AND is_root_type = 1"),
+    )
+    .await;
+    let company = id(
+        &db,
+        format!(
+            "SELECT id FROM org_nodes WHERE structure_model_id = {draft} AND parent_id IS NULL AND deleted_at IS NULL"
+        ),
+    )
+    .await;
+
+    let mut levels = vec![i32::try_from(company_level).expect("level id")];
+    for (code, label, owns_work) in [
+        ("SITE", "Site", true),
+        ("WORKSHOP", "Atelier", false),
+        ("LINE", "Ligne", false),
+    ] {
+        let level = create_node_type(
+            &db,
+            CreateNodeTypePayload {
+                structure_model_id: draft,
+                code: code.into(),
+                label: label.into(),
+                icon_key: None,
+                color: None,
+                depth_hint: None,
+                can_host_assets: true,
+                can_own_work: owns_work,
+                can_carry_cost_center: true,
+                can_aggregate_kpis: true,
+                can_receive_permits: true,
+                is_root_type: false,
+            },
+        )
+        .await
+        .expect(code);
+        levels.push(level.id);
+    }
+    for (parent, child) in [(0, 1), (1, 2), (1, 3), (2, 3)] {
+        create_rule(
+            &db,
+            CreateRelationshipRulePayload {
+                structure_model_id: draft,
+                parent_type_id: levels[parent],
+                child_type_id: levels[child],
+                min_children: None,
+                max_children: None,
+            },
+        )
+        .await
+        .expect("rule");
+    }
+    create_org_node(
+        &db,
+        CreateOrgNodePayload {
+            code: "SITE-1".into(),
+            name: "Usine de Rouiba".into(),
+            node_type_id: i64::from(levels[1]),
+            parent_id: Some(company),
+            description: None,
+            cost_center_code: None,
+            external_reference: None,
+            effective_from: None,
+            erp_reference: None,
+            notes: None,
+            structure_model_id: i64::from(draft),
+        },
+        admin,
+    )
+    .await
+    .expect("site");
+    // Not in service yet: the step is not ticked by the draft.
+    assert_eq!(list(&db).await.site, to_do());
+
+    let checks = validate_draft_model_for_publish(&db, i64::from(draft))
+        .await
+        .expect("checks");
+    assert!(checks.can_publish, "{checks:?}");
+    publish_model_with_remap(&db, i64::from(draft), admin)
+        .await
+        .expect("publication");
+    assert_eq!(list(&db).await.site, done("Usine de Rouiba"));
+}

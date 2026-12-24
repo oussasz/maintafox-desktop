@@ -3,6 +3,7 @@
  * Presentation only.
  */
 import { ChevronRight, CircleHelp, type LucideIcon } from "lucide-react";
+import { type KeyboardEvent, useEffect, useRef } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
@@ -22,6 +23,32 @@ export function GuideMenu(props: {
   onOpenChange: (open: boolean) => void;
   items: GuideMenuItem[];
 }) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const buttons = () => [
+    ...(listRef.current?.querySelectorAll<HTMLButtonElement>("button:enabled") ?? []),
+  ];
+  // The popover moves no focus by itself; it is placed, then visible, one frame after it opens.
+  useEffect(() => {
+    if (!props.open) return;
+    const frame = window.requestAnimationFrame(() => buttons()[0]?.focus());
+    return () => window.cancelAnimationFrame(frame);
+  }, [props.open]);
+
+  /** Arrows and Tab go round the menu: it is drawn at the end of the page, far from the "?". */
+  const onKeyDown = (e: KeyboardEvent) => {
+    const step =
+      e.key === "ArrowDown" || (e.key === "Tab" && !e.shiftKey)
+        ? 1
+        : e.key === "ArrowUp" || e.key === "Tab"
+          ? -1
+          : 0;
+    if (step === 0) return;
+    e.preventDefault();
+    const all = buttons();
+    const at = all.indexOf(document.activeElement as HTMLButtonElement);
+    all[(at + step + all.length) % all.length]?.focus();
+  };
+
   return (
     <Popover open={props.open} onOpenChange={props.onOpenChange}>
       <PopoverTrigger
@@ -33,8 +60,12 @@ export function GuideMenu(props: {
       >
         <CircleHelp className="size-f21" aria-hidden />
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(21rem,calc(100vw-26px))] p-f8">
-        <ul className="grid gap-f3">
+      <PopoverContent
+        align="end"
+        className="w-[min(21rem,calc(100vw-26px))] p-f8"
+        onKeyDown={onKeyDown}
+      >
+        <ul ref={listRef} className="grid gap-f3">
           {props.items.map(({ id, icon: Icon, title, detail, disabled, onSelect }) => (
             <li key={id}>
               <button

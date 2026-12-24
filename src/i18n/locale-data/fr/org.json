@@ -550,5 +550,38 @@
     "assigned_one": "{{site}} donné à {{count}} enregistrement.",
     "assigned_other": "{{site}} donné à {{count}} enregistrements.",
     "close": "Fermer"
+  },
+  "firstSite": {
+    "title": "Votre premier site",
+    "progress": "Étape {{step}} sur {{total}}",
+    "close": "Fermer ce guide",
+    "level": {
+      "site": "Site",
+      "workshop": "Atelier",
+      "line": "Ligne"
+    },
+    "draft": {
+      "text": "Commencez un brouillon. C’est une copie de travail : rien ne change avant la publication.",
+      "action": "Commencer le brouillon"
+    },
+    "openDraft": {
+      "text": "Votre brouillon est commencé. Ouvrez-le pour continuer.",
+      "action": "Ouvrir le brouillon"
+    },
+    "levels": {
+      "text": "Préparez les niveaux Site, Atelier et Ligne. Ils disent ce qui se range sous quoi.",
+      "action": "Préparer les niveaux"
+    },
+    "site": {
+      "text": "Ajoutez votre site sous l’entreprise. Son nom suffit, le code est proposé.",
+      "action": "Ajouter le site"
+    },
+    "publish": {
+      "text": "Publiez pour mettre le site en service. Votre mot de passe est demandé."
+    },
+    "done": {
+      "text": "{{name}} est en service. Vous pouvez y placer vos machines.",
+      "action": "Continuer les premiers pas"
+    }
   }
 }

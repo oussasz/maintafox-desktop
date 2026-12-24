@@ -5,6 +5,8 @@
  */
 import type { FirstSteps } from "@shared/ipc-types";
 
+import { NEW_COMPANY_ANSWERS, siteInService } from "./new-company-data";
+
 const query = new URLSearchParams(window.location.search);
 export const NEW_PLANT = query.get("plant") === "new";
 const done = Number(query.get("steps") ?? 0);
@@ -35,9 +37,18 @@ const FIRST_STEPS_ANSWER: FirstSteps = {
 };
 
 export const GUIDANCE_ANSWERS = {
-  get_first_steps: () => FIRST_STEPS_ANSWER,
+  get_first_steps: () => {
+    const site = siteInService();
+    const { list } = FIRST_STEPS_ANSWER;
+    if (!list || site === null) return FIRST_STEPS_ANSWER;
+    return { ...FIRST_STEPS_ANSWER, list: { ...list, site: { done: true, done_with: site } } };
+  },
   // A plant that starts has nothing to acknowledge; the samples of the other plant do.
   ...(NEW_PLANT
-    ? { get_safety_rule_notices: () => [], list_my_forced_lock_removals: () => [] }
+    ? {
+        get_safety_rule_notices: () => [],
+        list_my_forced_lock_removals: () => [],
+        ...(done === 0 ? NEW_COMPANY_ANSWERS : {}),
+      }
     : {}),
 };

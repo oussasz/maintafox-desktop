@@ -3,8 +3,8 @@
  * the stops whose target is not on screen. Nothing is ever dimmed without something lit: when no
  * target is left, the tour closes by itself.
  *
- * Keyboard: Escape leaves, the arrow keys go back and forward, Tab stays in the card. Focus goes
- * back to where it was at the end (`useModalLock`).
+ * Keyboard: Escape leaves, the arrow keys go back and forward, Enter on the card goes on, Tab stays
+ * in the card. Focus goes back to where it was at the end (`useModalLock`).
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -112,11 +112,6 @@ export function GuidedTour({ tour, from, onStop, onLeave, onDone }: GuidedTourPr
     if (active && stop) onStop(stop);
   }, [active, stop, onStop]);
 
-  // The new stop is read out: focus moves to its card.
-  useEffect(() => {
-    if (active) cardRef.current?.focus();
-  }, [active, index]);
-
   // On the window, in the capture phase: `useModalLock` keeps the overlay's keys from going further.
   useEffect(() => {
     if (!active) return;
@@ -124,6 +119,7 @@ export function GuidedTour({ tour, from, onStop, onLeave, onDone }: GuidedTourPr
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "Escape") onLeave();
       else if (e.key === "ArrowRight") go(1);
+      else if (e.key === "Enter" && document.activeElement === cardRef.current) go(1);
       else if (e.key === "ArrowLeft" && index > 0) go(-1);
       else return;
       e.preventDefault();
