@@ -161,11 +161,11 @@
     "orders": {
       "orders-breakdown": {
         "title": "Dépannage",
-        "body": "Machine en panne ? L'ordre est créé et démarré en une fois."
+        "body": "Machine en panne ? L'ordre est créé et démarré en une fois. Si un permis est exigé, il attend le permis."
       },
       "orders-create": {
         "title": "Nouvel OT",
-        "body": "Pour un travail à préparer. Aucune demande n'est nécessaire."
+        "body": "L'ordre de travail (OT) prépare une intervention. Aucune demande n'est nécessaire."
       },
       "orders-list": {
         "title": "L'ordre",
@@ -179,7 +179,7 @@
     "requests": {
       "requests-create": {
         "title": "Nouvelle DI",
-        "body": "Elle signale un problème. Elle ne lance pas encore le travail."
+        "body": "La demande d'intervention (DI) signale un problème. Elle ne lance pas encore le travail."
       },
       "requests-queues": {
         "title": "Les files",
@@ -193,11 +193,11 @@
     "pm": {
       "pm-create": {
         "title": "Nouveau plan",
-        "body": "Le travail à refaire et sa fréquence. Il compte une fois approuvé, publié et activé."
+        "body": "Un travail à refaire. La fréquence se règle dans sa version. Il compte une fois approuvé, publié et activé."
       },
       "pm-forecast": {
         "title": "La prévision",
-        "body": "Elle calcule les prochaines dates de vos plans actifs."
+        "body": "Après avoir activé un plan, cliquez ici pour calculer ses prochaines dates."
       },
       "pm-views": {
         "title": "Plans et échéances",
@@ -229,7 +229,7 @@
       },
       "personnel-create": {
         "title": "Ajouter une personne",
-        "body": "Pour lui donner un accès, cochez « Créer un compte MaintaFox » dans sa fiche."
+        "body": "Pour lui donner un accès, cochez « Créer un compte MaintaFox », en bas du formulaire. Son téléphone se relie dans Utilisateurs et rôles."
       },
       "personnel-availability": {
         "title": "Disponibilité",

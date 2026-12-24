@@ -49,7 +49,7 @@ export function FirstSiteGuide({ onAddSite, onLevelsChanged }: FirstSiteGuidePro
 
   const [schema, setSchema] = useState<DraftSchema | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ step: FirstSiteStep; text: string } | null>(null);
   const [closed, setClosed] = useState(false);
   /** The last step shown: kept while the next one is being read, so that nothing jumps. */
   const last = useRef<FirstSiteStep | null>(null);
@@ -92,7 +92,7 @@ export function FirstSiteGuide({ onAddSite, onLevelsChanged }: FirstSiteGuidePro
     try {
       await action();
     } catch (e) {
-      setError(orgErrorText(e));
+      setError({ step, text: orgErrorText(e) });
     } finally {
       setBusy(false);
     }
@@ -181,9 +181,9 @@ export function FirstSiteGuide({ onAddSite, onLevelsChanged }: FirstSiteGuidePro
             ? t("firstSite.done.text", { name: firstSiteOf(snapshot)?.name ?? "" })
             : t(`firstSite.${step}.text`)}
         </p>
-        {error ? (
+        {error?.step === step ? (
           <p role="alert" className="mt-f3 text-sm text-status-danger">
-            {error}
+            {error.text}
           </p>
         ) : null}
       </div>
@@ -207,7 +207,14 @@ export function FirstSiteGuide({ onAddSite, onLevelsChanged }: FirstSiteGuidePro
 function BackToFirstSteps({ label }: { label: string }) {
   const navigate = useNavigate();
   return (
-    <Button type="button" onClick={() => void navigate("/")}>
+    <Button
+      type="button"
+      onClick={() => {
+        // The list may have been hidden on the home page: this button leads to it.
+        useGuidanceStore.getState().setSteps("shown");
+        void navigate("/");
+      }}
+    >
       {label}
       <ArrowRight aria-hidden />
     </Button>

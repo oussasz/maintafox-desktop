@@ -329,7 +329,7 @@ fn a_wrong_clock_never_makes_an_existing_plant_new() {
     assert!(!all_newer(since, now, &[None]));
 }
 
-/// The four clicks of the Organisation screen's guide (`FirstSiteGuide.tsx`, `first-site.ts`), on a
+/// The four steps of the Organisation screen's guide (`FirstSiteGuide.tsx`, `first-site.ts`), on a
 /// company exactly as its activation leaves it: draft, levels and rules, site, publication. A
 /// person must never be stopped on the way.
 #[tokio::test]
@@ -428,7 +428,7 @@ async fn a_company_just_activated_reaches_its_first_site_in_service() {
         .expect(code);
         levels.push(level.id);
     }
-    for (parent, child) in [(0, 1), (1, 2), (1, 3), (2, 3)] {
+    for (parent, child) in [(1, 2), (1, 3), (2, 3), (0, 1)] {
         create_rule(
             &db,
             CreateRelationshipRulePayload {

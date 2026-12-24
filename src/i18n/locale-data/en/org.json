@@ -577,7 +577,7 @@
       "action": "Add the site"
     },
     "publish": {
-      "text": "Publish to put the site in service. Your password is asked."
+      "text": "Publish to put the site in service. Your password may be asked."
     },
     "done": {
       "text": "{{name}} is in service. You can place your machines there.",

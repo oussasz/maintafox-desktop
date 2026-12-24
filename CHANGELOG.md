@@ -21,7 +21,7 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 - First steps for a new plant: a short welcome, then a list on the home page (site, machine, team,
   technician, order, closing) whose ticks come from the plant's own records; it can be hidden and
   opened again from the new "?" menu.
-- The first site of a new company in four clicks: the Organisation screen shows the next one (draft,
+- The first site of a new company, step by step: the Organisation screen shows the next one (draft,
   levels Site, Workshop and Line, site, publication) until the site is in service.
 - Guided tours of 3 to 5 stops for the home page, organisation, equipment, requests, work orders,
   planning, preventive maintenance, stock and personnel: offered once per person in a new plant,

@@ -68,11 +68,12 @@ const LEVELS = [
   { key: "line", code: "LINE", icon: "layers", ownsWork: false },
 ] as const;
 export type StartingLevel = (typeof LEVELS)[number]["key"];
+/** The company's own rule comes last: it is what ends this step (`nextSiteStep`). */
 const UNDER: readonly (readonly [StartingLevel | "company", StartingLevel])[] = [
-  ["company", "site"],
   ["site", "workshop"],
   ["site", "line"],
   ["workshop", "line"],
+  ["company", "site"],
 ];
 
 /** Adds what is missing only: pressed again after a failure half-way, it goes on. */
@@ -84,7 +85,7 @@ export async function prepareLevels(
   if (!root) return;
   const ids: Record<string, number> = { company: root.id };
   for (const level of LEVELS) {
-    const known = schema.types.find((x) => x.code === level.code);
+    const known = schema.types.find((x) => x.code === level.code && x.is_active);
     const type =
       known ??
       (await createOrgNodeType({

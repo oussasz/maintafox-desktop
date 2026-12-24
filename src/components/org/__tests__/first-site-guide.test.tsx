@@ -107,23 +107,25 @@ describe("the starting levels", () => {
       ["LINE", "Line", false],
     ]);
     expect(org.addRule.mock.calls.map(([p]) => [p.parent_type_id, p.child_type_id])).toEqual([
-      [10, 20],
       [20, 21],
       [20, 22],
       [21, 22],
+      [10, 20],
     ]);
   });
 
-  it("go on where a failure stopped them", async () => {
-    await prepareLevels(
-      schema([type(10, "ROOT", true), type(11, "SITE"), type(12, "WORKSHOP")], [rule(10, 11)]),
-      LABELS,
+  it("go on where a failure stopped them, with the button still offered", async () => {
+    const half = schema(
+      [type(10, "ROOT", true), type(11, "SITE"), type(12, "WORKSHOP")],
+      [rule(11, 12)],
     );
+    expect(nextSiteStep(shown([company], 2), true, half)).toBe("levels");
+    await prepareLevels(half, LABELS);
     expect(org.addType).toHaveBeenCalledTimes(1);
     expect(org.addRule.mock.calls.map(([p]) => [p.parent_type_id, p.child_type_id])).toEqual([
-      [11, 12],
       [11, 20],
       [12, 20],
+      [10, 11],
     ]);
   });
 });
@@ -194,6 +196,8 @@ describe("the guide on the Organisation screen", () => {
     expect(await screen.findByText("firstSite.done.text")).toBeInTheDocument();
     await waitFor(() => expect(useGuidanceStore.getState().status?.list?.site?.done).toBe(true));
     expect(guide()).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "firstSite.done.action" }));
+    expect(useGuidanceStore.getState().person.steps).toBe("shown");
   });
 
   it.each([

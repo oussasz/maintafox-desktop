@@ -577,7 +577,7 @@
       "action": "Ajouter le site"
     },
     "publish": {
-      "text": "Publiez pour mettre le site en service. Votre mot de passe est demandé."
+      "text": "Publiez pour mettre le site en service. Votre mot de passe peut être demandé."
     },
     "done": {
       "text": "{{name}} est en service. Vous pouvez y placer vos machines.",

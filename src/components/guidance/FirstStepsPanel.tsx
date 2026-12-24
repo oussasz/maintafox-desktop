@@ -72,7 +72,10 @@ export function FirstStepsPanel(props: FirstStepsPanelProps) {
                 key={s.id}
                 className={cn(
                   "h-f5 flex-1 rounded-full",
-                  s.state === "done" ? "bg-accent" : "bg-white/20",
+                  // One solid colour: a see-through one lets the photo's bright spots show.
+                  s.state === "done"
+                    ? "bg-accent"
+                    : "bg-[color-mix(in_srgb,white_20%,var(--color-navy))]",
                 )}
               />
             ))}

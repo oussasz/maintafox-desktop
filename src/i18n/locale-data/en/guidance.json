@@ -161,11 +161,11 @@
     "orders": {
       "orders-breakdown": {
         "title": "Breakdown",
-        "body": "Machine down? The order is created and started in one go."
+        "body": "Machine down? The order is created and started in one go. If a permit is required, it waits for the permit."
       },
       "orders-create": {
         "title": "New WO",
-        "body": "For work to prepare. No request is needed."
+        "body": "A work order (WO) prepares a job. No request is needed."
       },
       "orders-list": {
         "title": "The order",
@@ -193,11 +193,11 @@
     "pm": {
       "pm-create": {
         "title": "New plan",
-        "body": "The repeated work and how often. It counts once approved, published and activated."
+        "body": "Work to repeat. How often is set in its version. It counts once approved, published and activated."
       },
       "pm-forecast": {
         "title": "The forecast",
-        "body": "It works out the next dates of your active plans."
+        "body": "After activating a plan, click here to work out its next dates."
       },
       "pm-views": {
         "title": "Plans and due dates",
@@ -229,7 +229,7 @@
       },
       "personnel-create": {
         "title": "Add a person",
-        "body": "To give them access, tick “Create MaintaFox account” in their record."
+        "body": "To give them access, tick “Create MaintaFox account” at the bottom of the form. Their phone is linked in Users & roles."
       },
       "personnel-availability": {
         "title": "Availability",
