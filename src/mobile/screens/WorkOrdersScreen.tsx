@@ -1,4 +1,5 @@
 import {
+  BellRing,
   CalendarClock,
   Camera,
   ChevronRight,
@@ -13,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listWos } from "@/services/wo-service";
 import type { WorkOrder } from "@shared/ipc-types";
 
+import { NotificationQuestion } from "../components/NotificationQuestion";
 import { PasswordConfirmationBanner } from "../components/PasswordConfirmation";
 import { KeptEntriesSection, RefusedChangeBanner } from "../components/RefusedChanges";
 import { SyncFreshness } from "../components/SyncFreshness";
@@ -21,13 +23,17 @@ import { useRefusedChanges } from "../hooks/use-refused-changes";
 import { useAfterBackgroundSync, useNow, useSyncStatus } from "../hooks/use-sync-status";
 import { useMobileT } from "../i18n";
 import { useBackStep } from "../lib/back-steps";
+import { isolate } from "../lib/bidi";
+import { formatList } from "../lib/format";
 import { woUrgencyText } from "../lib/list-labels";
+import { recordList, useNewOrders } from "../lib/new-orders";
+import { notifyIfHidden } from "../lib/phone-notify";
 import { groupWorkOrders, plannedSlot, shiftText } from "../lib/schedule";
 import { useWoPhotos } from "../lib/unsent-photos";
 import { type UserError, toUserError } from "../lib/user-error";
 import { woStatusText } from "../lib/wo-status";
 import { ErrorBanner } from "../ui/feedback";
-import { EmptyState, NavButton, Pill, Progress, Row, Screen, Section } from "../ui/kit";
+import { Banner, EmptyState, NavButton, Pill, Progress, Row, Screen, Section } from "../ui/kit";
 
 import { WorkOrderDetail } from "./wo/WorkOrderDetail";
 
@@ -39,7 +45,17 @@ type Load =
   | { kind: "error"; error: UserError }
   | { kind: "ok"; items: WorkOrder[]; total: number; late: ReadonlySet<number> };
 
-function WorkOrderRow({ wo, now, onOpen }: { wo: WorkOrder; now: number; onOpen: () => void }) {
+function WorkOrderRow({
+  wo,
+  isNew,
+  now,
+  onOpen,
+}: {
+  wo: WorkOrder;
+  isNew: boolean;
+  now: number;
+  onOpen: () => void;
+}) {
   const { t, language } = useMobileT();
   const equipment = wo.asset_label ?? wo.asset_code ?? null;
   const planned = plannedSlot(wo, language, t, now);
@@ -51,6 +67,7 @@ function WorkOrderRow({ wo, now, onOpen }: { wo: WorkOrder; now: number; onOpen:
       <span className="mf-wo__main">
         <span className="mf-wo__top">
           <span className="mf-wo__code mf-ltr">{wo.code}</span>
+          {isNew ? <Pill tone="tint">{t("wo.new.mark")}</Pill> : null}
           {status ? <Pill dotColor={wo.status_color}>{status}</Pill> : null}
         </span>
         <span className="mf-wo__title">{wo.title}</span>
@@ -109,7 +126,7 @@ export function WorkOrdersScreen({
   /** The tab is on screen: the list is read again when it comes back. */
   active?: boolean;
 }) {
-  const { t } = useMobileT();
+  const { t, language } = useMobileT();
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [opened, setOpened] = useState<WorkOrder | null>(null);
 
@@ -169,6 +186,22 @@ export function WorkOrdersScreen({
   const now = useNow();
   const waitingPhotos = useWoPhotos();
 
+  // What arrived since the person last looked: marked in the list, announced once by the phone when
+  // the app is not on screen.
+  const newCodes = useNewOrders(userId);
+  useEffect(() => {
+    if (load.kind !== "ok") return;
+    const arrived = recordList(
+      userId,
+      load.items.map((wo) => wo.code),
+    );
+    if (arrived.length === 0) return;
+    void notifyIfHidden(
+      arrived.length === 1 ? t("wo.new.notifyOne") : t("wo.new.notifyMany"),
+      formatList(arrived.map(isolate), language),
+    );
+  }, [load, userId, t, language]);
+
   // Android Back on an opened work order returns to the list (it used to close the app).
   useBackStep(opened !== null, () => {
     setOpened(null);
@@ -222,6 +255,14 @@ export function WorkOrdersScreen({
     >
       <PasswordConfirmationBanner />
       <SyncProblemBanner />
+      <NotificationQuestion />
+      {newCodes.size > 0 ? (
+        <Banner
+          tone="info"
+          icon={<BellRing size={20} aria-hidden />}
+          title={t("wo.new.banner", { count: newCodes.size })}
+        />
+      ) : null}
       {refused.changes
         .filter((change) => change.current && !change.read)
         .map((change) => (
@@ -261,7 +302,12 @@ export function WorkOrdersScreen({
             <Section key={group} list header={t(`wo.groups.${group}`)}>
               {items.map((wo) => (
                 <li key={wo.id}>
-                  <WorkOrderRow wo={wo} now={now} onOpen={() => setOpened(wo)} />
+                  <WorkOrderRow
+                    wo={wo}
+                    isNew={newCodes.has(wo.code)}
+                    now={now}
+                    onOpen={() => setOpened(wo)}
+                  />
                 </li>
               ))}
             </Section>

@@ -43,6 +43,7 @@ import {
 } from "../../lib/execution";
 import { formatDateTime, formatHours, formatList, typedNumber } from "../../lib/format";
 import { permitTypeText, woTypeText, woUrgencyText } from "../../lib/list-labels";
+import { markSeen } from "../../lib/new-orders";
 import { reasonText, refusalLines } from "../../lib/refusal";
 import { plannedSlot, shiftText } from "../../lib/schedule";
 import { type UserError, toUserError } from "../../lib/user-error";
@@ -113,6 +114,10 @@ export function WorkOrderDetail({
   const { status: sync, refresh: refreshSync } = useSyncStatus();
 
   const woId = listed.id;
+  // Opened, from the list or from an equipment card: no longer new.
+  useEffect(() => {
+    markSeen(userId, listed.code);
+  }, [userId, listed.code]);
   // Only the latest read may update the screen (an older or unmounted one is ignored).
   const latest = useRef(0);
   const reload = useCallback(async () => {

@@ -147,6 +147,52 @@ function registeredCommands(): Map<string, string> {
   return out;
 }
 
+/**
+ * A plugin command (`plugin:<plugin>|<command>`) is the plugin's Rust, not this repository's: it
+ * is accepted only when a capability file grants exactly that command (`<plugin>:allow-<command>`).
+ * A `default` set or another command of the same plugin does not count. A call made by the phone
+ * app (src/mobile) needs a grant that applies to Android, any other call one that applies to all
+ * three desktop systems. A `deny-<command>` on any of those systems removes the grant.
+ */
+function grantedPluginCommands(capabilities: Capability[] = readCapabilities()): {
+  desktop: Set<string>;
+  android: Set<string>;
+} {
+  const granted = { desktop: new Set<string>(), android: new Set<string>() };
+  const denied = { desktop: new Set<string>(), android: new Set<string>() };
+  for (const capability of capabilities) {
+    const on = (system: string): boolean =>
+      !capability.platforms || capability.platforms.includes(system);
+    const desktop = ["linux", "macOS", "windows"];
+    for (const permission of capability.permissions ?? []) {
+      const id = typeof permission === "string" ? permission : permission.identifier;
+      const m = /^([\w-]+):(allow|deny)-([\w-]+)$/.exec(id);
+      if (!m) continue;
+      const cmd = `plugin:${m[1]}|${(m[3] as string).replace(/-/g, "_")}`;
+      const allow = m[2] === "allow";
+      const sets = allow ? granted : denied;
+      // A grant must hold on all three desktop systems; one refusing system is enough to deny.
+      if (allow ? desktop.every(on) : desktop.some(on)) sets.desktop.add(cmd);
+      if (on("android")) sets.android.add(cmd);
+    }
+  }
+  for (const target of ["desktop", "android"] as const) {
+    for (const cmd of denied[target]) granted[target].delete(cmd);
+  }
+  return granted;
+}
+
+interface Capability {
+  platforms?: string[];
+  permissions?: (string | { identifier: string })[];
+}
+
+function readCapabilities(): Capability[] {
+  return listFiles(join(REPO, "src-tauri/capabilities"), [".json"]).map(
+    (file) => JSON.parse(readFileSync(file, "utf8")) as Capability,
+  );
+}
+
 const toCamel = (s: string): string => s.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 const toSnake = (s: string): string => s.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 
@@ -363,10 +409,33 @@ describe("IPC argument keys", () => {
   });
 
   it("every invoked command is registered and exists in Rust", () => {
-    const missing = calls
-      .filter((c) => !registered.has(c.cmd) || !commandFor(c.cmd))
-      .map((c) => `${c.where} ${c.cmd}`);
+    const plugins = grantedPluginCommands();
+    const exists = (c: InvokeCall): boolean =>
+      c.cmd.startsWith("plugin:")
+        ? (c.where.startsWith("src/mobile/") ? plugins.android : plugins.desktop).has(c.cmd)
+        : registered.has(c.cmd) && commandFor(c.cmd) !== undefined;
+    const missing = calls.filter((c) => !exists(c)).map((c) => `${c.where} ${c.cmd}`);
     expect(missing).toEqual([]);
+  });
+
+  it("accepts a plugin command only when a capability grants that very command", () => {
+    const { desktop, android } = grantedPluginCommands();
+    expect(android.has("plugin:notification|notify")).toBe(true);
+    expect(desktop.has("plugin:shell|open")).toBe(true);
+    // Same plugin, not granted.
+    expect(android.has("plugin:notification|cancel")).toBe(false);
+    // Granted on the other platform only.
+    expect(desktop.has("plugin:notification|notify")).toBe(false);
+    expect(android.has("plugin:shell|open")).toBe(false);
+  });
+
+  it("drops a grant that a deny takes back, even on one desktop system only", () => {
+    const { desktop, android } = grantedPluginCommands([
+      { permissions: ["shell:allow-open"] },
+      { platforms: ["windows"], permissions: ["shell:deny-open"] },
+    ]);
+    expect(desktop.has("plugin:shell|open")).toBe(false);
+    expect(android.has("plugin:shell|open")).toBe(true);
   });
 
   it("every invoke sends the camelCase keys the Rust command expects", () => {
