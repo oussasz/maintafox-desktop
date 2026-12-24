@@ -21,6 +21,13 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 - The company's own logo at the top of the side menu, on every PC (Settings › General): shown as it
   is when it carries the name, with the company's name beside it when it is only an icon. Colours
   that would vanish on the navy menu give a white version, or an own one; prints keep the original.
+- One page for every document printed from the screens (work order, request, request approval, purchase
+  order, issue slip, isolation tag and sheet, study, organisation): the company's header and footer,
+  "page x / y", column titles repeated on each page. The content of isolation tags and sheets does
+  not change.
+- Header and footer written on the page itself (Settings › General): layouts, pictures, columns and
+  tables, text size and colour, fields that fill themselves, full preview. A header already saved
+  keeps its text. "Document confidentiel" now prints only when the company writes it.
 - First steps for a new plant: a short welcome, then a list on the home page (site, machine, team,
   technician, order, closing) whose ticks come from the plant's own records; it can be hidden and
   opened again from the new "?" menu.

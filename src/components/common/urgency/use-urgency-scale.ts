@@ -83,7 +83,8 @@ export function urgencyBorderClass(code: string | null | undefined): string {
 
 /**
  * Label of a level outside React (print sheets): loads the scale if needed, then reads it.
- * Returns the raw code only when the level is unknown to the backend.
+ * A scale that cannot be read stops the print, reported by the caller; the raw code comes back
+ * only when the level is unknown to the backend.
  */
 export async function urgencyLabelFor(
   code: string | null | undefined,
@@ -91,6 +92,9 @@ export async function urgencyLabelFor(
 ): Promise<string> {
   if (!code) return "";
   await useUrgencyScaleStore.getState().ensureLoaded();
-  const level = useUrgencyScaleStore.getState().levels.find((l) => l.code === code);
+  const { levels, loaded, error } = useUrgencyScaleStore.getState();
+  // Names already read stay good when only a later refresh failed.
+  if (error && !loaded) throw new Error(error);
+  const level = levels.find((l) => l.code === code);
   return level ? urgencyLevelLabel(level, language) : code;
 }

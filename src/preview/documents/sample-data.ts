@@ -1,0 +1,318 @@
+// DESIGN PREVIEW ONLY: the records printed by documents-preview.html. Invented company.
+
+const at = (d: string) => `${d}T08:30:00Z`;
+
+export const SAMPLE_WO = {
+  id: 1,
+  code: "OT-2026-0148",
+  type_id: 1,
+  type_code: "corrective",
+  type_label: "Correctif",
+  status_id: 1,
+  status_code: "assigned",
+  status_label: "Affecté",
+  title: "Remplacement du roulement palier côté accouplement — pompe P-204",
+  description:
+    "Vibration élevée relevée sur le palier côté accouplement (7,1 mm/s) et échauffement à 82 °C.\nRemplacer le roulement, contrôler l'alignement et refaire le plein de graisse. Prévoir l'arrêt de la ligne de stérilisation pendant 4 heures.",
+  asset_id: 1,
+  asset_code: "P-204",
+  asset_label: "Pompe de circulation stérilisateur",
+  source_di_code: "DI-2026-0311",
+  urgency_code: "high",
+  created_at: at("2026-12-20"),
+  planned_start: at("2026-12-28"),
+  planned_end: at("2026-12-28"),
+  expected_duration_hours: 4,
+  responsible_username: "Karim Belaïd",
+  requires_permit: false,
+  paper_permit: null,
+  shift: "morning",
+  conclusion: null,
+};
+
+export const SAMPLE_TASKS = [
+  "Consigner la pompe : disjoncteur Q12 ouvert et cadenassé, vannes V31 et V32 fermées",
+  "Vérifier l'absence de tension et la chute de pression au manomètre PI-204",
+  "Déposer le protecteur d'accouplement et repérer les demi-accouplements",
+  "Déposer la pompe et la transporter à l'établi",
+  "Extraire le roulement usé à l'extracteur hydraulique",
+  "Contrôler la portée d'arbre (cote 45 k5) et la noter dans les observations",
+  "Chauffer le roulement neuf à 110 °C au plus et le monter en butée",
+  "Remonter la chicane et le joint neufs",
+  "Remonter la pompe et serrer les vis de fixation au couple de 80 Nm",
+  "Aligner l'accouplement au comparateur : 0,05 mm au plus en radial et en axial",
+  "Remettre le protecteur d'accouplement",
+  "Graisser avec 25 g de graisse LGMT 3",
+  "Déconsigner, faire un essai de 30 minutes et relever vibration et température",
+  "Nettoyer la zone et évacuer les pièces usées",
+].map((task_description, i) => ({
+  id: i + 1,
+  work_order_id: 1,
+  task_description,
+  sequence_order: i + 1,
+  estimated_minutes: 15,
+  is_mandatory: true,
+  is_completed: false,
+  completed_by_id: null,
+  completed_at: null,
+  result_code: null,
+  notes: null,
+}));
+
+export const SAMPLE_LABOR = [
+  ["Karim Belaïd", "Mécanicien", 3.5],
+  ["Samir Ouali", "Électricien habilité BR", 0.75],
+].map(([name, skill, h], i) => ({
+  id: i + 1,
+  work_order_id: 1,
+  intervener_id: i + 1,
+  skill_id: i + 1,
+  started_at: null,
+  ended_at: null,
+  hours_worked: h,
+  hourly_rate: null,
+  notes: null,
+  intervener_display_name: name,
+  skill_label: skill,
+}));
+
+export const SAMPLE_PARTS = [
+  ["ROU-6309", "Roulement SKF 6309-2RS1/C3", 1, 6850, "pce"],
+  ["JNT-045", "Joint à lèvre 45×62×8 NBR", 2, 420, "pce"],
+  ["GRA-LGMT3", "Graisse LGMT 3", 0.025, 2900, "kg"],
+  ["VIS-M12X40", "Vis H M12×40 classe 8.8", 4, 65, "pce"],
+].map(([ref, label, q, cost, unit], i) => ({
+  id: i + 1,
+  work_order_id: 1,
+  article_id: i + 1,
+  article_ref: ref,
+  article_label: label,
+  article_name: label,
+  quantity_planned: q,
+  quantity_used: null,
+  unit_cost: cost,
+  stock_location_id: null,
+  reservation_id: null,
+  quantity_reserved: q,
+  quantity_issued: 0,
+  notes: null,
+  origin: "planned",
+  consumption_status: "pending",
+  not_used_reason_id: null,
+  not_used_comment: null,
+  not_used_reason_label: null,
+  is_required: true,
+  unit_symbol: unit,
+  pending_issue_qty: 0,
+  is_non_stock: false,
+  non_stock_received_qty: 0,
+}));
+
+const PO_ARTICLES: [string, string, number, number][] = [
+  ["ROU-6309", "Roulement SKF 6309-2RS1/C3", 4, 6850],
+  ["ROU-6205", "Roulement SKF 6205-2Z", 10, 980],
+  ["JNT-045", "Joint à lèvre 45×62×8 NBR", 12, 420],
+  ["COU-A42", "Courroie trapézoïdale A42", 6, 750],
+  ["COU-SPB2240", "Courroie étroite SPB 2240", 4, 2350],
+  ["FLT-HYD10", "Cartouche de filtre hydraulique 10 µm", 6, 4200],
+  ["FLT-AIR", "Élément de filtre à air compresseur", 3, 5600],
+  ["HUI-VG46", "Huile hydraulique ISO VG 46, fût de 208 L", 2, 68500],
+  ["GRA-LGMT3", "Graisse LGMT 3, cartouche de 420 mL", 12, 1450],
+  ["CON-LC1D25", "Contacteur LC1D25 bobine 24 V CC", 3, 7900],
+  ["REL-LRD22", "Relais thermique LRD22 16-24 A", 3, 6400],
+  ["DIS-GV2", "Disjoncteur moteur GV2ME21", 2, 8900],
+  ["CAP-M18", "Détecteur inductif M18 PNP", 5, 3850],
+  ["CAP-PT100", "Sonde PT100 classe A, 150 mm", 4, 4300],
+  ["VAN-DN25", "Vanne à boisseau sphérique inox DN25", 4, 5200],
+  ["CLA-DN50", "Clapet anti-retour inox DN50", 2, 9800],
+  ["GAR-PTFE8", "Garniture tressée PTFE 8 mm, le mètre", 10, 1250],
+  ["GMC-35", "Garniture mécanique 35 mm carbone/céramique", 2, 18500],
+  ["VIS-M12X40", "Vis H M12×40 classe 8.8, boîte de 50", 2, 3250],
+  ["ECR-M12", "Écrou H M12 classe 8, boîte de 100", 2, 2100],
+  ["CAB-4G2.5", "Câble souple 4G2,5 mm², le mètre", 100, 310],
+  ["ACC-ROTEX38", "Élastique d'accouplement ROTEX 38", 4, 3600],
+  ["CHA-12B1", "Chaîne à rouleaux 12B-1, 5 m", 2, 7400],
+  ["PIG-12B19", "Pignon 12B-1 19 dents", 2, 4100],
+  ["ELV-24V", "Électrovanne 5/2 G1/4 24 V CC", 3, 11200],
+  ["VER-50X200", "Vérin pneumatique Ø50 course 200", 1, 23800],
+  ["RAC-G14", "Raccord instantané G1/4 tube 8", 40, 180],
+  ["TUB-8", "Tube polyuréthane Ø8, le mètre", 50, 95],
+  ["MAN-10B", "Manomètre à bain de glycérine 0-10 bar", 4, 2650],
+  ["CAD-CONS", "Cadenas de consignation rouge", 10, 1350],
+  ["LAM-LED", "Tube LED 1200 mm 18 W", 24, 520],
+  ["GAN-NIT", "Gants nitrile, boîte de 100", 10, 890],
+];
+
+const poLines = PO_ARTICLES.map(([code, name, qty, price], i) => ({
+  id: i + 1,
+  purchase_order_id: 1,
+  article_id: i + 1,
+  article_code: code,
+  article_name: name,
+  ordered_qty: qty,
+  received_qty: 0,
+  unit_price: price,
+  status: "OPEN",
+  remaining_qty: qty,
+  line_total: qty * price,
+}));
+
+export const SAMPLE_PO = {
+  order: {
+    id: 1,
+    po_number: "BC-2026-0057",
+    requisition_id: 12,
+    supplier_company_id: 3,
+    supplier_company_name: "Roulements & Transmissions du Centre EURL",
+    supplier_id: 3,
+    supplier_name: "Roulements & Transmissions du Centre EURL",
+    status: "APPROVED",
+    posting_state: "PENDING",
+    posting_error: null,
+    ordered_by_id: 1,
+    ordered_at: at("2026-12-22"),
+    approved_by_id: 1,
+    approved_at: at("2026-12-22"),
+    expected_delivery_date: at("2027-01-08"),
+    row_version: 1,
+    created_at: at("2026-12-21"),
+    updated_at: at("2026-12-22"),
+  },
+  lines: poLines,
+  goods_receipts: [],
+  state_events: [],
+  document_links: [],
+  grand_total: poLines.reduce((s, l) => s + l.line_total, 0),
+  grand_total_partial: false,
+};
+
+export const SAMPLE_DI = {
+  id: 1,
+  code: "DI-2026-0311",
+  title: "Pompe P-204 : bruit et chaleur au palier",
+  description:
+    "Bruit de roulement depuis ce matin, le palier est chaud au toucher. La pompe tourne encore mais la vibration se sent sur le châssis.",
+  status: "submitted",
+  reported_urgency: "high",
+  validated_urgency: "high",
+  origin_type: "operator",
+  symptom_code_id: null,
+  impact_level: "major",
+  created_at: at("2026-12-20"),
+  submitted_at: at("2026-12-20"),
+  observed_at: at("2026-12-20"),
+  asset_code: "P-204",
+  asset_label: "Pompe de circulation stérilisateur",
+  sub_asset_ref: null,
+  org_node_code: "STE",
+  org_node_label: "Atelier stérilisation",
+  submitter_display_name: "Nadia Ferhat",
+  safety_flag: true,
+  environmental_flag: false,
+  quality_flag: false,
+  production_impact: true,
+  reviewer_note: "À traiter avant la campagne de janvier. Pièce disponible en magasin.",
+  converted_to_wo_id: 1,
+  converted_to_wo_code: "OT-2026-0148",
+  converted_to_wo_title: SAMPLE_WO.title,
+  converted_at: at("2026-12-20"),
+  approved_by_declarer: false,
+};
+
+const card = (n: number, energy: string, point: string, lock: string, zero: string) => ({
+  permit_code: "PT-2026-0042",
+  equipment_label: "P-204 — Pompe de circulation stérilisateur",
+  energy_type: energy,
+  isolation_id: n,
+  isolation_point: point,
+  lock_number: lock,
+  verifier_signature: "Samir Ouali",
+  zero_energy_note: zero,
+  expires_at: at("2026-12-28"),
+  forced_removal: false,
+  forced_authorized_by: null,
+  forced_removed_at: null,
+  forced_reason: null,
+  removal_unsettled: false,
+});
+
+export const SAMPLE_CARDS = [
+  card(1, "Électrique", "Disjoncteur Q12, armoire TGBT-2", "C-017", "VAT : 0 V entre phases"),
+  card(2, "Hydraulique", "Vanne d'aspiration V31", "C-018", "Manomètre PI-204 : 0 bar"),
+  card(3, "Hydraulique", "Vanne de refoulement V32", "C-019", "Purge ouverte, aucun écoulement"),
+];
+
+export const SAMPLE_SLIP = {
+  outcome: {
+    reservation_id: 1,
+    work_order_id: 1,
+    work_order_code: "OT-2026-0148",
+    stock_quantity: 1,
+    entered_unit_value_id: null,
+    entered_quantity: 1,
+    lines: [
+      {
+        quantity: 1,
+        unit_cost: 6850,
+        serial_number: null,
+        lot_number: "L-2611",
+      },
+    ],
+    total_cost: 6850,
+  },
+  articleCode: "ROU-6309",
+  articleName: "Roulement SKF 6309-2RS1/C3",
+  unit: "pce",
+  locationLabel: "Magasin central",
+};
+
+export const SAMPLE_STUDY = {
+  title: "AMDEC — Stérilisateur ligne 2",
+  landscape: true,
+  sections: [
+    {
+      title: "Périmètre",
+      text: ["Étude menée sur la ligne de stérilisation 2, données de janvier à décembre 2026."],
+      rows: [
+        ["Équipement", "Stérilisateur ST-02"],
+        ["Responsable", "Karim Belaïd"],
+      ] as [string, string][],
+    },
+    {
+      title: "AMDEC",
+      text: [],
+      rows: [],
+      table: {
+        columns: [
+          { label: "Mode de défaillance" },
+          { label: "Cause" },
+          { label: "Effet" },
+          { label: "G", numeric: true },
+          { label: "O", numeric: true },
+          { label: "D", numeric: true },
+          { label: "IPR", numeric: true },
+          { label: "Action" },
+        ],
+        rows: Array.from({ length: 26 }, (_, i) => ({
+          cells: [
+            ["Grippage du roulement", "Fuite de la garniture", "Sonde dérivée", "Contacteur collé"][
+              i % 4
+            ] as string,
+            ["Défaut de graissage", "Usure normale", "Vieillissement", "Surcharge"][
+              i % 4
+            ] as string,
+            ["Arrêt de la ligne", "Perte de pression", "Lot à retraiter", "Moteur alimenté"][
+              i % 4
+            ] as string,
+            8,
+            3 + (i % 3),
+            4,
+            32 * (3 + (i % 3)),
+            "Ronde hebdomadaire et relevé de vibration",
+          ],
+          toReview: i === 3,
+        })),
+      },
+    },
+  ],
+};

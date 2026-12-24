@@ -1,12 +1,20 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { DocumentHeaderEditor } from "@/components/editor/DocumentHeaderEditor";
+import { DocumentFrameEditor, type FramePart } from "@/components/editor/DocumentFrameEditor";
+import { DocumentPreviewDialog } from "@/components/settings/DocumentPreviewDialog";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { LoadingState } from "@/components/ui/data-state";
 import { SettingsPanel } from "@/components/ui/settings-panel";
 import { mfAlert } from "@/design-system/tokens";
+import {
+  defaultDocumentFooterHtml,
+  headerToPrint,
+  loadCompanyLogo,
+  loadCompanyName,
+} from "@/export/templates/document-header";
+import type { DocumentField, DocumentFrame } from "@/export/templates/document-page";
+import { useFormatters } from "@/hooks/use-formatters";
 import { i18n } from "@/i18n/config";
 import { appErrorReason } from "@/lib/app-error";
 import { HEADER_IMAGE_MAX_BYTES } from "@/lib/document-header-image";
@@ -19,13 +27,13 @@ import {
   DOCUMENT_HEADER_SETTING_KEY,
   type DocumentHeaderSettingValue,
   EMPTY_DOCUMENT_HEADER,
-  clearDocumentBrandingLogo,
   getSetting,
   parseDocumentHeaderValue,
-  readDocumentBrandingLogoPreview,
   setSetting,
-  uploadDocumentBrandingLogo,
 } from "@/services/settings-service";
+import { useCompanyLogoStore } from "@/store/company-logo-store";
+
+type FrameDraft = Record<FramePart, string>;
 
 interface DocumentHeaderSettingsPanelProps {
   onToast: (msg: {
@@ -40,23 +48,31 @@ export function DocumentHeaderSettingsPanel({
   onToast,
   onSaved,
 }: DocumentHeaderSettingsPanelProps) {
-  const { t } = useTranslation("settings");
+  const { t } = useTranslation(["settings", "inventory"]);
+  const { formatDate } = useFormatters();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [logoBusy, setLogoBusy] = useState(false);
-  const [confirmClearLogo, setConfirmClearLogo] = useState(false);
   const [value, setValue] = useState<DocumentHeaderSettingValue>({ ...EMPTY_DOCUMENT_HEADER });
-  const [draftHtml, setDraftHtml] = useState("");
-  const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(null);
-  const [pendingInsertSrc, setPendingInsertSrc] = useState<string | null>(null);
+  const [draft, setDraft] = useState<FrameDraft>({ header: "", footer: "" });
+  /** The draft as loaded or last saved. */
+  const [saved, setSaved] = useState<FrameDraft>({ header: "", footer: "" });
+  /** Changes when the editor must start again from the draft (loaded, changes discarded). */
+  const [editorRound, setEditorRound] = useState(0);
+  const [company, setCompany] = useState("");
+  const [preview, setPreview] = useState<DocumentFrame | null>(null);
+  const [companyLogo, setCompanyLogo] = useState<string | null>(null);
   const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError(false);
     try {
-      const row = await getSetting(DOCUMENT_HEADER_SETTING_KEY, "tenant", { notifyOnError: false });
+      const [row, companyName, logo] = await Promise.all([
+        getSetting(DOCUMENT_HEADER_SETTING_KEY, "tenant", { notifyOnError: false }),
+        loadCompanyName(),
+        loadCompanyLogo(),
+      ]);
       const rawJson = row?.setting_value_json ?? null;
       if (rawJson) {
         try {
@@ -66,15 +82,24 @@ export function DocumentHeaderSettingsPanel({
         }
       }
       const parsed = parseDocumentHeaderValue(rawJson);
-      setValue(parsed);
-      setDraftHtml(parsed.html);
-
-      const preview = await readDocumentBrandingLogoPreview().catch(() => null);
-      if (preview) {
-        setLogoPreviewUrl(`data:${preview.mime_type};base64,${preview.data_base64}`);
-      } else {
-        setLogoPreviewUrl(null);
+      // Blank before the footer existed: nobody wrote it, the default one prints.
+      if (parsed.footer_html === undefined && isDocumentHeaderHtmlEmpty(parsed.html)) {
+        parsed.html = "";
       }
+      setValue(parsed);
+      // What prints today, written or not: the user starts from it.
+      const current: FrameDraft = {
+        header: await headerToPrint(parsed, companyName, async () => logo),
+        footer:
+          parsed.footer_html === undefined
+            ? defaultDocumentFooterHtml()
+            : sanitizeDocumentHeaderHtml(parsed.footer_html),
+      };
+      setCompany(companyName);
+      setCompanyLogo(logo);
+      setDraft(current);
+      setSaved(current);
+      setEditorRound((n) => n + 1);
     } catch (err) {
       console.error("[DocumentHeaderSettingsPanel] load failed:", err);
       setLoadError(true);
@@ -88,60 +113,40 @@ export function DocumentHeaderSettingsPanel({
     void load();
   }, [load]);
 
-  const handleUploadLogo = useCallback(async () => {
-    setLogoBusy(true);
-    try {
-      const { open } = await import("@tauri-apps/plugin-dialog");
-      const selected = await open({
-        multiple: false,
-        filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }],
-      });
-      if (!selected) return;
-      const sourcePath =
-        typeof selected === "string" ? selected : (selected as { path?: string }).path;
-      if (!sourcePath) return;
+  /** A header nobody wrote carries the logo by itself: the page shows the new one at once. */
+  const showNewLogo = useCallback(
+    async (logo: string | null) => {
+      if (logo === companyLogo) return;
+      setCompanyLogo(logo);
+      if (value.html !== "" || draft.header !== saved.header) return;
+      const header = await headerToPrint(value, company, async () => logo);
+      setDraft((prev) => ({ ...prev, header }));
+      setSaved((prev) => ({ ...prev, header }));
+      setEditorRound((n) => n + 1);
+    },
+    [company, companyLogo, draft.header, saved.header, value],
+  );
 
-      const result = await uploadDocumentBrandingLogo(sourcePath);
-      const dataUrl = `data:${result.mime_type};base64,${result.data_base64}`;
-      setLogoPreviewUrl(dataUrl);
-      setValue((prev) => ({ ...prev, logo_relative_path: result.relative_path }));
-      setPendingInsertSrc(dataUrl);
-    } catch (err) {
-      console.error("[DocumentHeaderSettingsPanel] logo upload failed:", err);
-      onToast({
-        title: t("documentHeader.logoUploadError"),
-        description: appErrorReason(err),
-        variant: "destructive",
-      });
-    } finally {
-      setLogoBusy(false);
-    }
-  }, [onToast, t]);
-
-  const handleClearLogo = useCallback(async () => {
-    setLogoBusy(true);
-    try {
-      await clearDocumentBrandingLogo();
-      setLogoPreviewUrl(null);
-      setValue((prev) => ({ ...prev, logo_relative_path: null }));
-    } catch (err) {
-      console.error("[DocumentHeaderSettingsPanel] logo clear failed:", err);
-      onToast({
-        title: t("documentHeader.logoClearError"),
-        description: appErrorReason(err),
-        variant: "destructive",
-      });
-    } finally {
-      setLogoBusy(false);
-    }
-  }, [onToast, t]);
+  // The logo is set in the panel above: a change there shows here without reopening the page.
+  const sharedLogo = useCompanyLogoStore((store) => store.logo);
+  const latest = useRef(showNewLogo);
+  latest.current = showNewLogo;
+  useEffect(() => {
+    if (loading || sharedLogo === undefined) return;
+    let open = true;
+    void loadCompanyLogo().then((logo) => (open ? latest.current(logo) : undefined));
+    return () => {
+      open = false;
+    };
+  }, [loading, sharedLogo]);
 
   const handleSave = useCallback(async () => {
     setSaving(true);
     try {
-      const sanitized = sanitizeDocumentHeaderHtml(draftHtml);
+      const header = sanitizeDocumentHeaderHtml(draft.header);
+      const footer = sanitizeDocumentHeaderHtml(draft.footer);
       // Refused here with its reason when the engine would refuse it (too large).
-      const issue = documentHeaderIssue(sanitized);
+      const issue = documentHeaderIssue(header) ?? documentHeaderIssue(footer);
       if (issue) {
         onToast({
           title: t("documentHeader.saveError"),
@@ -151,9 +156,21 @@ export function DocumentHeaderSettingsPanel({
         return;
       }
       const payload: DocumentHeaderSettingValue = {
-        version: 1,
-        content_json: value.content_json,
-        html: sanitized,
+        ...EMPTY_DOCUMENT_HEADER,
+        // Still the default one: it keeps following the company's name and logo.
+        html:
+          value.html === "" && draft.header === saved.header
+            ? ""
+            : isDocumentHeaderHtmlEmpty(header)
+              ? "<p></p>"
+              : header,
+        // Not written either: it stays the default one, in the language of the reader. Beside an
+        // emptied header it is stored, because that is what tells it was emptied on purpose.
+        ...(value.footer_html === undefined &&
+        draft.footer === saved.footer &&
+        !isDocumentHeaderHtmlEmpty(header)
+          ? {}
+          : { footer_html: isDocumentHeaderHtmlEmpty(footer) ? "" : footer }),
         logo_relative_path: value.logo_relative_path,
       };
       // The failure is shown once, here (title: what failed, text: why): no global toast.
@@ -167,7 +184,7 @@ export function DocumentHeaderSettingsPanel({
         { notifyOnError: false },
       );
       setValue(payload);
-      setDraftHtml(sanitized);
+      setSaved(draft);
       onToast({ title: t("documentHeader.saveSuccess"), variant: "success" });
       onSaved?.();
     } catch (err) {
@@ -180,11 +197,22 @@ export function DocumentHeaderSettingsPanel({
     } finally {
       setSaving(false);
     }
-  }, [draftHtml, onSaved, onToast, t, value.content_json, value.logo_relative_path]);
+  }, [draft, onSaved, onToast, saved, t, value]);
 
-  const previewHtml = sanitizeDocumentHeaderHtml(draftHtml);
-  const previewEmpty = isDocumentHeaderHtmlEmpty(previewHtml);
-  const savedEmpty = isDocumentHeaderHtmlEmpty(sanitizeDocumentHeaderHtml(value.html));
+  const samples = useMemo<Record<DocumentField, string>>(
+    () => ({
+      company,
+      title: t("inventory:procurement.poWorkspace.print.heading"),
+      number: "BC-2026-0001",
+      date: formatDate(new Date()),
+      page: "1",
+      pages: "2",
+    }),
+    [company, formatDate, t],
+  );
+  const changed = draft.header !== saved.header || draft.footer !== saved.footer;
+  const printsWithoutHeader =
+    !company && !companyLogo && isDocumentHeaderHtmlEmpty(sanitizeDocumentHeaderHtml(value.html));
 
   return (
     <SettingsPanel
@@ -203,91 +231,62 @@ export function DocumentHeaderSettingsPanel({
         </div>
       ) : (
         <>
-          {savedEmpty ? (
-            // Printed documents leave without logo or plant name until this is set (L5-29).
+          {printsWithoutHeader ? (
+            // Printed documents leave without logo or company name until this is set (L5-29).
             <p role="status" className={mfAlert.warning}>
               {t("documentHeader.emptySetupPrompt")}
             </p>
           ) : null}
-          <div className="space-y-f8">
-            <p className="text-sm font-medium text-text-primary">{t("documentHeader.logoLabel")}</p>
-            <p className="text-xs text-text-muted">{t("documentHeader.logoHint")}</p>
-            <div className="flex flex-wrap items-center gap-f13">
-              {logoPreviewUrl ? (
-                <img
-                  src={logoPreviewUrl}
-                  alt={t("documentHeader.logoLabel")}
-                  className="h-14 max-w-[10rem] rounded-tile border border-surface-border bg-white object-contain p-f5"
-                />
-              ) : null}
+          <DocumentFrameEditor
+            key={editorRound}
+            headerHtml={draft.header}
+            footerHtml={draft.footer}
+            samples={samples}
+            logo={companyLogo}
+            disabled={saving}
+            onImageRejected={() =>
+              onToast({
+                title: t("documentHeader.imageRejectedTitle"),
+                description: t("documentHeader.imageRejectedBody", {
+                  max_kb: String(Math.floor(HEADER_IMAGE_MAX_BYTES / 1000)),
+                }),
+                variant: "destructive",
+              })
+            }
+            onChange={(part, html) => setDraft((prev) => ({ ...prev, [part]: html }))}
+          />
+
+          <div className="flex flex-wrap justify-end gap-f8">
+            {changed ? (
               <Button
                 type="button"
-                variant="outline"
-                loading={logoBusy}
+                variant="ghost"
                 disabled={saving}
-                onClick={() => void handleUploadLogo()}
+                onClick={() => {
+                  setDraft(saved);
+                  setEditorRound((n) => n + 1);
+                }}
               >
-                {logoPreviewUrl ? t("documentHeader.replaceLogo") : t("documentHeader.uploadLogo")}
+                {t("documentHeader.discard")}
               </Button>
-              {logoPreviewUrl ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={logoBusy || saving}
-                  onClick={() => setConfirmClearLogo(true)}
-                >
-                  {t("documentHeader.removeLogo")}
-                </Button>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="space-y-f8">
-            <p className="text-sm font-medium text-text-primary">
-              {t("documentHeader.editorLabel")}
-            </p>
-            <DocumentHeaderEditor
-              contentJson={value.content_json}
-              disabled={saving}
-              onImageRejected={() =>
-                onToast({
-                  title: t("documentHeader.imageRejectedTitle"),
-                  description: t("documentHeader.imageRejectedBody", {
-                    max_kb: String(Math.floor(HEADER_IMAGE_MAX_BYTES / 1000)),
-                  }),
-                  variant: "destructive",
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                setPreview({
+                  headerHtml: sanitizeDocumentHeaderHtml(draft.header),
+                  footerHtml: sanitizeDocumentHeaderHtml(draft.footer),
+                  company,
                 })
               }
-              insertImageSrc={pendingInsertSrc}
-              onInsertImageConsumed={() => setPendingInsertSrc(null)}
-              onChange={({ contentJson, html }) => {
-                setValue((prev) => ({ ...prev, content_json: contentJson }));
-                setDraftHtml(html);
-              }}
-            />
-          </div>
-
-          <div className="space-y-f8">
-            <p className="text-sm font-medium text-text-primary">
-              {t("documentHeader.previewLabel")}
-            </p>
-            {previewEmpty ? (
-              <p className="rounded-tile border border-dashed border-surface-border bg-surface-2/40 px-f13 py-f13 text-sm text-text-muted">
-                {t("documentHeader.previewEmpty")}
-              </p>
-            ) : (
-              <div
-                className="document-header-preview rounded-tile border border-surface-border bg-white px-f13 py-f13 text-sm text-black [&_img]:max-h-20 [&_img]:max-w-full"
-                dangerouslySetInnerHTML={{ __html: previewHtml }}
-              />
-            )}
-          </div>
-
-          <div className="flex justify-end">
+            >
+              {t("documentHeader.preview")}
+            </Button>
             <Button
               type="button"
               loading={saving}
-              disabled={logoBusy}
+              disabled={!changed}
               onClick={() => void handleSave()}
             >
               {t("documentHeader.save")}
@@ -295,17 +294,9 @@ export function DocumentHeaderSettingsPanel({
           </div>
         </>
       )}
-      <ConfirmDialog
-        open={confirmClearLogo}
-        onOpenChange={setConfirmClearLogo}
-        title={t("documentHeader.removeLogoConfirmTitle")}
-        description={t("documentHeader.removeLogoConfirmBody")}
-        confirmLabel={t("documentHeader.removeLogo")}
-        destructive
-        onConfirm={async () => {
-          await handleClearLogo();
-        }}
-      />
+      {preview ? (
+        <DocumentPreviewDialog open onOpenChange={() => setPreview(null)} frame={preview} />
+      ) : null}
     </SettingsPanel>
   );
 }

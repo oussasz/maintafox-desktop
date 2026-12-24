@@ -45,12 +45,62 @@ export const DOCUMENT_HEADER_ALLOWED_ATTRIBUTES = [
 /** Largest header the engine stores, in bytes (`HEADER_MAX_BYTES` in `catalog.rs`). */
 export const DOCUMENT_HEADER_MAX_BYTES = 200_000;
 
+/** Style properties the editor writes; any other one (position, background image…) is removed. */
+const ALLOWED_STYLES = [
+  "text-align",
+  "vertical-align",
+  "width",
+  "color",
+  "background-color",
+  "font-size",
+  "font-weight",
+  "font-style",
+  "text-decoration",
+];
+/** Classes with a meaning in the header: borderless zones and the fields a document fills. */
+const ALLOWED_CLASS = /^doc-(zones|field(-[a-z]+)?)$/;
+
 const LETTERHEAD_CONFIG: Parameters<typeof DOMPurify.sanitize>[1] = {
   ALLOWED_TAGS: DOCUMENT_HEADER_ALLOWED_TAGS,
   ALLOWED_ATTR: DOCUMENT_HEADER_ALLOWED_ATTRIBUTES,
   ALLOW_DATA_ATTR: false,
+  ALLOW_ARIA_ATTR: false,
   ADD_DATA_URI_TAGS: ["img"],
 };
+
+function setOrRemove(el: Element, attribute: string, value: string): void {
+  if (value) el.setAttribute(attribute, value);
+  else el.removeAttribute(attribute);
+}
+
+/** Keeps only the styles, classes and embedded pictures the editor itself writes. */
+function restrictAttributes(node: Element): void {
+  if (node.hasAttribute("style")) {
+    const { style } = node as HTMLElement;
+    const kept = ALLOWED_STYLES.map((name) => [name, style.getPropertyValue(name)] as const).filter(
+      ([, value]) => value && !/url|expression|var\(|["\\]/i.test(value),
+    );
+    setOrRemove(node, "style", kept.map(([name, value]) => `${name}: ${value}`).join("; "));
+  }
+  if (node.hasAttribute("class")) {
+    const kept = Array.from(node.classList).filter((name) => ALLOWED_CLASS.test(name));
+    setOrRemove(node, "class", kept.join(" "));
+  }
+  // Pictures are stored in the text; an address would be fetched each time a document prints.
+  if (node.tagName === "IMG" && !/^data:image\//i.test(node.getAttribute("src") ?? "")) {
+    node.remove();
+  }
+}
+
+/** Its own instance: the hook must not change what other screens sanitize. */
+let purifier: typeof DOMPurify | null = null;
+function letterheadPurifier(): typeof DOMPurify {
+  if (!purifier) {
+    purifier = DOMPurify(window);
+    purifier.addHook("afterSanitizeAttributes", restrictAttributes);
+  }
+  return purifier;
+}
 
 /** A header the engine would refuse: the reason code of `errors:gateError.*` and its parameters. */
 export interface DocumentHeaderIssue {
@@ -78,7 +128,7 @@ export function documentHeaderIssue(sanitizedHtml: string): DocumentHeaderIssue 
 /** Sanitize letterhead HTML before persist and before print injection. */
 export function sanitizeDocumentHeaderHtml(html: string): string {
   if (!html || !html.trim()) return "";
-  return DOMPurify.sanitize(html, LETTERHEAD_CONFIG).trim();
+  return letterheadPurifier().sanitize(html, LETTERHEAD_CONFIG).trim();
 }
 
 /** True when sanitized HTML has no meaningful visible content. */

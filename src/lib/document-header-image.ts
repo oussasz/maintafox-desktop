@@ -79,3 +79,34 @@ export async function shrinkImageForHeader(source: Blob | string): Promise<strin
     return null;
   }
 }
+
+/** Height a new picture prints at until it is resized, and its largest width (pixels). */
+const NEW_PICTURE_HEIGHT = 64;
+const NEW_PICTURE_MAX_WIDTH = 220;
+
+export interface HeaderPicture {
+  src: string;
+  width: number;
+}
+
+/** A picture shrunk for storage, with the width it first prints at; null when it cannot fit. */
+export async function headerPicture(source: Blob | string): Promise<HeaderPicture | null> {
+  const src = await shrinkImageForHeader(source);
+  if (!src) return null;
+  const img = await loadImage(src).catch(() => null);
+  if (!img?.naturalWidth || !img.naturalHeight) return null;
+  const width = Math.min(
+    NEW_PICTURE_MAX_WIDTH,
+    img.naturalWidth,
+    (NEW_PICTURE_HEIGHT * img.naturalWidth) / img.naturalHeight,
+  );
+  return { src, width: Math.max(1, Math.round(width)) };
+}
+
+export function headerPictureHtml(picture: HeaderPicture, alt: string): string {
+  const img = document.createElement("img");
+  img.setAttribute("src", picture.src);
+  img.setAttribute("alt", alt);
+  img.setAttribute("width", String(picture.width));
+  return img.outerHTML;
+}

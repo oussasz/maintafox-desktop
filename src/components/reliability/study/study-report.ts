@@ -5,10 +5,7 @@
  * the RCM table. Pure: the caller passes the data and the formatters.
  */
 import type { CsvCell } from "@/export/csv";
-import {
-  DOCUMENT_HEADER_PRINT_CSS,
-  wrapDocumentHeaderBlock,
-} from "@/export/templates/document-header";
+import { type PrintableSheet, docTitle, esc } from "@/export/templates/document-page";
 import type {
   FmecaRow,
   FmecaWorksheet,
@@ -490,14 +487,6 @@ export function studyReportCsvRows(report: StudyReport): CsvCell[][] {
   return rows;
 }
 
-function esc(v: string): string {
-  return v
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
 function tableHtml(table: StudyReportTable): string {
   const num = (i: number) => (table.columns[i]?.numeric ? ' class="num"' : "");
   const head = table.columns.map((c, i) => `<th${num(i)}>${esc(c.label)}</th>`).join("");
@@ -512,16 +501,15 @@ function tableHtml(table: StudyReportTable): string {
   return `<table class="sheet"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
-/** Self-contained A4 document for the print transport (letterhead of the plant on top). */
-export function studyReportHtml(
+/** The printed report: the study on wide pages, the decision note upright. */
+export function studyReportSheet(
   report: StudyReport,
-  letterheadHtml: string,
   printedAt: string,
   lang: string,
-): string {
+): PrintableSheet {
   const sections = report.sections
     .map(
-      (s) => `<section${s.table ? ' class="long"' : ""}>
+      (s) => `<section>
   <h2>${esc(s.title)}</h2>
   ${s.text.map((p) => `<p>${esc(p)}</p>`).join("\n  ")}
   ${
@@ -536,39 +524,26 @@ export function studyReportHtml(
 </section>`,
     )
     .join("\n");
-  return `<!DOCTYPE html>
-<html lang="${esc(lang)}">
-<head>
-  <meta charset="utf-8" />
-  <title>${esc(report.title)}</title>
-  <style>
-    @page { size: A4${report.landscape ? " landscape" : ""}; margin: ${report.landscape ? 12 : 15}mm; }
-    body { font-family: Arial, sans-serif; margin: 0; padding: 16px 24px; font-size: 11px; color: #222; }
-    h1 { font-size: 16px; margin: 0 0 2px; }
-    .printed { color: #666; font-size: 10px; margin: 0 0 14px; }
-    section { margin-bottom: 14px; page-break-inside: avoid; }
-    section.long { page-break-inside: auto; }
-    h2 { font-size: 12px; background: #eee; padding: 4px 8px; margin: 0 0 6px; border-left: 3px solid #555; }
-    p { margin: 0 0 6px; line-height: 1.4; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { border: 1px solid #ccc; padding: 4px 6px; text-align: left; vertical-align: top; font-size: 10px; }
-    th { background: #f6f6f6; font-weight: 600; }
-    .pairs th { width: 32%; }
-    .sheet th, .sheet td { font-size: 9px; padding: 3px 4px; overflow-wrap: break-word; }
+  return {
+    lang,
+    title: report.title,
+    number: "",
+    date: printedAt,
+    paper: report.landscape ? "A4-landscape" : "A4",
+    css: `
+    section { margin-bottom: 14px; }
+    section h2 { font-size: 12px; line-height: 1.3; margin: 0 0 5px; padding: 4px 8px; background: #edf0f3; border-radius: 3px; }
+    section p { margin: 0 0 6px; }
+    .pairs, .sheet { width: 100%; border-collapse: collapse; }
+    .pairs th, .pairs td, .sheet th, .sheet td { border-bottom: 1px solid #dfe3e8; padding: 4px 8px; text-align: left; vertical-align: top; }
+    .pairs th { width: 32%; font-weight: 400; color: #5b6572; }
+    .sheet th, .sheet td { font-size: 9px; padding: 4px 5px; overflow-wrap: break-word; }
+    .sheet th { font-weight: 600; color: #5b6572; border-bottom-color: #1b2430; vertical-align: bottom; }
     .sheet td { white-space: pre-line; }
     .sheet .num { text-align: right; width: 1%; white-space: nowrap; }
-    thead { display: table-header-group; }
-    tr { page-break-inside: avoid; }
-    tr.review td { background: #fdf0d0; font-style: italic; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    tr.review td { background: #fdf0d0; font-style: italic; }
     .after { margin: 6px 0 0; }
-    ${DOCUMENT_HEADER_PRINT_CSS}
-  </style>
-</head>
-<body>
-  ${wrapDocumentHeaderBlock(letterheadHtml)}
-  <h1>${esc(report.title)}</h1>
-  <p class="printed">${esc(printedAt)}</p>
-  ${sections}
-</body>
-</html>`;
+    `,
+    body: `${docTitle({ title: report.title, date: printedAt })}${sections}`,
+  };
 }

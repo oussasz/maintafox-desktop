@@ -48,6 +48,7 @@ import {
 import { StatusChip } from "@/components/ui/status-chip";
 import type { Tone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
+import { describeAppError } from "@/lib/app-error";
 import { cn } from "@/lib/utils";
 import {
   type InventoryArticleRow,
@@ -103,7 +104,7 @@ export interface InventoryIssueDeskProps {
 
 export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps) {
   const { t, i18n } = useTranslation("inventory");
-  const { formatNumber, formatCurrency, formatDate, currencyCode } = useFormatters();
+  const { formatNumber, formatCurrency, formatDate } = useFormatters();
   const qty = useCallback(
     (v: number) => formatNumber(v, { maximumFractionDigits: 3 }),
     [formatNumber],
@@ -979,7 +980,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                   size="sm"
                   className="mt-1 gap-1.5"
                   onClick={() =>
-                    void printIssueSlip(
+                    printIssueSlip(
                       {
                         outcome: outcome.result,
                         articleCode: outcome.articleCode,
@@ -989,7 +990,8 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                       },
                       (key) => (t as (k: string) => string)(key),
                       i18n.language,
-                      currencyCode,
+                    ).catch((err: unknown) =>
+                      pushAppToast({ title: describeAppError(err).title, variant: "destructive" }),
                     )
                   }
                 >

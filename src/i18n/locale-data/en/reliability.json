@@ -1943,7 +1943,6 @@
       "failed": "The export failed",
       "studyTitle": "Reliability study: {{title}}",
       "noteTitle": "Decision note: {{title}}",
-      "printedAt": "Printed on {{date}}",
       "scope": "Scope",
       "equipment": "Equipment",
       "period": "Period",

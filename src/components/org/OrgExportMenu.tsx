@@ -12,6 +12,7 @@ import { Download, FileImage, FileSpreadsheet, Printer } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { orgNodeStatusLabel } from "@/components/org/org-display";
+import { buildOrgSheet } from "@/components/org/org-structure-sheet";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -19,8 +20,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { exportImage, isExportCancelled, printHtml, saveBlobWithDialog } from "@/export";
-import { useFormatters } from "@/hooks/use-formatters";
+import { exportImage, isExportCancelled, saveBlobWithDialog } from "@/export";
+import { printDocument } from "@/export/print-document";
 import { describeAppError } from "@/lib/app-error";
 import { visibleOrgCode } from "@/lib/display";
 import { pushAppToast } from "@/store/app-toast-store";
@@ -29,8 +30,6 @@ import type { OrgDesignerNodeRow } from "@shared/ipc-types";
 
 /** UTF-8 byte-order mark so spreadsheet tools read accents correctly. */
 const CSV_BOM = "﻿";
-/** Indent per level in the printed structure, in px. */
-const PRINT_INDENT_PX = 16;
 
 interface OrgExportMenuProps {
   treeContainerId: string;
@@ -41,21 +40,12 @@ function csvCell(value: string | number): string {
   return /[",;\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
 function fileStamp(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
 export function OrgExportMenu({ treeContainerId }: OrgExportMenuProps) {
-  const { t } = useTranslation("org");
-  const { formatDateTime, formatNumber } = useFormatters();
+  const { t, i18n } = useTranslation("org");
   const snapshot = useOrgDesignerStore((s) => s.snapshot);
   const nodes = snapshot?.nodes ?? [];
   const hasNodes = nodes.length > 0;
@@ -81,49 +71,8 @@ export function OrgExportMenu({ treeContainerId }: OrgExportMenuProps) {
 
   const handlePrint = async () => {
     if (!hasNodes) return;
-    const rows = nodes
-      .map(
-        (n) => `<tr>
-  <td style="padding-left:${n.depth * PRINT_INDENT_PX + 4}px">${escapeHtml(n.name)}</td>
-  <td class="mono">${escapeHtml(visibleOrgCode(n.code))}</td>
-  <td>${escapeHtml(n.node_type_label)}</td>
-  <td>${escapeHtml(orgNodeStatusLabel(t, n.status))}</td>
-  <td class="num">${escapeHtml(formatNumber(n.child_count))}</td>
-  <td class="num">${escapeHtml(formatNumber(n.active_responsibility_count))}</td>
-</tr>`,
-      )
-      .join("\n");
-    const title = t("export.printTitle");
-    const html = `<!doctype html>
-<html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
-<style>
-  body { font-family: system-ui, sans-serif; font-size: 11pt; color: #111; margin: 16mm; }
-  h1 { font-size: 15pt; margin: 0 0 4px; }
-  p { margin: 0 0 12px; color: #444; }
-  table { border-collapse: collapse; width: 100%; }
-  th, td { border-bottom: 1px solid #ccc; padding: 4px; text-align: left; vertical-align: top; }
-  th { font-size: 9pt; text-transform: uppercase; color: #444; }
-  .mono { font-family: ui-monospace, monospace; font-size: 9pt; }
-  .num { text-align: right; }
-</style></head>
-<body>
-<h1>${escapeHtml(title)}</h1>
-<p>${escapeHtml(t("export.printedAt", { date: formatDateTime(new Date()) }))}</p>
-<table>
-<thead><tr>
-  <th>${escapeHtml(t("export.columns.name"))}</th>
-  <th>${escapeHtml(t("export.columns.code"))}</th>
-  <th>${escapeHtml(t("export.columns.level"))}</th>
-  <th>${escapeHtml(t("export.columns.status"))}</th>
-  <th class="num">${escapeHtml(t("export.columns.subUnits"))}</th>
-  <th class="num">${escapeHtml(t("export.columns.responsibilities"))}</th>
-</tr></thead>
-<tbody>
-${rows}
-</tbody></table>
-</body></html>`;
     try {
-      await printHtml(html, { title });
+      await printDocument(buildOrgSheet(nodes, t, i18n.language));
     } catch (err) {
       reportFailure(err);
     }

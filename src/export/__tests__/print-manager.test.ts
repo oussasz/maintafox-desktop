@@ -55,6 +55,22 @@ describe("printHtml", () => {
     expect(webviewWindowCtor).not.toHaveBeenCalled();
   });
 
+  it("lays the document out before printing, and prints nothing when that fails", async () => {
+    const { win, doc } = stubFrame();
+    const prepare = vi.fn(async () => {
+      expect(win.print).not.toHaveBeenCalled();
+    });
+    await printHtml("<p>x</p>", { prepare });
+    expect(prepare).toHaveBeenCalledWith(doc);
+    expect(win.print).toHaveBeenCalledTimes(1);
+
+    document.body.innerHTML = "";
+    const failing = printHtml("<p>y</p>", { prepare: () => Promise.reject(new Error("layout")) });
+    await expect(failing).rejects.toThrow("layout");
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(win.print).toHaveBeenCalledTimes(1);
+  });
+
   it("removes the frame after afterprint", async () => {
     const { win } = stubFrame();
     await printHtml("<p>x</p>");
@@ -85,10 +101,10 @@ describe("printHtml", () => {
     expect(document.querySelector("iframe")).toBeNull();
   });
 
-  it("a second request while one is open joins it: one frame, one print()", async () => {
+  it("the same document asked twice prints once: one frame, one print()", async () => {
     const { win } = stubFrame();
     const first = printHtml("<p>a</p>");
-    const second = printHtml("<p>b</p>");
+    const second = printHtml("<p>a</p>");
     expect(second).toBe(first);
     await Promise.all([first, second]);
     expect(document.querySelectorAll("iframe")).toHaveLength(1);
@@ -96,6 +112,29 @@ describe("printHtml", () => {
     // once finished, a new request prints again
     await printHtml("<p>c</p>");
     expect(win.print).toHaveBeenCalledTimes(2);
+  });
+
+  it("another document asked meanwhile is printed too, after the first", async () => {
+    const { win } = stubFrame();
+    const order: string[] = [];
+    const first = printHtml("<p>a</p>", { prepare: () => void order.push("a") });
+    const second = printHtml("<p>b</p>", { prepare: () => void order.push("b") });
+    await first;
+    expect(win.print).toHaveBeenCalledTimes(1);
+    await second;
+    expect(order).toEqual(["a", "b"]);
+    expect(win.print).toHaveBeenCalledTimes(2);
+  });
+
+  it("a failed print does not stop the next one, and only its own caller is told", async () => {
+    const { win } = stubFrame();
+    (win.print as ReturnType<typeof vi.fn>).mockImplementationOnce(() => {
+      throw new Error("print boom");
+    });
+    const first = printHtml("<p>a</p>");
+    const second = printHtml("<p>b</p>");
+    await expect(first).rejects.toThrow("print boom");
+    await expect(second).resolves.toBeUndefined();
   });
 
   it("removes the frame and rejects when print() throws, and allows a retry", async () => {
@@ -122,16 +161,5 @@ describe("printHtml", () => {
     win.requestAnimationFrame = (cb) => cb();
     await printHtml("<p>y</p>");
     expect(win.print).toHaveBeenCalledTimes(2);
-  });
-
-  it("warns when a joined request carries a different document", async () => {
-    stubFrame();
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const first = printHtml("<p>a</p>");
-    void printHtml("<p>a</p>");
-    expect(warn).not.toHaveBeenCalled();
-    void printHtml("<p>b</p>");
-    expect(warn).toHaveBeenCalledTimes(1);
-    await first;
   });
 });

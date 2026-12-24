@@ -7,7 +7,6 @@
  * Phase 2 – Sub-phase 04 – File 02 – Sprint S4.
  */
 
-import type { TFunction } from "i18next";
 import { CheckCircle2, Loader2, Printer, TriangleAlert } from "lucide-react";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,6 +15,7 @@ import { useNavigate } from "react-router-dom";
 import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
 import { UrgencyBadge } from "@/components/common/urgency/UrgencyBadge";
 import { urgencyLabelFor } from "@/components/common/urgency/use-urgency-scale";
+import { buildApprovalSheet } from "@/components/di/di-approval-sheet";
 import {
   fetchDiSymptomLabel,
   loadDiOriginLabelMap,
@@ -39,10 +39,9 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { DI_STATUS_TONE, toneOf } from "@/design-system/tone";
-import { printHtml } from "@/export/print-manager";
+import { printDocument } from "@/export/print-document";
 import { useAccessAt } from "@/hooks/use-access-at";
 import { useSession } from "@/hooks/use-session";
-import { i18n } from "@/i18n";
 import { describeAppError } from "@/lib/app-error";
 import { formatAssetLabel, formatOrgNodeLabel, formatPersonLabel } from "@/lib/display";
 import { convertDiToWo } from "@/services/di-conversion-service";
@@ -51,115 +50,10 @@ import { useDiReviewStore } from "@/stores/di-review-store";
 import { useDiStore } from "@/stores/di-store";
 import { intlLocaleForLanguage } from "@/utils/format-date";
 import { formatDateTime as formatLocalDateTime } from "@/utils/formatters";
-import type { InterventionRequest, WoConversionResult } from "@shared/ipc-types";
+import type { WoConversionResult } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
 
 import { permitFlagMessages } from "./permit-flag-text";
-
-// ── Helpers ─────────────────────────────────────────────────────────────────
-
-function esc(v: string): string {
-  return v
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-// ── Print ───────────────────────────────────────────────────────────────────
-
-function printApprovalSheet(
-  di: InterventionRequest,
-  approverName: string,
-  note: string,
-  t: TFunction<"di">,
-  locale: string,
-  originLabel: string,
-  symptomLabel: string,
-  urgencyLabel: string,
-) {
-  const now = formatLocalDateTime(new Date(), locale);
-  const fmt = (iso: string) => formatLocalDateTime(iso, locale);
-
-  const html = `<!DOCTYPE html>
-<html lang="${i18n.language.split("-")[0] ?? "fr"}">
-<head>
-  <meta charset="utf-8" />
-  <title>${t("approvalPrint.title")}</title>
-  <style>
-    body { font-family: Arial, sans-serif; margin: 40px; font-size: 12px; }
-    h1 { font-size: 18px; text-align: center; margin-bottom: 4px; }
-    .subtitle { text-align: center; color: #666; margin-bottom: 24px; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
-    td, th { border: 1px solid #ccc; padding: 6px 8px; text-align: left; }
-    th { background: #f5f5f5; width: 30%; }
-    .conversion { background: #e8f5e9; padding: 12px; text-align: center; font-weight: bold; margin: 16px 0; }
-    .signatures { display: flex; gap: 40px; margin-top: 32px; }
-    .sig-box { flex: 1; border-top: 1px solid #333; padding-top: 8px; text-align: center; }
-    .footer { margin-top: 40px; font-size: 10px; color: #999; text-align: center; border-top: 1px solid #eee; padding-top: 8px; }
-    @media print { body { margin: 20px; } }
-  </style>
-</head>
-<body>
-  <h1>${t("approvalPrint.title")}</h1>
-  <p class="subtitle">${t("approvalPrint.subtitle", { code: esc(di.code), date: now })}</p>
-
-  <table>
-    <tr><th>${t("approvalPrint.thCode")}</th><td>${esc(di.code)}</td></tr>
-    <tr><th>${t("approvalPrint.thTitle")}</th><td>${esc(di.title)}</td></tr>
-    <tr><th>${t("approvalPrint.thStatus")}</th><td>${esc(t(`status.${diStatusToI18nKey(di.status)}`))}</td></tr>
-    <tr><th>${t("approvalPrint.thPriority")}</th><td>${esc(urgencyLabel)}</td></tr>
-    <tr><th>${t("approvalPrint.thOrigin")}</th><td>${esc(originLabel)}</td></tr>
-    ${
-      symptomLabel
-        ? `<tr><th>${t("detail.fields.symptom")}</th><td>${esc(symptomLabel)}</td></tr>`
-        : ""
-    }
-    <tr><th>${t("approvalPrint.thImpact")}</th><td>${esc(t(`form.impact.${di.impact_level}` as "form.impact.unknown", { defaultValue: di.impact_level }))}</td></tr>
-    <tr><th>${t("approvalPrint.thAsset")}</th><td>${esc(formatAssetLabel(di.asset_code, di.asset_label))}</td></tr>
-    <tr><th>${t("approvalPrint.thOrg")}</th><td>${esc(formatOrgNodeLabel(di.org_node_code, di.org_node_label))}</td></tr>
-    <tr><th>${t("approvalPrint.thSubmitted")}</th><td>${esc(fmt(di.submitted_at))}</td></tr>
-    <tr><th>${t("approvalPrint.thDescription")}</th><td>${esc(di.description)}</td></tr>
-    ${
-      di.reviewer_note
-        ? `<tr><th>${t("approvalPrint.thReviewerNote")}</th><td>${esc(di.reviewer_note)}</td></tr>`
-        : ""
-    }
-    ${note ? `<tr><th>${t("approvalPrint.thApprovalNote")}</th><td>${esc(note)}</td></tr>` : ""}
-  </table>
-
-  <div class="conversion">${t("approvalPrint.conversion", { from: esc(di.code) })}</div>
-
-  <div class="signatures">
-    <div class="sig-box">
-      <p><strong>${t("approvalPrint.sigDeclarant")}</strong></p>
-      <p>${esc(formatPersonLabel(di.submitter_display_name))}</p>
-      <br/><br/>
-      <p>${t("print.signatureLine")}</p>
-    </div>
-    <div class="sig-box">
-      <p><strong>${t("approvalPrint.sigApprover")}</strong></p>
-      <p>${esc(approverName)}</p>
-      <br/><br/>
-      <p>${t("print.signatureLine")}</p>
-    </div>
-    <div class="sig-box">
-      <p><strong>${t("approvalPrint.sigResp")}</strong></p>
-      <br/><br/><br/>
-      <p>${t("print.signatureLine")}</p>
-    </div>
-  </div>
-
-  <div class="footer">
-    ${t("approvalPrint.footer", { code: esc(di.code) })}
-  </div>
-</body>
-</html>`;
-
-  printHtml(html, { title: di.code }).catch((err: unknown) => {
-    console.error("[DiApprovalDialog] print failed", err);
-  });
-}
 
 // ── Component ───────────────────────────────────────────────────────────────
 
@@ -344,21 +238,27 @@ export function DiApprovalDialog() {
     if (!di) return;
     const tPrint = i18n.getFixedT(i18n.language, "di");
     void (async () => {
-      const [originMap, symptomText, urgencyText] = await Promise.all([
-        loadDiOriginLabelMap(),
-        fetchDiSymptomLabel(di.symptom_code_id),
-        urgencyLabelFor(di.validated_urgency ?? di.reported_urgency, i18n.language),
-      ]);
-      printApprovalSheet(
-        di,
-        approverName,
-        note,
-        tPrint,
-        intlLocaleForLanguage(i18n.language),
-        resolveDiOriginLabel(originMap, di.origin_type),
-        symptomText,
-        urgencyText,
-      );
+      try {
+        const [originMap, symptomText, urgencyText] = await Promise.all([
+          loadDiOriginLabelMap(),
+          fetchDiSymptomLabel(di.symptom_code_id),
+          urgencyLabelFor(di.validated_urgency ?? di.reported_urgency, i18n.language),
+        ]);
+        const sheet = buildApprovalSheet(
+          di,
+          approverName,
+          note,
+          tPrint,
+          intlLocaleForLanguage(i18n.language),
+          resolveDiOriginLabel(originMap, di.origin_type),
+          symptomText,
+          urgencyText,
+        );
+        await printDocument(sheet);
+      } catch (err) {
+        console.error("[DiApprovalDialog] print failed", err);
+        pushAppToast({ title: describeAppError(err).title, variant: "destructive" });
+      }
     })();
   }, [di, approverName, note, i18n]);
 
