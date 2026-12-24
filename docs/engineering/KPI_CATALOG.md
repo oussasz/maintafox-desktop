@@ -1794,7 +1794,7 @@ Count of the equipment at the most critical level that is down: by its status, o
 Formula:
 COUNT equipment WHERE not deleted AND criticality = first level of `EQUIPMENT.CRITICALITY` AND (status tagged `down` in `EQUIPMENT.STATUS` OR stopped by a breakdown) — `CRITICAL_DOWN_SQL` (`assets/taxonomy_reference.rs`)
 
-Stopped by a breakdown: not retired, and a work order with `is_depannage` = 1 and `machine_stopped` = 1, not closed or cancelled, whose return to service is not confirmed. It ends at the first of: a verification `pass` with `return_to_service_confirmed` = 1 made at or after `actual_end`; closed; cancelled. Completed ("Terminé") alone does not end it; waiting for a permit and on hold count; a reopened order counts again.
+Stopped by a breakdown: not retired, and a work order with `is_depannage` = 1 and `machine_stopped` = 1, not closed or cancelled, whose return to service is not confirmed. It ends at the first of: a verification `pass` with `return_to_service_confirmed` = 1 made at or after `actual_end` and, for a reopened order, after its latest reopening and completion (`wo::reverification`); closed; cancelled. Completed ("Terminé") alone does not end it; waiting for a permit and on hold count; a reopened order counts again.
 
 Inputs:
 - Equipment criticality and status (Données de référence), breakdown work orders, their verifications

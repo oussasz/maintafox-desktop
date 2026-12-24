@@ -15,6 +15,7 @@ use super::domain::{
     generate_wo_code, guard_wo_transition, map_wo_transition_row, map_work_order, WoCreateInput, WoStatus,
     WoTransitionRow, WorkOrder,
 };
+use super::reverification::VERIFIED_AT_SQL;
 use super::statuses::ensure_work_order_statuses_if_needed;
 use super::time::now_utc_z;
 use super::types::resolve_work_order_type_id_by_code;
@@ -157,7 +158,8 @@ pub struct WoGetResponse {
 // Constants — SELECT columns
 // ═══════════════════════════════════════════════════════════════════════════════
 
-/// Core work_orders columns aliased with `wo.` prefix.
+/// Core work_orders columns aliased with `wo.` prefix. The verification date is not among them: it is
+/// read as [`VERIFIED_AT_SQL`], empty once the work order is reopened.
 const WO_COLS: &str = "\
     wo.id, wo.code, wo.type_id, wo.status_id, \
     wo.equipment_id, wo.component_id, wo.location_id, \
@@ -172,7 +174,7 @@ const WO_COLS: &str = "\
        JOIN reference_values scv_rv ON scv_rv.id = scv.reference_value_id \
       WHERE scv.id = wo.shift_class_version_id) AS shift_class_label, \
     wo.actual_start, wo.actual_end, \
-    wo.mechanically_completed_at, wo.technically_verified_at, \
+    wo.mechanically_completed_at, \
     wo.closed_at, wo.cancelled_at, wo.conclusion, \
     wo.expected_duration_hours, wo.planned_crew_size, wo.actual_duration_hours, \
     wo.active_labor_hours, wo.total_waiting_hours, wo.downtime_hours, wo.planned_downtime_hours, \
@@ -497,7 +499,7 @@ pub async fn list_work_orders_in_scope(
     let deisolation = crate::permit::wo_gate::deisolation_pending_sql("wo");
     let failure = crate::wo::types::stored_failure_sql("wo");
     let data_sql = format!(
-        "SELECT {WO_COLS}, {failure} AS is_failure, {join_cols}, {LIFECYCLE} AS lifecycle_state, {deisolation} AS deisolation_pending \
+        "SELECT {WO_COLS}, {VERIFIED_AT_SQL} AS technically_verified_at, {failure} AS is_failure, {join_cols}, {LIFECYCLE} AS lifecycle_state, {deisolation} AS deisolation_pending \
          FROM work_orders wo \
          {joins} \
          WHERE {where_sql} \
@@ -527,7 +529,7 @@ pub async fn get_work_order(db: &impl ConnectionTrait, id: i64) -> AppResult<Opt
     let deisolation = crate::permit::wo_gate::deisolation_pending_sql("wo");
     let failure = crate::wo::types::stored_failure_sql("wo");
     let sql = format!(
-        "SELECT {WO_COLS}, {failure} AS is_failure, {join_cols}, {LIFECYCLE} AS lifecycle_state, {deisolation} AS deisolation_pending \
+        "SELECT {WO_COLS}, {VERIFIED_AT_SQL} AS technically_verified_at, {failure} AS is_failure, {join_cols}, {LIFECYCLE} AS lifecycle_state, {deisolation} AS deisolation_pending \
          FROM work_orders wo \
          {joins} \
          WHERE wo.id = ?"

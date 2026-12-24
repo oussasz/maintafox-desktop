@@ -20,6 +20,9 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 
 - Qualification overrides recorded before this version must be recorded again by the supervisor:
   synchronise every device, then upgrade them together (#529).
+- A reopened work order must be verified again before it closes: only a technical verification made
+  after the latest reopening counts, for a close received from another PC too, and a machine stopped
+  by a breakdown stays held until then (#537).
 - Permits: a PC showing a reported lock removal it could not accept starts, resumes and activates
   nothing under that permit until the lock is checked on site and settled in the sync centre (#528).
 - The licence notice and its password window no longer show over the lock screen; the log records

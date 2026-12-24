@@ -8,6 +8,7 @@
 
 use crate::errors::{AppError, AppResult};
 use crate::wo::closeout::{self, WoFailureDetail, WoVerification};
+use crate::wo::reverification::VERIFIED_AT_SQL;
 use crate::wo::workflow::state_machine::status_i18n_key;
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde::{Deserialize, Serialize};
@@ -169,13 +170,14 @@ fn decode_err(column: &str, e: sea_orm::DbErr) -> AppError {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 /// Assemble a full analytics snapshot for a WO.
-/// WO must be in `closed` or `technically_verified` state.
+/// WO must be in `closed` or `technically_verified` state (a reopened one is not, until verified again).
 pub async fn get_wo_analytics_snapshot(db: &impl ConnectionTrait, wo_id: i64) -> AppResult<WoAnalyticsSnapshot> {
     // ── Load core WO data with joins ──────────────────────────────────────
     let row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT \
+            format!(
+                "SELECT \
                 wo.id AS wo_id, \
                 wo.code AS wo_code, \
                 wot.code AS type_code, \
@@ -188,7 +190,7 @@ pub async fn get_wo_analytics_snapshot(db: &impl ConnectionTrait, wo_id: i64) ->
                 wo.actual_start, \
                 wo.actual_end, \
                 wo.mechanically_completed_at, \
-                wo.technically_verified_at, \
+                {VERIFIED_AT_SQL} AS technically_verified_at, \
                 wo.closed_at, \
                 wo.expected_duration_hours, \
                 wo.actual_duration_hours, \
@@ -211,7 +213,8 @@ pub async fn get_wo_analytics_snapshot(db: &impl ConnectionTrait, wo_id: i64) ->
              JOIN work_order_statuses wos ON wos.id = wo.status_id \
              LEFT JOIN reference_values ul ON ul.id = wo.urgency_id \
              LEFT JOIN equipment       eq ON eq.id  = wo.equipment_id \
-             WHERE wo.id = ?",
+             WHERE wo.id = ?"
+            ),
             [wo_id.into()],
         ))
         .await?

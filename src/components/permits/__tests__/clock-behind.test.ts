@@ -53,6 +53,7 @@ describe("noticeClockBehind", () => {
     for (const [code, param] of [
       ["PERMIT_REMOVAL_CLOCK_BEHIND", "removed_at"],
       ["PERMIT_PLACEMENT_CLOCK_BEHIND", "placed_at"],
+      ["WO_CLOCK_BEHIND", "last"],
     ] as const) {
       const at = "2026-12-23T10:12:00Z";
       const reason = appErrorReason({
@@ -61,7 +62,7 @@ describe("noticeClockBehind", () => {
         details: [{ code, message: "dated later", params: { [param]: at } }],
       });
       expect(reason).toContain(
-        `daté${param === "placed_at" ? "e" : ""} du ${formatDateTime(at, "fr")},`,
+        `daté${param === "removed_at" ? "" : "e"} du ${formatDateTime(at, "fr")},`,
       );
       expect(reason).not.toContain(at);
     }

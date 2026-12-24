@@ -34,6 +34,7 @@ use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde::{Deserialize, Serialize};
 
 use crate::errors::{AppError, AppResult};
+use crate::wo::reverification::VERIFIED_AT_SQL;
 use crate::wo::workflow::state_machine::WoStatus;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -153,7 +154,8 @@ pub fn derive(f: &LifecycleFacts) -> LifecycleState {
 
 /// SQL mirror of [`derive`] over `work_orders wo` joined to `work_order_statuses wos`. Kept equal
 /// to `derive` by `lifecycle_tests::sql_case_matches_derive_for_every_combination`.
-pub const SQL_CASE: &str = "(CASE \
+pub const SQL_CASE: &str = concat!(
+    "(CASE \
     WHEN wos.code = 'draft' THEN 'draft' \
     WHEN wos.code = 'planning' AND wo.planning_approval_required = 1 AND wo.planning_approved_at IS NULL \
          THEN 'awaiting_approval' \
@@ -167,11 +169,14 @@ pub const SQL_CASE: &str = "(CASE \
          WHERE s.work_order_id = wo.id AND s.ended_at IS NULL ORDER BY s.id DESC LIMIT 1) = 'prerequisite' \
          THEN 'waiting_for_prerequisite' \
     WHEN wos.code = 'on_hold' THEN 'paused' \
-    WHEN wos.code = 'completed' AND wo.technically_verified_at IS NOT NULL THEN 'technically_verified' \
+    WHEN wos.code = 'completed' AND wo.technically_verified_at IS NOT NULL AND ",
+    crate::verification_counts_sql!("wo.technically_verified_at", "wo"),
+    " THEN 'technically_verified' \
     WHEN wos.code = 'completed' THEN 'mechanically_complete' \
     WHEN wos.code = 'closed' THEN 'closed' \
     WHEN wos.code = 'cancelled' THEN 'cancelled' \
-    END)";
+    END)"
+);
 
 fn decode_err(field: &str, err: impl std::fmt::Display) -> AppError {
     AppError::Internal(anyhow::anyhow!("wo lifecycle decode '{field}': {err}"))
@@ -186,12 +191,14 @@ pub async fn load_facts(conn: &impl ConnectionTrait, wo_id: i64) -> AppResult<Li
     let row = conn
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT wos.code AS phase, wo.planning_approval_required, wo.planning_approved_at, \
+            format!(
+                "SELECT wos.code AS phase, wo.planning_approval_required, wo.planning_approved_at, \
                     wo.planned_start, wo.planned_end, wo.primary_responsible_id, wo.assigned_team_id, \
-                    wo.technically_verified_at, \
+                    {VERIFIED_AT_SQL} AS technically_verified_at, \
                     (SELECT s.hold_kind FROM work_order_delay_segments s \
                      WHERE s.work_order_id = wo.id AND s.ended_at IS NULL ORDER BY s.id DESC LIMIT 1) AS open_hold \
-             FROM work_orders wo JOIN work_order_statuses wos ON wos.id = wo.status_id WHERE wo.id = ?",
+                 FROM work_orders wo JOIN work_order_statuses wos ON wos.id = wo.status_id WHERE wo.id = ?"
+            ),
             [wo_id.into()],
         ))
         .await?

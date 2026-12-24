@@ -19,7 +19,7 @@ use crate::reliability::advanced_rams::queries as advanced_rams_queries;
 use crate::reliability::domain::RefreshReliabilityKpiSnapshotInput;
 use crate::reliability::queries as reliability_queries;
 use crate::wo::queries;
-use crate::wo::time::{now_utc_second, now_utc_z, stamp};
+use crate::wo::time::{now_utc_z, parse_utc_timestamp};
 use crate::wo::workflow::state_machine::status_i18n_key;
 use chrono::Duration;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
@@ -1043,6 +1043,7 @@ pub(crate) async fn verifier_conflict(
 ///   - `result` must be one of: pass, fail, monitor
 ///   - `verified_by_id` must differ from `primary_responsible_id` (no self-verification)
 ///   - Pass + return_to_service stamps `technically_verified_at` but does not change status
+///   - It is dated after the latest reopening held here (`wo::reverification`)
 pub async fn save_verification(
     db: &DatabaseConnection,
     input: SaveVerificationInput,
@@ -1100,7 +1101,7 @@ pub async fn save_verification(
     }
 
     // ── Insert verification record ────────────────────────────────────────
-    let now = now_utc_z();
+    let now = crate::wo::reverification::verification_time(&txn, input.wo_id).await?;
 
     txn.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
@@ -1558,17 +1559,23 @@ pub(crate) async fn close_preflight(
 
     // (e) Technical verification, by a verifier the self-verification rules still accept now (the
     // responsible and, without one, the labour recorded since the verification: D7, checked again
-    // at close).
+    // at close), made after the latest reopening (`wo::reverification`; no setting lifts it).
     let rts_required = is_failure_required && policy.require_verification_return_to_service;
     let verifiers = conn
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             if rts_required {
-                "SELECT verified_by_id FROM work_order_verifications \
-                 WHERE work_order_id = ? AND result = 'pass' AND return_to_service_confirmed = 1"
+                concat!(
+                    "SELECT v.verified_by_id FROM work_order_verifications v JOIN work_orders wo ON wo.id = v.work_order_id \
+                     WHERE v.work_order_id = ? AND v.result = 'pass' AND v.return_to_service_confirmed = 1 AND ",
+                    crate::verification_counts_sql!("v.verified_at", "wo")
+                )
             } else {
-                "SELECT verified_by_id FROM work_order_verifications \
-                 WHERE work_order_id = ? AND result IN ('pass', 'monitor')"
+                concat!(
+                    "SELECT v.verified_by_id FROM work_order_verifications v JOIN work_orders wo ON wo.id = v.work_order_id \
+                     WHERE v.work_order_id = ? AND v.result IN ('pass', 'monitor') AND ",
+                    crate::verification_counts_sql!("v.verified_at", "wo")
+                )
             },
             [wo_id.into()],
         ))
@@ -2004,8 +2011,10 @@ pub async fn close_wo(db: &DatabaseConnection, input: WoCloseInput) -> AppResult
 
 /// Reopen a WO to execution (`in_progress`) or plan (`planning`) — from `completed`, or from
 /// `closed` within the tenant reopen window. The original close-out evidence is kept: the
-/// verification and mechanical-completion stamps stay, the closure date moves to
-/// `last_closed_at`, and the transition log records who reopened it and why.
+/// verifications and the mechanical-completion stamp stay as history, the closure date moves to
+/// `last_closed_at`, and the transition log records who reopened it and why. The verifications made
+/// before it no longer count: the work order is verified again before its close
+/// (`wo::reverification`).
 pub async fn reopen_wo(db: &DatabaseConnection, input: WoReopenInput) -> AppResult<WorkOrder> {
     if input.reason.trim().is_empty() {
         return Err(AppError::ValidationFailed(vec![
@@ -2028,8 +2037,6 @@ pub async fn reopen_wo(db: &DatabaseConnection, input: WoReopenInput) -> AppResu
     // for it alone.
     let remaining = crate::permit::wo_gate::checked_remaining_hours(input.estimated_remaining_hours)?
         .filter(|_| target == WoStatus::InProgress);
-    // One clock read: the moment judged by the permit gate is the reopening recorded below.
-    let at = now_utc_second();
 
     let txn = db.begin().await?;
 
@@ -2051,6 +2058,11 @@ pub async fn reopen_wo(db: &DatabaseConnection, input: WoReopenInput) -> AppResu
             )]));
         }
     }
+
+    // Read once: the moment judged by the permit gate is the reopening recorded below, never dated
+    // before the verification it makes void.
+    let now = crate::wo::reverification::reopening_time(&txn, input.wo_id).await?;
+    let at = parse_utc_timestamp(&now, "reopened_at")?;
 
     // Work restarts straight away: a plant rule that came from another PC and was not derived here,
     // while this PC's list gives another rule or permit type, is never restarted under (the rule
@@ -2076,7 +2088,6 @@ pub async fn reopen_wo(db: &DatabaseConnection, input: WoReopenInput) -> AppResu
     }
 
     let target_status_id = resolve_status_id(&txn, target.as_str()).await?;
-    let now = stamp(at);
 
     let result = txn
         .execute(Statement::from_sql_and_values(

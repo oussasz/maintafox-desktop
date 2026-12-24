@@ -22,6 +22,10 @@ pub const CODE_REMOVAL_CLOCK_BEHIND: &str = "PERMIT_REMOVAL_CLOCK_BEHIND";
 /// difference.
 pub const CODE_PLACEMENT_CLOCK_BEHIND: &str = "PERMIT_PLACEMENT_CLOCK_BEHIND";
 
+/// Stable code: the last reopening, completion or verification of the work order is dated after this
+/// PC's clock by more than the tolerated difference (`wo::reverification`).
+pub const CODE_WORK_ORDER_CLOCK_BEHIND: &str = "WO_CLOCK_BEHIND";
+
 /// The time an act is recorded at.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ActionTime {
@@ -78,6 +82,11 @@ impl ActionTime {
             "The padlock's placement",
             "placed_at",
         )
+    }
+
+    /// [`Self::after`] a record of a work order, refused beyond the tolerated difference.
+    pub(crate) fn after_work_order_record(record: Option<&str>) -> AppResult<Self> {
+        Self::after(record).within_tolerance(CODE_WORK_ORDER_CLOCK_BEHIND, "The last step of this work order", "last")
     }
 
     fn within_tolerance(self, code: &str, record: &str, param: &str) -> AppResult<Self> {

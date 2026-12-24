@@ -1493,7 +1493,7 @@ pub async fn complete_wo_mechanically(db: &DatabaseConnection, input: WoMechComp
         .map_err(|e| decode_err("total_labor", e))?;
 
     let completed_status_id = resolve_status_id(&txn, "completed").await?;
-    let now = now_utc_z();
+    let now = crate::wo::reverification::completion_time(&txn, input.wo_id).await?;
 
     let result = txn
         .execute(Statement::from_sql_and_values(

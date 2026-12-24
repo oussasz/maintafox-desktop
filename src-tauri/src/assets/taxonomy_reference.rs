@@ -146,9 +146,9 @@ pub const MOST_CRITICAL_SQL: &str = most_critical_sql!();
 /// SQL `FROM … WHERE …` (equipment alias `e`, no bind): the breakdown orders (alias `bw`) that keep
 /// the machine stopped — raised as a dépannage with "Machine arrêtée", not closed or cancelled, and
 /// whose return to service is not confirmed: no verification `pass` with the return to service
-/// confirmed since the order's actual end. Completing the order ("Terminé") is not a return to
-/// service. Reopening clears `actual_end` and keeps the earlier verification, so a reopened order
-/// holds the machine again (`technically_verified_at` is not cleared: it is not read here).
+/// confirmed since the order's actual end and its latest reopening. Completing the order ("Terminé")
+/// is not a return to service. A reopened order holds the machine again until the return to service
+/// is confirmed anew, whatever actual end is then entered (`wo::reverification`).
 macro_rules! breakdown_stop_orders_sql {
     () => {
         concat!(
@@ -159,7 +159,9 @@ macro_rules! breakdown_stop_orders_sql {
             " AND NOT EXISTS (SELECT 1 FROM work_order_verifications bv \
                    WHERE bv.work_order_id = bw.id AND bv.result = 'pass' \
                      AND bv.return_to_service_confirmed = 1 \
-                     AND datetime(bv.verified_at) >= datetime(bw.actual_end))"
+                     AND datetime(bv.verified_at) >= datetime(bw.actual_end) AND ",
+            crate::verification_counts_sql!("bv.verified_at", "bw"),
+            ")"
         )
     };
 }

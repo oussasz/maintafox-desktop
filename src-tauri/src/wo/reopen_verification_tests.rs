@@ -241,3 +241,123 @@ async fn a_reopened_breakdown_order_holds_its_machine_until_the_new_return_to_se
     verify(&db, wo_id).await;
     assert_eq!(count(&db, &holding, wo_id).await, 0, "returned to service again");
 }
+
+/// A stored time `seconds` from now.
+fn from_now(seconds: i64) -> String {
+    (crate::clock::now() + chrono::Duration::seconds(seconds))
+        .format("%Y-%m-%dT%H:%M:%SZ")
+        .to_string()
+}
+
+async fn date_verifications(db: &DatabaseConnection, wo_id: i64, at: &str) {
+    exec(
+        db,
+        "UPDATE work_order_verifications SET verified_at = ? WHERE work_order_id = ?",
+        vec![at.into(), wo_id.into()],
+    )
+    .await;
+    exec(
+        db,
+        "UPDATE work_orders SET technically_verified_at = ? WHERE id = ?",
+        vec![at.into(), wo_id.into()],
+    )
+    .await;
+}
+
+async fn last_reopening(db: &DatabaseConnection, wo_id: i64) -> String {
+    db.query_one(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "SELECT MAX(acted_at) AS at FROM wo_state_transition_log WHERE wo_id = ? AND action = 'reopen'",
+        [wo_id.into()],
+    ))
+    .await
+    .expect("query")
+    .expect("row")
+    .try_get("", "at")
+    .expect("a reopening")
+}
+
+/// Stamped in the same second as the reopening, a verification does not count: which came first is
+/// not known. One made here after it is dated one second later at least, and counts.
+#[tokio::test]
+async fn a_verification_of_the_same_second_as_the_reopening_does_not_count() {
+    let db = setup().await;
+    let (wo_id, rv) = create_wo_in_progress(&db).await;
+    advance_to_completed_verified(&db, wo_id, rv).await;
+    reopen(&db, wo_id, "in_progress").await;
+    complete(&db, wo_id, None).await;
+    let reopened_at = last_reopening(&db, wo_id).await;
+    exec(
+        &db,
+        "UPDATE work_orders SET mechanically_completed_at = ? WHERE id = ?",
+        vec![reopened_at.clone().into(), wo_id.into()],
+    )
+    .await;
+    date_verifications(&db, wo_id, &reopened_at).await;
+    assert_needs_a_new_verification(&db, wo_id, "same second").await;
+    assert_closes_once_verified(&db, wo_id, "same second").await;
+}
+
+/// Dated after the reopening but before the completion of the reopened work (made on a PC that did
+/// not know of the reopening yet): it is of the earlier work.
+#[tokio::test]
+async fn a_verification_made_before_the_reopened_work_was_completed_does_not_count() {
+    let db = setup().await;
+    let (wo_id, rv) = create_wo_in_progress(&db).await;
+    advance_to_completed_verified(&db, wo_id, rv).await;
+    reopen(&db, wo_id, "in_progress").await;
+    complete(&db, wo_id, None).await;
+    exec(
+        &db,
+        "UPDATE work_orders SET mechanically_completed_at = ? WHERE id = ?",
+        vec![from_now(120).into(), wo_id.into()],
+    )
+    .await;
+    date_verifications(&db, wo_id, &from_now(60)).await;
+    assert_needs_a_new_verification(&db, wo_id, "before the completion").await;
+    assert_closes_once_verified(&db, wo_id, "before the completion").await;
+}
+
+/// The verification came from a PC whose clock is five minutes ahead: the reopening made here is not
+/// dated before it, and the new verification is dated after the reopening.
+#[tokio::test]
+async fn a_clock_behind_the_verification_never_lets_it_count_after_the_reopening() {
+    let db = setup().await;
+    let (wo_id, rv) = create_wo_in_progress(&db).await;
+    advance_to_completed_verified(&db, wo_id, rv).await;
+    let ahead = from_now(300);
+    date_verifications(&db, wo_id, &ahead).await;
+    reopen(&db, wo_id, "in_progress").await;
+    assert_eq!(last_reopening(&db, wo_id).await, ahead);
+    complete(&db, wo_id, None).await;
+    assert_needs_a_new_verification(&db, wo_id, "clock behind").await;
+    let verified = verify(&db, wo_id).await;
+    assert!(verified.technically_verified_at.is_some_and(|at| at > ahead));
+    close(&db, wo_id).await.expect("close after the new verification");
+}
+
+/// Beyond the tolerated difference between two clocks, the act is refused.
+#[tokio::test]
+async fn a_clock_too_far_behind_refuses_the_reopening_and_the_verification() {
+    fn code(refused: AppResult<WorkOrder>) -> String {
+        match refused {
+            Err(AppError::OrgValidationFailed(issues)) => issues[0].code.clone(),
+            other => panic!("expected a refusal, got {other:?}"),
+        }
+    }
+    let db = setup().await;
+    let (wo_id, rv) = create_wo_in_progress(&db).await;
+    advance_to_completed_verified(&db, wo_id, rv).await;
+    date_verifications(&db, wo_id, &from_now(1_800)).await;
+    assert_eq!(code(try_reopen(&db, wo_id, "in_progress").await), "WO_CLOCK_BEHIND");
+    date_verifications(&db, wo_id, &from_now(-60)).await;
+    reopen(&db, wo_id, "in_progress").await;
+    complete(&db, wo_id, None).await;
+    exec(
+        &db,
+        "UPDATE work_orders SET mechanically_completed_at = ? WHERE id = ?",
+        vec![from_now(1_800).into(), wo_id.into()],
+    )
+    .await;
+    assert_eq!(code(try_verify(&db, wo_id).await), "WO_CLOCK_BEHIND");
+}

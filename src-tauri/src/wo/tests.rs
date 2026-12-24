@@ -1595,6 +1595,23 @@ mod tests {
         .expect("re-complete");
         assert_eq!(wo.status_code.as_deref(), Some("completed"));
 
+        // Verified again: the verification made before the reopening no longer counts.
+        let (_ver, verified) = closeout::save_verification(
+            &db,
+            SaveVerificationInput {
+                wo_id: wo.id,
+                verified_by_id: verifier,
+                result: "pass".into(),
+                return_to_service_confirmed: true,
+                recurrence_risk_level: None,
+                notes: None,
+                expected_row_version: wo.row_version,
+            },
+        )
+        .await
+        .expect("verify again");
+        wo = verified;
+
         // Close
         wo = closeout::close_wo(
             &db,

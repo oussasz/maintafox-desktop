@@ -6,7 +6,7 @@
 //!       primary_responsible_id must fail.
 //! V3 — Cost roll-up: labor 220 + parts 100 + service 50 = total 370.
 //! V4 — Reopen from closed: allowed within the tenant reopen window (PRD §6.5), keeping the
-//!      verification evidence; refused once the window has passed.
+//!      verification as history (it no longer counts); refused once the window has passed.
 
 #[cfg(test)]
 pub(crate) mod tests {

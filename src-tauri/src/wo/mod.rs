@@ -29,6 +29,7 @@ pub mod post_close_coding;
 pub mod queries;
 pub mod refused_start;
 pub mod retired_equipment_review;
+pub(crate) mod reverification;
 pub mod shifts;
 pub mod stats;
 pub mod statuses;

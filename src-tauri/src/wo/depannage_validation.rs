@@ -218,14 +218,19 @@ pub async fn depannage_times(conn: &impl ConnectionTrait, wo_id: i64) -> AppResu
     let row = conn
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT wo.is_depannage, wo.breakdown_at, wo.machine_stopped, wo.actual_start, wo.actual_end, \
+            concat!(
+                "SELECT wo.is_depannage, wo.breakdown_at, wo.machine_stopped, wo.actual_start, wo.actual_end, \
                     wo.closed_at, \
                     (SELECT MIN(started_at) FROM work_order_downtime_segments WHERE work_order_id = wo.id) \
                         AS first_stop, \
                     (SELECT verified_at FROM work_order_verifications \
                       WHERE work_order_id = wo.id AND result = 'pass' AND return_to_service_confirmed = 1 \
+                        AND (wo.closed_at IS NOT NULL OR ",
+                crate::verification_counts_sql!("verified_at", "wo"),
+                ") \
                       ORDER BY verified_at DESC LIMIT 1) AS returned_at \
-               FROM work_orders wo WHERE wo.id = ?",
+               FROM work_orders wo WHERE wo.id = ?"
+            ),
             [wo_id.into()],
         ))
         .await?
