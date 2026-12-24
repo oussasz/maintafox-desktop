@@ -2094,6 +2094,7 @@ pub async fn create_schedule_commitment(
     let mut password_checked = None;
     let tx = db.begin().await?;
     let in_tx = async {
+        super::queries::enforce_still_to_schedule(&tx, input.schedule_candidate_id).await?;
         let gate = run_commitment_gates(
             &tx,
             input.schedule_candidate_id,
@@ -2613,8 +2614,7 @@ pub(crate) async fn list_proposed_work_orders(
                  JOIN work_order_statuses wos ON wos.id = wo.status_id
                  LEFT JOIN teams t ON t.id = wo.assigned_team_id AND t.deleted_at IS NULL
                  LEFT JOIN equipment ar ON ar.id = wo.equipment_id
-                 WHERE wos.code IN ({})
-                   AND wo.cancelled_at IS NULL
+                 WHERE {}
                    AND wo.planned_start IS NOT NULL
                    AND wo.planned_end IS NOT NULL
                    AND julianday(wo.planned_start) <= julianday(?)
@@ -2626,7 +2626,7 @@ pub(crate) async fn list_proposed_work_orders(
                          AND sc.source_id = wo.id
                          AND sc.status IN ('committed', 'closed'))
                  ORDER BY wo.planned_start ASC, wo.id ASC",
-                super::queries::WO_SCHEDULE_CANDIDATE_STATUS_SQL
+                super::queries::wo_to_schedule_sql()
             ),
             values,
         ))

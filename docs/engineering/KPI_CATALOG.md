@@ -3458,7 +3458,7 @@ Purpose:
 Work waiting for a slot, ready or blocked: the same numbers on the planning page and on the home cards.
 
 Formula:
-COUNT schedule candidates without a held commitment, by `readiness_status` (`ready` / `blocked`); the home card « blocked work orders » counts the blocked candidates whose source is a work order. Blocked work is always included (`include_resolved_conflicts`). The backlog is recalculated from the open work before it is counted for a person holding `plan.edit` (planning page on opening, home cards on loading); anyone else reads the last calculation made on the PC.
+COUNT schedule candidates without a held commitment, by `readiness_status` (`ready` / `blocked`); the home card « blocked work orders » counts the blocked candidates whose source is a work order. Only work still to be scheduled is counted, judged when the figure is read (`planning::queries`, one rule for the refresh, every backlog read, the « to commit » bars and the start of a commitment): a work order in a planning status and not cancelled; an occurrence not scheduled, started, completed, cancelled or missed whose work order is not started or done; a request approved and not converted. A candidate left by an earlier calculation is not counted, and counts again if its source returns. Blocked work is always included (`include_resolved_conflicts`). The backlog is recalculated from the open work before it is counted for a person holding `plan.edit` (planning page on opening, home cards on loading); anyone else reads the last calculation made on the PC.
 
 Inputs:
 - `schedule_candidates`, `scheduling_conflicts`, `schedule_commitments`, and their sources
