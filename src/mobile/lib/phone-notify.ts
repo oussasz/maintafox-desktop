@@ -25,7 +25,9 @@ export async function notifyIfHidden(title: string, body: string): Promise<void>
   if (document.visibilityState !== "hidden") return;
   try {
     if ((await notificationPermission()) !== "granted") return;
-    await invoke("plugin:notification|notify", { options: { title, body } });
+    // `largeBody` keeps the text when the person expands the notification: without it the plugin
+    // shows an empty list there, with the title alone.
+    await invoke("plugin:notification|notify", { options: { title, body, largeBody: body } });
   } catch (err) {
     console.warn("phone notification failed", err);
   }

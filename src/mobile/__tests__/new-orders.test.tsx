@@ -4,6 +4,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useSessionStore } from "@/store/session-store";
 import { mockInvoke } from "@/test/mocks/tauri";
 import type { WorkOrder } from "@shared/ipc-types";
 
@@ -68,6 +69,7 @@ beforeEach(() => {
   mockInvoke.mockReset();
   localStorage.clear();
   resetNewOrders();
+  useSessionStore.setState({ info: null });
   visibility("visible");
 });
 
@@ -90,6 +92,22 @@ describe("which orders are new", () => {
     recordList(ME, []);
     expect(recordList(ME + 1, ["OT-1"])).toEqual([]);
     expect(recordList(ME, ["OT-1"])).toEqual(["OT-1"]);
+  });
+
+  it("follows the person, not the row id, when the phone joins the plant again", () => {
+    const signedIn = (userId: number, username: string) =>
+      useSessionStore.setState({ info: { ...sessionOf(userId), username } });
+
+    signedIn(ME, "karim");
+    recordList(ME, ["OT-1"]);
+    resetNewOrders();
+    // Same person under a new row id: what arrived meanwhile is still announced.
+    signedIn(ME + 7, "karim");
+    expect(recordList(ME + 7, ["OT-1", "OT-2"])).toEqual(["OT-2"]);
+    // Someone else who now has the old row id starts clean.
+    resetNewOrders();
+    signedIn(ME, "samira");
+    expect(recordList(ME, ["OT-3"])).toEqual([]);
   });
 });
 
@@ -115,7 +133,7 @@ describe("my work orders", () => {
     await waitFor(() => {
       expect(recordList(ME, [ORDER.code])).toEqual([]);
     });
-    const stored = JSON.parse(localStorage.getItem(`maintafox-mobile:new-orders:${ME}`) ?? "{}");
+    const stored = JSON.parse(localStorage.getItem(`maintafox-mobile:new-orders:#${ME}`) ?? "{}");
     expect(stored.seen).toContain(ORDER.code);
   });
 
@@ -125,8 +143,9 @@ describe("my work orders", () => {
     answer(engine());
     renderMobile(<WorkOrdersScreen userId={ME} name={null} />);
     await waitFor(() => expect(calls(NOTIFY)).toHaveLength(1));
+    const body = `\u{2068}${ORDER.code}\u{2069}`;
     expect(calls(NOTIFY)[0]?.[1]).toEqual({
-      options: { title: "Nouvel ordre de travail", body: `\u{2068}${ORDER.code}\u{2069}` },
+      options: { title: "Nouvel ordre de travail", body, largeBody: body },
     });
   });
 

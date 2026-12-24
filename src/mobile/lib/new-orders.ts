@@ -1,8 +1,10 @@
 // Which work orders of "my work orders" this person has not opened yet on this phone. Kept on the
-// phone only (nothing is written to the database), by work order code: codes stay the same when the
-// phone joins the plant again, row ids do not.
+// phone only (nothing is written to the database), under the person's user name and by work order
+// code: both stay the same when the phone joins the plant again, row ids do not.
 
 import { useSyncExternalStore } from "react";
+
+import { useSessionStore } from "@/store/session-store";
 
 const KEY = "maintafox-mobile:new-orders:";
 /** Codes remembered per person: far more than one technician's list, and bounded. */
@@ -19,9 +21,15 @@ const fresh = new Map<number, ReadonlySet<string>>();
 const listed = new Map<number, string[]>();
 const listeners = new Set<() => void>();
 
+/** Where this person's marks are saved: their user name, taken from the session. */
+function keyOf(userId: number): string {
+  const info = useSessionStore.getState().info;
+  return KEY + (info?.user_id === userId && info.username ? info.username : `#${userId}`);
+}
+
 function read(userId: number): Stored | null {
   try {
-    const raw = localStorage.getItem(KEY + userId);
+    const raw = localStorage.getItem(keyOf(userId));
     if (raw === null) return null;
     const value = JSON.parse(raw) as Partial<Stored>;
     return Array.isArray(value.seen) && Array.isArray(value.told)
@@ -35,7 +43,7 @@ function read(userId: number): Stored | null {
 function write(userId: number, stored: Stored): void {
   try {
     localStorage.setItem(
-      KEY + userId,
+      keyOf(userId),
       JSON.stringify({ seen: stored.seen.slice(-KEPT), told: stored.told.slice(-KEPT) }),
     );
   } catch {
