@@ -8,7 +8,7 @@ import { StudySystemStep } from "@/components/reliability/study/StudySystemStep"
 import {
   buildStudyReport,
   studyReportCsvRows,
-  studyReportHtml,
+  studyReportSheet,
 } from "@/components/reliability/study/study-report";
 import enCommon from "@/i18n/en/common.json";
 import enReliability from "@/i18n/locale-data/en/reliability.json";
@@ -682,7 +682,7 @@ describe("study report (L2-14)", () => {
     expect(
       rows.some((r) => r[1] === d.title && String(r[2]).includes("Justification: Wear-out shown")),
     ).toBe(true);
-    const html = studyReportHtml(report, "", "Printed on 2026-11-11", "en");
+    const html = studyReportSheet(report, "2026-11-11", "en").body;
     expect(html).toContain("<h2>Decision note for management</h2>");
     expect(html).toContain("DZD 180,000");
     // The note alone leaves the life details and the decision log out.

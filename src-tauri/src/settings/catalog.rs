@@ -708,6 +708,17 @@ pub fn validate_value(def: &SettingDefinition, value_json: &str) -> AppResult<St
             }
             let html = obj.get("html").and_then(serde_json::Value::as_str).unwrap_or("");
             validate_header_html(html).map_err(|coded| AppError::ValidationFailed(vec![coded]))?;
+            // The footer of the same pages follows the same rules; absent until it is written.
+            if let Some(footer) = obj.get("footer_html") {
+                let Some(footer) = footer.as_str() else {
+                    return Err(invalid(
+                        def.key,
+                        "GATE_SET_HEADER_INVALID",
+                        "expected the footer as text",
+                    ));
+                };
+                validate_header_html(footer).map_err(|coded| AppError::ValidationFailed(vec![coded]))?;
+            }
             Ok(serde_json::to_string(&value)?)
         }
         SettingKind::ModuleManaged => Err(invalid(
@@ -1132,6 +1143,49 @@ mod tests {
             r#"<p><br></p><img src="data:image/png;base64,iVBORw0KGgo=" alt="Logo" width="80" height="40">"#,
         );
         assert_eq!(validate_header_html(sample), Ok(()));
+    }
+
+    /// Zones, fields, a resized picture and styled text, as the header and footer editor stores them.
+    #[test]
+    fn header_and_footer_of_the_page_editor_are_accepted() {
+        let html = concat!(
+            r#"<table class="doc-zones"><tbody><tr><td style="width: 20.0%"><p style="text-align: left">"#,
+            r#"<img src="data:image/webp;base64,UklGRg==" alt="Logo" width="64"></p></td>"#,
+            r#"<td colspan="2"><p><span style="font-size: 14pt; color: rgb(29, 78, 216)">"#,
+            r#"<span class="doc-field doc-field-company">ACME &amp; Fils</span></span></p></td></tr></tbody></table>"#,
+        );
+        assert_eq!(validate_header_html(html), Ok(()));
+    }
+
+    #[test]
+    fn document_footer_follows_the_header_rules() {
+        let def = definition(crate::settings::branding::DOCUMENT_HEADER_SETTING_KEY).expect("header setting");
+        let value = |footer: serde_json::Value| {
+            serde_json::json!({ "version": 1, "html": "<p>ACME</p>", "footer_html": footer }).to_string()
+        };
+
+        let stored = validate_value(def, &value("<p>Page</p>".into())).expect("valid footer");
+        let stored: serde_json::Value = serde_json::from_str(&stored).expect("json");
+        assert_eq!(stored["footer_html"], "<p>Page</p>", "the footer is kept");
+        assert!(
+            validate_value(def, &value("".into())).is_ok(),
+            "an empty footer prints none"
+        );
+        assert!(
+            validate_value(def, r#"{"version":1,"html":"<p>ACME</p>"}"#).is_ok(),
+            "a header saved before the footer existed"
+        );
+
+        for refused in [
+            "<script>alert(1)</script>".to_string(),
+            r#"<img src=x onerror="alert(1)">"#.to_string(),
+            "<p>x</p><!-- note -->".to_string(),
+            format!("<p>{}</p>", "a".repeat(HEADER_MAX_BYTES)),
+        ] {
+            assert!(validate_value(def, &value(refused.as_str().into())).is_err());
+        }
+        assert!(validate_value(def, &value(serde_json::json!(5))).is_err());
+        assert!(validate_value(def, &value(serde_json::Value::Null)).is_err());
     }
 
     #[test]

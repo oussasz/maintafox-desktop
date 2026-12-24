@@ -23,7 +23,7 @@ import {
   type StudyReportWorksheets,
   buildStudyReport,
   studyReportCsvRows,
-  studyReportHtml,
+  studyReportSheet,
 } from "../study/study-report";
 
 function format(lng: "fr" | "en" = "fr"): StudyReportFormat {
@@ -411,9 +411,9 @@ describe("outputs", () => {
   });
 
   it("prints the tables landscape, escaped, with the rows to review set apart", () => {
-    const html = studyReportHtml(report(), "", "Édité", "fr");
-    expect(html).toContain("size: A4 landscape");
-    const doc = new DOMParser().parseFromString(html, "text/html");
+    const sheet = studyReportSheet(report(), "Édité", "fr");
+    expect(sheet.paper).toBe("A4-landscape");
+    const doc = new DOMParser().parseFromString(sheet.body, "text/html");
     const tables = doc.querySelectorAll("table.sheet");
     expect(tables).toHaveLength(2);
     expect(tables[0]?.querySelectorAll("thead th")).toHaveLength(12);
