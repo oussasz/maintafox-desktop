@@ -4,29 +4,41 @@ import { useTranslation } from "react-i18next";
 import { StatusChip } from "@/components/ui/status-chip";
 import { PM_OCCURRENCE_STATUS_TONE, PM_TIMING_TONE, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
+import { cn } from "@/lib/utils";
 import type { PmOccurrenceRow } from "@/services/pm-service";
 
 import { isOccurrenceOverdue } from "./pm-model";
 
-/** Asset code then its name on one line; "—" when the plan has no single equipment. */
+/** Asset code then its name; "—" when the plan has no single equipment. `clip` keeps a list row on
+ *  one line; a record's own page shows the whole name. */
 export function PmAssetCell({
   code,
   name,
+  clip,
 }: {
   code: string | null | undefined;
   name: string | null | undefined;
+  clip?: boolean;
 }) {
   const { t } = useTranslation("pm");
   if (!code && !name) {
     return <span className="text-xs text-text-muted">{t("labels.none")}</span>;
   }
   return (
-    <div className="flex min-w-0 items-baseline gap-f8 whitespace-nowrap">
+    <div
+      className={cn(
+        "flex min-w-0 items-baseline gap-x-f8",
+        clip ? "whitespace-nowrap" : "flex-wrap",
+      )}
+    >
       {code ? <span className="font-mono text-xs">{code}</span> : null}
       {name ? (
         <span
-          className="max-w-[10rem] truncate text-xs text-text-muted max-[1299px]:max-w-[8rem]"
-          title={name}
+          className={cn(
+            "text-xs text-text-muted",
+            clip && "max-w-[10rem] truncate max-[1299px]:max-w-[8rem]",
+          )}
+          title={clip ? name : undefined}
         >
           {name}
         </span>

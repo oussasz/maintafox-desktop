@@ -41,7 +41,7 @@ export function PmArchivePanel({ plans, onOpenPlan }: PmArchivePanelProps) {
         id: "asset",
         header: t("table.asset"),
         cell: ({ row }) => (
-          <PmAssetCell code={row.original.asset_code} name={row.original.asset_name} />
+          <PmAssetCell code={row.original.asset_code} name={row.original.asset_name} clip />
         ),
       },
       {

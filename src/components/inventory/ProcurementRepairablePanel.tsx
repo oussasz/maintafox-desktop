@@ -1609,7 +1609,11 @@ export const ProcurementRepairablePanel = forwardRef<
       {
         accessorKey: "reason",
         header: t("procurement.lifecycle.columns.reason"),
-        cell: ({ row }) => formatOrDash(row.original.note ?? row.original.reason),
+        cell: ({ row }) => (
+          <span className="block min-w-[10rem] max-w-[20rem] whitespace-normal">
+            {formatOrDash(row.original.note ?? row.original.reason)}
+          </span>
+        ),
       },
       {
         accessorKey: "changed_at",
@@ -1625,7 +1629,18 @@ export const ProcurementRepairablePanel = forwardRef<
   const supplierColumns: ColumnDef<InventorySupplierRow>[] = useMemo(
     () => [
       { accessorKey: "code", header: t("procurement.suppliers.columns.code") },
-      { accessorKey: "name", header: t("procurement.suppliers.columns.name") },
+      {
+        accessorKey: "name",
+        header: t("procurement.suppliers.columns.name"),
+        cell: ({ row }) => (
+          <span
+            className="block max-w-[11rem] truncate max-[1439px]:max-w-[9rem] 2xl:max-w-[18rem]"
+            title={row.original.name}
+          >
+            {row.original.name}
+          </span>
+        ),
+      },
       {
         accessorKey: "status_code",
         header: t("procurement.suppliers.columns.status"),
@@ -2568,7 +2583,7 @@ export const ProcurementRepairablePanel = forwardRef<
                     }}
                   />
 
-                  <div className="mt-3 grid gap-4 lg:grid-cols-[1fr_380px]">
+                  <div className="mt-3 grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] min-[1440px]:grid-cols-[minmax(0,1fr)_380px]">
                     <DataTable
                       columns={supplierColumns}
                       density="compact"

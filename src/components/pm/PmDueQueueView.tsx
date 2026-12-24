@@ -13,6 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useFormatters } from "@/hooks/use-formatters";
 import type { PmOccurrenceRow } from "@/services/pm-service";
 import { P } from "@shared/rbac/permissions.generated";
 
@@ -36,6 +37,7 @@ export function PmDueQueueView({
   onExecute,
 }: PmDueQueueViewProps) {
   const { t } = useTranslation("pm");
+  const { formatDate } = useFormatters();
 
   const columns: ColumnDef<PmOccurrenceRow>[] = useMemo(
     () => [
@@ -53,7 +55,7 @@ export function PmDueQueueView({
         cell: ({ row }) => (
           <button
             type="button"
-            className="block min-h-f34 max-w-full truncate text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block min-h-f34 max-w-full truncate text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             aria-label={t("actions.openPlan")}
             title={row.original.plan_title ?? undefined}
             onClick={(e) => {
@@ -71,7 +73,7 @@ export function PmDueQueueView({
         accessorFn: (o) => o.asset_code ?? "",
         header: t("table.asset"),
         cell: ({ row }) => (
-          <PmAssetCell code={row.original.asset_code} name={row.original.asset_name} />
+          <PmAssetCell code={row.original.asset_code} name={row.original.asset_name} clip />
         ),
       },
       {
@@ -132,7 +134,11 @@ export function PmDueQueueView({
                       <Button
                         variant="ghost"
                         size="icon"
-                        aria-label={t("actions.dueMenu", { code: occ.plan_code ?? "" })}
+                        aria-label={t("actions.dueMenu", {
+                          code: [occ.plan_code, occ.due_at ? formatDate(occ.due_at) : null]
+                            .filter(Boolean)
+                            .join(", "),
+                        })}
                       >
                         <MoreHorizontal aria-hidden />
                       </Button>
@@ -150,7 +156,7 @@ export function PmDueQueueView({
         },
       },
     ],
-    [t, onOpenPlan, onTransition, onExecute],
+    [t, formatDate, onOpenPlan, onTransition, onExecute],
   );
 
   return (

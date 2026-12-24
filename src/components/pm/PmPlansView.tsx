@@ -10,7 +10,8 @@ import type { PmPlanRow } from "@/services/pm-service";
 
 import { PmAssetCell } from "./pm-cells";
 
-/** Below a 1600 px window the strategy, the active flag and the update date go (the plan detail carries them). */
+/** Below a 1600 px window the strategy, the active flag and the update date go (the plan detail
+ *  carries them; an inactive plan keeps its mark beside the title). */
 const NARROW_HIDDEN = "max-[1599px]:hidden";
 
 interface PmPlansViewProps {
@@ -37,8 +38,13 @@ export function PmPlansView({ plans, loading, onOpenPlan }: PmPlansViewProps) {
         header: t("table.title"),
         meta: { grow: true },
         cell: ({ row }) => (
-          <span className="text-sm" title={row.original.title}>
-            {row.original.title}
+          <span className="flex min-w-0 items-center gap-f8 text-sm" title={row.original.title}>
+            <span className="truncate">{row.original.title}</span>
+            {row.original.is_active !== 1 ? (
+              <span className="shrink-0 min-[1600px]:hidden">
+                <StatusChip label={t("labels.inactive")} tone="neutral" />
+              </span>
+            ) : null}
           </span>
         ),
       },
@@ -48,7 +54,7 @@ export function PmPlansView({ plans, loading, onOpenPlan }: PmPlansViewProps) {
         header: t("table.asset"),
         cell: ({ row }) =>
           row.original.asset_scope_type === "equipment" ? (
-            <PmAssetCell code={row.original.asset_code} name={row.original.asset_name} />
+            <PmAssetCell code={row.original.asset_code} name={row.original.asset_name} clip />
           ) : (
             <span className="text-xs text-text-muted">
               {t("labels.scopeOf", {

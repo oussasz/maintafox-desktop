@@ -611,6 +611,10 @@ export function PmPlanDetailDialog({
                 <dd>{plan.requires_permit === 1 ? t("labels.yes") : t("labels.no")}</dd>
                 <dt className="text-text-muted">{t("fields.description")}</dt>
                 <dd className="whitespace-pre-line">{plan.description || t("labels.none")}</dd>
+                <dt className="text-text-muted">{t("fields.isActive")}</dt>
+                <dd>{plan.is_active === 1 ? t("labels.yes") : t("labels.no")}</dd>
+                <dt className="text-text-muted">{t("table.updated")}</dt>
+                <dd>{formatDate(plan.updated_at)}</dd>
                 {/* Who wrote, proposed and approved the plan (four-eyes record); not recorded on a
                     plan written before that was kept: the line is left out. */}
                 {plan.created_by_name ? (
