@@ -440,7 +440,7 @@ export function AssetPicker({
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-mono text-sm font-semibold">{value.asset_code}</span>
-              <AssetStatusBadge code={value.status_code} />
+              <AssetStatusBadge code={value.status_code} assetId={value.id} />
               <PickerCriticality asset={value} />
               {value.family_name && (
                 <Badge variant="outline" className="text-[10px]">
@@ -594,7 +594,7 @@ export function AssetPicker({
                 <span className="font-mono text-xs font-semibold shrink-0">
                   {highlightMatch(asset.asset_code, query)}
                 </span>
-                <AssetStatusBadge code={asset.status_code} />
+                <AssetStatusBadge code={asset.status_code} assetId={asset.id} />
                 <PickerCriticality asset={asset} />
                 {asset.family_name && (
                   <Badge variant="outline" className="text-[10px] ml-auto shrink-0">

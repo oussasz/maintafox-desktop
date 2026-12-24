@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AssetEditForm } from "@/components/assets/AssetEditForm";
@@ -24,6 +24,9 @@ vi.mock("@/services/asset-lifecycle-service", () => lifecycle);
 vi.mock("@/services/asset-service", () => ({
   getEquipmentTaxonomyCatalog: vi.fn(() => Promise.resolve(null)),
 }));
+
+const permits = vi.hoisted(() => ({ previewPermitRequirement: vi.fn() }));
+vi.mock("@/services/permit-service", () => permits);
 
 // Reference lists have their own tests: here only what the form passes them matters.
 vi.mock("@/components/reference/ReferenceCombobox", () => ({
@@ -97,6 +100,7 @@ function open(asset: Asset) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  permits.previewPermitRequirement.mockResolvedValue([]);
   useEquipmentTaxonomyStore.setState({ catalog: CATALOG, loading: false, error: null });
   lifecycle.listAssetPhotos.mockResolvedValue([{ id: 41, file_name: "a.jpg" }]);
   lifecycle.readAssetPhotoPreview.mockResolvedValue({ mime_type: "image/jpeg", data_base64: "" });
@@ -104,6 +108,32 @@ beforeEach(() => {
 });
 
 describe("AssetEditForm", () => {
+  it("says that the machine's orders need a permit, asked for its class and criticality", async () => {
+    permits.previewPermitRequirement.mockResolvedValue([
+      {
+        rule_code: "CRITICITE_A",
+        rule_label: "Équipement critique",
+        permit_type_code: "loto",
+        permit_type_name: "LOTO",
+      },
+    ]);
+    open(ASSET);
+    expect(await screen.findByTestId("permit-preview")).toHaveTextContent("permitPreview.machine");
+    expect(permits.previewPermitRequirement).toHaveBeenLastCalledWith({
+      class_code: "PUMP",
+      criticality_code: "A",
+    });
+  });
+
+  it("says nothing when no rule of the plant applies, whatever the letter", async () => {
+    open(ASSET);
+    await waitFor(() => expect(permits.previewPermitRequirement).toHaveBeenCalled());
+    await act(async () => {
+      await permits.previewPermitRequirement.mock.results.at(-1)?.value;
+    });
+    expect(screen.queryByTestId("permit-preview")).toBeNull();
+  });
+
   it("shows the unit read-only: it changes only through Transférer", async () => {
     useAssetStore.setState({ transferRequestAssetId: null });
     open(ASSET);

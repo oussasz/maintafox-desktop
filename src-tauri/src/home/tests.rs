@@ -8,6 +8,7 @@ use super::my_work::{build_my_work, my_pm, my_requests, my_rounds, my_work_order
 use super::planning::{build_planning, NO_FROZEN_BASELINE, WEEK_NOT_FROZEN, WEEK_NO_PLANNING_SITE};
 use super::supervision::{assets, build_supervision, permit_list, work_orders, SupervisionAccess};
 use super::{checked_period, period_first_day, period_window, urgency_rank_sql};
+use crate::assets::breakdown_stops::list_breakdown_stops;
 use crate::commands::dashboard::{build_workload_chart, WorkloadSeries};
 
 async fn setup() -> DatabaseConnection {
@@ -690,6 +691,31 @@ async fn a_critical_machine_stopped_by_a_breakdown_is_down_until_its_return_is_c
         (s.items[0].breakdown_wo_id, s.items[0].breakdown_wo_code.as_deref()),
         (None, None)
     );
+
+    // The equipment screens say the same, whatever the criticality ("BD-10" is not critical).
+    let mut stopped = Vec::new();
+    for stop in list_breakdown_stops(&db, true).await.expect("stops") {
+        let code = db
+            .query_one(Statement::from_string(
+                DbBackend::Sqlite,
+                format!("SELECT asset_id_code FROM equipment WHERE id = {}", stop.asset_id),
+            ))
+            .await
+            .expect("equipment")
+            .expect("row")
+            .try_get_by_index::<String>(0)
+            .expect("code");
+        assert_eq!(stop.wo_code, Some(format!("OT-{code}")), "the first order is named");
+        stopped.push(code);
+    }
+    stopped.sort();
+    let mut expected = down.map(str::to_string).to_vec();
+    expected.push("BD-10-CRIT-B".into());
+    expected.sort();
+    assert_eq!(stopped, expected);
+    let unnamed = list_breakdown_stops(&db, false).await.expect("stops");
+    assert_eq!(unnamed.len(), expected.len());
+    assert!(unnamed.iter().all(|s| s.wo_id.is_none() && s.wo_code.is_none()));
 
     // The equipment page's "down" tile counts the status only.
     let status_down = scalar(

@@ -9,6 +9,7 @@ pub mod handover_roles;
 pub mod paper;
 pub mod queries;
 pub mod required_set;
+pub mod requirement_preview;
 pub mod requirement_rules;
 pub mod safety_content;
 pub(crate) mod sync_check;
@@ -25,6 +26,8 @@ mod lock_removal_tests;
 mod locked_rules_tests;
 #[cfg(test)]
 pub(crate) mod module_gate_tests;
+#[cfg(test)]
+mod requirement_preview_tests;
 #[cfg(test)]
 mod requirement_rules_tests;
 #[cfg(test)]

@@ -175,6 +175,21 @@ export function canLogExecution(occ: Pick<PmOccurrence, "status">): boolean {
   return occ.status === "in_progress";
 }
 
+/**
+ * "Créer l'ordre de travail" stands on a due date that can become "prête à planifier" (the step
+ * that creates its order) and has no order yet. Not on a deferred one: that step erases the reason
+ * someone gave for deferring it, which stays a choice made in "Changer l'état".
+ */
+export function canCreateWorkOrder(
+  occ: Pick<PmOccurrence, "status" | "linked_work_order_id">,
+): boolean {
+  return (
+    occ.linked_work_order_id == null &&
+    occ.status !== "deferred" &&
+    allowedOccurrenceTargetsFor(occ.status).includes("ready_for_scheduling")
+  );
+}
+
 export function allowedExecutionResults(status: string, allResults: readonly string[]): string[] {
   const targets = new Set(allowedOccurrenceTargetsFor(status));
   return allResults.filter((r) => {
@@ -259,6 +274,27 @@ export const PM_TRIGGER_FORM_START: PmTriggerFields = {
   eventCode: "",
   conditionCode: "",
 };
+
+/** The number a new calendar trigger starts from in each unit: a round, usual period. */
+const START_INTERVAL: Readonly<Record<string, number>> = { day: 30, week: 1, month: 1, year: 1 };
+
+/**
+ * The trigger after its unit changes: a number the person typed stays; a starting number takes the
+ * usual one of the new unit ("semaine" gives 1, never 30 weeks).
+ */
+export function withIntervalUnit(
+  trigger: PmTriggerFields,
+  unit: string,
+  numberTyped: boolean,
+): PmTriggerFields {
+  return {
+    ...trigger,
+    intervalUnit: unit,
+    intervalValue: numberTyped
+      ? trigger.intervalValue
+      : (START_INTERVAL[unit] ?? trigger.intervalValue),
+  };
+}
 
 function numberOr(value: unknown, fallback: number): number {
   const n = typeof value === "number" ? value : Number(value);

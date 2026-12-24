@@ -330,7 +330,7 @@
   },
   "notify": {
     "askTitle": "Être prévenu d'un nouvel OT ?",
-    "askText": "Tant que Maintafox reste actif en arrière-plan, le téléphone peut vous le signaler. Ce n'est pas garanti : application fermée ou verrouillée, rien n'arrive. Pour une urgence, on doit vous appeler.",
+    "askText": "Le téléphone peut vous le signaler, parfois seulement pendant quelques minutes après avoir quitté l'application ; application fermée ou verrouillée, rien n'arrive. Pour être sûr, ouvrez Maintafox. Pour une urgence, on doit vous appeler.",
     "notNow": "Non merci",
     "allow": "Autoriser"
   },

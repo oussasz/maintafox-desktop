@@ -22,6 +22,8 @@ import {
   EntityFormSection,
   pickEntityFormImages,
 } from "@/components/entity-form";
+import { PermitPreviewNote } from "@/components/permits/PermitPreviewNote";
+import { usePermitPreview } from "@/components/permits/use-permit-preview";
 import { ReferenceCombobox } from "@/components/reference/ReferenceCombobox";
 import { FormField } from "@/components/ui/FormField";
 import { Button } from "@/components/ui/button";
@@ -199,6 +201,13 @@ export function AssetEditForm() {
   }, [open, asset, reset, loadPhotos]);
 
   const watchedClassCode = watch("class_code");
+  const watchedCriticality = watch("criticality_code");
+  // From the plant's permit rules, never from the criticality letter itself.
+  const permitPreview = usePermitPreview(
+    watchedCriticality?.trim()
+      ? { class_code: watchedClassCode || null, criticality_code: watchedCriticality }
+      : null,
+  );
   const watchedFamilyCode = watch("family_code");
   const prevClassRef = useRef<string | null>(null);
   const prevFamilyRef = useRef<string | null>(null);
@@ -478,6 +487,7 @@ export function AssetEditForm() {
                 aria-invalid={!!errors.criticality_code}
               />
             </FormField>
+            <PermitPreviewNote preview={permitPreview} subject="machine" />
           </EntityFormSection>
 
           <EntityFormSection title={t("createForm.sections.organization")}>
