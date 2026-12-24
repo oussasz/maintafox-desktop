@@ -317,6 +317,8 @@ pub fn run() {
         commands::settings::discard_policy_draft,
         commands::settings::list_connection_profiles,
         commands::settings::ensure_settings_defaults,
+        commands::settings::get_company_logo,
+        commands::settings::set_company_logo,
         commands::settings::upload_document_branding_logo,
         commands::settings::clear_document_branding_logo,
         commands::settings::read_document_branding_logo_preview,

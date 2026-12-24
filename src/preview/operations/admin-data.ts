@@ -1835,6 +1835,8 @@ export const ADMIN_ANSWERS: Answers = {
   }),
   ...buildDocumentationAnswers(),
   read_document_branding_logo_preview: () => null,
+  get_company_logo: () => null,
+  set_company_logo: () => null,
   ...buildImportAnswers(),
   ...buildOrganisationAnswers(),
   ...buildUserAnswers(),

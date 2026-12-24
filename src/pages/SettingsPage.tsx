@@ -14,6 +14,7 @@ import { MessagingGroupsHost } from "@/components/lookups/adapters/MessagingGrou
 import { ActivityLogSettingsSection } from "@/components/settings/ActivityLogSettingsSection";
 import { AppearanceSettingsPanel } from "@/components/settings/AppearanceSettingsPanel";
 import { BackupOperationsPanel } from "@/components/settings/BackupOperationsPanel";
+import { CompanyLogoSettingsPanel } from "@/components/settings/CompanyLogoSettingsPanel";
 import { ConnectionProfilesPanel } from "@/components/settings/ConnectionProfilesPanel";
 import { DatabaseRecoveryKeyPanel } from "@/components/settings/DatabaseRecoveryKeyPanel";
 import { DocumentHeaderSettingsPanel } from "@/components/settings/DocumentHeaderSettingsPanel";
@@ -391,6 +392,7 @@ export function SettingsPage() {
                 {activeTab === "general" && canManageSettings ? (
                   <section className="space-y-f13">
                     <AppearanceSettingsPanel />
+                    <CompanyLogoSettingsPanel onToast={onToast} />
                     <DocumentHeaderSettingsPanel
                       onToast={onToast}
                       onSaved={() => void loadAll({ silent: true, allowEnsure: false })}
