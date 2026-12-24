@@ -1494,6 +1494,11 @@ async fn seed_system_data_steps(
         seed_value(db, d, "TVA_7", "TVA 7%", "TVA 7%", "VAT 7%", None, 2, true).await?;
         seed_value(db, d, "TVA_10", "TVA 10%", "TVA 10%", "VAT 10%", None, 3, true).await?;
         seed_value(db, d, "TVA_20", "TVA 20%", "TVA 20%", "VAT 20%", None, 4, true).await?;
+        // 9 and 19 % are Algeria's rates, offered to every plant. They share a sort order with a
+        // neighbour (the lists then sort by code or label), so no existing row is renumbered:
+        // 0, 7, 9, 10, 19, 20.
+        seed_value(db, d, "TVA_9", "TVA 9%", "TVA 9%", "VAT 9%", None, 2, true).await?;
+        seed_value(db, d, "TVA_19", "TVA 19%", "TVA 19%", "VAT 19%", None, 3, true).await?;
     }
 
     // inventory.procurement_category
