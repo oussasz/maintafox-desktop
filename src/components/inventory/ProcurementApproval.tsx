@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 
 import { WorkingRulesLink } from "@/components/settings/WorkingRulesLink";
 import { usePermissions } from "@/hooks/use-permissions";
+import { formerRoleOf, useRoleText } from "@/lib/role-labels";
 import {
   type ApprovalDocumentType,
   type ProcurementApproverRoles,
@@ -91,6 +92,7 @@ export function ApproverRolesLine({
   reloadKey?: unknown;
 }) {
   const { t } = useTranslation("inventory");
+  const roleText = useRoleText();
   const [result, setResult] = useState<ProcurementApproverRoles | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -114,7 +116,16 @@ export function ApproverRolesLine({
   if (failed) text = t("procurement.approval.approversUnavailable");
   else if (!result) text = t("procurement.approval.approversLoading");
   else if (result.role_names.length === 0) text = t("procurement.approval.approversNone");
-  else text = t("procurement.approval.approvers", { roles: result.role_names.join(", ") });
+  else {
+    // A role of an earlier version takes the current role's name only when that role approves too:
+    // alone, it is not the current role, whose holders may have no limit.
+    const held = result.role_names;
+    const names = held.map((name) => {
+      const current = formerRoleOf(name);
+      return roleText.label(current != null && held.includes(current) ? current : name);
+    });
+    text = t("procurement.approval.approvers", { roles: [...new Set(names)].join(", ") });
+  }
 
   return (
     <div className="space-y-0.5 text-sm" role="status" data-testid="approver-roles">

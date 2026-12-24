@@ -3,6 +3,8 @@
  * Never accept or render raw database IDs — callers pass enriched DTO fields.
  */
 
+import i18n from "i18next";
+
 const DASH = "—";
 
 function trimOrEmpty(value: string | null | undefined): string {
@@ -61,6 +63,21 @@ export function formatOrgNodeLabel(
 }
 
 /**
+ * A warehouse's name for the reader. The warehouse delivered with the program is stored in
+ * English: it is shown translated, and never rewritten; a name the plant typed stays as typed.
+ */
+export function warehouseName(
+  code: string | null | undefined,
+  name: string | null | undefined,
+): string {
+  if (code === "MAIN" && name === "Main warehouse") {
+    // Where the program's translations are not loaded (the phone app), the stored name stays.
+    return i18n.t("common:warehouse.delivered", { defaultValue: name }) || name;
+  }
+  return name ?? "";
+}
+
+/**
  * Site / warehouse / location label: `CODE — Name` when name exists, else code only.
  * Prefer this over rendering bare codes when enrichment is available.
  */
@@ -68,7 +85,7 @@ export function formatSiteLabel(
   code: string | null | undefined,
   name: string | null | undefined,
 ): string {
-  return formatAssetLabel(code, name);
+  return formatAssetLabel(code, name === "Main warehouse" ? warehouseName(code, name) : name);
 }
 
 /** DI / WO business code. */

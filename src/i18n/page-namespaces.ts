@@ -33,7 +33,7 @@ export const PAGE_NAMESPACES: Record<string, readonly string[]> = {
   InspectionsPage: ["inspections", "equipment", "planning"],
   MyPadlocksPage: ["permits"],
   TrainingPage: ["training", "personnel", "planning"],
-  InventoryPage: ["inventory", "equipment", "reference"],
+  InventoryPage: ["inventory", "equipment", "reference", "admin"],
   AnalyticsModuleLayout: ["reports", "dashboard", "reliability"],
   AnalyticsDashboardsPage: ["reports", "dashboard", "reliability"],
   AnalyticsTemplatesPage: ["reports"],

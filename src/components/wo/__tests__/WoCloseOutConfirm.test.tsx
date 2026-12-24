@@ -183,6 +183,23 @@ describe("WoCloseOutPanel close confirmation", () => {
     },
   );
 
+  it("asks for a supervisor only once a close is refused for the FMECA parts", async () => {
+    closeout.closeWo.mockRejectedValue(
+      new CloseoutBlockingError("blocked", [
+        { code: "GATE_CLOSEOUT_FMECA_PARTS_REQUIRED", text: "Parts required" },
+      ]),
+    );
+    render(<WoCloseOutPanel wo={WO} canEdit onClosed={vi.fn()} />);
+    expect(screen.queryByText(enOt.closeout.fmecaOverrideSignerId)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: enOt.closeout.closeWo }));
+    const confirm = await screen.findByRole("dialog", { name: enOt.closeout.confirmCloseTitle });
+    fireEvent.click(
+      within(confirm).getByRole("button", { name: enOt.closeout.confirmCloseAction }),
+    );
+    expect(await screen.findByText(enOt.closeout.fmecaOverrideSignerId)).toBeInTheDocument();
+  });
+
   it("offers the rules page when one's own work cannot be verified alone", async () => {
     closeout.saveVerification.mockRejectedValue({
       code: "VALIDATION_FAILED",

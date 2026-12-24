@@ -70,6 +70,7 @@ const COMMON_TOP_KEYS = [
   "listExport",
   // Account without a personnel record (src/components/common/PersonnelLinkNotice.tsx).
   "personnelLink",
+  "warehouse",
 ];
 const AUTH_TOP_KEYS = [
   "activation",

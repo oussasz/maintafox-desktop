@@ -1,5 +1,6 @@
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation } from "react-router-dom";
 
 import { AdminRecoveryNotice } from "@/components/auth/AdminRecoveryNotice";
 import { BuiltinAdminWarning } from "@/components/auth/BuiltinAdminWarning";
@@ -44,6 +45,7 @@ export function AppShell({ children }: AppShellProps) {
   const sessionAuthenticated = useSessionStore((s) => s.info?.is_authenticated === true);
   const sessionLocked = useSessionStore((s) => s.info?.is_locked === true);
   const sessionUserId = useSessionStore((s) => s.info?.user_id ?? null);
+  const { pathname } = useLocation();
   // Full-screen messaging takes the whole page area (the page stays mounted, only hidden).
   // Read without throwing (no provider in some tests): without `msg.use` there is no drawer, so
   // the page must never be hidden for it.
@@ -159,7 +161,10 @@ export function AppShell({ children }: AppShellProps) {
               >
                 <UpdateBanner />
                 <BuiltinAdminWarning sessionUserId={sessionUserId} className="m-f13" />
-                <SingleAdministratorWarning sessionUserId={sessionUserId} className="m-f13" />
+                {/* Advice, not an alarm: on the home page only. */}
+                {pathname === "/" ? (
+                  <SingleAdministratorWarning sessionUserId={sessionUserId} className="m-f13" />
+                ) : null}
                 <AdminRecoveryNotice sessionUserId={sessionUserId} className="m-f13" />
                 <SafetyRuleNotice sessionUserId={sessionUserId} className="m-f13" />
                 <div className="min-h-[50%] flex-1 overflow-auto" data-testid="app-page">

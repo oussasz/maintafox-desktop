@@ -13,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { warehouseName } from "@/lib/display";
 import type { InventoryArticleInputFull } from "@/services/inventory-service";
 import type {
   ArticleFamily,
@@ -204,7 +205,7 @@ export function ArticleEditorFields({
           <SelectContent>
             {stockingTypeOptions.map((item) => (
               <SelectItem key={item.id} value={String(item.id)}>
-                {item.code} - {item.label}
+                {item.label}
               </SelectItem>
             ))}
           </SelectContent>
@@ -274,7 +275,7 @@ export function ArticleEditorFields({
               .filter((w) => w.is_active === 1)
               .map((w) => (
                 <SelectItem key={w.id} value={String(w.id)}>
-                  {w.code} - {w.name}
+                  {w.code} - {warehouseName(w.code, w.name)}
                 </SelectItem>
               ))}
           </SelectContent>

@@ -106,6 +106,7 @@
       "pending": "Validation after the fact pending (an approver of the site other than the person who started it).",
       "validate": "Validate the breakdown",
       "validated": "Breakdown validated on {{date}}",
+      "autoAtClose": "Will be approved automatically at the close (site rule), without a validator.",
       "autoApproved": "Approved automatically at the close (site rule), with no validator.",
       "notStarter": "You started this breakdown: another approver must validate it, unless the site rule approves it automatically at the close."
     },
@@ -1015,7 +1016,13 @@
     "verificationNotesPlaceholder": "Observations, tests performed…",
     "submitVerification": "Submit verification",
     "closureTitle": "Close work order",
-    "closureWarning": "Closure is irreversible (except via supervised reopen flow). Step-up authentication (PIN) is required.",
+    "recorded": {
+      "result": "Result: {{result}}",
+      "by": "Verified by {{who}} on {{date}}",
+      "unknownPerson": "another user",
+      "again": "New verification"
+    },
+    "closureWarning": "Closure is irreversible (except via supervised reopen flow).",
     "pinLabel": "PIN code (step-up auth)",
     "pinPlaceholder": "Enter PIN…",
     "blockingConditions": "Blocking conditions:",
@@ -1180,7 +1187,10 @@
     "assign": "Assign",
     "resume": "Resume",
     "submitForPlanning": "Submit for Planning",
-    "markReady": "Mark Ready"
+    "markReady": "Mark Ready",
+    "verify": "Verify the work",
+    "verifyAgain": "Verify again",
+    "goToClose": "Go to closing"
   },
   "remainingTime": {
     "label": "Estimated remaining time (hours, optional)",

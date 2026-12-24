@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { StatusChip } from "@/components/ui/status-chip";
 import { type Tone, mfTone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
+import { warehouseName } from "@/lib/display";
 import { cn } from "@/lib/utils";
 import type { ProcurementAlert } from "@shared/ipc-types";
 
@@ -71,7 +72,8 @@ export function ProcurementAlertCards({
         return t("procurement.alerts.messages.CRITICAL_STOCK", {
           code,
           name: p["name"] ?? "",
-          warehouse: p["warehouse_name"] ?? p["warehouse_code"] ?? "",
+          warehouse:
+            warehouseName(p["warehouse_code"], p["warehouse_name"]) || p["warehouse_code"] || "",
           available: num(p["available_qty"]),
           threshold: num(p["threshold_qty"]),
         });

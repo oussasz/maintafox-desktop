@@ -645,5 +645,9 @@
       "title": "Change not synchronised, to review",
       "body": "A change could not be sent or applied. Open synchronisation to see why."
     }
+  },
+  "weekUnapproved": {
+    "title": "Week frozen without approval — {{site}}",
+    "body": "The week of {{week}} ({{site}}) was frozen automatically without approval: approve it."
   }
 }

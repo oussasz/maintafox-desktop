@@ -191,6 +191,22 @@ export function syncKind(row: Pick<NotificationSummary, "message_params">): Sync
   return SITE_RULE_ENTITIES.has(String(params["entity_type"] ?? "")) ? "ruleRefused" : "refused";
 }
 
+/**
+ * The planning's "week frozen without approval" notice is stored with both languages in one
+ * sentence (`planning::weekly_schedule`): its site and week are read back for the reader's text.
+ */
+function unapprovedWeek(
+  row: Pick<NotificationSummary, "title" | "body">,
+): { site: string; weekStart: string } | null {
+  const title = /^Semaine gelée sans approbation — (.*) \/ Week frozen without approval — /.exec(
+    row.title,
+  );
+  const body = /^La semaine du (\S+) \(/.exec(row.body ?? "");
+  const site = title?.[1];
+  const weekStart = body?.[1];
+  return site != null && weekStart != null ? { site, weekStart } : null;
+}
+
 /** Title and body of a notification for the reader. */
 export function notificationText(
   row: Pick<NotificationSummary, "title" | "body" | "message_key" | "message_params">,
@@ -198,6 +214,14 @@ export function notificationText(
   fmt: Fmt,
   permitTypeName: PermitTypeName,
 ): NotificationText {
+  const week = unapprovedWeek(row);
+  if (week) {
+    const params = { site: week.site, week: fmt.formatDate(week.weekStart) };
+    return {
+      title: looseT(t)("weekUnapproved.title", params),
+      body: looseT(t)("weekUnapproved.body", params),
+    };
+  }
   if (!isKnownKey(row.message_key)) return { title: row.title, body: row.body };
   const tr = looseT(t);
   const raw = row.message_params ?? {};
