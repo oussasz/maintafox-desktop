@@ -16,7 +16,7 @@ export const DATE_TIME_PARAMS: ReadonlySet<string> = new Set([
   "start_at",
   "end_at",
   "created_at",
-  // Last recorded change of a safety setting (…_CLOCK_BEHIND refusals).
+  // Last recorded change of a safety setting, last step of a work order (…_CLOCK_BEHIND refusals).
   "last",
   // When a safety rule received from another PC was changed there (notifications).
   "changed_at",

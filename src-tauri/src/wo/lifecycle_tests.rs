@@ -132,7 +132,9 @@ async fn facts_db(facts: &[LifecycleFacts]) -> DatabaseConnection {
         "CREATE TABLE work_order_statuses (id INTEGER PRIMARY KEY, code TEXT NOT NULL)",
         "CREATE TABLE work_orders (id INTEGER PRIMARY KEY, status_id INTEGER NOT NULL, \
          planning_approval_required INTEGER NOT NULL, planning_approved_at TEXT, planned_start TEXT, \
-         planned_end TEXT, primary_responsible_id INTEGER, assigned_team_id INTEGER, technically_verified_at TEXT)",
+         planned_end TEXT, primary_responsible_id INTEGER, assigned_team_id INTEGER, technically_verified_at TEXT, \
+         mechanically_completed_at TEXT, closed_at TEXT, reopen_count INTEGER)",
+        "CREATE TABLE wo_state_transition_log (wo_id INTEGER NOT NULL, action TEXT NOT NULL, acted_at TEXT NOT NULL)",
         "CREATE TABLE work_order_delay_segments (id INTEGER PRIMARY KEY, work_order_id INTEGER NOT NULL, \
          ended_at TEXT, hold_kind TEXT NOT NULL)",
     ] {
@@ -165,7 +167,9 @@ async fn facts_db(facts: &[LifecycleFacts]) -> DatabaseConnection {
         };
         db.execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "INSERT INTO work_orders VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO work_orders (id, status_id, planning_approval_required, planning_approved_at, planned_start, \
+             planned_end, primary_responsible_id, assigned_team_id, technically_verified_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 id.into(),
                 status_id.into(),

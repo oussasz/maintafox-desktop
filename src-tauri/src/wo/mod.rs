@@ -29,6 +29,7 @@ pub mod post_close_coding;
 pub mod queries;
 pub mod refused_start;
 pub mod retired_equipment_review;
+pub(crate) mod reverification;
 pub mod shifts;
 pub mod stats;
 pub mod statuses;
@@ -83,6 +84,8 @@ mod parts_to_issue_tests;
 mod post_close_coding_tests;
 #[cfg(test)]
 mod refused_start_tests;
+#[cfg(test)]
+mod reopen_verification_tests;
 #[cfg(test)]
 mod retired_equipment_review_tests;
 #[cfg(test)]

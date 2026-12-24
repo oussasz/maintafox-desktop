@@ -2845,3 +2845,155 @@ async fn failure_coding_made_on_two_pcs_marks_the_same_duplicate_on_both() {
     assert!(matches!(deleted, ApplyOutcome::Applied), "{deleted:?}");
     assert_eq!(coding_marks(&pc2, wo2).await, vec![("fd-dup-b".to_string(), 0)]);
 }
+
+// ── After a reopening, only a verification made after it counts ─────────────────────────────────
+
+async fn row_version_of(db: &DatabaseConnection, wo_id: i64) -> i64 {
+    crate::wo::queries::get_work_order(db, wo_id)
+        .await
+        .expect("read")
+        .expect("wo")
+        .row_version
+}
+
+async fn reopen_and_complete_again(db: &DatabaseConnection, wo_id: i64) {
+    let actor = admin_id(db).await;
+    crate::wo::closeout::reopen_wo(
+        db,
+        crate::wo::closeout::WoReopenInput {
+            wo_id,
+            actor_id: actor,
+            expected_row_version: row_version_of(db, wo_id).await,
+            reason: "Leak came back".into(),
+            target_status: None,
+            estimated_remaining_hours: None,
+        },
+    )
+    .await
+    .expect("reopen");
+    crate::wo::execution::complete_wo_mechanically(
+        db,
+        crate::wo::execution::WoMechCompleteInput {
+            wo_id,
+            actor_id: actor,
+            expected_row_version: row_version_of(db, wo_id).await,
+            actual_end: None,
+            actual_duration_hours: None,
+            conclusion: None,
+        },
+    )
+    .await
+    .expect("completed again");
+}
+
+async fn verify_here(db: &DatabaseConnection, wo_id: i64) {
+    let verifier = super::closeout_tests::tests::create_second_user(db).await;
+    crate::wo::closeout::save_verification(
+        db,
+        crate::wo::closeout::SaveVerificationInput {
+            wo_id,
+            verified_by_id: verifier,
+            result: "pass".into(),
+            return_to_service_confirmed: true,
+            recurrence_risk_level: None,
+            notes: None,
+            expected_row_version: row_version_of(db, wo_id).await,
+        },
+    )
+    .await
+    .expect("verified");
+}
+
+async fn close_here(
+    db: &DatabaseConnection,
+    wo_id: i64,
+) -> Result<crate::wo::domain::WorkOrder, crate::errors::AppError> {
+    crate::wo::closeout::close_wo(
+        db,
+        crate::wo::closeout::WoCloseInput {
+            wo_id,
+            actor_id: admin_id(db).await,
+            expected_row_version: row_version_of(db, wo_id).await,
+            ..Default::default()
+        },
+    )
+    .await
+}
+
+/// Sent: a close made elsewhere (a PC still on an older version) on the verification of before the
+/// reopening is refused here.
+#[tokio::test]
+async fn a_received_close_on_a_verification_made_before_the_reopening_is_refused() {
+    let source = setup().await;
+    let (wo_id, rv) = create_wo_in_progress(&source).await;
+    advance_to_completed_verified(&source, wo_id, rv).await;
+    reopen_and_complete_again(&source, wo_id).await;
+    // What an older version writes: it closes without asking for a new verification.
+    set_wo_status(&source, wo_id, "closed").await;
+    exec(
+        &source,
+        "UPDATE work_orders SET closed_at = ?, updated_at = ? WHERE id = ?",
+        vec![now().into(), now().into(), wo_id.into()],
+    )
+    .await;
+    let sync = wo_sync(&source, wo_id).await;
+    let rows = rows_of(&source, wo_id, CHILD_TABLES).await;
+    let wo_row = wire(&source, "work_orders", &sync).await;
+    let target = target_pc().await;
+    receive(&target, "b-old-close", (&sync, &wo_row), &rows, 5).await;
+    let found = conflict_codes(&target).await;
+    assert!(found.iter().any(|c| c == codes::CLOSE_GATE), "{found:?}");
+    assert_eq!(status_by_sync(&target, &sync).await, None, "not written");
+}
+
+/// Sent: a close made elsewhere on a verification made after the reopening is applied here.
+#[tokio::test]
+async fn a_received_close_on_a_verification_made_after_the_reopening_is_applied() {
+    let source = setup().await;
+    let (wo_id, rv) = create_wo_in_progress(&source).await;
+    advance_to_completed_verified(&source, wo_id, rv).await;
+    reopen_and_complete_again(&source, wo_id).await;
+    verify_here(&source, wo_id).await;
+    close_here(&source, wo_id).await.expect("closed there");
+    let sync = wo_sync(&source, wo_id).await;
+    let rows = rows_of(&source, wo_id, CHILD_TABLES).await;
+    let wo_row = wire(&source, "work_orders", &sync).await;
+    let target = target_pc().await;
+    let result = receive(&target, "b-new-close", (&sync, &wo_row), &rows, 5).await;
+    assert_eq!(result.conflicts, 0, "{:?}", conflict_codes(&target).await);
+    assert_eq!(status_by_sync(&target, &sync).await.as_deref(), Some("closed"));
+}
+
+/// Received: completed and verified here, reopened and completed again elsewhere. The close made
+/// here asks for a new verification, and the screen no longer says it is verified.
+#[tokio::test]
+async fn a_close_here_after_a_received_reopening_needs_a_new_verification() {
+    let db = setup().await;
+    let (wo_id, rv) = create_wo_in_progress(&db).await;
+    advance_to_completed_verified(&db, wo_id, rv).await;
+    let sync = wo_sync(&db, wo_id).await;
+    receive_reopen(&db, wo_id, "completed", "b-reverify-1").await;
+    let again = with(
+        wire(&db, "work_orders", &sync).await,
+        &[
+            ("reopen_count", json!(1)),
+            ("mechanically_completed_at", json!(now())),
+            ("updated_at", json!(now())),
+        ],
+    );
+    inbox(&db, "b-reverify-2", "work_orders", &sync, 80, &again).await;
+    let result = materialize(&db).await;
+    assert_eq!(result.conflicts, 0, "{:?}", conflict_codes(&db).await);
+    let shown = crate::wo::queries::get_work_order(&db, wo_id)
+        .await
+        .expect("read")
+        .expect("wo");
+    assert_eq!(shown.lifecycle_state.as_deref(), Some("mechanically_complete"));
+    let refused = close_here(&db, wo_id).await;
+    assert!(
+        format!("{refused:?}").contains("GATE_CLOSEOUT_RTS_VERIFICATION_REQUIRED"),
+        "{refused:?}"
+    );
+    verify_here(&db, wo_id).await;
+    close_here(&db, wo_id).await.expect("closed with the new verification");
+}
