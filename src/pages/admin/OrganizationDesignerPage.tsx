@@ -23,6 +23,7 @@ import { OrgNodeCreateDialog } from "@/components/org/OrgNodeCreateDialog";
 import { OrgRelationshipRulesPanel } from "@/components/org/OrgRelationshipRulesPanel";
 import { OrganizationTreePanel } from "@/components/org/OrganizationTreePanel";
 import { RecordsWithoutSitePanel } from "@/components/org/RecordsWithoutSitePanel";
+import type { FirstSiteStep } from "@/components/org/first-site";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { mfLayout } from "@/design-system/tokens";
@@ -102,6 +103,8 @@ export function OrganizationDesignerPage() {
    * on a narrow window its details would open over the window being filled in.
    */
   const [firstSiteUnder, setFirstSiteUnder] = useState<number | null>(null);
+  /** The step the first-site guide shows; null when it is not on the screen. */
+  const [guideStep, setGuideStep] = useState<FirstSiteStep | null>(null);
   /** Bumps when draft types/rules change so create-dialog reloads allowed children. */
   const [schemaRevision, setSchemaRevision] = useState(0);
   const selectedNodeId = useOrgDesignerStore((s) => s.selectedNodeId);
@@ -230,15 +233,17 @@ export function OrganizationDesignerPage() {
           setCreateNodeOpen(true);
         }}
         onLevelsChanged={refreshAfterSchemaChange}
+        onStepShown={setGuideStep}
       />
 
-      <OrgDesignerLifecycleBar />
+      <OrgDesignerLifecycleBar guided={guideStep !== null} />
 
       <DraftStatusBanner
         draftModelId={snapshot?.draft_model_id ?? null}
         draftVersion={snapshot?.draft_model_version ?? null}
         hasActivePublished={hasActiveModel}
         visible={isDesign}
+        guided={guideStep === null ? null : guideStep === "publish" ? "publish" : "before"}
       />
 
       {hasWorkspace && (

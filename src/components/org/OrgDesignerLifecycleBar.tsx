@@ -37,14 +37,8 @@ function AbandonDraftButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** `inGuide`: the same button inside the first-site guide; the marks stay on the one of the bar. */
-export function PublishDraftButton({
-  draftModelId,
-  inGuide = false,
-}: {
-  draftModelId: number;
-  inGuide?: boolean;
-}) {
+/** One at a time: in the bar, or in the first-site guide while it is shown. */
+export function PublishDraftButton({ draftModelId }: { draftModelId: number }) {
   const { t } = useTranslation("org");
   const { withStepUp, StepUpDialogElement } = useStepUp();
   const validation = useOrgGovernanceStore((s) => s.publishValidation);
@@ -74,7 +68,8 @@ export function PublishDraftButton({
         disabled={!canPublish}
         onClick={() => void handlePublish()}
         className="gap-1.5"
-        {...(inGuide ? {} : { "data-testid": "publish-button", "data-guide": "org-publish" })}
+        data-testid="publish-button"
+        data-guide="org-publish"
       >
         {validationLoading ? (
           <Loader2 className="animate-spin" aria-hidden />
@@ -91,19 +86,26 @@ export function PublishDraftButton({
 function DraftPrimaryActions({
   draftModelId,
   onAbandon,
+  guided,
 }: {
   draftModelId: number;
   onAbandon: () => void;
+  guided: boolean;
 }) {
   return (
     <div className="ml-auto flex items-center gap-2 shrink-0">
       <AbandonDraftButton onClick={onAbandon} />
-      <PublishDraftButton draftModelId={draftModelId} />
+      {guided ? null : <PublishDraftButton draftModelId={draftModelId} />}
     </div>
   );
 }
 
-export function OrgDesignerLifecycleBar() {
+interface OrgDesignerLifecycleBarProps {
+  /** The first-site guide is shown above and gives the next click: it is not repeated here. */
+  guided?: boolean;
+}
+
+export function OrgDesignerLifecycleBar({ guided = false }: OrgDesignerLifecycleBarProps) {
   const { t } = useTranslation("org");
   const snapshot = useOrgDesignerStore((s) => s.snapshot);
   const workspaceMode = useOrgDesignerStore((s) => s.workspaceMode);
@@ -183,6 +185,7 @@ export function OrgDesignerLifecycleBar() {
             <DraftPrimaryActions
               draftModelId={draftModelId}
               onAbandon={() => setAbandonOpen(true)}
+              guided={guided}
             />
           )}
         </div>
@@ -190,11 +193,15 @@ export function OrgDesignerLifecycleBar() {
 
       {hasDraft && !hasActive && showDraftActions && draftModelId != null && (
         <div className="flex flex-wrap justify-end gap-2">
-          <DraftPrimaryActions draftModelId={draftModelId} onAbandon={() => setAbandonOpen(true)} />
+          <DraftPrimaryActions
+            draftModelId={draftModelId}
+            onAbandon={() => setAbandonOpen(true)}
+            guided={guided}
+          />
         </div>
       )}
 
-      {!isDesign && hasDraft && (
+      {!isDesign && hasDraft && !guided && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-surface-border bg-surface-0 px-3 py-2">
           <p className="text-xs text-text-muted max-w-prose">
             {t("lifecycle.publishedViewBanner")}
@@ -224,7 +231,7 @@ export function OrgDesignerLifecycleBar() {
         </div>
       )}
 
-      {hasActive && !hasDraft && (
+      {hasActive && !hasDraft && !guided && (
         <div className="rounded-tile border border-surface-border bg-surface-0 p-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-text-primary max-w-prose">{t("lifecycle.publishedNoDraft")}</p>
           <PermissionGate permission={P.ORG_ADMIN}>

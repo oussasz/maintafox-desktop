@@ -141,13 +141,18 @@ describe("the guide on the Organisation screen", () => {
     }) as unknown as FirstSteps;
   const onAddSite = vi.fn();
   const onLevelsChanged = vi.fn(() => Promise.resolve());
+  const onStepShown = vi.fn();
   const show = (snapshot: OrgDesignerSnapshot, first: FirstSteps, mode = "published") => {
     org.firstSteps.mockResolvedValue(first);
     useGuidanceStore.setState({ status: first, personKey: "p" });
     useOrgDesignerStore.setState({ snapshot, workspaceMode: mode as "draft" });
     return render(
       <MemoryRouter>
-        <FirstSiteGuide onAddSite={onAddSite} onLevelsChanged={onLevelsChanged} />
+        <FirstSiteGuide
+          onAddSite={onAddSite}
+          onLevelsChanged={onLevelsChanged}
+          onStepShown={onStepShown}
+        />
       </MemoryRouter>,
     );
   };
@@ -211,7 +216,9 @@ describe("the guide on the Organisation screen", () => {
 
   it("can be closed", () => {
     show(shown([company]), status(false));
+    expect(onStepShown).toHaveBeenLastCalledWith("draft");
     fireEvent.click(screen.getByRole("button", { name: "firstSite.close" }));
     expect(guide()).not.toBeInTheDocument();
+    expect(onStepShown).toHaveBeenLastCalledWith(null);
   });
 });

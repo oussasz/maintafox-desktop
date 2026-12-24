@@ -4,7 +4,7 @@
  * nothing and can be closed.
  */
 import { ArrowRight, Loader2, X } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
@@ -36,9 +36,11 @@ export interface FirstSiteGuideProps {
   onAddSite: (companyNodeId: number) => void;
   /** Levels or rules were added to the draft: the tree and the checks are read again. */
   onLevelsChanged: () => Promise<void>;
+  /** The step on the screen, null without the guide: what is below does not repeat it. */
+  onStepShown: (step: FirstSiteStep | null) => void;
 }
 
-export function FirstSiteGuide({ onAddSite, onLevelsChanged }: FirstSiteGuideProps) {
+export function FirstSiteGuide({ onAddSite, onLevelsChanged, onStepShown }: FirstSiteGuideProps) {
   const { t } = useTranslation("org");
   const snapshot = useOrgDesignerStore((s) => s.snapshot);
   const workspaceMode = useOrgDesignerStore((s) => s.workspaceMode);
@@ -79,12 +81,17 @@ export function FirstSiteGuide({ onAddSite, onLevelsChanged }: FirstSiteGuidePro
     };
   }, [wanted, draftId, snapshot]);
 
-  if (!snapshot || closed) return null;
-  const next = nextSiteStep(snapshot, isOrgStructureDesignMode(snapshot, workspaceMode), schema);
-  if (next === "done" ? last.current === null : !wanted) return null;
-  if (next !== null) last.current = next;
-  const step = last.current;
-  if (step === null) return null;
+  const next = snapshot
+    ? nextSiteStep(snapshot, isOrgStructureDesignMode(snapshot, workspaceMode), schema)
+    : null;
+  const offered = !closed && (next === "done" ? last.current !== null : wanted);
+  if (offered && next !== null) last.current = next;
+  const step = offered && snapshot ? last.current : null;
+
+  // Before the screen is painted: the same command is never seen twice, even for an instant.
+  useLayoutEffect(() => onStepShown(step), [onStepShown, step]);
+
+  if (!snapshot || step === null) return null;
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -100,13 +107,14 @@ export function FirstSiteGuide({ onAddSite, onLevelsChanged }: FirstSiteGuidePro
   const company = snapshot.nodes.find((n) => n.parent_id === null);
 
   const waiting = busy || next === null;
-  const act = (label: string, onClick: () => void): ReactNode => (
+  const act = (label: string, onClick: () => void, mark?: string): ReactNode => (
     // Not `disabled`: that would drop the keyboard focus between two steps.
     <Button
       type="button"
       aria-disabled={waiting}
       className={cn(waiting && "opacity-60")}
       onClick={waiting ? undefined : onClick}
+      data-guide={mark}
     >
       {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
       {label}
@@ -115,12 +123,16 @@ export function FirstSiteGuide({ onAddSite, onLevelsChanged }: FirstSiteGuidePro
   );
   const actions: Record<FirstSiteStep, () => ReactNode> = {
     draft: () =>
-      act(t("firstSite.draft.action"), () => {
-        void run(async () => {
-          await forkOrgDraftFromPublished(null);
-          await loadSnapshot();
-        });
-      }),
+      act(
+        t("firstSite.draft.action"),
+        () => {
+          void run(async () => {
+            await forkOrgDraftFromPublished(null);
+            await loadSnapshot();
+          });
+        },
+        "org-draft",
+      ),
     openDraft: () => act(t("firstSite.openDraft.action"), () => setWorkspaceMode("draft")),
     levels: () =>
       act(t("firstSite.levels.action"), () => {
@@ -139,8 +151,7 @@ export function FirstSiteGuide({ onAddSite, onLevelsChanged }: FirstSiteGuidePro
         });
       }),
     site: () => act(t("firstSite.site.action"), () => company && onAddSite(company.node_id)),
-    publish: () =>
-      draftId === null ? null : <PublishDraftButton draftModelId={draftId} inGuide />,
+    publish: () => (draftId === null ? null : <PublishDraftButton draftModelId={draftId} />),
     done: () => <BackToFirstSteps label={t("firstSite.done.action")} />,
   };
   const place = step === "done" ? FIRST_SITE_STEPS : FIRST_SITE_PLACE[step];
