@@ -374,7 +374,10 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
           pm_due_at: snap.pm_due_at,
           permits: snap.permits,
         });
-        setSelfVerified(snap.verifications.some((v) => v.self_verified === true));
+        // A verification a reopening made void says nothing about the work as it stands.
+        setSelfVerified(
+          snap.verifications.some((v) => v.self_verified === true && v.counts !== false),
+        );
       })
       .catch(() => {
         /* no links to show */
@@ -758,6 +761,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
         // The paper permit is not in place yet: the work order stays as it was.
         if (!updated) return;
         setCurrentWo(updated);
+        setSelfVerified(false);
         followOwnWrite(currentWo.row_version, updated.row_version);
         setReopenReason("");
         setReopenRemaining("");

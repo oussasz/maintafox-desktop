@@ -18,6 +18,8 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 
 ### Changed
 
+- Spare parts: the VAT categories 9 % and 19 % are offered on every plant, new or installed; the
+  existing categories and articles are unchanged.
 - Qualification overrides recorded before this version must be recorded again by the supervisor:
   synchronise every device, then upgrade them together (#529).
 - A reopened work order must be verified again before it closes: only a technical verification made
@@ -50,6 +52,14 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 
 ### Fixed
 
+- Work orders, requests and personnel: a list that stayed narrowed after leaving and coming back
+  shows the searched text and the filters again, and "Reset filters" works.
+- An order verified again after a reopening no longer shows "Self-verified" because of the earlier,
+  void verification.
+- Settings › Working rules: the open page follows a synchronisation, so a rule the server refused
+  stops showing as on.
+- Phone: sign-in is offered once the first download is complete, instead of refusing a good account
+  while the data is still arriving; the "connection needed" screen moves on by itself.
 - Home: « Blocked work orders » counts the blocked work orders (it showed 0 while the planning page
   showed them), and the home cards recalculate the backlog before counting it, as the planning page
   does on opening.

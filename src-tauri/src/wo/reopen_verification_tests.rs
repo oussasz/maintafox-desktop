@@ -182,6 +182,8 @@ async fn a_verified_order_reopened_and_completed_again_is_not_closed_without_a_n
     // The first verification stays as history.
     let kept = closeout::get_verifications(&db, wo_id).await.expect("verifications");
     assert_eq!(kept.len(), 2);
+    // Newest first: only the one made after the reopening still counts.
+    assert_eq!(kept.iter().map(|v| v.counts).collect::<Vec<_>>(), [true, false]);
 }
 
 /// Reopened from closed, to execution or to planning.

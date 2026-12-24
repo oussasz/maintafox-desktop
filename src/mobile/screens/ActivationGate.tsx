@@ -215,8 +215,10 @@ export function ActivationGate({ children }: { children: ReactNode }) {
     }
   }, [plantJoin, join]);
 
+  // Also while it says a connection is needed: the engine retries by itself, and the screen then
+  // moves on without a tap.
   useEffect(() => {
-    if (plantJoin !== "joining") return;
+    if (plantJoin !== "joining" && plantJoin !== "connection_needed") return;
     const timer = setInterval(poll, JOIN_POLL_MS);
     return () => clearInterval(timer);
   }, [plantJoin, poll]);

@@ -91,6 +91,10 @@ pub struct WoVerification {
     /// by [`mark_self_verified`].
     #[serde(default)]
     pub self_verified: bool,
+    /// Still counts: not made void by a reopening (`reverification`). The earlier ones stay as
+    /// history. Filled by [`mark_self_verified`].
+    #[serde(default)]
+    pub counts: bool,
 }
 
 /// Input for upserting a failure detail record.
@@ -400,16 +404,32 @@ fn map_verification(row: &sea_orm::QueryResult) -> AppResult<WoVerification> {
             .try_get::<Option<String>>("", "notes")
             .map_err(|e| decode_err("notes", e))?,
         self_verified: false,
+        counts: false,
     })
 }
 
 /// Marks the verifications made by the person who did the work (shown on the record, its history
-/// and its print).
+/// and its print), and those that still count.
 async fn mark_self_verified(conn: &impl ConnectionTrait, verifications: &mut [WoVerification]) -> AppResult<()> {
     for v in verifications {
         v.self_verified = verifier_conflict(conn, v.work_order_id, v.verified_by_id)
             .await?
             .is_some();
+        v.counts = conn
+            .query_one(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                concat!(
+                    "SELECT ",
+                    crate::verification_counts_sql!("v.verified_at", "wo"),
+                    " AS counts FROM work_order_verifications v \
+                       JOIN work_orders wo ON wo.id = v.work_order_id WHERE v.id = ?"
+                ),
+                [v.id.into()],
+            ))
+            .await?
+            .map(|row| row.try_get::<i64>("", "counts").map_err(|e| decode_err("counts", e)))
+            .transpose()?
+            == Some(1);
     }
     Ok(())
 }

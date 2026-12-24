@@ -10,6 +10,7 @@ import { create } from "zustand";
 
 import { appErrorReason } from "@/lib/app-error";
 import { createLatestRequestGuard } from "@/lib/latest-request";
+import type { WorkMix } from "@/lib/list-links";
 import { isStepUpCancelledError } from "@/lib/step-up-bridge";
 import { closeWo } from "@/services/wo-closeout-service";
 import {
@@ -92,6 +93,9 @@ interface WoStoreState {
   listError: unknown;
 
   setFilter: (patch: Partial<WoListFilter>) => void;
+  /** The work mix a link filtered on (its types are in `filter.type_codes`), for the page's chip. */
+  filterMix: WorkMix | null;
+  setFilterMix: (mix: WorkMix | null) => void;
   /** Reloads the list from the first page with the current filter. */
   loadWos: () => Promise<void>;
   /**
@@ -145,6 +149,11 @@ export const useWoStore = create<WoStoreState>()((set, get) => ({
   saving: false,
   error: null,
   listError: null,
+
+  filterMix: null,
+  setFilterMix: (filterMix) => {
+    set({ filterMix });
+  },
 
   setFilter: (patch) => {
     set((s) => ({ filter: { ...s.filter, ...patch } }));

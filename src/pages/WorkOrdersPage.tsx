@@ -64,7 +64,6 @@ import {
   LIST_PARAM,
   type ListScope,
   type RamsFailureLink,
-  type WorkMix,
   idParam,
   instantParam,
   mixParam,
@@ -140,7 +139,10 @@ export function WorkOrdersPage() {
 
   // ── Search / filters (SmartFilterBar) ─────────────────────────────────
 
-  const [searchInput, setSearchInput] = useState("");
+  // The store keeps the list's filters while the page is closed: every control starts from them,
+  // so a list that is still narrowed says so and can be reset.
+  const [kept] = useState(() => useWoStore.getState().filter);
+  const [searchInput, setSearchInput] = useState(kept.search ?? "");
   const [dashboardTick, setDashboardTick] = useState(0);
   const [integrityTick, setIntegrityTick] = useState(0);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -197,19 +199,34 @@ export function WorkOrdersPage() {
     [urgencyLevels, urgencyLabelOf],
   );
 
-  const [statusFilter, setStatusFilter] = useState<string | null>(null);
-  const [lifecycleFilter, setLifecycleFilter] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string | null>(kept.status_codes?.[0] ?? null);
+  const [lifecycleFilter, setLifecycleFilter] = useState<string | null>(
+    kept.lifecycle_states?.[0] ?? null,
+  );
   const [printError, setPrintError] = useState<string | null>(null);
-  const [typeFilter, setTypeFilter] = useState<string | null>(null);
-  const [priorityFilter, setPriorityFilter] = useState<string | null>(null);
+  const [typeFilter, setTypeFilter] = useState<string | null>(() =>
+    useWoStore.getState().filterMix ? null : (kept.type_codes?.[0] ?? null),
+  );
+  const [priorityFilter, setPriorityFilter] = useState<string | null>(kept.urgency_code ?? null);
   /** From a dashboard link: open work orders only (shown as a chip, clearable). */
-  const [scopeFilter, setScopeFilter] = useState<ListScope | null>(null);
+  const [scopeFilter, setScopeFilter] = useState<ListScope | null>(
+    kept.overdue_only
+      ? "overdue"
+      : kept.not_closed_only
+        ? "not_closed"
+        : kept.open_only
+          ? "open"
+          : null,
+  );
   // "Planificateur à désigner": the OTs without a planner, for those who may name one (CMMS
   // Advisor 2026-11-06, option b). The backend still limits the list to the user's sites.
-  const [plannerFilter, setPlannerFilter] = useState<string | null>(null);
+  const [plannerFilter, setPlannerFilter] = useState<string | null>(
+    kept.planner_unassigned ? PLANNER_TO_NAME : null,
+  );
   const mayNamePlanners = can(P.OT_APPROVE) || can(P.PLAN_CONFIRM);
   /** From a work-mix link (SMRP / home): every type of that nature group (chip, clearable). */
-  const [mixFilter, setMixFilter] = useState<WorkMix | null>(null);
+  const mixFilter = useWoStore((s) => s.filterMix);
+  const setMixFilter = useWoStore((s) => s.setFilterMix);
   /** With a work-mix link: the period the indicator counted (completed in it); chip, clearable. */
   const [completedWindow, setCompletedWindow] = useState<{ from: string; to: string } | null>(null);
   /** From a RAMS failure figure: the OTs behind the failures it counts (chip, clearable). */
@@ -253,10 +270,11 @@ export function WorkOrdersPage() {
   const handleTypeFilter = useCallback(
     (val: string | null) => {
       setTypeFilter(val);
+      setMixFilter(null);
       setFilter({ type_codes: val ? [val] : null });
       void loadWos();
     },
-    [setFilter, loadWos],
+    [setFilter, loadWos, setMixFilter],
   );
 
   const handlePriorityFilter = useCallback(
@@ -296,7 +314,7 @@ export function WorkOrdersPage() {
       rams_failures: null,
     });
     void loadWos();
-  }, [setFilter, loadWos]);
+  }, [setFilter, loadWos, setMixFilter]);
 
   const handlePlannerFilter = useCallback(
     (val: string | null) => {
@@ -329,7 +347,7 @@ export function WorkOrdersPage() {
       setFilter({ type_codes: null, completed_from: null, completed_to: null });
       void loadWos();
     },
-    [setFilter, loadWos],
+    [setFilter, loadWos, setMixFilter],
   );
 
   const handleCompletedFilter = useCallback(
@@ -394,6 +412,7 @@ export function WorkOrdersPage() {
       ? woTypes.filter((wt) => natureInMix(wt.nature, mix)).map((wt) => wt.code)
       : null;
     setSearchInput("");
+    setPlannerFilter(null);
     setStatusFilter(status);
     setLifecycleFilter(null);
     setTypeFilter(mix ? null : type);
@@ -405,6 +424,7 @@ export function WorkOrdersPage() {
     setEquipmentFilter(equipmentId != null ? { id: equipmentId, label: `#${equipmentId}` } : null);
     setFilter({
       search: null,
+      planner_unassigned: null,
       status_codes: status ? [status] : null,
       lifecycle_states: null,
       // The list applies the same rule as the count the link came from.
@@ -455,7 +475,7 @@ export function WorkOrdersPage() {
       ),
       { replace: true },
     );
-  }, [searchParams, setSearchParams, setFilter, loadWos, woTypes]);
+  }, [searchParams, setSearchParams, setFilter, loadWos, setMixFilter, woTypes]);
 
   const filterDefs = useMemo<SmartFilterDef[]>(
     () => [

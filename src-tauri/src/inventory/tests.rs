@@ -16,6 +16,18 @@ async fn setup_db() -> DatabaseConnection {
     crate::db::test_db::seeded().await
 }
 
+#[tokio::test]
+async fn tax_categories_offer_9_and_19_in_rate_order() {
+    let db = setup_db().await;
+    let codes: Vec<String> = queries::list_inventory_tax_categories(&db)
+        .await
+        .expect("list tax categories")
+        .into_iter()
+        .map(|category| category.code)
+        .collect();
+    assert_eq!(codes, ["TVA_0", "TVA_7", "TVA_9", "TVA_10", "TVA_19", "TVA_20"]);
+}
+
 async fn first_active_lookup_value_id(db: &DatabaseConnection, domain_key: &str) -> i64 {
     let row = db
         .query_one(Statement::from_sql_and_values(

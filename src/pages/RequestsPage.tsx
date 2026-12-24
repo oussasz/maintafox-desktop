@@ -166,18 +166,35 @@ export function RequestsPage() {
       return true;
     }
   });
-  const [searchInput, setSearchInput] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string | null>(null);
-  const [priorityFilter, setPriorityFilter] = useState<string | null>(null);
-  const [dispositionFilter, setDispositionFilter] = useState<string | null>(null);
+  // The store keeps the list's filters while the page is closed: every control starts from them,
+  // so a list that is still narrowed says so and can be reset.
+  const [kept] = useState(() => useDiStore.getState().filter);
+  const [searchInput, setSearchInput] = useState(kept.search ?? "");
+  const [statusFilter, setStatusFilter] = useState<string | null>(kept.status?.[0] ?? null);
+  const [priorityFilter, setPriorityFilter] = useState<string | null>(kept.urgency ?? null);
+  const [dispositionFilter, setDispositionFilter] = useState<string | null>(
+    kept.disposition_code ?? null,
+  );
   /** From a dashboard link: requests still being handled (chip, clearable). */
-  const [scopeFilter, setScopeFilter] = useState<"open" | null>(null);
+  const [scopeFilter, setScopeFilter] = useState<"open" | null>(kept.open_only ? "open" : null);
   /** From the overdue figure: open requests waiting at least this many days (chip, clearable). */
-  const [waitingFilter, setWaitingFilter] = useState<number | null>(null);
+  const [waitingFilter, setWaitingFilter] = useState<number | null>(kept.waiting_days ?? null);
   /** From an equipment link: one asset (chip shows its code). */
   const [equipmentFilter, setEquipmentFilter] = useState<{ id: number; label: string } | null>(
-    null,
+    kept.equipment_id != null ? { id: kept.equipment_id, label: `#${kept.equipment_id}` } : null,
   );
+
+  // Name the asset of a filter kept from an earlier visit (the chip holds only its number).
+  useEffect(() => {
+    const id = kept.equipment_id;
+    if (id == null) return;
+    void getAssetByIdSilent(id).then((asset) => {
+      if (!asset) return;
+      setEquipmentFilter((current) =>
+        current?.id === id ? { id, label: `${asset.asset_code} — ${asset.asset_name}` } : current,
+      );
+    });
+  }, [kept]);
   const [archiveRefreshKey, setArchiveRefreshKey] = useState(0);
   const [slaOpen, setSlaOpen] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());

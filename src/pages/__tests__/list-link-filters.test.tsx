@@ -30,9 +30,11 @@ vi.mock("@/components/wo/WoIntegrityWorkbench", () => ({
   },
 }));
 
+import { PersonnelPage } from "@/pages/PersonnelPage";
 import { RequestsPage } from "@/pages/RequestsPage";
 import { WorkOrdersPage } from "@/pages/WorkOrdersPage";
 import { useDiStore } from "@/stores/di-store";
+import { usePersonnelStore } from "@/stores/personnel-store";
 import { useWoStore } from "@/stores/wo-store";
 
 function renderAt(path: string, page: JSX.Element) {
@@ -96,5 +98,60 @@ describe("request list links", () => {
     renderAt("/requests?scope=open", <RequestsPage />);
     await waitFor(() => expect(useDiStore.getState().filter.open_only).toBe(true));
     expect(useDiStore.getState().filter.status ?? null).toBeNull();
+  });
+});
+
+// Leaving a list and coming back: the store kept the filter, so the page has to show it.
+describe("a list that is still narrowed after coming back", () => {
+  const resetButton = () =>
+    screen.getByRole("button", { name: /smartFilter\.reset|reset filters|réinitialiser/i });
+
+  it("work orders: shows the searched text and lets it be reset", async () => {
+    useWoStore.getState().setFilter({ search: "OT-0042" });
+    renderAt("/work-orders", <WorkOrdersPage />);
+    expect(screen.getByDisplayValue("OT-0042")).toBeInTheDocument();
+    expect(resetButton()).toBeEnabled();
+    fireEvent.click(resetButton());
+    await waitFor(() => expect(useWoStore.getState().filter.search).toBeNull());
+    expect(screen.queryByDisplayValue("OT-0042")).toBeNull();
+  });
+
+  it("work orders: a chosen filter without any search text can be reset too", () => {
+    useWoStore.getState().setFilter({ search: null, overdue_only: true });
+    renderAt("/work-orders", <WorkOrdersPage />);
+    expect(resetButton()).toBeEnabled();
+    fireEvent.click(resetButton());
+    expect(useWoStore.getState().filter.overdue_only).toBeNull();
+  });
+
+  it("work orders: a filter that lives only as long as its link leaves no chip behind", async () => {
+    useWoStore.getState().setFilter({
+      equipment_id: 12,
+      completed_from: "2026-01-01T00:00:00Z",
+      completed_to: "2026-02-01T00:00:00Z",
+    });
+    renderAt("/work-orders", <WorkOrdersPage />);
+    await waitFor(() => expect(useWoStore.getState().filter.equipment_id).toBeNull());
+    expect(useWoStore.getState().filter.completed_from).toBeNull();
+    expect(screen.queryByText("#12")).toBeNull();
+    expect(resetButton()).toBeDisabled();
+  });
+
+  it("requests: shows the searched text and lets it be reset", async () => {
+    useDiStore.getState().setFilter({ search: "DI-0007" });
+    renderAt("/requests", <RequestsPage />);
+    expect(await screen.findByDisplayValue("DI-0007")).toBeInTheDocument();
+    expect(resetButton()).toBeEnabled();
+    fireEvent.click(resetButton());
+    await waitFor(() => expect(useDiStore.getState().filter.search).toBeNull());
+  });
+
+  it("personnel: shows the searched text and lets it be reset", async () => {
+    usePersonnelStore.getState().setFilter({ search: "Karim" });
+    renderAt("/personnel", <PersonnelPage />);
+    expect(await screen.findByDisplayValue("Karim")).toBeInTheDocument();
+    expect(resetButton()).toBeEnabled();
+    fireEvent.click(resetButton());
+    await waitFor(() => expect(usePersonnelStore.getState().filter.search).toBeNull());
   });
 });

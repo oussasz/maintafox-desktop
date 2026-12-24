@@ -33,6 +33,7 @@ import {
   listSiteSettings,
   setSiteSetting,
 } from "@/services/settings-service";
+import { useAppStore } from "@/store/app-store";
 import { P } from "@shared/rbac/permissions.generated";
 
 /**
@@ -78,6 +79,14 @@ export function SiteRulesPanel({
   const [pending, setPending] = useState<boolean | null>(null);
   const [reason, setReason] = useState("");
   const [allSites, setAllSites] = useState(false);
+  // A synchronisation can change what is shown: the server may refuse a rule switched on here.
+  // Held while a change waits for its confirmation: it is sent with the version the person saw, so a
+  // change made elsewhere meanwhile is still refused as stale.
+  const lastSyncAt = useAppStore((s) => s.syncStatus.lastSyncAt);
+  const [shownSync, setShownSync] = useState(lastSyncAt);
+  useEffect(() => {
+    if (pending == null) setShownSync(lastSyncAt);
+  }, [lastSyncAt, pending]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -109,11 +118,11 @@ export function SiteRulesPanel({
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, shownSync]);
 
   useEffect(() => {
     if (siteId != null) void loadEvents(siteId);
-  }, [siteId, loadEvents]);
+  }, [siteId, loadEvents, shownSync]);
 
   const site = useMemo(
     () => sites?.find((s) => s.site_node_id === siteId) ?? null,
