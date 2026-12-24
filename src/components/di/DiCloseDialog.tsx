@@ -261,7 +261,9 @@ export function DiCloseDialog() {
 
         <div className="space-y-4 py-2">
           <div className="flex items-center gap-2 text-sm">
-            <span className="font-mono text-muted-foreground">{di.code}</span>
+            <span className="shrink-0 whitespace-nowrap font-mono text-muted-foreground">
+              {di.code}
+            </span>
             <span className="font-semibold truncate">{di.title}</span>
             <UrgencyBadge code={di.validated_urgency ?? di.reported_urgency} className="ml-auto" />
           </div>

@@ -164,7 +164,7 @@
     "team_lead": "You lead the assigned team.",
     "supervisor": "You supervise the person concerned.",
     "entity_manager": "You are responsible for this site / area.",
-    "permission": "You hold the permission {{permission}}.",
+    "permission": "You hold the permission “{{permission}}”.",
     "escalation": "Escalated to you (level {{level}}): not acknowledged {{minutes}} min after the alert.",
     "digest": "Your daily digest.",
     "other": "Sent by a notification rule.",

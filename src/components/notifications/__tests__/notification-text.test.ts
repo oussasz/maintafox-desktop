@@ -193,6 +193,10 @@ describe("notification text", () => {
     expect(notificationReason({ reason_code: "permission", reason_ref: P.INV_MANAGE }, t)).toBe(
       `reason.permission:{"permission":"${P.INV_MANAGE}"}`,
     );
+    // The inbox gives the permission's readable name instead of its code.
+    expect(
+      notificationReason({ reason_code: "permission", reason_ref: P.INV_MANAGE }, t, () => "Stock"),
+    ).toBe('reason.permission:{"permission":"Stock"}');
     expect(notificationReason({ reason_code: "escalation", reason_ref: "2:60" }, t)).toBe(
       'reason.escalation:{"level":"2","minutes":"60"}',
     );
