@@ -3,11 +3,11 @@
  * work order with a parts shortage; hidden without the right, on a closed order, or with no
  * shortage. Same command, pre-filled from the work order's part line.
  */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { WoPartsRequisitionEntry } from "@/components/wo/WoPartsRequisitionEntry";
-import { WoShortageSection } from "@/components/wo/WoShortageSection";
+import { WO_SHORTAGE_ANCHOR, WoShortageSection } from "@/components/wo/WoShortageSection";
 import { P } from "@shared/rbac/permissions.generated";
 
 const i18nMock = vi.hoisted(() => ({
@@ -48,6 +48,9 @@ const readiness = {
   ],
 };
 
+/** The cost line's button, closed: the block it opens has the buttons per article. */
+const lineButton = (name: string) => screen.findByRole("button", { name, expanded: false });
+
 describe("WoPartsRequisitionEntry", () => {
   beforeEach(() => {
     access.granted = true;
@@ -61,10 +64,11 @@ describe("WoPartsRequisitionEntry", () => {
 
   it("is visible with the right and creates the request from the order's shortage", async () => {
     render(<WoPartsRequisitionEntry woId={42} statusCode="in_progress" />);
-    const button = await screen.findByRole("button", {
-      name: "planning.shortage.createRequisition",
-    });
-    fireEvent.click(button);
+    fireEvent.click(await lineButton("planning.shortage.createRequisition"));
+    const block = screen.getByText("planning.shortage.title").closest("section") as HTMLElement;
+    fireEvent.click(
+      within(block).getByRole("button", { name: "planning.shortage.createRequisition" }),
+    );
     await waitFor(() =>
       expect(inv.createProcurementRequisitionFromWoPart).toHaveBeenCalledWith(42, 9, 3, 5),
     );
@@ -116,11 +120,27 @@ describe("WoPartsRequisitionEntry", () => {
   it("after a remount, an article with a request in progress shows its number, no button", async () => {
     inv.listWorkOrderRequisitionNumbers.mockResolvedValue({ 9: "DA-0007" });
     render(<WoPartsRequisitionEntry woId={42} statusCode="in_progress" />);
+    fireEvent.click(await lineButton("planning.shortage.requestPending"));
     expect(
       await screen.findByText(/planning\.shortage\.requisitionInProgress:DA-0007/),
     ).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: "planning.shortage.createRequisition" }),
     ).toBeNull();
+  });
+
+  it("goes to the planning panel's block instead of showing a second one", async () => {
+    const scroll = vi.fn();
+    const anchor = document.createElement("div");
+    anchor.id = WO_SHORTAGE_ANCHOR;
+    anchor.scrollIntoView = scroll;
+    document.body.append(anchor);
+    render(<WoPartsRequisitionEntry woId={42} statusCode="planning" shownInPlan />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "planning.shortage.createRequisition" }),
+    );
+    expect(scroll).toHaveBeenCalled();
+    expect(screen.queryByText("planning.shortage.title")).toBeNull();
+    anchor.remove();
   });
 });

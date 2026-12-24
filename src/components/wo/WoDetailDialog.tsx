@@ -326,7 +326,7 @@ export function WoDetailDialog({
                 {t("detail.backToOrigin")}
               </Button>
             ) : null}
-            <div className="flex items-start justify-between gap-4">
+            <div className="flex items-center justify-between gap-4">
               <div className="space-y-1 min-w-0">
                 <DialogTitle className="text-lg font-bold flex items-center gap-2">
                   <span className="shrink-0 whitespace-nowrap font-mono text-base text-muted-foreground">
@@ -334,16 +334,15 @@ export function WoDetailDialog({
                   </span>
                   <span className="truncate">{wo.title}</span>
                 </DialogTitle>
-                <DialogDescription className="text-sm text-muted-foreground line-clamp-2">
-                  {wo.description}
-                </DialogDescription>
+                {/* Read once, in the body; here for screen readers only. */}
+                <DialogDescription className="sr-only">{wo.description}</DialogDescription>
                 {printError ? (
                   <p role="alert" className="text-sm text-tone-danger-fg">
                     {t("print.failed", { message: printError })}
                   </p>
                 ) : null}
               </div>
-              <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <StatusChip
                   label={t(`status.${statusKey}` as const)}
                   tone={toneOf(WO_STATUS_TONE, wo.status_code ?? "draft")}
@@ -552,16 +551,21 @@ export function WoDetailDialog({
             </Card>
 
             <WoCostPanel
+              key={wo.id}
               woId={wo.id}
               status={wo.status_code ?? "draft"}
               rowVersion={wo.row_version}
+              // "Créer une demande d'achat" (L6-11): on the sheet itself; on the Plan tab of an
+              // order in planning the planning panel already shows the block it opens.
+              actions={
+                <WoPartsRequisitionEntry
+                  woId={wo.id}
+                  statusCode={wo.status_code ?? ""}
+                  shownInPlan={activeTab === "plan" && wo.status_code === "planning"}
+                  refreshKey={`${wo.row_version}:${activeTab}`}
+                />
+              }
             />
-
-            {/* "Créer une demande d'achat" (L6-11): on the sheet itself; on the Plan tab of an order in
-                planning the planning panel already shows the same block. */}
-            {!(activeTab === "plan" && wo.status_code === "planning") && (
-              <WoPartsRequisitionEntry woId={wo.id} statusCode={wo.status_code ?? ""} />
-            )}
 
             <Tabs value={activeTab} onValueChange={setActiveTab}>
               <TabsList className="w-full justify-start">

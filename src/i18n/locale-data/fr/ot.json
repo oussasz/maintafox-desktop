@@ -545,7 +545,8 @@
         "requested": "Demandé",
         "available": "Disponible",
         "shortage": "Manquant"
-      }
+      },
+      "requestPending": "Demande d'achat en cours"
     },
     "parts": {
       "available": "Disponible : {{qty}} {{unit}}",

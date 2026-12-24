@@ -196,7 +196,14 @@
       "laborHidden": "Le détail par intervenant (noms, taux horaires) est réservé à la Finance ; le total de main-d'œuvre reste affiché.",
       "rateCard": "fiche de taux"
     },
-    "total": "Total"
+    "total": "Total",
+    "summary": {
+      "title": "Coûts",
+      "detail": "Détail",
+      "noCostCenter": "Sans centre de coût",
+      "warnings_one": "{{count}} autre alerte",
+      "warnings_other": "{{count}} autres alertes"
+    }
   },
   "estimate": {
     "title": "Estimation de l'OT {{code}}",

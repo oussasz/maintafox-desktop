@@ -196,7 +196,14 @@
       "laborHidden": "The per-technician detail (names, hourly rates) is reserved for Finance; the labour total stays visible.",
       "rateCard": "rate card"
     },
-    "total": "Total"
+    "total": "Total",
+    "summary": {
+      "title": "Costs",
+      "detail": "Details",
+      "noCostCenter": "No cost centre",
+      "warnings_one": "{{count}} other warning",
+      "warnings_other": "{{count}} other warnings"
+    }
   },
   "estimate": {
     "title": "Estimate for work order {{code}}",

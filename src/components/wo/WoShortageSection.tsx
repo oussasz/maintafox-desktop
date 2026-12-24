@@ -20,6 +20,9 @@ import {
 import type { WoMaterialReadiness } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
 
+/** The block on screen, for the cost line's button to scroll to. */
+export const WO_SHORTAGE_ANCHOR = "wo-parts-shortage";
+
 interface WoShortageSectionProps {
   woId: number;
   readiness: WoMaterialReadiness | null;
@@ -70,7 +73,10 @@ export function WoShortageSection({ woId, readiness }: WoShortageSectionProps) {
   if (!readiness || readiness.is_fully_available || readiness.shortages.length === 0) return null;
 
   return (
-    <section className="space-y-2 rounded-tile border border-tone-warning-border bg-tone-warning-bg p-3">
+    <section
+      id={WO_SHORTAGE_ANCHOR}
+      className="space-y-2 rounded-tile border border-tone-warning-border bg-tone-warning-bg p-3"
+    >
       <h3 className="text-sm font-semibold text-tone-warning-fg">{t("planning.shortage.title")}</h3>
       <p className="text-xs text-tone-warning-fg">{t("planning.shortage.description")}</p>
       <div className="space-y-1.5">
