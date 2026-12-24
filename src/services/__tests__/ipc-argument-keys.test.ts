@@ -151,26 +151,35 @@ function registeredCommands(): Map<string, string> {
  * A plugin command (`plugin:<plugin>|<command>`) is the plugin's Rust, not this repository's: it
  * is accepted only when a capability file grants exactly that command (`<plugin>:allow-<command>`).
  * A `default` set or another command of the same plugin does not count. A call made by the phone
- * app needs a capability that applies to Android.
+ * app (src/mobile) needs a grant that applies to Android, any other call one that applies to all
+ * three desktop systems. A `deny-<command>` removes the grant.
  */
-function grantedPluginCommands(): { any: Set<string>; android: Set<string> } {
-  const any = new Set<string>();
-  const android = new Set<string>();
+function grantedPluginCommands(): { desktop: Set<string>; android: Set<string> } {
+  const granted = { desktop: new Set<string>(), android: new Set<string>() };
+  const denied = { desktop: new Set<string>(), android: new Set<string>() };
   for (const file of listFiles(join(REPO, "src-tauri/capabilities"), [".json"])) {
     const capability = JSON.parse(readFileSync(file, "utf8")) as {
       platforms?: string[];
       permissions?: (string | { identifier: string })[];
     };
+    const on = (system: string): boolean =>
+      !capability.platforms || capability.platforms.includes(system);
+    const targets = [
+      ...(["linux", "macOS", "windows"].every(on) ? (["desktop"] as const) : []),
+      ...(on("android") ? (["android"] as const) : []),
+    ];
     for (const permission of capability.permissions ?? []) {
       const id = typeof permission === "string" ? permission : permission.identifier;
-      const m = /^([\w-]+):allow-([\w-]+)$/.exec(id);
+      const m = /^([\w-]+):(allow|deny)-([\w-]+)$/.exec(id);
       if (!m) continue;
-      const cmd = `plugin:${m[1]}|${(m[2] as string).replace(/-/g, "_")}`;
-      any.add(cmd);
-      if (!capability.platforms || capability.platforms.includes("android")) android.add(cmd);
+      const cmd = `plugin:${m[1]}|${(m[3] as string).replace(/-/g, "_")}`;
+      for (const target of targets) (m[2] === "allow" ? granted : denied)[target].add(cmd);
     }
   }
-  return { any, android };
+  for (const target of ["desktop", "android"] as const) {
+    for (const cmd of denied[target]) granted[target].delete(cmd);
+  }
+  return granted;
 }
 
 const toCamel = (s: string): string => s.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
@@ -392,18 +401,21 @@ describe("IPC argument keys", () => {
     const plugins = grantedPluginCommands();
     const exists = (c: InvokeCall): boolean =>
       c.cmd.startsWith("plugin:")
-        ? (c.where.startsWith("src/mobile/") ? plugins.android : plugins.any).has(c.cmd)
+        ? (c.where.startsWith("src/mobile/") ? plugins.android : plugins.desktop).has(c.cmd)
         : registered.has(c.cmd) && commandFor(c.cmd) !== undefined;
     const missing = calls.filter((c) => !exists(c)).map((c) => `${c.where} ${c.cmd}`);
     expect(missing).toEqual([]);
   });
 
   it("accepts a plugin command only when a capability grants that very command", () => {
-    const { android } = grantedPluginCommands();
+    const { desktop, android } = grantedPluginCommands();
     expect(android.has("plugin:notification|notify")).toBe(true);
-    // Same plugin, not granted; and a command granted to no one.
+    expect(desktop.has("plugin:shell|open")).toBe(true);
+    // Same plugin, not granted.
     expect(android.has("plugin:notification|cancel")).toBe(false);
-    expect(android.has("plugin:shell|execute")).toBe(false);
+    // Granted on the other platform only.
+    expect(desktop.has("plugin:notification|notify")).toBe(false);
+    expect(android.has("plugin:shell|open")).toBe(false);
   });
 
   it("every invoke sends the camelCase keys the Rust command expects", () => {
