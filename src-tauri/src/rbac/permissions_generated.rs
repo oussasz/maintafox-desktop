@@ -1819,6 +1819,8 @@ pub const ROLE_TEMPLATES: &[(&str, &[&str])] = &[
             PTW_LOCK_OWN,
             DOC_VIEW,
             TRN_VIEW,
+            REF_VIEW,
+            SYNC_VIEW,
             MSG_USE,
             IA_USE,
         ],

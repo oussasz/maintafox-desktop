@@ -2633,6 +2633,8 @@ pub(crate) async fn update_role_impl(
     }
 
     if has_perm_changes {
+        // Before the rows go: a delivered right was never sent, so neither would its removal be.
+        crate::rbac::withdrawn_rights::record_removed_by(&tx, i64::from(user.user_id), input.role_id, &remove).await?;
         for perm_name in &remove {
             tx.execute(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
