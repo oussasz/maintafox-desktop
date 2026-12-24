@@ -131,6 +131,8 @@ const VERIFIABLE_STATUSES = new Set(["completed"]);
 const CLOSEABLE_STATUSES = new Set(["completed"]);
 /** Tenant setting holding the reopen window after closure (days), PRD §6.5. */
 const REOPEN_WINDOW_SETTING = "wo.reopen_window_days";
+/** Start of the codes of a close refused over the FMECA critical suggested parts. */
+const FMECA_PARTS_REFUSAL = "GATE_CLOSEOUT_FMECA_PARTS";
 /** Where the dialog's footer button leads. */
 export const WO_VERIFICATION_ANCHOR = "wo-verification";
 export const WO_CLOSURE_ANCHOR = "wo-closure";
@@ -319,6 +321,9 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   const [fmecaOverrideReason, setFmecaOverrideReason] = useState("");
   const [fmecaOverrideSignerId, setFmecaOverrideSignerId] = useState("");
   const [fmecaOverrideSignerPassword, setFmecaOverrideSignerPassword] = useState("");
+  // The override is asked only when a close is refused for the FMECA critical parts: until then
+  // neither a reason nor a supervisor is needed, and none is shown.
+  const [fmecaAsked, setFmecaAsked] = useState(false);
 
   // ── Reopen (completed, or closed within the tenant reopen window) ──────
   const [reopenWindowDays, setReopenWindowDays] = useState<number | null>(null);
@@ -750,6 +755,9 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
       .catch((err: unknown) => {
         if (err instanceof CloseoutBlockingError) {
           setBlockingReasons(err.reasons);
+          if (err.reasons.some((r) => r.code?.startsWith(FMECA_PARTS_REFUSAL))) {
+            setFmecaAsked(true);
+          }
         } else {
           setCloseError(describeAppError(err).title);
         }
@@ -1498,50 +1506,54 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
                 )}
               </div>
             )}
-            <div className="space-y-1 rounded-tile border border-surface-border bg-muted/20 p-3">
-              <Label htmlFor="wo-fmeca-override-reason">{t("closeout.fmecaOverrideReason")}</Label>
-              <Textarea
-                id="wo-fmeca-override-reason"
-                value={fmecaOverrideReason}
-                onChange={(e) => setFmecaOverrideReason(e.target.value)}
-                disabled={closing}
-                rows={2}
-                placeholder={t("closeout.fmecaOverrideReasonPlaceholder")}
-              />
-              <Label htmlFor="wo-fmeca-override-signer-id">
-                {t("closeout.fmecaOverrideSignerId")}
-              </Label>
-              <Select
-                value={fmecaOverrideSignerId || "__none"}
-                onValueChange={(v) => setFmecaOverrideSignerId(v === "__none" ? "" : v)}
-                disabled={closing}
-              >
-                <SelectTrigger id="wo-fmeca-override-signer-id">
-                  <SelectValue placeholder={t("closeout.fmecaOverrideSignerIdPlaceholder")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none">—</SelectItem>
-                  {signerOptions.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Label htmlFor="wo-fmeca-override-signer-password">
-                {t("closeout.fmecaOverrideSignerPassword")}
-              </Label>
-              <Input
-                id="wo-fmeca-override-signer-password"
-                type="password"
-                autoComplete="off"
-                value={fmecaOverrideSignerPassword}
-                onChange={(e) => setFmecaOverrideSignerPassword(e.target.value)}
-                disabled={closing}
-                placeholder={t("closeout.fmecaOverrideSignerPasswordPlaceholder")}
-              />
-              <p className="text-xs text-muted-foreground">{t("closeout.fmecaOverrideHint")}</p>
-            </div>
+            {fmecaAsked ? (
+              <div className="space-y-1 rounded-tile border border-surface-border bg-muted/20 p-3">
+                <Label htmlFor="wo-fmeca-override-reason">
+                  {t("closeout.fmecaOverrideReason")}
+                </Label>
+                <Textarea
+                  id="wo-fmeca-override-reason"
+                  value={fmecaOverrideReason}
+                  onChange={(e) => setFmecaOverrideReason(e.target.value)}
+                  disabled={closing}
+                  rows={2}
+                  placeholder={t("closeout.fmecaOverrideReasonPlaceholder")}
+                />
+                <Label htmlFor="wo-fmeca-override-signer-id">
+                  {t("closeout.fmecaOverrideSignerId")}
+                </Label>
+                <Select
+                  value={fmecaOverrideSignerId || "__none"}
+                  onValueChange={(v) => setFmecaOverrideSignerId(v === "__none" ? "" : v)}
+                  disabled={closing}
+                >
+                  <SelectTrigger id="wo-fmeca-override-signer-id">
+                    <SelectValue placeholder={t("closeout.fmecaOverrideSignerIdPlaceholder")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none">—</SelectItem>
+                    {signerOptions.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Label htmlFor="wo-fmeca-override-signer-password">
+                  {t("closeout.fmecaOverrideSignerPassword")}
+                </Label>
+                <Input
+                  id="wo-fmeca-override-signer-password"
+                  type="password"
+                  autoComplete="off"
+                  value={fmecaOverrideSignerPassword}
+                  onChange={(e) => setFmecaOverrideSignerPassword(e.target.value)}
+                  disabled={closing}
+                  placeholder={t("closeout.fmecaOverrideSignerPasswordPlaceholder")}
+                />
+                <p className="text-xs text-muted-foreground">{t("closeout.fmecaOverrideHint")}</p>
+              </div>
+            ) : null}
 
             {/* Step-up authentication handled by withStepUp hook */}
 

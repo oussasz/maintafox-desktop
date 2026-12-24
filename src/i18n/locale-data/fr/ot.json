@@ -106,6 +106,7 @@
       "pending": "Validation après coup en attente (approbateur du site, autre que la personne qui l'a lancé).",
       "validate": "Valider le dépannage",
       "validated": "Dépannage validé le {{date}}",
+      "autoAtClose": "Sera approuvé automatiquement à la clôture (règle du site), sans validateur.",
       "autoApproved": "Approuvé automatiquement à la clôture (règle du site), sans validateur.",
       "notStarter": "Vous avez lancé ce dépannage : un autre approbateur doit le valider, sauf si la règle du site l'approuve automatiquement à la clôture."
     },
@@ -1021,7 +1022,7 @@
       "unknownPerson": "un autre utilisateur",
       "again": "Nouvelle vérification"
     },
-    "closureWarning": "La fermeture est irréversible (sauf via le flux de réouverture supervisé). Une authentification renforcée (PIN) est requise.",
+    "closureWarning": "La fermeture est irréversible (sauf via le flux de réouverture supervisé).",
     "pinLabel": "Code PIN (authentification renforcée)",
     "pinPlaceholder": "Saisir le PIN…",
     "blockingConditions": "Conditions bloquantes :",

@@ -17,13 +17,18 @@ import { fromDateTimeLocal, toDateTimeLocal } from "@/components/planning/planni
 import { WorkingRulesLink } from "@/components/settings/WorkingRulesLink";
 import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/ui/date-time-field";
+import { usePermissions } from "@/hooks/use-permissions";
 import { describeAppError } from "@/lib/app-error";
+import { listSiteSettings } from "@/services/settings-service";
 import { getDepannageTimes, setWoBreakdownAt, validateDepannageWo } from "@/services/wo-service";
 import { formatDate } from "@/utils/format-date";
 import type { DepannageTimes, WorkOrder } from "@shared/ipc-types";
+import { P } from "@shared/rbac/permissions.generated";
 
 /** Statuses after which the backend no longer changes the breakdown time nor validates. */
 const TERMINAL = new Set(["closed", "cancelled"]);
+/** The site rule "approved automatically at the close" (`wo::depannage_validation`). */
+const AUTO_VALIDATION_SETTING = "wo.depannage.auto_validation";
 
 interface WoDepannageFactsProps {
   wo: WorkOrder;
@@ -52,6 +57,38 @@ export function WoDepannageFacts({
   const [error, setError] = useState<string | null>(null);
   const [oldWarning, setOldWarning] = useState(false);
   const [times, setTimes] = useState<DepannageTimes | null>(null);
+  // Whether the rule of the work order's site approves this dépannage at its close: the sheet then
+  // asks for no other approver. The rules are read with `adm.settings` only; without it, or when
+  // they cannot be read, the general sentence stays.
+  const [approvedAtClose, setApprovedAtClose] = useState(false);
+  const { can } = usePermissions();
+  const canReadRules = can(P.ADM_SETTINGS);
+  const awaiting =
+    wo.is_depannage === true &&
+    wo.validated_by_id == null &&
+    wo.validation_auto_approved !== true &&
+    !TERMINAL.has(wo.status_code ?? "");
+  const siteNode = wo.entity_id;
+
+  useEffect(() => {
+    setApprovedAtClose(false);
+    // As the backend: a work order without a site is never approved automatically.
+    if (!awaiting || !canReadRules || siteNode == null || siteNode <= 0) return;
+    let cancelled = false;
+    listSiteSettings(AUTO_VALIDATION_SETTING)
+      .then((sites) => {
+        // The order's own site, else (a node under a site) only when every site has the rule.
+        const own = sites.find((s) => s.site_node_id === siteNode);
+        const on = own ? own.value === true : sites.length > 0 && sites.every((s) => s.value);
+        if (!cancelled) setApprovedAtClose(on);
+      })
+      .catch(() => {
+        if (!cancelled) setApprovedAtClose(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [awaiting, canReadRules, siteNode]);
 
   useEffect(() => {
     if (!wo.is_depannage) return;
@@ -117,7 +154,7 @@ export function WoDepannageFacts({
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span className="font-semibold text-tone-danger-fg">
-          {validated || autoApproved
+          {validated || autoApproved || approvedAtClose
             ? t("depannage.badge")
             : t("depannage.validation.badgeToValidate")}
         </span>
@@ -189,7 +226,11 @@ export function WoDepannageFacts({
           <span className="text-muted-foreground">{t("depannage.validation.autoApproved")}</span>
         ) : terminal ? null : (
           <>
-            <span className="text-muted-foreground">{t("depannage.validation.pending")}</span>
+            <span className="text-muted-foreground">
+              {approvedAtClose
+                ? t("depannage.validation.autoAtClose")
+                : t("depannage.validation.pending")}
+            </span>
             {canApprove && !isStarter ? (
               <Button
                 size="sm"
@@ -200,7 +241,7 @@ export function WoDepannageFacts({
                 {validating ? <Loader2 className="animate-spin" aria-hidden /> : null}
                 {t("depannage.validation.validate")}
               </Button>
-            ) : canApprove && isStarter ? (
+            ) : canApprove && isStarter && !approvedAtClose ? (
               <>
                 <span className="text-xs text-muted-foreground">
                   {t("depannage.validation.notStarter")}
