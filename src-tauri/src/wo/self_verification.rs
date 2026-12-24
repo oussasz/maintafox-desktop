@@ -39,7 +39,8 @@ pub(crate) enum VerifierVerdict {
     /// Not the person who did the work.
     Independent,
     /// The person who did the work, as `site` allowed at that time.
-    SelfAllowed { site: i64 },
+    /// `equipment_site`: the site of its equipment, when it is another one (it allowed it too).
+    SelfAllowed { site: i64, equipment_site: Option<i64> },
     /// Refused with this code of `wo::closeout`; `rule` says whether a site rule could allow it.
     Refused { code: &'static str, rule: SiteRule },
 }
@@ -84,7 +85,10 @@ pub(crate) async fn judge_verifier(
             });
         }
     }
-    Ok(VerifierVerdict::SelfAllowed { site: sites.order })
+    Ok(VerifierVerdict::SelfAllowed {
+        site: sites.order,
+        equipment_site: sites.equipment,
+    })
 }
 
 /// The sites whose rule decides on a work order.
@@ -94,7 +98,8 @@ struct RuleSites {
     equipment: Option<i64>,
 }
 
-/// `Err`: no site rule can allow it.
+/// `Err`: no site rule can allow it. A change of the permit requirement received but not applied yet
+/// counts at once: it is applied after its work order, so waiting for it here could never end.
 async fn rules_of(conn: &impl ConnectionTrait, wo_id: i64) -> AppResult<Result<RuleSites, SiteRule>> {
     let row = conn
         .query_one(Statement::from_sql_and_values(
@@ -105,6 +110,10 @@ async fn rules_of(conn: &impl ConnectionTrait, wo_id: i64) -> AppResult<Result<R
                      OR EXISTS (SELECT 1 FROM work_permits p WHERE p.linked_work_order_id = wo.id) \
                      OR EXISTS (SELECT 1 FROM wo_action_events e \
                                  WHERE e.wo_id = wo.id AND e.action_code = 'permit_requirement_changed') \
+                     OR EXISTS (SELECT 1 FROM sync_inbox i \
+                                 WHERE i.entity_type = 'wo_action_events' AND i.apply_status IN ('pending', 'deferred') \
+                                   AND json_extract(i.payload_json, '$.wo_sync_id') = wo.entity_sync_id \
+                                   AND json_extract(i.payload_json, '$.action_code') = 'permit_requirement_changed') \
                      OR EXISTS (SELECT 1 FROM intervention_requests r \
                                  WHERE r.id = wo.source_di_id AND COALESCE(r.safety_flag, 0) <> 0)) AS safety \
                FROM work_orders wo LEFT JOIN equipment eq ON eq.id = wo.equipment_id WHERE wo.id = ?",

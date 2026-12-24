@@ -3269,7 +3269,7 @@ async fn a_requirement_that_comes_after_the_verification_refuses_the_close() {
 #[tokio::test]
 async fn an_order_on_the_equipment_of_a_strict_site_follows_that_site_too() {
     let db = setup().await;
-    let (wo_id, _, admin) = completed_by_the_admin(&db).await;
+    let (wo_id, sync, admin) = completed_by_the_admin(&db).await;
     let other: i64 = 9002;
     exec(
         &db,
@@ -3291,7 +3291,57 @@ async fn an_order_on_the_equipment_of_a_strict_site_follows_that_site_too() {
         .expect_err("the equipment's site is strict");
     assert!(refused.contains("GATE_CLOSEOUT_SELF_VERIFICATION"), "{refused}");
     set_rule(&db, SITE, SELF_VERIFICATION_SETTING, true).await;
+
+    // Received while the equipment's site is being switched back: it waits for that change.
+    let site_sync = text(
+        &db,
+        "SELECT entity_sync_id FROM org_nodes WHERE id = ?",
+        vec![SITE.into()],
+    )
+    .await
+    .expect("site");
+    let Value::Object(off) = json!({
+        "_sync_format": "row.v1",
+        "site_node_sync_id": site_sync,
+        "setting_key": SELF_VERIFICATION_SETTING,
+        "new_value_json": "false",
+        "changed_at": now(),
+    }) else {
+        unreachable!()
+    };
+    inbox(&db, "b-rule-off", "site_setting_events", "rule-off", 1, &off).await;
+    let received = verification_row(&sync, &admin_sync(&db).await);
+    let outcome = apply(&db, "work_order_verifications", "ver-two-sites", &received).await;
+    assert!(matches!(outcome, ApplyOutcome::Deferred { .. }), "{outcome:?}");
+    exec(&db, "DELETE FROM sync_inbox", vec![]).await;
     verify_now(&db, wo_id, admin).await.expect("both sites allow it");
+}
+
+/// The removal of a permit requirement, received but not applied yet, already counts.
+#[tokio::test]
+async fn a_removed_requirement_still_in_the_inbox_needs_another_verifier() {
+    let db = setup().await;
+    let (wo_id, sync, admin) = completed_by_the_admin(&db).await;
+    set_rule(&db, SITE, SELF_VERIFICATION_SETTING, true).await;
+    let Value::Object(removed) = json!({
+        "_sync_format": "row.v1",
+        "wo_sync_id": sync,
+        "action_code": "permit_requirement_changed",
+        "acted_at": now(),
+    }) else {
+        unreachable!()
+    };
+    inbox(&db, "b-untick", "wo_action_events", "untick", 1, &removed).await;
+    let outcome = apply(
+        &db,
+        "work_order_verifications",
+        "ver-untick",
+        &verification_row(&sync, &admin_sync(&db).await),
+    )
+    .await;
+    assert_eq!(code(&outcome), Some(codes::SELF_VERIFICATION), "{outcome:?}");
+    exec(&db, "DELETE FROM sync_inbox", vec![]).await;
+    verify_now(&db, wo_id, admin).await.expect("no such change");
 }
 
 /// The history of the rule relaxes nothing when it was not written by a holder of the settings right:

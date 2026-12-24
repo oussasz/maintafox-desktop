@@ -785,11 +785,14 @@ pub(crate) async fn inbound_closeout_child_check(
         VerifierVerdict::Refused {
             rule: SiteRule::Of(site),
             ..
-        } => Some((site, true)),
-        VerifierVerdict::SelfAllowed { site } => Some((site, false)),
-        _ => None,
+        } => vec![(site, true)],
+        VerifierVerdict::SelfAllowed { site, equipment_site } => std::iter::once(site)
+            .chain(equipment_site)
+            .map(|s| (s, false))
+            .collect(),
+        _ => Vec::new(),
     };
-    if let Some((site, relaxing)) = waits_for_rule {
+    for (site, relaxing) in waits_for_rule {
         if crate::permit::sync_check::site_rule_change_waiting_for(conn, site, SELF_VERIFICATION_SETTING, relaxing)
             .await?
         {

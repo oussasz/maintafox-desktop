@@ -812,7 +812,9 @@ async fn switched_on_by<C: ConnectionTrait>(
     if holds_settings_right(conn, user).await? {
         return Ok(None);
     }
-    if crate::permit::sync_check::rights_may_still_arrive(conn, author, crate::rbac::permissions::ADM_SETTINGS).await? {
+    if crate::permit::sync_check::rights_may_still_arrive(conn, author, crate::rbac::permissions::ADM_SETTINGS).await?
+        || crate::sync::grant_check::admin_rights_may_still_arrive(conn, author).await?
+    {
         return Ok(Some(InboundVerdict::Defer(format!(
             "site rule '{key}': the rights of its author {author} are still arriving"
         ))));
