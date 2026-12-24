@@ -1,4 +1,3 @@
-import { warehouseName } from "@/lib/display";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -33,6 +32,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { COUNT_SESSION_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useSession } from "@/hooks/use-session";
+import { warehouseName } from "@/lib/display";
 import {
   type InventoryArticleRow,
   type InventoryCountLineRow,

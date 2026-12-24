@@ -71,7 +71,8 @@ export function warehouseName(
   name: string | null | undefined,
 ): string {
   if (code === "MAIN" && name === "Main warehouse") {
-    return i18n.t("common:warehouse.delivered", { defaultValue: name });
+    // Where the program's translations are not loaded (the phone app), the stored name stays.
+    return i18n.t("common:warehouse.delivered", { defaultValue: name }) || name;
   }
   return name ?? "";
 }

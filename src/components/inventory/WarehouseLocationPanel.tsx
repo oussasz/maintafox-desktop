@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Switch } from "@/components/ui/switch";
+import { warehouseName } from "@/lib/display";
 import {
   createInventoryStockLocation,
   createInventoryWarehouse,
@@ -227,7 +228,11 @@ export const WarehouseLocationPanel = forwardRef<WarehouseLocationPanelHandle>(
     const whColumns: ColumnDef<Warehouse>[] = useMemo(
       () => [
         { accessorKey: "code", header: t("topology.columns.code") },
-        { accessorKey: "name", header: t("topology.columns.name") },
+        {
+          accessorKey: "name",
+          header: t("topology.columns.name"),
+          cell: ({ row }) => warehouseName(row.original.code, row.original.name),
+        },
         {
           accessorKey: "is_active",
           header: t("topology.columns.status"),
@@ -316,7 +321,7 @@ export const WarehouseLocationPanel = forwardRef<WarehouseLocationPanelHandle>(
                 <div className="flex h-full flex-col space-y-4 overflow-auto p-4">
                   <EntityDetailHeader
                     code={selectedWarehouse.code}
-                    designation={selectedWarehouse.name}
+                    designation={warehouseName(selectedWarehouse.code, selectedWarehouse.name)}
                     statusSlot={
                       <StatusChip
                         label={

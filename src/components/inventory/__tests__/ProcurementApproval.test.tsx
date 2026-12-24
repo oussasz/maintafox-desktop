@@ -13,6 +13,7 @@ import {
   useApprovalBlocker,
   useApprovalBlockerFor,
 } from "@/components/inventory/ProcurementApproval";
+import enAdmin from "@/i18n/locale-data/en/admin.json";
 import enInventory from "@/i18n/locale-data/en/inventory.json";
 import type * as InventoryService from "@/services/inventory-service";
 import { P } from "@shared/rbac/permissions.generated";
@@ -59,6 +60,7 @@ describe("purchase approval visibility", () => {
     } else {
       i18next.addResourceBundle("en", "inventory", enInventory, true, true);
     }
+    i18next.addResourceBundle("en", "admin", enAdmin, true, true);
   });
 
   beforeEach(() => {
@@ -133,7 +135,7 @@ describe("purchase approval visibility", () => {
     });
     render(<ApproverRolesLine documentType="PURCHASE_ORDER" documentId={12} />);
     expect(
-      await screen.findByText("To be approved by: Administrator, Maintenance Supervisor"),
+      await screen.findByText("To be approved by: Administrator, Maintenance supervisor"),
     ).toBeInTheDocument();
     expect(svc.listProcurementApproverRoles).toHaveBeenCalledWith("PURCHASE_ORDER", 12);
   });

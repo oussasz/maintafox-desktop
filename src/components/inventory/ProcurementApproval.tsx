@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 
 import { WorkingRulesLink } from "@/components/settings/WorkingRulesLink";
 import { usePermissions } from "@/hooks/use-permissions";
-import { useRoleText } from "@/lib/role-labels";
+import { formerRoleOf, useRoleText } from "@/lib/role-labels";
 import {
   type ApprovalDocumentType,
   type ProcurementApproverRoles,
@@ -116,10 +116,11 @@ export function ApproverRolesLine({
   if (failed) text = t("procurement.approval.approversUnavailable");
   else if (!result) text = t("procurement.approval.approversLoading");
   else if (result.role_names.length === 0) text = t("procurement.approval.approversNone");
-  else
-    text = t("procurement.approval.approvers", {
-      roles: result.role_names.map((name) => roleText.label(name)).join(", "),
-    });
+  else {
+    // A role of an earlier version is named as the role it stands for, once.
+    const names = result.role_names.map((name) => roleText.label(formerRoleOf(name) ?? name));
+    text = t("procurement.approval.approvers", { roles: [...new Set(names)].join(", ") });
+  }
 
   return (
     <div className="space-y-0.5 text-sm" role="status" data-testid="approver-roles">

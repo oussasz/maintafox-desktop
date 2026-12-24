@@ -14,6 +14,10 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
+vi.mock("react-router-dom", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useLocation: () => ({ pathname: "/" }),
+}));
 vi.mock("../TopBar", () => ({ TopBar: () => <div>top bar</div> }));
 vi.mock("../Sidebar", () => ({ Sidebar: () => <nav>side bar</nav> }));
 vi.mock("../StatusBar", () => ({ StatusBar: () => <div>status bar</div> }));

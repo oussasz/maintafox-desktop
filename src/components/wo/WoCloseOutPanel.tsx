@@ -912,7 +912,9 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   const canOfferReopen = statusCode === "completed" || closedWithinWindow;
   const closeoutProgress = completionGatesProgress(completionGates);
   // The newest verification that still counts for the work as it stands.
-  const recorded = [...verifications].sort((a, b) => b.id - a.id).find((v) => v.counts !== false);
+  const recorded = [...verifications]
+    .sort((a, b) => String(b.verified_at).localeCompare(String(a.verified_at)) || b.id - a.id)
+    .find((v) => v.counts !== false);
   const recordedBy = recorded
     ? (signerOptions.find((o) => o.value === String(recorded.verified_by_id))?.label ??
       t("closeout.recorded.unknownPerson"))

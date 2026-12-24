@@ -216,7 +216,7 @@ export function notificationText(
 ): NotificationText {
   const week = unapprovedWeek(row);
   if (week) {
-    const params = { site: week.site, week: formatParam("week_start", week.weekStart, fmt) };
+    const params = { site: week.site, week: fmt.formatDate(week.weekStart) };
     return {
       title: looseT(t)("weekUnapproved.title", params),
       body: looseT(t)("weekUnapproved.body", params),

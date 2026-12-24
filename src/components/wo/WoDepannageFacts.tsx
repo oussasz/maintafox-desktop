@@ -17,13 +17,11 @@ import { fromDateTimeLocal, toDateTimeLocal } from "@/components/planning/planni
 import { WorkingRulesLink } from "@/components/settings/WorkingRulesLink";
 import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/ui/date-time-field";
-import { usePermissions } from "@/hooks/use-permissions";
 import { describeAppError } from "@/lib/app-error";
 import { listSiteSettings } from "@/services/settings-service";
 import { getDepannageTimes, setWoBreakdownAt, validateDepannageWo } from "@/services/wo-service";
 import { formatDate } from "@/utils/format-date";
 import type { DepannageTimes, WorkOrder } from "@shared/ipc-types";
-import { P } from "@shared/rbac/permissions.generated";
 
 /** Statuses after which the backend no longer changes the breakdown time nor validates. */
 const TERMINAL = new Set(["closed", "cancelled"]);
@@ -36,6 +34,8 @@ interface WoDepannageFactsProps {
   canEdit: boolean;
   /** ot.approve at the work order's site. */
   canApprove: boolean;
+  /** adm.settings: the site rules can be read. */
+  canReadRules?: boolean;
   /** The signed-in user (the starter never validates their own dépannage). */
   userId: number | null;
   /** The work order after a change (refresh the sheet). */
@@ -46,6 +46,7 @@ export function WoDepannageFacts({
   wo,
   canEdit,
   canApprove,
+  canReadRules = false,
   userId,
   onChanged,
 }: WoDepannageFactsProps) {
@@ -61,8 +62,6 @@ export function WoDepannageFacts({
   // asks for no other approver. The rules are read with `adm.settings` only; without it, or when
   // they cannot be read, the general sentence stays.
   const [approvedAtClose, setApprovedAtClose] = useState(false);
-  const { can } = usePermissions();
-  const canReadRules = can(P.ADM_SETTINGS);
   const awaiting =
     wo.is_depannage === true &&
     wo.validated_by_id == null &&
