@@ -683,6 +683,8 @@ and `session`. Every command needs a session; a person reads only the conversati
 | `list_all_di_change_events` | `commands::di::list_all_di_change_events` | Yes + di.admin | `db` (read), `session` (read) | `di-audit-service.ts::listAllDiChangeEvents` |
 | `set_work_order_failure_flag` | `commands::wo::set_work_order_failure_flag` | Yes + ot.edit (at the work order's site) | `db` (read + write), `session` (read) | `wo-service.ts::setWorkOrderFailureFlag` — "vraie panne" of an open corrective work order (`{ wo_id, is_failure, expected_row_version }` → `WorkOrder`); refused once closed/cancelled or when not corrective; audited `failure_flag_changed` (F4, migration 304) |
 | `get_role_dashboard_kpis` | `commands::role_dashboard::get_role_dashboard_kpis` | Yes + rep.view (each figure on its own permission's sites) | `db` (read), `session` (read), `permission_cache` (read) | `role-dashboard-service.ts::getRoleDashboardKpis` |
+| `preview_permit_requirement` | `commands::permit::preview_permit_requirement` | Yes + eq.view (+ ot.view at its site for a draft) | `db` (read), `session` (read) | `permit-service.ts::previewPermitRequirement` — the permits the plant's published rules would require of an order, a draft once saved, or an equipment being filled in; writes nothing, decides nothing |
+| `list_breakdown_stops` | `commands::home::list_breakdown_stops` | Yes + eq.view (the order named only with ot.view) | `db` (read), `session` (read) | `asset-search-service.ts::listBreakdownStops` — the machines a breakdown order keeps stopped, as the first page counts them |
 
 ## Rules
 

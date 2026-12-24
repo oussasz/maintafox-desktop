@@ -7,6 +7,7 @@
 
 use tauri::State;
 
+use crate::assets::breakdown_stops::{self, BreakdownStop};
 use crate::auth::rbac::{check_permission_cached, PermissionScope};
 use crate::errors::AppResult;
 use crate::home::checked_period;
@@ -39,6 +40,17 @@ async fn may_view(state: &AppState, user_id: i32, permission: &str) -> AppResult
             .await?
             .allowed,
     )
+}
+
+/// The machines a breakdown order keeps stopped, for the equipment list, record and picker
+/// ("Arrêté (panne)", `assets::breakdown_stops`): the state of the first page, for whoever may see
+/// the equipment; the order is named to whoever may view work orders.
+#[tauri::command]
+pub async fn list_breakdown_stops(state: State<'_, AppState>) -> AppResult<Vec<BreakdownStop>> {
+    let user = require_session!(state);
+    require_permission!(state, &user, p::EQ_VIEW, PermissionScope::Global);
+    let may_view_orders = may_view(&state, user.user_id, p::OT_VIEW).await?;
+    breakdown_stops::list_breakdown_stops(&state.db, may_view_orders).await
 }
 
 /// "My work": the signed-in person's work orders, requests, rounds, PM and notifications.

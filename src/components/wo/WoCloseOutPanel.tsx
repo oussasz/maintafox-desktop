@@ -831,6 +831,16 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   const isDetailEditable = stateBlocker === null && canEdit && execution.blocker === null;
   /** Why saving the details is greyed (null while the rights load or cannot be read). */
   const detailBlocker = stateBlocker ?? editRightReason ?? execution.blocker;
+  /** Why "Soumettre vérification" is greyed: the right, else what is still to fill in. */
+  const verifyBlocker =
+    editRightReason ??
+    (!canEdit
+      ? null
+      : !verificationResult
+        ? t("closeout.verifyNeedsResult")
+        : verificationResult === "pass" && !returnToServiceConfirmed
+          ? t("closeout.verifyNeedsReturnToService", { box: t("closeout.returnToService") })
+          : null);
   // Closing needs `ot.close` (`close_wo`): someone who works on the order without it sees the
   // step greyed with the right it needs; with the right, someone who does not carry it out sees
   // it greyed with who it is assigned to (the rule never stands in for the right).
@@ -1358,8 +1368,8 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
                 !verificationResult ||
                 (verificationResult === "pass" && !returnToServiceConfirmed)
               }
-              title={editRightReason ?? undefined}
-              aria-describedby={editRightReason ? "wo-verify-blocker" : undefined}
+              title={verifyBlocker ?? undefined}
+              aria-describedby={verifyBlocker ? "wo-verify-blocker" : undefined}
             >
               {savingVerification ? (
                 <Loader2 className="mr-2 animate-spin" />
@@ -1368,9 +1378,9 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
               )}
               {t("closeout.submitVerification")}
             </Button>
-            {editRightReason ? (
+            {verifyBlocker ? (
               <p id="wo-verify-blocker" className="text-xs text-text-muted">
-                {editRightReason}
+                {verifyBlocker}
               </p>
             ) : null}
           </div>

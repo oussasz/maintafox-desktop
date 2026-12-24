@@ -17,6 +17,7 @@
 //!   `documents` — governed document link references (File 02, Sprint S3)
 
 pub mod bindings;
+pub mod breakdown_stops;
 pub mod characteristics;
 pub mod criticality;
 pub mod decommission;

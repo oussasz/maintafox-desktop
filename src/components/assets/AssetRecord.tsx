@@ -59,6 +59,7 @@ import { AssetStructureTab } from "@/components/assets/detail/AssetStructureTab"
 import { useLoad } from "@/components/assets/detail/use-load";
 import { WARRANTY_TONE, warrantyState } from "@/components/assets/detail/warranty";
 import { AssetHistoryView } from "@/components/assets/history/AssetHistoryView";
+import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
 import { BackToOriginButton } from "@/components/ui/back-to-origin-button";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
@@ -79,6 +80,7 @@ import { getAssetById, listAssetChildren } from "@/services/asset-service";
 import { pushAppToast } from "@/store/app-toast-store";
 import { useAssetSearchStore } from "@/stores/asset-search-store";
 import { useAssetStore } from "@/stores/asset-store";
+import { useBreakdownStop } from "@/stores/breakdown-stops-store";
 import { useDiStore } from "@/stores/di-store";
 import { useEquipmentTaxonomy } from "@/stores/equipment-taxonomy-store";
 import { useWoStore } from "@/stores/wo-store";
@@ -189,6 +191,7 @@ export function AssetRecord({
   );
 
   const { catalog: taxonomy } = useEquipmentTaxonomy();
+  const breakdownStop = useBreakdownStop(assetId);
   const warranty = warrantyState(asset?.warranty_expiry_date, new Date());
   // Retired = the status carries the `retired` tag in EQUIPMENT.STATUS.
   const retired = isRetiredStatus(taxonomy, asset?.status_code);
@@ -358,7 +361,19 @@ export function AssetRecord({
         </div>
 
         <div className="flex flex-wrap items-center gap-x-f21 gap-y-f8">
-          <AssetStatusBadge code={asset.status_code} size="md" />
+          <AssetStatusBadge
+            code={asset.status_code}
+            assetId={asset.id}
+            showOrder={false}
+            size="md"
+          />
+          {breakdownStop?.wo_code ? (
+            <LinkedEntityBadge
+              entity="work_order"
+              code={breakdownStop.wo_code}
+              entityId={breakdownStop.wo_id}
+            />
+          ) : null}
           {classification ? <StatusChip tone="neutral" icon={Tag} label={classification} /> : null}
           {asset.org_node_name ? (
             <StatusChip tone="neutral" icon={MapPin} label={asset.org_node_name} />

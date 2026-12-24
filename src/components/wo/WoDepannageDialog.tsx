@@ -14,7 +14,9 @@ import { useTranslation } from "react-i18next";
 
 import { AssetPicker } from "@/components/assets/AssetPicker";
 import { UrgencySelect } from "@/components/common/urgency/UrgencySelect";
+import { PermitPreviewNote } from "@/components/permits/PermitPreviewNote";
 import { SEEDED_PERMIT_TYPE_NAMES, usePermitTypeName } from "@/components/permits/permit-type-name";
+import { usePermitPreview } from "@/components/permits/use-permit-preview";
 import { fromDateTimeLocal, toDateTimeLocal } from "@/components/planning/planning-model";
 import { FormField } from "@/components/ui/FormField";
 import { Button } from "@/components/ui/button";
@@ -149,6 +151,17 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
   const [openWos, setOpenWos] = useState<WorkOrder[]>([]);
   const [openWosTotal, setOpenWosTotal] = useState(0);
   const equipmentId = asset != null && asset.id > 0 ? asset.id : null;
+  // Told before launching, from the plant's rules; the engine applies them again at the creation.
+  const permitPreview = usePermitPreview(
+    equipmentId == null
+      ? null
+      : {
+          equipment_id: equipmentId,
+          work_type_code: typeCode === DEFAULT_TYPE ? null : typeCode,
+          breakdown: true,
+        },
+  );
+  const permitByRule = permitPreview.items.length > 0;
   useEffect(() => {
     setOpenWos([]);
     setOpenWosTotal(0);
@@ -325,6 +338,7 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
       >
         <AssetPicker id="depannage-equipment" value={asset} onChange={setAsset} error={null} />
       </FormField>
+      <PermitPreviewNote preview={permitPreview} subject="order" />
 
       {openWos.length > 0 ? (
         <div
@@ -482,7 +496,12 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
         ) : null}
       </FormField>
 
-      <WoPermitRequirementField checked={requiresPermit} onCheckedChange={setRequiresPermit} />
+      <WoPermitRequirementField
+        checked={requiresPermit || permitByRule}
+        onCheckedChange={setRequiresPermit}
+        disabled={permitByRule}
+        disabledReason={permitByRule ? t("permitPreview.boxLocked") : null}
+      />
 
       {error ? (
         <div

@@ -216,7 +216,25 @@ function cell(key: string, value: number, kind: "count" | "percent", extra = {})
   };
 }
 
+/** The plant rule of these samples: a permit for every order on a criticality A equipment. */
+function permitPreview(args: Parameters<Answer>[0]) {
+  const input = (args?.["input"] ?? {}) as Record<string, unknown>;
+  const asset = ASSETS.find((a) => a.id === Number(input["equipment_id"]));
+  const criticality = asset?.criticality_code ?? input["criticality_code"];
+  if (criticality !== "A") return [];
+  return [
+    {
+      rule_code: "CRITICALITY_A",
+      rule_label: "Équipement critique",
+      permit_type_code: "loto",
+      permit_type_name: "Consignation (LOTO)",
+    },
+  ];
+}
+
 export const EQUIPMENT_ANSWERS: Record<string, Answer> = {
+  list_breakdown_stops: () => [{ asset_id: 2, wo_id: 105, wo_code: "OT-2026-0418" }],
+  preview_permit_requirement: permitPreview,
   list_org_tree: () => [
     orgRow(1, "USINE", "Usine de Bordj", null, false),
     orgRow(3, "SP", "Station de pompage", 1, true),

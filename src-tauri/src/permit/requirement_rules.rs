@@ -327,7 +327,7 @@ impl PermitFlagOutcome {
 }
 
 /// The equipment's class code: its `EQUIPMENT.CLASS` value, else its legacy class.
-async fn equipment_class_code(db: &impl ConnectionTrait, equipment_id: i64) -> AppResult<Option<String>> {
+pub(super) async fn equipment_class_code(db: &impl ConnectionTrait, equipment_id: i64) -> AppResult<Option<String>> {
     Ok(db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -344,7 +344,10 @@ async fn equipment_class_code(db: &impl ConnectionTrait, equipment_id: i64) -> A
 /// The equipment's criticality code: its `EQUIPMENT.CRITICALITY` value, else its legacy criticality
 /// read as A–D (`assets::identity::normalize_criticality_to_canon`; a legacy code that does not read
 /// gives none, as on the equipment screen, which asks for it to be reviewed).
-async fn equipment_criticality_code(db: &impl ConnectionTrait, equipment_id: i64) -> AppResult<Option<String>> {
+pub(super) async fn equipment_criticality_code(
+    db: &impl ConnectionTrait,
+    equipment_id: i64,
+) -> AppResult<Option<String>> {
     let Some(row) = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -1845,6 +1848,43 @@ pub async fn received_rule_differs_here(
     let equipment: Option<i64> = row.try_get("", "equipment_id")?;
     let type_id: i64 = row.try_get("", "type_id")?;
     let outcome = evaluate(conn, equipment, type_id, false).await?;
+    let first = outcome
+        .rule_code
+        .zip(outcome.permit_type_code)
+        .map(|(c, t)| (c, Some(t)));
+    let kept = choose_rule(conn, first, Some(current.clone()), current.clone()).await?;
+    Ok((kept != current).then_some(kept))
+}
+
+/// The rule a draft would carry once saved with this equipment and work type, when its rule came from
+/// another PC and is judged again by the save ([`recheck_received_rule`]) and the list here gives
+/// another one: its permit type is then required, whatever was lifted for the rule replaced. Read
+/// only, for `permit::requirement_preview`.
+pub(super) async fn received_rule_once_saved(
+    conn: &impl ConnectionTrait,
+    rules: &PublishedRules,
+    wo_id: i64,
+    equipment_id: Option<i64>,
+    type_id: i64,
+) -> AppResult<Option<(String, Option<String>)>> {
+    let Some(row) = conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!(
+                "SELECT wo.permit_rule_code, wo.permit_rule_permit_type FROM work_orders wo \
+                  WHERE wo.id = ? AND wo.permit_rule_code IS NOT NULL AND {RECEIVED_RULE_MARK_SQL}"
+            ),
+            [wo_id.into()],
+        ))
+        .await?
+    else {
+        return Ok(None);
+    };
+    let current: (String, Option<String>) = (
+        row.try_get("", "permit_rule_code")?,
+        row.try_get("", "permit_rule_permit_type")?,
+    );
+    let outcome = evaluate_with(conn, rules, equipment_id, type_id, false).await?;
     let first = outcome
         .rule_code
         .zip(outcome.permit_type_code)

@@ -202,6 +202,34 @@ export function PmPage() {
     refreshCompliance();
   }, [refreshCompliance]);
 
+  /** One click from a due date to its order: the step "prête à planifier", which creates it. */
+  const createWorkOrderFor = useCallback(
+    (occurrence: PmOccurrenceRow) => {
+      transitionOccurrence({
+        occurrence_id: occurrence.id,
+        expected_row_version: occurrence.row_version,
+        next_status: "ready_for_scheduling",
+        reason_code: null,
+        note: null,
+        generate_work_order: true,
+        work_order_type_id: null,
+        actor_id: null,
+      })
+        .then((saved) => {
+          if (saved.linked_work_order_id == null) return;
+          pushAppToast({
+            title: t("messages.workOrderCreated", { code: saved.linked_work_order_code ?? "" }),
+            variant: "success",
+          });
+          void navigate(`/work-orders?openWo=${saved.linked_work_order_id}`);
+        })
+        .catch(() => {
+          // Reported by the global IPC toast; the due date keeps its state.
+        });
+    },
+    [transitionOccurrence, navigate, t],
+  );
+
   // Notification deep link: `/pm?occurrence=<id>` opens that occurrence in its plan.
   const [openedFromLink, setOpenedFromLink] = useState(false);
   useEffect(() => {
@@ -613,6 +641,8 @@ export function PmPage() {
               onOpenPlan={(id) => void openPlan(id)}
               onTransition={setTransitionOcc}
               onExecute={setExecuteOcc}
+              onCreateWorkOrder={createWorkOrderFor}
+              saving={saving}
             />
           )}
         </div>
@@ -701,6 +731,7 @@ export function PmPage() {
         onDeleteVersion={(version) => setPendingDelete({ kind: "version", version })}
         onTransitionOccurrence={setTransitionOcc}
         onExecuteOccurrence={setExecuteOcc}
+        onCreateWorkOrder={createWorkOrderFor}
         onLoadFindings={(id) => void loadFindings(id)}
         focusOccurrenceId={focusOccurrenceId}
         onReviseFromFinding={async (finding) => {

@@ -45,6 +45,7 @@ import type {
 import { P } from "@shared/rbac/permissions.generated";
 
 import { PmPlanCoveragePanel } from "./PmPlanCoveragePanel";
+import { PmWorkOrderCell } from "./PmWorkOrderCell";
 import {
   PmAssetCell,
   PmDueLabel,
@@ -59,6 +60,7 @@ import {
   allowedPlanLifecycleTargets,
 } from "./pm-labels";
 import { canLogExecution } from "./pm-model";
+import { pmRemainingSteps } from "./pm-remaining-steps";
 import { usePmPlanActions } from "./pm-site-scope";
 import { usePmFindingTypeLabel } from "./use-pm-finding-type-label";
 
@@ -100,6 +102,8 @@ interface PmPlanDetailDialogProps {
   onDeleteVersion: (version: PmPlanVersion) => void;
   onTransitionOccurrence: (occurrence: PmOccurrenceRow) => void;
   onExecuteOccurrence: (occurrence: PmOccurrenceRow) => void;
+  /** "Créer l'ordre de travail" of a due date: creates it and opens it. */
+  onCreateWorkOrder: (occurrence: PmOccurrenceRow) => void;
   onLoadFindings: (executionId: number) => void;
   /** "Revise the plan" from a finding (draft version); resolves when created. */
   onReviseFromFinding: (finding: PmFinding) => Promise<void>;
@@ -135,6 +139,7 @@ export function PmPlanDetailDialog({
   onDeleteVersion,
   onTransitionOccurrence,
   onExecuteOccurrence,
+  onCreateWorkOrder,
   onLoadFindings,
   onReviseFromFinding,
   focusOccurrenceId,
@@ -397,16 +402,9 @@ export function PmPlanDetailDialog({
       {
         id: "wo",
         header: t("table.workOrder"),
-        cell: ({ row }) =>
-          row.original.linked_work_order_code ? (
-            <LinkedEntityBadge
-              entity="work_order"
-              code={row.original.linked_work_order_code}
-              entityId={row.original.linked_work_order_id}
-            />
-          ) : (
-            <span className="text-xs text-text-muted">{t("labels.none")}</span>
-          ),
+        cell: ({ row }) => (
+          <PmWorkOrderCell occurrence={row.original} saving={saving} onCreate={onCreateWorkOrder} />
+        ),
       },
       {
         id: "actions",
@@ -432,7 +430,7 @@ export function PmPlanDetailDialog({
         },
       },
     ],
-    [t, onTransitionOccurrence, onExecuteOccurrence],
+    [t, onTransitionOccurrence, onExecuteOccurrence, onCreateWorkOrder, saving],
   );
 
   const executionColumns: ColumnDef<PmExecutionRow>[] = useMemo(
@@ -518,6 +516,10 @@ export function PmPlanDetailDialog({
 
   if (!plan) return null;
 
+  // While the versions load nobody can say whether one is published: nothing is told.
+  const remainingSteps =
+    detailLoading || detailError ? [] : pmRemainingSteps(plan.lifecycle_status, versions);
+
   const findings = findingsFor != null ? (findingsByExecutionId[findingsFor] ?? []) : [];
   const asset = formatPmAsset(plan.asset_code, plan.asset_name);
   const pct = (kpi: PmRateKpi) => (kpi.value_pct != null ? formatPercent(kpi.value_pct) : "—");
@@ -583,6 +585,13 @@ export function PmPlanDetailDialog({
               </Button>
             </PermissionGate>
           </div>
+          {remainingSteps.length > 0 ? (
+            <p className="mt-2 text-sm text-tone-warning-fg" data-testid="pm-remaining-steps">
+              {t("remaining.line", {
+                steps: remainingSteps.map((step) => t(`remaining.${step}`)).join(", "),
+              })}
+            </p>
+          ) : null}
         </DialogHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
@@ -810,10 +819,10 @@ export function PmPlanDetailDialog({
                     <PmDueLabel occurrence={focused} />
                     <PmAssetCell code={focused.asset_code} name={focused.asset_name} />
                     <PmOccurrenceStatus occurrence={focused} />
-                    <LinkedEntityBadge
-                      entity="work_order"
-                      code={focused.linked_work_order_code}
-                      entityId={focused.linked_work_order_id}
+                    <PmWorkOrderCell
+                      occurrence={focused}
+                      saving={saving}
+                      onCreate={onCreateWorkOrder}
                     />
                     <PermissionGate permission={P.PM_EDIT}>
                       {allowedOccurrenceTargets(focused.status).length > 0 ? (
