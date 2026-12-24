@@ -15,10 +15,13 @@
 //! when the person may not open the module: the page then shows no panel and no count for it.
 //! A failed query is an error for the whole panel (shown with a retry), never a 0.
 
+pub mod first_steps;
 pub mod my_work;
 pub mod planning;
 pub mod supervision;
 
+#[cfg(test)]
+mod first_steps_tests;
 #[cfg(test)]
 mod tests;
 
