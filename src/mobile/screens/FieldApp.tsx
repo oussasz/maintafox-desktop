@@ -7,6 +7,7 @@ import { SyncStatusProvider } from "../components/SyncStatus";
 import { signOut } from "../hooks/use-session-phase";
 import { useMobileT } from "../i18n";
 import { useBackStep } from "../lib/back-steps";
+import { useNewOrders } from "../lib/new-orders";
 import { claimUnsentPhotos } from "../lib/unsent-photos";
 import { type UserError, toUserError } from "../lib/user-error";
 import { TabBar, type TabItem } from "../ui/kit";
@@ -44,6 +45,7 @@ export function FieldApp({
   const [notChanged, setNotChanged] = useState(false);
   // Android Back on another tab returns to "my work orders"; only from there does it leave the app.
   useBackStep(tab !== "work", () => setTab("work"));
+  const newOrders = useNewOrders(session.user_id);
 
   async function onSignOut() {
     setSignOutError(null);
@@ -66,7 +68,12 @@ export function FieldApp({
   }
 
   const tabs: Array<TabItem<FieldTab>> = [
-    { key: "work", label: t("tabs.work"), icon: <ClipboardList aria-hidden /> },
+    {
+      key: "work",
+      label: t("tabs.work"),
+      icon: <ClipboardList aria-hidden />,
+      badge: newOrders.size,
+    },
     { key: "report", label: t("tabs.report"), icon: <AlertTriangle aria-hidden /> },
     { key: "scan", label: t("tabs.scan"), icon: <ScanLine aria-hidden /> },
     { key: "settings", label: t("tabs.settings"), icon: <Settings aria-hidden /> },

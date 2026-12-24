@@ -328,7 +328,19 @@
     "scan": "Scan",
     "settings": "Settings"
   },
+  "notify": {
+    "askTitle": "Be told of a new work order?",
+    "askText": "While Maintafox stays running in the background, the phone can tell you. It is not certain: with the app closed or locked, nothing arrives. For urgent work, someone must call you.",
+    "notNow": "No thanks",
+    "allow": "Allow"
+  },
   "wo": {
+    "new": {
+      "mark": "New",
+      "banner": "New work orders: {{count}}",
+      "notifyOne": "New work order",
+      "notifyMany": "New work orders"
+    },
     "title": "My work orders",
     "hello": "Hello {{name}}",
     "total": "Open work orders: {{count}}",

@@ -328,7 +328,19 @@
     "scan": "Scanner",
     "settings": "Réglages"
   },
+  "notify": {
+    "askTitle": "Être prévenu d'un nouvel OT ?",
+    "askText": "Tant que Maintafox reste actif en arrière-plan, le téléphone peut vous le signaler. Ce n'est pas garanti : application fermée ou verrouillée, rien n'arrive. Pour une urgence, on doit vous appeler.",
+    "notNow": "Non merci",
+    "allow": "Autoriser"
+  },
   "wo": {
+    "new": {
+      "mark": "Nouveau",
+      "banner": "Nouveaux ordres de travail : {{count}}",
+      "notifyOne": "Nouvel ordre de travail",
+      "notifyMany": "Nouveaux ordres de travail"
+    },
     "title": "Mes ordres de travail",
     "hello": "Bonjour {{name}}",
     "total": "OT ouverts : {{count}}",

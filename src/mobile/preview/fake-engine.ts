@@ -246,6 +246,10 @@ export function signedInAnswers(): Answers {
     list_di: () => ({ items: [], total: 0, hidden_outside_scope: 0, hidden_without_site: 0 }),
     list_asset_history_events: () => SAMPLE_HISTORY,
     "plugin:barcode-scanner|check_permissions": () => ({ camera: "granted" }),
+    // Not asked yet: the preview shows the question about new work orders.
+    "plugin:notification|is_permission_granted": () => null,
+    "plugin:notification|request_permission": () => "granted",
+    "plugin:notification|notify": () => null,
     get_sync_worker_status: () => SAMPLE_SYNC,
     run_sync_now: () => null,
     "plugin:event|listen": () => 1,
