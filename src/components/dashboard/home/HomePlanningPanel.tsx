@@ -7,8 +7,11 @@ import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useFormatters } from "@/hooks/use-formatters";
+import { usePermissions } from "@/hooks/use-permissions";
 import { type HomePeriod, getHomePlanning } from "@/services/home-service";
+import { refreshBacklogBeforeReading } from "@/services/planning-backlog";
 import type { HomePlanning } from "@shared/ipc-types";
+import { P } from "@shared/rbac/permissions.generated";
 
 import {
   HomeFigure,
@@ -26,7 +29,12 @@ const BLOCKER_DIMENSIONS = ["parts", "skills", "permits", "windows", "prerequisi
 export function HomePlanningPanel({ refreshSignal = 0 }: { refreshSignal?: number }) {
   const { t } = useTranslation("dashboard");
   const [period, setPeriod] = useState<HomePeriod>(7);
-  const load = useCallback(() => getHomePlanning(period), [period]);
+  const { can } = usePermissions();
+  const canRefreshBacklog = can(P.PLAN_EDIT);
+  const load = useCallback(async () => {
+    if (canRefreshBacklog) await refreshBacklogBeforeReading();
+    return getHomePlanning(period);
+  }, [period, canRefreshBacklog]);
   const state = usePanelLoad<HomePlanning>(load, refreshSignal);
   return (
     <HomePanel

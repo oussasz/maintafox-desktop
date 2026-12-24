@@ -47,6 +47,9 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 
 ### Fixed
 
+- Home: « Blocked work orders » counts the blocked work orders (it showed 0 while the planning page
+  showed them), and the home cards recalculate the backlog before counting it, as the planning page
+  does on opening.
 - Phone: a work order photo taken or refused is kept until the app is closed, another person signs
   in, the phone is erased or it is deleted, and photos are never attached or shown under another
   person; the phone stays open while it is used and is unlocked in place; a session that reaches its

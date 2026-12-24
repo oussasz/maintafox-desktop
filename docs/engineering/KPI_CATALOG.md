@@ -3444,3 +3444,36 @@ Status:
 Planned (fields persisted and queryable since migration 308; not computed yet)
 
 ---
+
+KPI Name:
+Planning backlog (home cards and planning page)
+
+Module:
+Planning
+
+Level:
+Operational
+
+Purpose:
+Work waiting for a slot, ready or blocked: the same numbers on the planning page and on the home cards.
+
+Formula:
+COUNT schedule candidates without a held commitment, by `readiness_status` (`ready` / `blocked`); the home card « blocked work orders » counts the blocked candidates whose source is a work order. Blocked work is always included (`include_resolved_conflicts`). The backlog is recalculated from the open work before it is counted for a person holding `plan.edit` (planning page on opening, home cards on loading); anyone else reads the last calculation made on the PC.
+
+Inputs:
+- `schedule_candidates`, `scheduling_conflicts`, `schedule_commitments`, and their sources
+
+Required fields:
+- `schedule_candidates.source_type`, `source_id`, `readiness_status`
+
+Permission:
+`plan.view`
+
+Trend sense:
+up-bad (blocked)
+
+Displayed:
+- Planning page backlog, home « Depuis hier » and planner panel
+
+Status:
+Implemented

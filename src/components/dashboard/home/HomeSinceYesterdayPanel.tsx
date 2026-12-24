@@ -3,8 +3,8 @@
  * the planning holds back with the reason, and who is at work today. Four short lists, each row
  * and each heading opening the list behind it.
  *
- * No figure of its own and no new backend call: requests (`list_di`), work orders (`list_wo`),
- * the planning backlog (`get_schedule_backlog_snapshot`) and the availability calendar
+ * No figure of its own: requests (`list_di`), work orders (`list_wo`), the planning backlog
+ * (`get_schedule_backlog_snapshot`, recalculated first as the planning page does) and the availability calendar
  * (`list_availability_calendar`) are read as their own screens read them, and only for a user who
  * holds the matching right (`di.view`, `ot.view`, `plan.view`, `per.view`). A source that fails
  * says so; it is never shown as zero.
@@ -17,6 +17,7 @@ import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { listDis } from "@/services/di-service";
 import { listAvailabilityCalendar } from "@/services/personnel-service";
+import { BACKLOG_READ_LIMIT, refreshBacklogBeforeReading } from "@/services/planning-backlog";
 import { getScheduleBacklogSnapshot } from "@/services/planning-service";
 import { getMyAccess } from "@/services/rbac-service";
 import { listWos } from "@/services/wo-service";
@@ -74,6 +75,7 @@ export function HomeSinceYesterdayPanel({ refreshSignal = 0 }: { refreshSignal?:
   const canDi = can(P.DI_VIEW);
   const canWo = can(P.OT_VIEW);
   const canPlan = can(P.PLAN_VIEW);
+  const canRefreshBacklog = can(P.PLAN_EDIT);
   const canPeople = can(P.PER_VIEW);
 
   const load = useCallback(async (): Promise<SinceData> => {
@@ -137,10 +139,13 @@ export function HomeSinceYesterdayPanel({ refreshSignal = 0 }: { refreshSignal?:
         ? Promise.resolve<Source>("error")
         : planPlantWide
           ? guard(async () => {
+              if (canRefreshBacklog) await refreshBacklogBeforeReading();
               const snap = await getScheduleBacklogSnapshot({
                 source_type: "work_order",
                 readiness_status: "blocked",
-                limit: PAGE,
+                // Blocked work is left out unless asked for (as the planning page asks).
+                include_resolved_conflicts: true,
+                limit: BACKLOG_READ_LIMIT,
               });
               const reasonsOf = new Map(
                 snap.conflict_summary.map((c) => [c.candidate_id, [...new Set(c.blocker_codes)]]),
@@ -159,7 +164,7 @@ export function HomeSinceYesterdayPanel({ refreshSignal = 0 }: { refreshSignal?:
               return {
                 rows: rows.slice(0, SHOWN),
                 total: rows.length,
-                atLeast: rows.length >= PAGE,
+                atLeast: rows.length >= BACKLOG_READ_LIMIT,
               };
             })
           : Promise.resolve(null),
@@ -185,7 +190,7 @@ export function HomeSinceYesterdayPanel({ refreshSignal = 0 }: { refreshSignal?:
           : Promise.resolve(null),
     ]);
     return { requests, failures, blocked, people };
-  }, [canDi, canWo, canPlan, canPeople]);
+  }, [canDi, canWo, canPlan, canPeople, canRefreshBacklog]);
 
   const state = usePanelLoad<SinceData>(load, refreshSignal);
 

@@ -31,6 +31,7 @@ const svc = vi.hoisted(() => ({
   listDis: vi.fn(),
   listWos: vi.fn(),
   getScheduleBacklogSnapshot: vi.fn(),
+  refreshScheduleCandidates: vi.fn(),
   listAvailabilityCalendar: vi.fn(),
   getMyAccess: vi.fn(),
 }));
@@ -49,6 +50,7 @@ vi.mock("@/services/wo-service", async (orig) => ({
 vi.mock("@/services/planning-service", async (orig) => ({
   ...(await orig<object>()),
   getScheduleBacklogSnapshot: svc.getScheduleBacklogSnapshot,
+  refreshScheduleCandidates: svc.refreshScheduleCandidates,
 }));
 vi.mock("@/services/personnel-service", async (orig) => ({
   ...(await orig<object>()),
@@ -158,6 +160,29 @@ describe("HomeSinceYesterdayPanel", () => {
     expect(screen.queryByText("Away")).toBeNull();
   });
 
+  it("asks for the blocked work, after recalculating the backlog as the planning page does", async () => {
+    renderPanel();
+    expect(await screen.findByRole("button", { name: /OT-33 — Pump/ })).toBeTruthy();
+    expect(svc.getScheduleBacklogSnapshot).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source_type: "work_order",
+        readiness_status: "blocked",
+        include_resolved_conflicts: true,
+        limit: 2000,
+      }),
+    );
+    expect(svc.refreshScheduleCandidates.mock.invocationCallOrder[0]).toBeLessThan(
+      svc.getScheduleBacklogSnapshot.mock.invocationCallOrder[0] as number,
+    );
+  });
+
+  it("reads the backlog as it is for a person who may not recalculate it", async () => {
+    perms.denied.add(P.PLAN_EDIT);
+    renderPanel();
+    expect(await screen.findByRole("button", { name: /OT-33 — Pump/ })).toBeTruthy();
+    expect(svc.refreshScheduleCandidates).not.toHaveBeenCalled();
+  });
+
   it("leaves out what the user may not open and says so when a source fails", async () => {
     perms.denied.add(P.PER_VIEW);
     perms.denied.add(P.PLAN_VIEW);
@@ -196,7 +221,7 @@ describe("HomeSinceYesterdayPanel", () => {
 
   it("says at least N when the blocked list is a full page", async () => {
     svc.getScheduleBacklogSnapshot.mockResolvedValue({
-      candidates: Array.from({ length: 100 }, (_, i) => ({
+      candidates: Array.from({ length: 2000 }, (_, i) => ({
         id: i + 1,
         source_id: i + 1,
         source_code: `OT-${i + 1}`,
