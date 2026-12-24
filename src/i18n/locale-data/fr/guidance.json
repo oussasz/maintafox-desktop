@@ -1,0 +1,262 @@
+{
+  "menu": {
+    "tour": "Visiter cet écran",
+    "stops_one": "{{count}} arrêt",
+    "stops_other": "{{count}} arrêts",
+    "resume": "Reprendre là où vous étiez",
+    "safetyFirst": "Lisez d'abord l'avis de sécurité",
+    "steps": "Premiers pas",
+    "stepsDone": "{{done}} sur {{total}}",
+    "welcome": "Bienvenue",
+    "welcomeDetail": "Ce que vous pouvez faire ici",
+    "help": "Aide",
+    "helpDetail": "Un guide court par module"
+  },
+  "offer": {
+    "title": "Visiter cet écran ?",
+    "body_one": "{{count}} arrêt, moins d'une minute.",
+    "body_other": "{{count}} arrêts, moins d'une minute.",
+    "start": "Visiter",
+    "no": "Non merci"
+  },
+  "tour": {
+    "skip": "Passer",
+    "back": "Retour",
+    "next": "Suivant",
+    "finish": "Terminer",
+    "position": "Arrêt {{index}} sur {{count}}"
+  },
+  "welcome": {
+    "title": "Votre usine, étape par étape",
+    "body": "Chaque étape ouvre le bon écran. Vous remplissez, vous validez.",
+    "again": "À retrouver sous « ? » en haut",
+    "later": "Plus tard",
+    "start": "Commencer",
+    "chain": {
+      "site": "Site",
+      "machine": "Machine",
+      "team": "Équipe",
+      "technician": "Technicien",
+      "order": "Ordre",
+      "close_order": "Clôture"
+    },
+    "person": {
+      "title": "Bienvenue dans Maintafox",
+      "body": "Voici ce que vous pouvez faire ici.",
+      "noMachine": "Votre responsable n'a pas encore ajouté de machine.",
+      "work": "Mes travaux",
+      "report": "Déclarer un problème",
+      "help": "Aide",
+      "ok": "Compris"
+    }
+  },
+  "steps": {
+    "title": "Premiers pas",
+    "progress": "{{done}} étapes faites sur {{total}}",
+    "hide": "Masquer les premiers pas",
+    "done": "fait",
+    "alone": "Je travaille seul",
+    "rules": "Règles de travail",
+    "site": {
+      "title": "Décrire votre site",
+      "reason": "Vos machines et vos équipes se rattachent à ce lieu.",
+      "action": "Décrire"
+    },
+    "machine": {
+      "title": "Ajouter une machine",
+      "reason": "Chaque intervention porte sur une machine.",
+      "action": "Ajouter"
+    },
+    "team": {
+      "title": "Créer une équipe",
+      "reason": "Une seule suffit pour commencer.",
+      "action": "Créer"
+    },
+    "technician": {
+      "title": "Ajouter un technicien",
+      "reason": "Ses heures servent à clôturer les ordres.",
+      "action": "Ajouter"
+    },
+    "order": {
+      "title": "Créer un ordre de travail",
+      "reason": "Il dit quoi faire, sur quelle machine et par qui.",
+      "action": "Créer"
+    },
+    "close_order": {
+      "title": "Clôturer cet ordre",
+      "reason": "Le travail fait devient l'historique de la machine.",
+      "action": "Ouvrir"
+    },
+    "after": {
+      "team": "Après l'équipe",
+      "machine": "Après la machine",
+      "order": "Après l'ordre"
+    },
+    "next": {
+      "title": "Ensuite",
+      "phone": "Donner accès au téléphone",
+      "backup": "Sauvegarder hors du PC"
+    },
+    "complete": {
+      "text": "Tout est en place. Chaque ordre clôturé enrichit l'historique de vos machines.",
+      "close": "Fermer la liste"
+    },
+    "notAlone": "Je ne suis plus seul"
+  },
+  "tours": {
+    "home": {
+      "home-menu": {
+        "title": "Le menu",
+        "body": "Tous vos écrans, rangés par groupe. Un clic sur un groupe l'ouvre."
+      },
+      "home-attention": {
+        "title": "À traiter maintenant",
+        "body": "Ce qui vous attend aujourd'hui. Un clic ouvre la liste."
+      },
+      "home-search": {
+        "title": "Aller vite",
+        "body": "Tapez le nom d'un écran, puis Entrée."
+      },
+      "home-account": {
+        "title": "Votre compte",
+        "body": "Langue, affichage, profil et Paramètres sont ici."
+      },
+      "home-guide": {
+        "title": "Besoin d'aide ?",
+        "body": "Ce bouton rouvre les visites, les premiers pas et l'aide."
+      }
+    },
+    "org": {
+      "org-tree": {
+        "title": "L'arbre",
+        "body": "Votre usine par étages : site, atelier, ligne."
+      },
+      "org-draft": {
+        "title": "Modifier",
+        "body": "Vous travaillez sur un brouillon. Rien ne change pour les autres avant la publication."
+      },
+      "org-levels": {
+        "title": "Niveaux",
+        "body": "Ils disent ce qui se range sous quoi."
+      },
+      "org-publish": {
+        "title": "Publier",
+        "body": "Vos changements entrent en service pour tous."
+      }
+    },
+    "equipment": {
+      "equipment-create": {
+        "title": "Ajouter une machine",
+        "body": "Remplissez les champs marqués *. Le reste peut attendre."
+      },
+      "equipment-views": {
+        "title": "Tableau ou arbre",
+        "body": "L'arbre montre les moteurs et pompes sous leur machine."
+      },
+      "equipment-list": {
+        "title": "La fiche",
+        "body": "Cliquez sur une ligne : historique, documents et code QR à coller sur la machine."
+      }
+    },
+    "orders": {
+      "orders-breakdown": {
+        "title": "Dépannage",
+        "body": "Machine en panne ? L'ordre est créé et démarré en une fois. Si un permis est exigé, il attend le permis."
+      },
+      "orders-create": {
+        "title": "Nouvel OT",
+        "body": "L'ordre de travail (OT) prépare une intervention. Aucune demande n'est nécessaire."
+      },
+      "orders-list": {
+        "title": "L'ordre",
+        "body": "Cliquez sur un ordre pour le planifier, saisir les heures, puis le terminer."
+      },
+      "orders-views": {
+        "title": "Autres vues",
+        "body": "Les mêmes ordres en liste ou en calendrier."
+      }
+    },
+    "requests": {
+      "requests-create": {
+        "title": "Nouvelle DI",
+        "body": "La demande d'intervention (DI) signale un problème. Elle ne lance pas encore le travail."
+      },
+      "requests-queues": {
+        "title": "Les files",
+        "body": "Elles rangent les demandes selon ce qui reste à décider."
+      },
+      "requests-list": {
+        "title": "La demande",
+        "body": "Cliquez sur une ligne pour la suivre. Une fois approuvée, convertissez-la en ordre de travail."
+      }
+    },
+    "pm": {
+      "pm-create": {
+        "title": "Nouveau plan",
+        "body": "Un travail à refaire. La fréquence se règle dans sa version. Il compte une fois approuvé, publié et activé."
+      },
+      "pm-forecast": {
+        "title": "La prévision",
+        "body": "Après avoir activé un plan, cliquez ici pour calculer ses prochaines dates."
+      },
+      "pm-views": {
+        "title": "Plans et échéances",
+        "body": "L'ordre de travail se crée depuis une échéance."
+      }
+    },
+    "planning": {
+      "planning-ready": {
+        "title": "Prêt",
+        "body": "Cliquez sur une carte pour l'engager au planning."
+      },
+      "planning-blocked": {
+        "title": "Bloqué",
+        "body": "Chaque carte dit ce qui manque."
+      },
+      "planning-crew": {
+        "title": "L'équipe",
+        "body": "Choisissez-en une pour voir ses techniciens."
+      },
+      "planning-views": {
+        "title": "Autres vues",
+        "body": "Le programme de la semaine et le calendrier sont ici."
+      }
+    },
+    "personnel": {
+      "personnel-teams": {
+        "title": "Équipes",
+        "body": "Créez l'équipe d'abord : chaque personne en rejoint une."
+      },
+      "personnel-create": {
+        "title": "Ajouter une personne",
+        "body": "Pour lui donner un accès, cochez « Créer un compte MaintaFox », en bas du formulaire. Son téléphone se relie dans Utilisateurs et rôles."
+      },
+      "personnel-availability": {
+        "title": "Disponibilité",
+        "body": "Congés et absences : le planning en tient compte."
+      },
+      "personnel-calendar": {
+        "title": "Jours fériés",
+        "body": "Vos jours sans travail se règlent ici."
+      }
+    },
+    "stock": {
+      "stock-master": {
+        "title": "Articles",
+        "body": "« Disponible » est ce qui reste quand on retire les pièces réservées."
+      },
+      "stock-issueDesk": {
+        "title": "Comptoir",
+        "body": "Sortez la pièce sur l'ordre : son coût suit la machine."
+      },
+      "stock-procurement": {
+        "title": "Achats",
+        "body": "Celui qui prépare une commande ne l'approuve pas, sauf si la règle du site l'autorise."
+      },
+      "stock-controls": {
+        "title": "Inventaires",
+        "body": "Comptez le rayon et corrigez les écarts."
+      }
+    }
+  }
+}

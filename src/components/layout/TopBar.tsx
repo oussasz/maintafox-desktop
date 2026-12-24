@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 
+import { Guidance } from "@/components/guidance/Guidance";
 import { UserQuickSettings } from "@/components/layout/UserQuickSettings";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { OPEN_SYNC_CENTER_EVENT } from "@/components/notifications/notification-links";
@@ -139,6 +140,7 @@ export function TopBar() {
           type="button"
           onClick={() => setCommandPaletteOpen(true)}
           aria-keyshortcuts="Control+K"
+          data-guide="home-search"
           className="flex h-f34 w-[330px] max-w-full items-center gap-f8 rounded-control bg-surface-1
                      pl-f13 pr-f8 text-sm text-text-muted shadow-soft transition-shadow duration-fast
                      hover:shadow-card focus-visible:outline-none focus-visible:ring-2
@@ -204,10 +206,14 @@ export function TopBar() {
         {/* Notification bell */}
         <NotificationBell />
 
+        {/* "?": help, first steps, tour of the open screen */}
+        <Guidance />
+
         {/* User menu */}
         <div ref={userMenuRef} className="relative">
           <button
             onClick={() => setUserMenuOpen((v) => !v)}
+            data-guide="home-account"
             aria-label={displayName ?? t("user.menu")}
             aria-expanded={userMenuOpen}
             aria-haspopup="true"

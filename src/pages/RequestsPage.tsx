@@ -850,7 +850,11 @@ export function RequestsPage() {
       actions={
         <>
           <PermissionGate anyOf={[P.DI_CREATE, P.DI_CREATE_OWN]}>
-            <Button onClick={() => openCreateForm()} className={mfLayout.primaryAction}>
+            <Button
+              onClick={() => openCreateForm()}
+              className={mfLayout.primaryAction}
+              data-guide="requests-create"
+            >
               <Plus aria-hidden />
               {t("action.create")}
             </Button>
@@ -894,7 +898,9 @@ export function RequestsPage() {
       filterBar={
         <>
           {permissionsLoading ? null : (
-            <DiQueueBar value={queue} counts={queueCounts} onChange={switchQueue} />
+            <div data-guide="requests-queues">
+              <DiQueueBar value={queue} counts={queueCounts} onChange={switchQueue} />
+            </div>
           )}
           {showFilters && recordView && (
             <SmartFilterBar
@@ -988,7 +994,7 @@ export function RequestsPage() {
         </div>
       ) : null}
       {view === "list" && !showListError && !showEmpty && (
-        <div className="px-f21 py-f13">
+        <div className="px-f21 py-f13" data-guide="requests-list">
           <DataTable
             columns={columns}
             data={items}

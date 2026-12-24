@@ -1,0 +1,262 @@
+{
+  "menu": {
+    "tour": "Tour this screen",
+    "stops_one": "{{count}} stop",
+    "stops_other": "{{count}} stops",
+    "resume": "Go on from where you were",
+    "safetyFirst": "Read the safety notice first",
+    "steps": "First steps",
+    "stepsDone": "{{done}} of {{total}}",
+    "welcome": "Welcome",
+    "welcomeDetail": "What you can do here",
+    "help": "Help",
+    "helpDetail": "One short guide per module"
+  },
+  "offer": {
+    "title": "Tour this screen?",
+    "body_one": "{{count}} stop, less than a minute.",
+    "body_other": "{{count}} stops, less than a minute.",
+    "start": "Start",
+    "no": "No thanks"
+  },
+  "tour": {
+    "skip": "Skip",
+    "back": "Back",
+    "next": "Next",
+    "finish": "Finish",
+    "position": "Stop {{index}} of {{count}}"
+  },
+  "welcome": {
+    "title": "Your plant, step by step",
+    "body": "Each step opens the right screen. You fill it in, you confirm.",
+    "again": "Find this again under “?” at the top",
+    "later": "Later",
+    "start": "Start",
+    "chain": {
+      "site": "Site",
+      "machine": "Machine",
+      "team": "Team",
+      "technician": "Technician",
+      "order": "Order",
+      "close_order": "Closing"
+    },
+    "person": {
+      "title": "Welcome to Maintafox",
+      "body": "Here is what you can do.",
+      "noMachine": "Your manager has not added a machine yet.",
+      "work": "My work",
+      "report": "Report a problem",
+      "help": "Help",
+      "ok": "Got it"
+    }
+  },
+  "steps": {
+    "title": "First steps",
+    "progress": "{{done}} steps done out of {{total}}",
+    "hide": "Hide the first steps",
+    "done": "done",
+    "alone": "I work alone",
+    "rules": "Working rules",
+    "site": {
+      "title": "Describe your site",
+      "reason": "Your machines and teams belong to this place.",
+      "action": "Describe"
+    },
+    "machine": {
+      "title": "Add a machine",
+      "reason": "Every job is done on a machine.",
+      "action": "Add"
+    },
+    "team": {
+      "title": "Create a team",
+      "reason": "One is enough to start.",
+      "action": "Create"
+    },
+    "technician": {
+      "title": "Add a technician",
+      "reason": "Their hours are needed to close orders.",
+      "action": "Add"
+    },
+    "order": {
+      "title": "Create a work order",
+      "reason": "It says what to do, on which machine and by whom.",
+      "action": "Create"
+    },
+    "close_order": {
+      "title": "Close this order",
+      "reason": "The work done becomes the machine's history.",
+      "action": "Open"
+    },
+    "after": {
+      "team": "After the team",
+      "machine": "After the machine",
+      "order": "After the order"
+    },
+    "next": {
+      "title": "Next",
+      "phone": "Give phone access",
+      "backup": "Back up outside the PC"
+    },
+    "complete": {
+      "text": "Everything is in place. Each closed order adds to the history of your machines.",
+      "close": "Close the list"
+    },
+    "notAlone": "I no longer work alone"
+  },
+  "tours": {
+    "home": {
+      "home-menu": {
+        "title": "The menu",
+        "body": "All your screens, by group. Click a group to open it."
+      },
+      "home-attention": {
+        "title": "Needs action now",
+        "body": "What is waiting for you today. A click opens the list."
+      },
+      "home-search": {
+        "title": "Go faster",
+        "body": "Type the name of a screen, then Enter."
+      },
+      "home-account": {
+        "title": "Your account",
+        "body": "Language, display, profile and Settings are here."
+      },
+      "home-guide": {
+        "title": "Need help?",
+        "body": "This button opens the tours, the first steps and the help again."
+      }
+    },
+    "org": {
+      "org-tree": {
+        "title": "The tree",
+        "body": "Your plant level by level: site, workshop, line."
+      },
+      "org-draft": {
+        "title": "Make changes",
+        "body": "You work on a draft. Nothing changes for the others until you publish."
+      },
+      "org-levels": {
+        "title": "Levels",
+        "body": "They say what goes under what."
+      },
+      "org-publish": {
+        "title": "Publish",
+        "body": "Your changes go live for everyone."
+      }
+    },
+    "equipment": {
+      "equipment-create": {
+        "title": "Add a machine",
+        "body": "Fill in the fields marked *. The rest can wait."
+      },
+      "equipment-views": {
+        "title": "Table or tree",
+        "body": "The tree shows motors and pumps under their machine."
+      },
+      "equipment-list": {
+        "title": "The record",
+        "body": "Click a row: history, documents and the QR code to stick on the machine."
+      }
+    },
+    "orders": {
+      "orders-breakdown": {
+        "title": "Breakdown",
+        "body": "Machine down? The order is created and started in one go. If a permit is required, it waits for the permit."
+      },
+      "orders-create": {
+        "title": "New WO",
+        "body": "A work order (WO) prepares a job. No request is needed."
+      },
+      "orders-list": {
+        "title": "The order",
+        "body": "Click an order to plan it, enter the hours, then finish it."
+      },
+      "orders-views": {
+        "title": "Other views",
+        "body": "The same orders as a list or on a calendar."
+      }
+    },
+    "requests": {
+      "requests-create": {
+        "title": "New Request",
+        "body": "It reports a problem. It does not start the work yet."
+      },
+      "requests-queues": {
+        "title": "The queues",
+        "body": "They sort the requests by what is still to decide."
+      },
+      "requests-list": {
+        "title": "The request",
+        "body": "Click a row to follow it. Once it is approved, convert it to a work order."
+      }
+    },
+    "pm": {
+      "pm-create": {
+        "title": "New plan",
+        "body": "Work to repeat. How often is set in its version. It counts once approved, published and activated."
+      },
+      "pm-forecast": {
+        "title": "The forecast",
+        "body": "After activating a plan, click here to work out its next dates."
+      },
+      "pm-views": {
+        "title": "Plans and due dates",
+        "body": "A work order is created from a due date."
+      }
+    },
+    "planning": {
+      "planning-ready": {
+        "title": "Ready",
+        "body": "Click a card to commit it to the schedule."
+      },
+      "planning-blocked": {
+        "title": "Blocked",
+        "body": "Each card says what is missing."
+      },
+      "planning-crew": {
+        "title": "The team",
+        "body": "Pick one to see its technicians."
+      },
+      "planning-views": {
+        "title": "Other views",
+        "body": "The weekly schedule and the calendar are here."
+      }
+    },
+    "personnel": {
+      "personnel-teams": {
+        "title": "Teams",
+        "body": "Create the team first: each person joins one."
+      },
+      "personnel-create": {
+        "title": "Add a person",
+        "body": "To give them access, tick “Create MaintaFox account” at the bottom of the form. Their phone is linked in Users & roles."
+      },
+      "personnel-availability": {
+        "title": "Availability",
+        "body": "Leave and absences: the schedule takes them into account."
+      },
+      "personnel-calendar": {
+        "title": "Public holidays",
+        "body": "Your non-working days are set here."
+      }
+    },
+    "stock": {
+      "stock-master": {
+        "title": "Articles",
+        "body": "“Available” is what is left once reserved parts are taken off."
+      },
+      "stock-issueDesk": {
+        "title": "Issue desk",
+        "body": "Issue the part to the order: its cost follows the machine."
+      },
+      "stock-procurement": {
+        "title": "Purchasing",
+        "body": "The person who prepares an order does not approve it, unless the site rule allows it."
+      },
+      "stock-controls": {
+        "title": "Counts",
+        "body": "Count the shelves and correct the differences."
+      }
+    }
+  }
+}

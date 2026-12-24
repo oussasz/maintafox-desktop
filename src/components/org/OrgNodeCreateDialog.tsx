@@ -44,6 +44,8 @@ export interface OrgNodeCreateDialogProps {
   structureModelId: number;
   /** Bump when draft types/rules change so an open dialog reloads allowed children. */
   schemaRevision?: number;
+  /** Code proposed when the window opens; the person may change it. */
+  suggestedCode?: string;
   onCreated: (nodeId: number) => void;
 }
 
@@ -54,6 +56,7 @@ export function OrgNodeCreateDialog({
   parentNode,
   structureModelId,
   schemaRevision = 0,
+  suggestedCode = "",
   onCreated,
 }: OrgNodeCreateDialogProps) {
   const { t } = useTranslation("org");
@@ -86,12 +89,12 @@ export function OrgNodeCreateDialog({
 
   useEffect(() => {
     if (!open) return;
-    setCode("");
+    setCode(suggestedCode);
     setName("");
     setDescription("");
     setNodeTypeId("");
     void load();
-  }, [open, load, schemaRevision]);
+  }, [open, load, schemaRevision, suggestedCode]);
 
   const allowedChildTypes = useMemo(
     () =>

@@ -550,5 +550,38 @@
     "assigned_one": "{{site}} given to {{count}} record.",
     "assigned_other": "{{site}} given to {{count}} records.",
     "close": "Close"
+  },
+  "firstSite": {
+    "title": "Your first site",
+    "progress": "Step {{step}} of {{total}}",
+    "close": "Close this guide",
+    "level": {
+      "site": "Site",
+      "workshop": "Workshop",
+      "line": "Line"
+    },
+    "draft": {
+      "text": "Start a draft. It is a working copy: nothing changes before you publish.",
+      "action": "Start the draft"
+    },
+    "openDraft": {
+      "text": "Your draft is started. Open it to go on.",
+      "action": "Open the draft"
+    },
+    "levels": {
+      "text": "Prepare the levels Site, Workshop and Line. They say what goes under what.",
+      "action": "Prepare the levels"
+    },
+    "site": {
+      "text": "Add your site under the company. Its name is enough, the code is proposed.",
+      "action": "Add the site"
+    },
+    "publish": {
+      "text": "Publish to put the site in service. Your password may be asked."
+    },
+    "done": {
+      "text": "{{name}} is in service. You can place your machines there.",
+      "action": "Go on with the first steps"
+    }
   }
 }

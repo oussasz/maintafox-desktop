@@ -788,5 +788,9 @@
   "messages": {
     "open": "Messages",
     "aria": "Messages, {{count}} unread"
+  },
+  "guide": {
+    "open": "Help and tours",
+    "help": "Help"
   }
 }
