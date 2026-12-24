@@ -250,8 +250,7 @@ async fn a_plant_is_new_only_when_every_account_is_newer_than_the_guidance() {
     let db = new_plant().await;
     exec(
         &db,
-        "UPDATE seaql_migrations SET applied_at = strftime('%s', '2026-12-24 00:01:00') \
-         WHERE version = 'm20261224_000312_technician_model_phone_rights'",
+        "UPDATE seaql_migrations SET applied_at = strftime('%s', '2026-12-24 00:01:00')",
     )
     .await;
     for (created, expected) in [
@@ -288,6 +287,18 @@ async fn a_plant_is_new_only_when_every_account_is_newer_than_the_guidance() {
     .await;
     assert!(!read(&db).await.new_plant);
     exec(&db, "DELETE FROM sync_inbox WHERE entity_sync_id = 'fs-waiting'").await;
+
+    // An earlier migration applied "after" this one: the clock was wrong at the update.
+    let move_first = |time: &str| {
+        format!(
+            "UPDATE seaql_migrations SET applied_at = strftime('%s', '2026-12-24 {time}') \
+             WHERE version = (SELECT MIN(version) FROM seaql_migrations)"
+        )
+    };
+    exec(&db, &move_first("00:01:30")).await;
+    assert!(!read(&db).await.new_plant);
+    exec(&db, &move_first("00:01:00")).await;
+    assert!(read(&db).await.new_plant);
 
     // The date of the guidance is unknown: silent.
     exec(

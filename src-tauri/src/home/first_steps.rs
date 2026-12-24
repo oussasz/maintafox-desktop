@@ -213,24 +213,27 @@ async fn not_started(db: &DatabaseConnection) -> AppResult<bool> {
 }
 
 /// Every account, deleted ones included, is at least as recent as the guidance on this PC. An
-/// account received and not applied yet, or no migration date, means "not new": nothing opens by
+/// account received and not applied yet, a clock that went back between two updates (an earlier
+/// migration applied "after" this one), or no migration date, means "not new": nothing opens by
 /// itself.
 async fn is_new_plant(db: &DatabaseConnection) -> AppResult<bool> {
     let Some(row) = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT applied_at, \
+            "SELECT g.applied_at AS applied_at, \
                  EXISTS (SELECT 1 FROM sync_inbox \
                          WHERE entity_type = 'user_accounts' AND apply_status <> 'applied') \
-                 OR EXISTS (SELECT 1 FROM sync_conflicts WHERE entity_type = 'user_accounts') AS waiting \
-             FROM seaql_migrations WHERE version = ?",
+                 OR EXISTS (SELECT 1 FROM sync_conflicts WHERE entity_type = 'user_accounts') \
+                 OR EXISTS (SELECT 1 FROM seaql_migrations o \
+                            WHERE o.version < g.version AND o.applied_at > g.applied_at) AS doubt \
+             FROM seaql_migrations g WHERE g.version = ?",
             [GUIDANCE_SINCE_MIGRATION.into()],
         ))
         .await?
     else {
         return Ok(false);
     };
-    if decode::<i64>(&row, "waiting")? == 1 {
+    if decode::<i64>(&row, "doubt")? == 1 {
         return Ok(false);
     }
     let Some(since) = DateTime::<Utc>::from_timestamp(decode::<i64>(&row, "applied_at")?, 0) else {
