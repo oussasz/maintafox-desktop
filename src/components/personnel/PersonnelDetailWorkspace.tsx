@@ -517,7 +517,7 @@ export function PersonnelDetailWorkspace({ detail }: PersonnelDetailWorkspacePro
             <div className="mt-3 space-y-2 rounded-tile border border-dashed border-surface-border p-3">
               <div className="text-sm font-medium">{t("detail.rates.addTitle")}</div>
               {rateError ? <p className="text-sm text-destructive">{rateError}</p> : null}
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="field-row grid gap-2 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label htmlFor="detail-labor-rate">{t("field.laborRate")}</Label>
                   <DecimalField

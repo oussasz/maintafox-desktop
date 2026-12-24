@@ -534,7 +534,7 @@ export function RepairableDetailDialog({
                     </ul>
                   )}
                   <PermissionGate permission={P.INV_PROCURE}>
-                    <div className="grid gap-2 rounded-tile border p-3 sm:grid-cols-[1fr_160px_auto]">
+                    <div className="field-row grid gap-2 rounded-tile border p-3 sm:grid-cols-[1fr_160px_auto]">
                       <div className="space-y-1">
                         <Label>{t("procurement.repairableDetail.documents.fields.ref")}</Label>
                         <Input value={docRef} onChange={(e) => setDocRef(e.target.value)} />
@@ -554,7 +554,7 @@ export function RepairableDetailDialog({
                           </SelectContent>
                         </Select>
                       </div>
-                      <div className="flex items-end">
+                      <div className="field-action">
                         <Button
                           size="sm"
                           disabled={saving || !docRef.trim()}
@@ -572,7 +572,7 @@ export function RepairableDetailDialog({
                     <h3 className="text-sm font-semibold">
                       {t("procurement.repairableDetail.sections.closeFields")}
                     </h3>
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="field-row grid gap-3 sm:grid-cols-2">
                       <div className="space-y-1">
                         <Label>{t("procurement.repairableDetail.fields.repairCost")}</Label>
                         <DecimalField

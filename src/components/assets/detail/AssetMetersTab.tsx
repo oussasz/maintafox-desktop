@@ -625,7 +625,7 @@ function RecordReadingDialog({
         />
       }
     >
-      <form id={formId} onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+      <form id={formId} onSubmit={submit} className="field-row grid gap-4 sm:grid-cols-2">
         {replacement ? (
           <p className="text-sm text-text-secondary sm:col-span-2">{t("meters.replace.body")}</p>
         ) : null}
@@ -808,7 +808,11 @@ function AddMeterDialog({
         />
       }
     >
-      <form id={formId} onSubmit={(e) => void submit(e)} className="grid gap-4 sm:grid-cols-2">
+      <form
+        id={formId}
+        onSubmit={(e) => void submit(e)}
+        className="field-row grid gap-4 sm:grid-cols-2"
+      >
         <FormField name={`${formId}-name`} label={t("meters.name")} required>
           <Input id={`${formId}-name`} value={name} onChange={(e) => setName(e.target.value)} />
         </FormField>
@@ -892,10 +896,12 @@ function AddMeterDialog({
             onChange={(e) => setRollover(e.target.value)}
           />
         </FormField>
-        <label className="flex min-h-f34 items-center gap-2 self-end text-sm">
-          <Checkbox checked={primary} onCheckedChange={(v) => setPrimary(v === true)} />
-          {t("meters.primary")}
-        </label>
+        <div className="field-action">
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={primary} onCheckedChange={(v) => setPrimary(v === true)} />
+            {t("meters.primary")}
+          </label>
+        </div>
       </form>
     </EntityFormDialog>
   );
@@ -993,7 +999,11 @@ function ThresholdsDialog({
         />
       }
     >
-      <form id={formId} onSubmit={(e) => void submit(e)} className="grid gap-4 sm:grid-cols-2">
+      <form
+        id={formId}
+        onSubmit={(e) => void submit(e)}
+        className="field-row grid gap-4 sm:grid-cols-2"
+      >
         <div className="sm:col-span-2">
           <FormField
             name={`${formId}-direction`}

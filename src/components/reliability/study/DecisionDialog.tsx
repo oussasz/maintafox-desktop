@@ -244,7 +244,7 @@ export function DecisionDialog({
         <p className="text-xs text-text-muted">{t("rams.decision.noPlans")}</p>
       ) : null}
       {kind === "pm_interval" ? (
-        <div className="grid items-start gap-f13 sm:grid-cols-2">
+        <div className="field-row grid items-start gap-f13 sm:grid-cols-2">
           <FormField name="decision-plan" label={t("rams.decision.plan")}>
             <Select
               value={planId == null ? "" : String(planId)}
@@ -283,7 +283,7 @@ export function DecisionDialog({
           ) : null}
         </div>
       ) : (
-        <div className="grid items-start gap-f13 sm:grid-cols-2">
+        <div className="field-row grid items-start gap-f13 sm:grid-cols-2">
           <FormField name="decision-equipment" label={t("rams.decision.equipment")}>
             <Select
               value={equipmentId == null ? "" : String(equipmentId)}

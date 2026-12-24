@@ -386,7 +386,7 @@ export function CostCenterDialog({
             void submit();
           }}
         >
-          <div className="grid grid-cols-3 gap-f13">
+          <div className="field-row grid grid-cols-3 gap-f13">
             <div className="space-y-f5">
               <Label htmlFor="cc-code">{t("planning.col.code")}</Label>
               <Input id="cc-code" value={code} onChange={(e) => setCode(e.target.value)} required />
@@ -1059,7 +1059,7 @@ function LineDialog({
               </SelectContent>
             </Select>
           </div>
-          <div className="grid grid-cols-2 gap-f13">
+          <div className="field-row grid grid-cols-2 gap-f13">
             <div className="space-y-f5">
               <Label htmlFor="line-bucket">{t("planning.col.category")}</Label>
               <Select value={bucket} onValueChange={setBucket}>

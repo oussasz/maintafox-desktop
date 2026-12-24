@@ -455,7 +455,7 @@ export function InspectionScheduleDialog({
           </DialogHeader>
           {loadError != null ? <ErrorState error={loadError} /> : null}
 
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="field-row grid gap-3 md:grid-cols-2">
             <FormField name="sched-code" label={t("schedules.code")} required error={err("code")}>
               <Input
                 id="sched-code"
@@ -520,7 +520,7 @@ export function InspectionScheduleDialog({
           </fieldset>
 
           {form.triggerKind === "calendar" ? (
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className="field-row grid gap-3 md:grid-cols-3">
               <FormField
                 name="sched-every"
                 label={t("schedules.every.label")}
@@ -643,7 +643,7 @@ export function InspectionScheduleDialog({
                   </Select>
                 )}
               </FormField>
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="field-row grid gap-3 md:grid-cols-2">
                 <FormField
                   name="sched-meter-interval"
                   label={t("schedules.meterInterval")}
