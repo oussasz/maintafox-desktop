@@ -9,6 +9,7 @@ import {
 
 type Rgba = [number, number, number, number];
 const CLEAR: Rgba = [0, 0, 0, 0];
+const TAUPE: Rgba = [190, 180, 165, 255];
 const WHITE: Rgba = [255, 255, 255, 255];
 const NAVY: Rgba = [20, 40, 80, 255];
 const GREEN: Rgba = [34, 181, 115, 255];
@@ -300,6 +301,39 @@ describe("lookAtLogo", () => {
       expect(found?.original.height).toBeGreaterThan(250);
       expect(found?.original.height).toBeLessThan(300);
     }
+  });
+
+  it("never loses a frame from the stored original, whatever its width, ground or size", () => {
+    const beige: Rgba = [242, 232, 213, 255];
+    const words = [...Array(12).keys()].map((i): Shape => [30 + i * 8, 28, 4, 14, NAVY]);
+    const lost: string[] = [];
+    for (const [at, around] of [
+      ["transparent", CLEAR],
+      ["paper", WHITE],
+      ["edge", null],
+    ] as const) {
+      for (const inside of [WHITE, beige]) {
+        for (const colour of [ORANGE, NAVY, RED, TAUPE]) {
+          for (const width of [1, 2, 4, 6, 10]) {
+            for (const times of [1, 4]) {
+              const margin = around ? 5 : 0;
+              const [w, h] = [150 - 2 * margin, 70 - 2 * margin];
+              const p = picture(150, 70, around ?? colour, [
+                [margin, margin, w, h, colour],
+                [margin + width, margin + width, w - 2 * width, h - 2 * width, inside],
+                ...words,
+              ]);
+              const kept = lookAtLogo(times === 1 ? p : enlarged(p, times), 2 * times)?.original;
+              if (!kept || kept.width < (w - 2) * times || kept.height < (h - 2) * times) {
+                const size = kept ? `${kept.width}x${kept.height}` : "nothing";
+                lost.push(`${at} ${inside.join()} ${colour.join()} ${width} x${times}: ${size}`);
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(lost).toEqual([]);
   });
 
   it("finds a pale card inside a coloured border", () => {

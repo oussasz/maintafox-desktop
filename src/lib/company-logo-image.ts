@@ -351,11 +351,14 @@ function withoutPaperAround(p: Pixels, paper: Rgba): Pixels {
 
 /**
  * The card on a ground of its own colour. `paper`: what it stood on, null when transparent; at the
- * rim, only the mix of card and paper is painted over: a border drawn around the card stays.
+ * rim, only the mix of card and paper is painted over: a border drawn around the card stays. The
+ * margin of one pixel keeps that border from being taken for the background.
  */
 function onCard(p: Pixels, card: Rgba, paper: Rgba | null, rim: number): Pixels {
   const deep = depths(p, rim + 1);
-  const data = new Uint8ClampedArray(p.data);
+  const [width, height] = [p.width + 2, p.height + 2];
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let i = 0; i < width * height; i++) data.set([card[0], card[1], card[2], 255], i * 4);
   const isMix = (i: number, ground: Rgba) =>
     [0, 1, 2].every((k) => {
       const [v, a, b] = [p.data[i * 4 + k] ?? 0, card[k] ?? 0, ground[k] ?? 0];
@@ -364,15 +367,15 @@ function onCard(p: Pixels, card: Rgba, paper: Rgba | null, rim: number): Pixels 
     });
   for (let i = 0; i < deep.length; i++) {
     const d = deep[i] ?? 0;
-    if (d > rim) continue;
-    const alpha = d > 0 && isMix(i, paper ?? card) ? 0 : (p.data[i * 4 + 3] ?? 0);
+    if (d <= rim && isMix(i, paper ?? card)) continue;
+    const to = ((Math.floor(i / p.width) + 1) * width + (i % p.width) + 1) * 4;
+    const alpha = p.data[i * 4 + 3] ?? 0;
     for (let k = 0; k < 3; k++) {
       const back = card[k] ?? 0;
-      data[i * 4 + k] = back + (((p.data[i * 4 + k] ?? 0) - back) * alpha) / 255;
+      data[to + k] = back + (((p.data[i * 4 + k] ?? 0) - back) * alpha) / 255;
     }
-    data[i * 4 + 3] = 255;
   }
-  return { ...p, data };
+  return { data, width, height };
 }
 
 /**
@@ -558,10 +561,15 @@ export function lookAtLogo(p: Pixels, reach: number, cards = 0): LogoLook | null
   const paper = bg === "none" ? null : bg;
   const cut = paper ? withoutPaperAround(source, paper) : source;
   // Then deeper: past a border drawn around it.
-  const card = cards < MAX_CARDS ? (cardOf(cut, reach) ?? cardOf(cut, 3 * reach)) : null;
+  let card: Rgba | null = null;
+  for (const depth of cards < MAX_CARDS ? [1, 3, 6] : []) card ??= cardOf(cut, depth * reach);
   // Of the paper's own colour, it is only the paper inside a frame.
   if (card && !(paper && distance(card, paper) < NOISE)) {
     const look = lookAtLogo(onCard(cut, card, paper, reach), reach, cards + 1);
+    // "Paper" that is not white can be a frame at the picture's very edge: the original keeps it.
+    if (look && paper && !isWhite(paper)) {
+      return { ...look, original: p, alone: false, readsOnNavy: false };
+    }
     // Null: nothing on it, the pale shape is the logo itself.
     if (look) return look;
   }
