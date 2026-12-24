@@ -27,7 +27,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { WoCompletionGatesChecklist } from "@/components/wo/WoCompletionGatesChecklist";
 import { useSession } from "@/hooks/use-session";
 import { formatDurationMinutes, hoursToMinutes } from "@/lib/display";
-import { getPlanAdherence, type WoPlanAdherence } from "@/services/wo-execution-service";
+import { getPlanAdherence, listLabor, type WoPlanAdherence } from "@/services/wo-execution-service";
 import { evaluateWoCompletionGates } from "@/services/wo-service";
 import { useWoStore } from "@/stores/wo-store";
 import type { WoCompletionGate, WorkOrder } from "@shared/ipc-types";
@@ -173,11 +173,17 @@ interface WoCompletionDialogProps {
   wo: WorkOrder;
   /** Shows the Closeout tab of the order behind this window. */
   onCompleteInCloseout: () => void;
+  /** Shows the Execution tab of the order behind this window, where labour is booked. */
+  onBookLabor: () => void;
 }
 
 type DialogStep = "summary" | "form";
 
-export function WoCompletionDialog({ wo, onCompleteInCloseout }: WoCompletionDialogProps) {
+export function WoCompletionDialog({
+  wo,
+  onCompleteInCloseout,
+  onBookLabor,
+}: WoCompletionDialogProps) {
   const { t } = useTranslation("ot");
   const { info } = useSession();
   const showCompletionDialog = useWoStore((s) => s.showCompletionDialog);
@@ -192,6 +198,8 @@ export function WoCompletionDialog({ wo, onCompleteInCloseout }: WoCompletionDia
   const [gates, setGates] = useState<WoCompletionGate[]>([]);
   const [gatesLoading, setGatesLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  /** Hours are booked under labour (what the close asks for); null while unknown. */
+  const [hoursBooked, setHoursBooked] = useState<boolean | null>(null);
   const [actualEnd, setActualEnd] = useState(() => toDatetimeLocal(new Date()));
   const [hoursWorked, setHoursWorked] = useState("");
   const [conclusion, setConclusion] = useState("");
@@ -223,6 +231,24 @@ export function WoCompletionDialog({ wo, onCompleteInCloseout }: WoCompletionDia
       setAdherenceLoading(false);
     }
   }, [wo.id]);
+
+  const loadHoursBooked = useCallback(async () => {
+    setHoursBooked(null);
+    if ((wo.active_labor_hours ?? 0) > 0) {
+      setHoursBooked(true);
+      return;
+    }
+    try {
+      const entries = await listLabor(wo.id);
+      setHoursBooked(entries.some((entry) => (entry.hours_worked ?? 0) > 0));
+    } catch {
+      setHoursBooked(null);
+    }
+  }, [wo.id, wo.active_labor_hours]);
+
+  useEffect(() => {
+    if (showCompletionDialog) void loadHoursBooked();
+  }, [showCompletionDialog, loadHoursBooked]);
 
   useEffect(() => {
     if (!showCompletionDialog) return;
@@ -369,6 +395,23 @@ export function WoCompletionDialog({ wo, onCompleteInCloseout }: WoCompletionDia
           </Button>
         ) : null}
 
+        {step === "form" && hoursBooked === false ? (
+          <div className="space-y-2 rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg">
+            <p>{t("completion.noBookedHours")}</p>
+            <Button
+              variant="link"
+              className="h-auto p-0"
+              onClick={() => {
+                keepEntriesFor.current = wo.id;
+                closeCompletionDialog();
+                onBookLabor();
+              }}
+            >
+              {t("completion.bookHours")}
+            </Button>
+          </div>
+        ) : null}
+
         <div className="flex justify-end gap-2 pt-2">
           {step === "summary" ? (
             <>
@@ -395,7 +438,7 @@ export function WoCompletionDialog({ wo, onCompleteInCloseout }: WoCompletionDia
               </Button>
               <Button
                 onClick={() => void handleSubmit()}
-                disabled={submitting || blockingCount > 0}
+                disabled={submitting || blockingCount > 0 || hoursBooked === false}
               >
                 {t("completion.submit")}
               </Button>

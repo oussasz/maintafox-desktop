@@ -30,7 +30,7 @@ import {
 import { StatusChip } from "@/components/ui/status-chip";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useSession } from "@/hooks/use-session";
-import { appErrorReason, appErrorText, describeAppError } from "@/lib/app-error";
+import { appErrorReason, appErrorReasons, appErrorText, describeAppError } from "@/lib/app-error";
 import { formatOrDash, formatPersonLabel } from "@/lib/display";
 import { useReadableLists } from "@/lib/list-access";
 import {
@@ -182,6 +182,26 @@ function fromDatetimeLocal(value: string): string {
   return Number.isNaN(d.getTime()) ? value : d.toISOString();
 }
 
+/** Start + expected duration, as the end field holds it; "" when either is missing. */
+function plannedEndFrom(start: string, hours: string): string {
+  const startMs = new Date(start).getTime();
+  const duration = Number(hours);
+  if (Number.isNaN(startMs) || !hours.trim() || !(duration > 0)) return "";
+  return toDatetimeLocal(new Date(startMs + duration * 3_600_000).toISOString());
+}
+
+/** Statuses whose plan form can still be saved: only there is an empty end filled in. */
+function filledEnd(wo: WorkOrder): string {
+  const status = wo.status_code ?? "draft";
+  if (wo.planned_end || !(PLANNING_EDITABLE.has(status) || READY_SCHEDULE_EDITABLE.has(status))) {
+    return "";
+  }
+  return plannedEndFrom(
+    toDatetimeLocal(wo.planned_start),
+    wo.expected_duration_hours != null ? String(wo.expected_duration_hours) : "",
+  );
+}
+
 function parseNumber(value: string): number | null {
   if (!value.trim()) return null;
   const n = Number(value);
@@ -273,7 +293,11 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
 
     const [plannerId, setPlannerId] = useState(wo.planner_id != null ? String(wo.planner_id) : "");
     const [plannedStart, setPlannedStart] = useState(toDatetimeLocal(wo.planned_start));
-    const [plannedEnd, setPlannedEnd] = useState(toDatetimeLocal(wo.planned_end));
+    const [plannedEnd, setPlannedEnd] = useState(
+      () => toDatetimeLocal(wo.planned_end) || filledEnd(wo),
+    );
+    /** The end this form filled in itself: it follows start and duration until someone edits it. */
+    const autoEnd = useRef(filledEnd(wo));
     /** Chosen Classe horaire window (`class_version_id`; "" = no shift). */
     const [shiftVersionId, setShiftVersionId] = useState(
       wo.shift_class_version_id != null ? String(wo.shift_class_version_id) : "",
@@ -287,6 +311,12 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
     const [expectedHours, setExpectedHours] = useState(
       wo.expected_duration_hours != null ? String(wo.expected_duration_hours) : "",
     );
+    /** Fills the end after a change of start or duration, never over an end someone typed. */
+    const refillEnd = (start: string, hours: string) => {
+      if (plannedEnd && plannedEnd !== autoEnd.current) return;
+      autoEnd.current = plannedEndFrom(start, hours);
+      setPlannedEnd(autoEnd.current);
+    };
     const [crewSize, setCrewSize] = useState(
       wo.planned_crew_size != null ? String(wo.planned_crew_size) : "",
     );
@@ -348,7 +378,8 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
       setRowVersion(wo.row_version);
       setPlannerId(wo.planner_id != null ? String(wo.planner_id) : "");
       setPlannedStart(toDatetimeLocal(wo.planned_start));
-      setPlannedEnd(toDatetimeLocal(wo.planned_end));
+      autoEnd.current = filledEnd(wo);
+      setPlannedEnd(toDatetimeLocal(wo.planned_end) || autoEnd.current);
       setShiftVersionId(wo.shift_class_version_id != null ? String(wo.shift_class_version_id) : "");
       setShiftTouched(false);
       setExpectedHours(
@@ -912,12 +943,20 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
             await loadReadiness();
           }
         } catch (e) {
-          setError(appErrorReason(e));
+          const unqualified = appErrorReasons(e).some(
+            (r) => r.code === "QUALIFICATION_GATE_BLOCKED",
+          );
+          setError(
+            unqualified
+              ? `${appErrorReason(e)} ${t("planning.qualificationOverrideRoute")}`
+              : appErrorReason(e),
+          );
         } finally {
           setEmergencyBusy(false);
         }
       },
       [
+        t,
         assignReady,
         requireActor,
         wo,
@@ -1227,7 +1266,10 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
                   <Label>{t("planning.plannedStart")}</Label>
                   <DateTimeField
                     value={plannedStart}
-                    onChange={(v) => setPlannedStart(v)}
+                    onChange={(v) => {
+                      setPlannedStart(v);
+                      refillEnd(v, expectedHours);
+                    }}
                     disabled={allFieldsDisabled}
                   />
                 </div>
@@ -1238,6 +1280,9 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
                     onChange={(v) => setPlannedEnd(v)}
                     disabled={allFieldsDisabled}
                   />
+                  {!allFieldsDisabled && !plannedEnd && !(Number(expectedHours) > 0) ? (
+                    <p className="text-xs text-text-muted">{t("planning.endRequiredHint")}</p>
+                  ) : null}
                 </div>
               </>
             ) : null}
@@ -1255,7 +1300,11 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
               <DecimalField
                 min={0}
                 value={parseNumber(expectedHours)}
-                onValueChange={(v) => setExpectedHours(v == null ? "" : String(v))}
+                onValueChange={(v) => {
+                  const hours = v == null ? "" : String(v);
+                  setExpectedHours(hours);
+                  refillEnd(plannedStart, hours);
+                }}
                 disabled={allFieldsDisabled}
               />
             </div>
@@ -1320,7 +1369,11 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
 
           <div className="rounded-tile border bg-muted/30 p-3 space-y-2">
             <p className="text-xs font-medium text-muted-foreground">
-              {t("planning.scheduleStripTitle")}
+              {t(
+                hasCommitment
+                  ? "planning.scheduleStripTitle"
+                  : "planning.scheduleStripTitleUncommitted",
+              )}
             </p>
             {hasCommitment ||
             wo.planned_start ||
@@ -1328,7 +1381,9 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
             wo.primary_responsible_id ? (
               <dl className="grid gap-2 text-sm md:grid-cols-3">
                 <div>
-                  <dt className="text-xs text-muted-foreground">{t("planning.slotLabel")}</dt>
+                  <dt className="text-xs text-muted-foreground">
+                    {t(hasCommitment ? "planning.slotLabel" : "planning.slotLabelUncommitted")}
+                  </dt>
                   <dd>
                     {wo.planned_start || wo.planned_end
                       ? `${formatDateTime(wo.planned_start)} → ${formatDateTime(wo.planned_end)}`

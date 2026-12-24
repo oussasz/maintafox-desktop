@@ -10,6 +10,7 @@ vi.mock("react-i18next", () => ({
 vi.mock("@/hooks/use-session", () => ({ useSession: () => ({ info: { user_id: 1 } }) }));
 const execution = vi.hoisted(() => ({
   getPlanAdherence: vi.fn().mockRejectedValue(new Error("none")),
+  listLabor: vi.fn().mockResolvedValue([{ hours_worked: 1 }]),
 }));
 vi.mock("@/services/wo-execution-service", () => execution);
 const gates = vi.hoisted(() => ({ evaluateWoCompletionGates: vi.fn() }));
@@ -52,10 +53,24 @@ const adherence: WoPlanAdherence = {
 };
 
 describe("WoCompletionDialog", () => {
+  it("does not finish an order with no booked hours, and leads to labour", async () => {
+    gates.evaluateWoCompletionGates.mockResolvedValue([]);
+    execution.listLabor.mockResolvedValueOnce([{ hours_worked: null }]);
+    const onBookLabor = vi.fn();
+    render(<WoCompletionDialog wo={wo} onCompleteInCloseout={vi.fn()} onBookLabor={onBookLabor} />);
+    const confirm = screen.getByRole("button", { name: "completion.summary.confirm" });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    fireEvent.click(confirm);
+    expect(await screen.findByText("completion.noBookedHours")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "completion.submit" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "completion.bookHours" }));
+    expect(onBookLabor).toHaveBeenCalled();
+  });
+
   it("shows hours, parts and tasks without a cost comparison", async () => {
     gates.evaluateWoCompletionGates.mockResolvedValue([]);
     execution.getPlanAdherence.mockResolvedValueOnce(adherence);
-    render(<WoCompletionDialog wo={wo} onCompleteInCloseout={vi.fn()} />);
+    render(<WoCompletionDialog wo={wo} onCompleteInCloseout={vi.fn()} onBookLabor={vi.fn()} />);
 
     const cost = await screen.findByText("completion.summary.costTitle");
     expect(cost.parentElement).toHaveTextContent("—");
@@ -67,7 +82,7 @@ describe("WoCompletionDialog", () => {
   it("says when the comparison could not be read, and reads it again on request", async () => {
     gates.evaluateWoCompletionGates.mockResolvedValue([]);
     execution.getPlanAdherence.mockRejectedValueOnce(new Error("none"));
-    render(<WoCompletionDialog wo={wo} onCompleteInCloseout={vi.fn()} />);
+    render(<WoCompletionDialog wo={wo} onCompleteInCloseout={vi.fn()} onBookLabor={vi.fn()} />);
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(screen.queryByText("completion.summary.loading")).not.toBeInTheDocument();
@@ -81,7 +96,13 @@ describe("WoCompletionDialog", () => {
       { code: "SYMPTOM", required: true, passed: false },
     ]);
     const onCompleteInCloseout = vi.fn();
-    render(<WoCompletionDialog wo={wo} onCompleteInCloseout={onCompleteInCloseout} />);
+    render(
+      <WoCompletionDialog
+        wo={wo}
+        onCompleteInCloseout={onCompleteInCloseout}
+        onBookLabor={vi.fn()}
+      />,
+    );
 
     fireEvent.click(await screen.findByRole("button", { name: "completion.completeInCloseout" }));
     expect(store.closeCompletionDialog).toHaveBeenCalled();
@@ -92,7 +113,7 @@ describe("WoCompletionDialog", () => {
     gates.evaluateWoCompletionGates.mockResolvedValue([
       { code: "PARTS", required: true, passed: false },
     ]);
-    render(<WoCompletionDialog wo={wo} onCompleteInCloseout={vi.fn()} />);
+    render(<WoCompletionDialog wo={wo} onCompleteInCloseout={vi.fn()} onBookLabor={vi.fn()} />);
 
     await screen.findByText("completion.gates.PARTS");
     expect(
@@ -106,7 +127,11 @@ describe("WoCompletionDialog", () => {
     ]);
     const onCompleteInCloseout = vi.fn();
     const dialog = (order: WorkOrder) => (
-      <WoCompletionDialog wo={order} onCompleteInCloseout={onCompleteInCloseout} />
+      <WoCompletionDialog
+        wo={order}
+        onCompleteInCloseout={onCompleteInCloseout}
+        onBookLabor={vi.fn()}
+      />
     );
     const { rerender } = render(dialog(wo));
     const reopen = (order: WorkOrder) => {
@@ -154,7 +179,9 @@ describe("WoCompletionDialog", () => {
       gates.evaluateWoCompletionGates.mockResolvedValue([
         { code: "SYMPTOM", required: true, passed: false },
       ]);
-      const dialog = () => <WoCompletionDialog wo={wo} onCompleteInCloseout={vi.fn()} />;
+      const dialog = () => (
+        <WoCompletionDialog wo={wo} onCompleteInCloseout={vi.fn()} onBookLabor={vi.fn()} />
+      );
       const { rerender } = render(dialog());
       const detour = async () => {
         fireEvent.click(

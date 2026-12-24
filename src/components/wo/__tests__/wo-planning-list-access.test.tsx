@@ -61,6 +61,7 @@ const stable = vi.hoisted(() => ({
 vi.mock("@/hooks/use-formatters", () => ({
   useFormatters: () => ({
     formatCurrency: (v: number) => `${v.toFixed(2)} DA`,
+    formatDateTime: (v: string | null) => v ?? "—",
     // Used by DecimalField: the stored number as typed text, and the typed text as a number.
     formatDecimalInput: (v: number | null) => (v === null ? "" : String(v)),
     parseDecimal: (raw: string) => {
@@ -397,5 +398,77 @@ describe("WoPlanningPanel — cancelling and switching saved part lines", () => 
     expect(await screen.findByTestId("wo-part-line-part-43")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "planning.parts.cancelLine" })).toHaveLength(1);
     expect(screen.getAllByRole("radiogroup", { name: "partNecessity.legendFor" })).toHaveLength(1);
+  });
+});
+
+describe("WoPlanningPanel — planned end", () => {
+  const START = "2026-03-02T07:00:00.000Z";
+
+  beforeEach(() => {
+    woSvc.evaluateWoReadiness.mockResolvedValue({ checks: [] });
+  });
+
+  function renderPanel(wo: Partial<WorkOrder>) {
+    return render(
+      <MemoryRouter>
+        <PermissionContext.Provider value={permissionsWithout()}>
+          <WoPlanningPanel wo={{ ...WO, planner_id: 7, ...wo }} canEdit />
+        </PermissionContext.Provider>
+      </MemoryRouter>,
+    );
+  }
+
+  it("fills an empty end with the start plus the expected duration, and saves it", async () => {
+    woSvc.planWo.mockReset().mockResolvedValue({ ...WO, row_version: 4 });
+    renderPanel({ planned_start: START, expected_duration_hours: 2.5 });
+
+    const save = await screen.findByRole("button", { name: "planning.planWo" });
+    expect(screen.queryByText("planning.endRequiredHint")).toBeNull();
+    fireEvent.click(save);
+
+    await waitFor(() =>
+      expect(woSvc.planWo).toHaveBeenCalledWith(
+        expect.objectContaining({ planned_start: START, planned_end: "2026-03-02T09:30:00.000Z" }),
+      ),
+    );
+  });
+
+  it("moves a filled end when the duration changes", async () => {
+    woSvc.planWo.mockReset().mockResolvedValue({ ...WO, row_version: 4 });
+    renderPanel({ planned_start: START, expected_duration_hours: 2 });
+
+    const duration = await screen.findByDisplayValue("2");
+    fireEvent.change(duration, { target: { value: "4" } });
+    fireEvent.blur(duration);
+    fireEvent.click(screen.getByRole("button", { name: "planning.planWo" }));
+
+    await waitFor(() =>
+      expect(woSvc.planWo).toHaveBeenCalledWith(
+        expect.objectContaining({ planned_end: "2026-03-02T11:00:00.000Z" }),
+      ),
+    );
+  });
+
+  it("keeps a stored end", async () => {
+    woSvc.planWo.mockReset().mockResolvedValue({ ...WO, row_version: 4 });
+    const end = "2026-03-05T16:00:00.000Z";
+    renderPanel({ planned_start: START, planned_end: end, expected_duration_hours: 2 });
+
+    fireEvent.click(await screen.findByRole("button", { name: "planning.planWo" }));
+
+    await waitFor(() =>
+      expect(woSvc.planWo).toHaveBeenCalledWith(expect.objectContaining({ planned_end: end })),
+    );
+  });
+
+  it("says the end is required when there is no duration to work it out from", async () => {
+    renderPanel({ planned_start: START });
+    expect(await screen.findByText("planning.endRequiredHint")).toBeInTheDocument();
+  });
+
+  it("calls the dates planned, not committed, without a schedule commitment", async () => {
+    renderPanel({ planned_start: START });
+    expect(await screen.findByText("planning.scheduleStripTitleUncommitted")).toBeInTheDocument();
+    expect(screen.queryByText("planning.scheduleStripTitle")).toBeNull();
   });
 });
