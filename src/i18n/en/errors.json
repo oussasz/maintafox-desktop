@@ -1143,6 +1143,8 @@
     "GATE_SET_POLICY_DOMAIN_REQUIRED": "Policy refused: specify the domain it applies to.",
     "GATE_SET_POLICY_JSON_INVALID": "Policy refused: its content is not in a readable format.",
     "GATE_SET_POLICY_NO_DRAFT": "Test refused: no draft exists for the \"{{domain}}\" domain. Create a draft first.",
+    "GATE_COMPANY_LOGO_INVALID": "Logo refused: the picture cannot be read. Choose another file.",
+    "GATE_COMPANY_LOGO_TOO_LARGE": "Logo refused: the picture exceeds {{max_kb}} KB. Choose a smaller one.",
     "GATE_SET_LOGO_UNREADABLE": "Logo refused: the file cannot be found or read. Check that it exists and that you can open it.",
     "GATE_SET_LOGO_PATH_OUTSIDE": "Logo refused: its location is outside the application data folder.",
     "GATE_SET_LOGO_PATH_INVALID": "Logo refused: its relative path is not valid.",

@@ -14,8 +14,8 @@ import {
 import { useTranslation } from "react-i18next";
 import { Link, type Location, useLocation, useNavigate } from "react-router-dom";
 
-import { logoWhite } from "@/assets/logo";
 import { AI_SETTINGS_PATH, aiRailState } from "@/components/ai/ai-rail";
+import { RailBrand } from "@/components/branding/RailBrand";
 import { useSidebarFolded } from "@/components/layout/use-sidebar-folded";
 import { mfTone } from "@/design-system/tone";
 import { useModuleCapabilities } from "@/hooks/use-module-capabilities";
@@ -24,6 +24,7 @@ import { isModuleCapabilityAllowed } from "@/lib/module-capability";
 import { cn } from "@/lib/utils";
 import { followAiEngineState, useAiStore } from "@/store/ai-store";
 import { useAppStore } from "@/store/app-store";
+import { useCompanyLogoStore } from "@/store/company-logo-store";
 import { P, type PermissionName } from "@shared/rbac/permissions.generated";
 
 export interface NavItem {
@@ -235,6 +236,14 @@ export function Sidebar({ items }: SidebarProps) {
     followAiEngineState();
     void refreshAi();
   }, [refreshAi]);
+  // Read again after each sync: the logo may have been changed on another PC.
+  const companyLogo = useCompanyLogoStore((s) => s.logo);
+  const companyName = useCompanyLogoStore((s) => s.companyName);
+  const refreshCompanyLogo = useCompanyLogoStore((s) => s.refresh);
+  const lastSyncAt = useAppStore((s) => s.syncStatus.lastSyncAt);
+  useEffect(() => {
+    void refreshCompanyLogo();
+  }, [refreshCompanyLogo, lastSyncAt]);
   const ai = aiRailState(aiStatus, aiEngine, can(P.IA_USE), can(P.IA_MANAGE));
 
   // The menu always changes page inside this window. A modifier click or a middle click on a link
@@ -465,18 +474,12 @@ export function Sidebar({ items }: SidebarProps) {
           floating && "rounded-r-frame shadow-[18px_0_50px_-10px_rgba(5,15,30,0.55)]",
         )}
       >
-        <div className="flex h-f34 shrink-0 select-none items-center gap-f13 whitespace-nowrap pl-f21">
-          <img
-            src={logoWhite}
-            alt=""
-            aria-hidden
-            decoding="async"
-            className="size-f34 shrink-0 object-contain"
-          />
-          <span className="mf-rail-fade text-title font-bold tracking-tight" style={fadeStyle()}>
-            Maintafox
-          </span>
-        </div>
+        <RailBrand
+          logo={companyLogo}
+          companyName={companyName}
+          expanded={expanded}
+          fadeStyle={fadeStyle()}
+        />
 
         <div className="mf-rail-scroll relative mt-f13 min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
           <div ref={listRef} className="relative pb-f8">

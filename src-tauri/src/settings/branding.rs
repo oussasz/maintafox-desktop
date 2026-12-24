@@ -322,6 +322,135 @@ pub async fn read_document_branding_logo_preview(
     }))
 }
 
+// ── The company's logo (side menu, printed documents) ───────────────────────────────────────────
+
+/// Tenant setting that holds the company's logo. The picture is inside the value, so it reaches
+/// every PC with the settings (a file under `tenant_branding/` stays on the PC that chose it).
+/// JSON `null`: no logo, the side menu shows Maintafox's.
+pub const COMPANY_LOGO_SETTING_KEY: &str = "company.logo";
+const COMPANY_LOGO_SCOPE: &str = "tenant";
+/// The screen trims and shrinks the chosen picture below these limits
+/// (`src/lib/company-logo-image.ts`); a larger one did not come from it.
+const COMPANY_LOGO_MAX_BYTES: usize = 150_000;
+const COMPANY_LOGO_MAX_WIDTH: u32 = 600;
+const COMPANY_LOGO_MAX_HEIGHT: u32 = 240;
+
+/// The logo as the administrator sets it.
+#[derive(Debug, Clone, Deserialize)]
+pub struct CompanyLogoInput {
+    pub png_base64: String,
+    pub mark_width: Option<u32>,
+    pub show_name: bool,
+    pub white_plate: bool,
+}
+
+/// The company's logo, checked: a PNG and how the side menu shows it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CompanyLogo {
+    pub png_base64: String,
+    /// Size of the picture, read from the PNG itself.
+    pub width: u32,
+    pub height: u32,
+    /// Width of the icon at the left of a long logo: all the folded menu shows.
+    pub mark_width: Option<u32>,
+    /// Side menu: the company's name is written beside the logo.
+    pub show_name: bool,
+    /// Side menu: the logo stands on a white plate.
+    pub white_plate: bool,
+}
+
+/// Width and height of a PNG, from its header chunk; `None` when the bytes are not a PNG.
+fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
+    const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+    if !bytes.starts_with(SIGNATURE) || bytes.get(12..16)? != b"IHDR" {
+        return None;
+    }
+    let read = |from: usize| -> Option<u32> { Some(u32::from_be_bytes(bytes.get(from..from + 4)?.try_into().ok()?)) };
+    Some((read(16)?, read(20)?))
+}
+
+/// The same checks when the logo is set and when it is read (a value received from another PC).
+fn check_company_logo(input: CompanyLogoInput) -> AppResult<CompanyLogo> {
+    let refused = |message: String| AppError::ValidationFailed(vec![message]);
+    let max_kb = COMPANY_LOGO_MAX_BYTES / 1000;
+    let too_large = || {
+        refused(format!(
+            "GATE_COMPANY_LOGO_TOO_LARGE:max_kb={max_kb}: the logo is too large"
+        ))
+    };
+    // Base64 is a third longer than the picture: refused before it is decoded.
+    if input.png_base64.len() > COMPANY_LOGO_MAX_BYTES / 3 * 4 + 4 {
+        return Err(too_large());
+    }
+    let invalid = || refused("GATE_COMPANY_LOGO_INVALID: the logo is not a readable PNG picture".into());
+    let bytes = B64.decode(input.png_base64.as_bytes()).map_err(|_| invalid())?;
+    if bytes.len() > COMPANY_LOGO_MAX_BYTES {
+        return Err(too_large());
+    }
+    let (width, height) = png_size(&bytes).ok_or_else(invalid)?;
+    if width == 0 || height == 0 {
+        return Err(invalid());
+    }
+    if width > COMPANY_LOGO_MAX_WIDTH || height > COMPANY_LOGO_MAX_HEIGHT {
+        return Err(too_large());
+    }
+    if input.mark_width.is_some_and(|mark| mark == 0 || mark > width) {
+        return Err(invalid());
+    }
+    Ok(CompanyLogo {
+        png_base64: input.png_base64,
+        width,
+        height,
+        mark_width: input.mark_width,
+        show_name: input.show_name,
+        white_plate: input.white_plate,
+    })
+}
+
+/// Set, replace or (`None`) remove the company's logo. The history keeps who and when, never the
+/// picture (`catalog::keeps_value_history`).
+pub async fn set_company_logo(
+    db: &DatabaseConnection,
+    logo: Option<CompanyLogoInput>,
+    changed_by_id: i32,
+) -> AppResult<()> {
+    let (value, summary) = match logo {
+        Some(input) => (serde_json::to_string(&check_company_logo(input)?)?, "Company logo set"),
+        None => ("null".to_string(), "Company logo removed"),
+    };
+    set_setting(
+        db,
+        COMPANY_LOGO_SETTING_KEY,
+        COMPANY_LOGO_SCOPE,
+        &value,
+        Some(changed_by_id),
+        summary,
+    )
+    .await
+}
+
+/// The company's logo; `None` when none is set. A stored value that fails the checks is logged and
+/// read as none: a picture never stops a screen or a print.
+pub async fn company_logo(db: &impl sea_orm::ConnectionTrait) -> AppResult<Option<CompanyLogo>> {
+    let Some(row) = get_setting(db, COMPANY_LOGO_SETTING_KEY, COMPANY_LOGO_SCOPE).await? else {
+        return Ok(None);
+    };
+    let raw = row.setting_value_json;
+    if raw.trim() == "null" {
+        return Ok(None);
+    }
+    let checked = serde_json::from_str::<CompanyLogoInput>(&raw)
+        .map_err(AppError::from)
+        .and_then(check_company_logo);
+    match checked {
+        Ok(logo) => Ok(Some(logo)),
+        Err(e) => {
+            tracing::warn!("the stored company logo is ignored: {e}");
+            Ok(None)
+        }
+    }
+}
+
 /// The letterhead a print uses, and whether it can be used.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PrintDocumentHeader {
@@ -443,5 +572,129 @@ mod print_header_tests {
             assert_eq!(h.html, None, "an invalid header is never printed");
             assert!(h.detail.is_some());
         }
+    }
+}
+
+#[cfg(test)]
+mod company_logo_tests {
+    use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
+
+    use super::{company_logo, set_company_logo, CompanyLogoInput, COMPANY_LOGO_MAX_BYTES, COMPANY_LOGO_SETTING_KEY};
+    use crate::sync::test_support::{exec, scalar_i64, scalar_opt_text, started_device_db, TestServer};
+
+    /// The first bytes of a PNG of that size, padded to `len`: all the engine reads of it.
+    fn png(width: u32, height: u32, len: usize) -> String {
+        let mut bytes = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
+        bytes.extend(width.to_be_bytes());
+        bytes.extend(height.to_be_bytes());
+        bytes.resize(len.max(bytes.len()), 0);
+        B64.encode(bytes)
+    }
+
+    fn input(png_base64: String) -> CompanyLogoInput {
+        CompanyLogoInput {
+            png_base64,
+            mark_width: Some(120),
+            show_name: false,
+            white_plate: true,
+        }
+    }
+
+    async fn admin(db: &sea_orm::DatabaseConnection) -> i32 {
+        i32::try_from(scalar_i64(db, "SELECT id FROM user_accounts WHERE username = 'admin'", vec![]).await)
+            .expect("admin id")
+    }
+
+    #[tokio::test]
+    async fn only_a_small_png_is_stored_and_its_size_is_read_from_the_picture() {
+        let db = started_device_db().await;
+        let user = admin(&db).await;
+        assert_eq!(company_logo(&db).await.expect("read"), None, "none at first");
+
+        for (refused, code) in [
+            (B64.encode(b"<svg onload=alert(1)>"), "GATE_COMPANY_LOGO_INVALID"),
+            ("not base64 !".to_string(), "GATE_COMPANY_LOGO_INVALID"),
+            (png(0, 120, 40), "GATE_COMPANY_LOGO_INVALID"),
+            (png(100, 50, 40), "GATE_COMPANY_LOGO_INVALID"), // the icon would be wider than the logo
+            (png(601, 120, 40), "GATE_COMPANY_LOGO_TOO_LARGE"),
+            (png(600, 241, 40), "GATE_COMPANY_LOGO_TOO_LARGE"),
+            (png(600, 120, COMPANY_LOGO_MAX_BYTES + 1), "GATE_COMPANY_LOGO_TOO_LARGE"),
+        ] {
+            let error = set_company_logo(&db, Some(input(refused)), user)
+                .await
+                .expect_err("refused")
+                .to_string();
+            assert!(error.contains(code), "{error}");
+        }
+        assert_eq!(company_logo(&db).await.expect("read"), None, "nothing was written");
+
+        set_company_logo(&db, Some(input(png(600, 157, COMPANY_LOGO_MAX_BYTES))), user)
+            .await
+            .expect("set");
+        let logo = company_logo(&db).await.expect("read").expect("a logo");
+        assert_eq!((logo.width, logo.height, logo.mark_width), (600, 157, Some(120)));
+        assert!(logo.white_plate && !logo.show_name);
+
+        // The history says who changed it, never the picture.
+        assert_eq!(
+            scalar_i64(
+                &db,
+                "SELECT COUNT(*) FROM settings_change_events WHERE setting_key_or_domain = ? \
+                 AND changed_by_id = ? AND old_value_json IS NULL AND new_value_json IS NULL",
+                vec![COMPANY_LOGO_SETTING_KEY.into(), user.into()],
+            )
+            .await,
+            1
+        );
+
+        // A damaged stored value never stops a screen.
+        exec(
+            &db,
+            "UPDATE app_settings SET setting_value_json = '{\"png_base64\":\"AAAA\"}' WHERE setting_key = ?",
+            vec![COMPANY_LOGO_SETTING_KEY.into()],
+        )
+        .await;
+        assert_eq!(company_logo(&db).await.expect("read"), None);
+    }
+
+    /// Set on one PC, seen on the other; replaced from the other; removed everywhere.
+    #[tokio::test]
+    async fn the_logo_and_its_removal_reach_the_other_pc() {
+        let mut server = TestServer::new();
+        let a = started_device_db().await;
+        let b = started_device_db().await;
+        let (admin_a, admin_b) = (admin(&a).await, admin(&b).await);
+
+        let first = png(600, 157, 2_000);
+        set_company_logo(&a, Some(input(first.clone())), admin_a)
+            .await
+            .expect("set on A");
+        server.exchange("A", &a).await;
+        let report = server.exchange("B", &b).await;
+        assert_eq!(report.materialized.conflicts, 0, "{report:?}");
+        assert_eq!(company_logo(&b).await.expect("read").expect("on B").png_base64, first);
+
+        let second = png(240, 240, 3_000);
+        set_company_logo(&b, Some(input(second.clone())), admin_b)
+            .await
+            .expect("replace on B");
+        server.exchange("B", &b).await;
+        server.exchange("A", &a).await;
+        assert_eq!(company_logo(&a).await.expect("read").expect("on A").png_base64, second);
+
+        set_company_logo(&a, None, admin_a).await.expect("remove on A");
+        server.exchange("A", &a).await;
+        server.exchange("B", &b).await;
+        assert_eq!(company_logo(&b).await.expect("read"), None);
+        assert_eq!(
+            scalar_opt_text(
+                &b,
+                "SELECT setting_value_json FROM app_settings WHERE setting_key = 'company.logo'",
+                vec![],
+            )
+            .await
+            .as_deref(),
+            Some("null")
+        );
     }
 }
