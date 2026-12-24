@@ -373,7 +373,10 @@ async fn refetch_di(txn: &impl ConnectionTrait, di_id: i64) -> AppResult<Interve
             id: di_id.to_string(),
         })?;
 
-    map_intervention_request(&row)
+    let mut di = map_intervention_request(&row)?;
+    // As every read: the approval opens straight after the triage with this request.
+    super::access::mark_declarer_decisions(txn, std::slice::from_mut(&mut di)).await?;
+    Ok(di)
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════

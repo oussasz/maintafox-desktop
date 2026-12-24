@@ -396,6 +396,15 @@ export function DiDetailDialog({
             </h3>
             <DiNextStepLabel di={di} className="text-sm" variant="action" />
           </section>
+          {/* Why there is no approve button */}
+          {actions.ownDecisionRefused ? (
+            <p
+              role="note"
+              className="rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
+            >
+              {t("review.selfDecision")}
+            </p>
+          ) : null}
 
           {/* The reviewer's question, while the requester has to answer */}
           {di.status === "returned_for_clarification" && (question.reason || question.note) ? (
