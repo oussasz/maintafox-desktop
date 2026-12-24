@@ -330,7 +330,7 @@
   },
   "notify": {
     "askTitle": "Be told of a new work order?",
-    "askText": "While Maintafox stays running in the background, the phone can tell you. It is not certain: with the app closed or locked, nothing arrives. For urgent work, someone must call you.",
+    "askText": "The phone can tell you, sometimes only for a few minutes after you leave the app; with the app closed or locked, nothing arrives. To be sure, open Maintafox. For urgent work, someone must call you.",
     "notNow": "No thanks",
     "allow": "Allow"
   },

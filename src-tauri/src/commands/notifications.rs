@@ -530,6 +530,21 @@ pub struct ShowOsToastResult {
     pub error: Option<String>,
 }
 
+/// The phone page hands over the words of its language for the new-order notification, which the
+/// engine raises (`notifications::phone_orders`). The look done at once records what is on screen.
+#[tauri::command]
+pub async fn set_phone_order_notice_texts(
+    texts: crate::notifications::phone_orders::NoticeTexts,
+    app: tauri::AppHandle,
+    notices: State<'_, crate::notifications::phone_orders::PhoneOrderNotices>,
+    state: State<'_, AppState>,
+) -> AppResult<()> {
+    let _user = require_session!(state);
+    notices.set_texts(texts);
+    crate::notifications::phone_orders::run(&app).await;
+    Ok(())
+}
+
 /// Shows one OS toast covering `notification_ids` (worded by the window) and records the outcome
 /// for each of them.
 #[tauri::command]
