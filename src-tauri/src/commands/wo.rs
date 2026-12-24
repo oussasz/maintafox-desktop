@@ -232,6 +232,7 @@ pub async fn get_wo(id: i64, state: State<'_, AppState>) -> AppResult<queries::W
     // Every permit type the plant's rules require of it, each live, missing or cleared (judged as the
     // start gate judges it; CMMS Advisor 2026-11-04).
     wo.required_permits = crate::permit::wo_gate::required_permit_views(&state.db, id).await?;
+    wo.paper_permit = crate::permit::paper::paper_permit_view(&state.db, id).await?;
 
     let transitions = queries::get_wo_transition_log(&state.db, id).await?;
     // Read after the work order: a coding saved in between moved the version, so the next
@@ -828,6 +829,7 @@ pub async fn clear_wo_permit_rule_flag(
         crate::wo::workflow::actions::permit_requirement::clear_permit_rule_flag(&state.db, input, actor_id).await?;
     // The screen shows the permit types left to obtain at once.
     wo.required_permits = crate::permit::wo_gate::required_permit_views(&state.db, wo.id).await?;
+    wo.paper_permit = crate::permit::paper::paper_permit_view(&state.db, wo.id).await?;
     Ok(wo)
 }
 

@@ -635,6 +635,7 @@ async fn start_wo_refuses_a_colleague_and_lets_the_assignee_through() {
         wo_id: f.wo,
         actor_id: i64::from(who),
         expected_row_version: rv,
+        paper_permit_confirmed: false,
     };
     let rv = row_version(&f.db, f.wo).await;
     let err = crate::commands::wo::start_wo_impl(&state_for(&f.db, f.colleague).await, input(f.colleague, rv))

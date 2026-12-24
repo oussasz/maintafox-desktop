@@ -806,6 +806,7 @@ async fn start(db: &DatabaseConnection, wo: i64, actor: i64) -> Result<crate::wo
             wo_id: wo,
             actor_id: actor,
             expected_row_version: row_version(db, wo).await,
+            paper_permit_confirmed: false,
         },
     )
     .await
@@ -840,6 +841,7 @@ async fn resume(db: &DatabaseConnection, wo: i64, actor: i64) -> Result<crate::w
             actor_id: actor,
             expected_row_version: row_version(db, wo).await,
             estimated_remaining_hours: None,
+            paper_permit_confirmed: false,
         },
     )
     .await

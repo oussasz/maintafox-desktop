@@ -1636,6 +1636,59 @@ async fn a_rule_flagged_start_needs_a_permit_of_the_rule_type() {
     assert!(matches!(outcome, ApplyOutcome::Applied), "{outcome:?}");
 }
 
+/// A start made with a paper permit, where the permits module is not in the plant's licence
+/// (`permit::paper`): applied, flag and rule type alike; a lock still fitted under a cancelled
+/// permit keeps the refusal.
+#[tokio::test]
+async fn a_start_on_a_paper_permit_is_applied_without_the_permits_module() {
+    let db = setup().await;
+    super::module_gate_tests::licence(&db, "active", &["permits"]).await;
+    let asset = insert_equipment(&db, "EQ-SYNC-PAPER").await;
+    let in_progress = text(
+        &db,
+        "SELECT entity_sync_id FROM work_order_statuses WHERE code = 'in_progress'",
+    )
+    .await
+    .expect("status sync id");
+    for (rule, lock) in [(false, false), (true, false), (false, true)] {
+        let (wo_id, _) = assigned_wo_requiring_permit(&db, asset).await;
+        if rule {
+            exec(
+                &db,
+                &format!(
+                    "UPDATE work_orders SET permit_rule_code = 'rule-1', permit_rule_permit_type = 'loto' WHERE id = {wo_id}"
+                ),
+            )
+            .await;
+        }
+        if lock {
+            let wp = advance_to_issued(&db, create_from_wo(&db, "loto", wo_id).await.expect("permit")).await;
+            apply_and_verify(&db, &add_isolation(&db, wp.id, "MCC-PAPER").await).await;
+            exec(
+                &db,
+                &format!("UPDATE work_permits SET status = 'cancelled' WHERE id = {}", wp.id),
+            )
+            .await;
+        }
+        let wo_sync = text(
+            &db,
+            &format!("SELECT entity_sync_id FROM work_orders WHERE id = {wo_id}"),
+        )
+        .await
+        .expect("wo sync id");
+        let started = with(
+            wire(&db, "work_orders", &wo_sync).await,
+            &[("status_sync_id", json!(in_progress)), ("actual_start", json!(now()))],
+        );
+        let outcome = apply(&db, "work_orders", &wo_sync, &started).await;
+        if lock {
+            assert_eq!(code(&outcome), Some("PERMIT_REQUIRED_TO_START"), "{outcome:?}");
+        } else {
+            assert!(matches!(outcome, ApplyOutcome::Applied), "rule {rule}: {outcome:?}");
+        }
+    }
+}
+
 /// The isolations a received start was judged on are applied with it, also those of a permit
 /// already on this PC.
 #[tokio::test]
@@ -8997,6 +9050,7 @@ async fn resume(db: &DatabaseConnection, wo_id: i64) -> Result<crate::wo::domain
             actor_id: APPLIER,
             expected_row_version: row_version,
             estimated_remaining_hours: None,
+            paper_permit_confirmed: false,
         },
     )
     .await

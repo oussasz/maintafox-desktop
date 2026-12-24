@@ -112,6 +112,7 @@ use chrono::{DateTime, Duration, Utc};
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde_json::{Map, Value};
 
+use crate::entitlements::module_gate::{self, ModuleGate};
 use crate::errors::{AppError, AppResult};
 use crate::permit::wo_gate::Hours;
 use crate::settings::site::{instant, InboundVerdict, MAX_CLOCK_SKEW_MINUTES};
@@ -3935,7 +3936,10 @@ pub(crate) async fn inbound_work_order_check(
         }
     }
     let remaining = remaining.filter(|_| !full_duration);
-    if permits.rows.is_empty() && flag(&wo, "requires_permit") {
+    // Without the permits module (`permit::paper`) no permit is ever received: the permit was on
+    // paper, confirmed where the work started. The devices of a plant share one licence.
+    let permits_sold = module_gate::applies(conn, ModuleGate::Permit).await?;
+    if permits.rows.is_empty() && permits_sold && flag(&wo, "requires_permit") {
         return wait(format!(
             "work order {code} requires a work permit and none has been received yet"
         ));
@@ -4080,7 +4084,26 @@ pub(crate) async fn inbound_work_order_check(
             }
         }
     }
-    if live_at_start == 0 && flag(&wo, "requires_permit") {
+    // On paper only when nothing of the module held the plant at the start, as locally: no live
+    // permit, and no lock still fitted under any of its permits, whatever their status.
+    let mut on_paper = !permits_sold && live_at_start == 0;
+    if on_paper {
+        for (permit_sync, p) in &permits.rows {
+            let isolations = permit_children(conn, "permit_isolations", permit_sync).await?;
+            if let Some(why) = isolations.blocked.clone() {
+                let pcode = field(p, "code").unwrap_or_default();
+                return wait(format!("work order {code}: permit {pcode}: {why}"));
+            }
+            let fitted = payloads(&isolations).iter().any(|i| {
+                field(i, "applied_at").is_some_and(|t| instant(t).is_none_or(|t| t <= at))
+                    && time(i, "removal_verified_at").is_none_or(|v| v > at)
+            });
+            if fitted {
+                on_paper = false;
+            }
+        }
+    }
+    if live_at_start == 0 && !on_paper && flag(&wo, "requires_permit") {
         return conflict(
             "PERMIT_REQUIRED_TO_START",
             format!("work order {code} requires a work permit and none was live when it started"),
@@ -4114,7 +4137,7 @@ pub(crate) async fn inbound_work_order_check(
         .map(String::as_str)
         .filter(|t| !live_types.iter().any(|l| l == t))
         .collect();
-    if !missing.is_empty() {
+    if !missing.is_empty() && !on_paper {
         return conflict(
             "PERMIT_TYPE_REQUIRED_TO_START",
             format!(

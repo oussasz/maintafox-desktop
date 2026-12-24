@@ -1185,6 +1185,7 @@ pub(super) async fn start(db: &DatabaseConnection, wo_id: i64, rv: i64) -> Resul
             wo_id,
             actor_id: actor,
             expected_row_version: rv,
+            paper_permit_confirmed: false,
         },
     )
     .await
@@ -3157,6 +3158,7 @@ async fn wo_gate_refuses_a_permit_expiring_before_the_planned_end() {
                 actor_id: actor,
                 expected_row_version: rv,
                 estimated_remaining_hours: None,
+                paper_permit_confirmed: false,
             },
         )
     };
@@ -3282,6 +3284,7 @@ async fn wo_gate_judges_the_estimated_end_without_a_planned_end() {
                 actor_id: actor,
                 expected_row_version: rv,
                 estimated_remaining_hours: None,
+                paper_permit_confirmed: false,
             },
         )
     };
@@ -3411,6 +3414,7 @@ async fn wo_gate_judges_late_work_on_the_moment_plus_the_duration_or_the_remaini
                 actor_id: actor,
                 expected_row_version: rv,
                 estimated_remaining_hours: remaining,
+                paper_permit_confirmed: false,
             },
         )
     };

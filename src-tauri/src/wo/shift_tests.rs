@@ -938,3 +938,30 @@ async fn a_frozen_commitment_still_refuses_the_reassignment() {
         assert_untouched(&f.db, &wo, commitment, open_crew).await;
     }
 }
+
+/// An old frozen slot of a planning module that left the licence is neither judged nor moved.
+#[tokio::test]
+async fn without_the_planning_module_an_old_slot_blocks_nothing() {
+    let f = setup().await;
+    let (_, open_crew) = planning_crew(&f.db, "OPEN").await;
+    let (_, other_crew) = planning_crew(&f.db, "OTHER").await;
+    let wo = work_order(&f.db, Some(open_crew)).await;
+    let commitment = commit_wo(&f.db, &wo, open_crew, &local_slot(21, 8)).await;
+    exec(
+        &f.db,
+        &format!("UPDATE schedule_commitments SET frozen_at = '2026-01-01T00:00:00Z' WHERE id = {commitment}"),
+    )
+    .await;
+    crate::permit::module_gate_tests::licence(&f.db, "active", &["planning"]).await;
+    let moved = assign(&f.db, &wo, other_crew).await.expect("assigned");
+    assert_eq!(moved.assigned_team_id, Some(other_crew));
+    assert_eq!(
+        scalar_i64(
+            &f.db,
+            &format!("SELECT assigned_team_id FROM schedule_commitments WHERE id = {commitment}")
+        )
+        .await,
+        open_crew,
+        "the old slot is kept as it was"
+    );
+}

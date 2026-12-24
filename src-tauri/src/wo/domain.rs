@@ -96,6 +96,17 @@ pub struct RequiredPermitView {
     pub state: String,
 }
 
+/// The permit of a work order handled on paper, where the permits module is not in the licence
+/// (`permit::paper::paper_permit_view`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PaperPermitView {
+    /// Its permit is handled on paper now: the start and the resume ask for the confirmation.
+    pub on_paper: bool,
+    /// The last confirmation: when, and by whom.
+    pub confirmed_at: Option<String>,
+    pub confirmed_by_name: Option<String>,
+}
+
 /// Complete work order record for reads.
 /// Matches all columns in `work_orders` (migration 022).
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -243,6 +254,10 @@ pub struct WorkOrder {
     /// type (`permit::wo_gate::required_permit_views`); empty elsewhere.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub required_permits: Vec<RequiredPermitView>,
+    /// Its permit handled on paper (`permit::paper::paper_permit_view`): filled by the detail read
+    /// and by the clearing of a type; `None` elsewhere, and when no permit was ever on paper.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paper_permit: Option<PaperPermitView>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub status_label: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -691,6 +706,7 @@ pub fn map_work_order(row: &QueryResult) -> AppResult<WorkOrder> {
             .map_err(|e| decode_err("deisolation_pending", e))?
             != 0,
         required_permits: Vec::new(),
+        paper_permit: None,
         status_label: row.try_get::<Option<String>>("", "status_label").unwrap_or(None),
         status_color: row.try_get::<Option<String>>("", "status_color").unwrap_or(None),
         type_code: row.try_get::<Option<String>>("", "type_code").unwrap_or(None),

@@ -227,6 +227,7 @@ async fn start(db: &DatabaseConnection, wo_id: i64, actor_id: i64, minutes: i64)
             wo_id,
             actor_id,
             expected_row_version: row_version(db, wo_id).await,
+            paper_permit_confirmed: false,
         },
     )
     .await
@@ -317,6 +318,7 @@ async fn resume(db: &DatabaseConnection, wo_id: i64, actor_id: i64, minutes: i64
             actor_id,
             expected_row_version: row_version(db, wo_id).await,
             estimated_remaining_hours: None,
+            paper_permit_confirmed: false,
         },
     )
     .await

@@ -84,6 +84,7 @@ async fn start(f: &Fixture, machine_stopped: bool) -> crate::wo::domain::WorkOrd
             requires_permit: None,
             actor_id: i64::from(f.tech),
             permit_drafting: None,
+            paper_permit_confirmed: None,
         },
     )
     .await

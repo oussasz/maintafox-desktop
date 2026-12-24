@@ -299,6 +299,7 @@ mod tests {
                 wo_id,
                 actor_id: actor,
                 expected_row_version: wo.row_version,
+                paper_permit_confirmed: false,
             },
         )
         .await
@@ -393,6 +394,7 @@ mod tests {
                 actor_id: actor,
                 expected_row_version: wo.row_version,
                 estimated_remaining_hours: None,
+                paper_permit_confirmed: false,
             },
         )
         .await
@@ -765,6 +767,7 @@ mod tests {
                 wo_id,
                 actor_id: actor,
                 expected_row_version: wo.row_version,
+                paper_permit_confirmed: false,
             },
         )
         .await

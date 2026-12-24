@@ -360,6 +360,7 @@ async fn resume(db: &DatabaseConnection, wo_id: i64) -> Result<(), AppError> {
             actor_id: admin_id(db).await,
             expected_row_version: wo_row_version(db, wo_id).await,
             estimated_remaining_hours: None,
+            paper_permit_confirmed: false,
         },
     )
     .await
@@ -2326,6 +2327,7 @@ async fn offline_work_keeps_its_author_whatever_the_order_it_arrives_in() {
                     actor_id: admin_id(&phone).await,
                     expected_row_version: wo_row_version(&phone, wo).await,
                     estimated_remaining_hours: None,
+                    paper_permit_confirmed: false,
                 },
             )
             .await

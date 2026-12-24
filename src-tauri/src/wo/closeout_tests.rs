@@ -292,6 +292,7 @@ pub(crate) mod tests {
                 wo_id,
                 actor_id: actor,
                 expected_row_version: wo.row_version,
+                paper_permit_confirmed: false,
             },
         )
         .await

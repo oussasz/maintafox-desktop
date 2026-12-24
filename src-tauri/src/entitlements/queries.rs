@@ -185,7 +185,7 @@ fn compute_effective_state(envelope: &EntitlementEnvelope) -> String {
     }
 }
 
-async fn active_envelope(db: &DatabaseConnection) -> AppResult<Option<EntitlementEnvelope>> {
+async fn active_envelope(db: &impl ConnectionTrait) -> AppResult<Option<EntitlementEnvelope>> {
     let state_row = db
         .query_one(Statement::from_sql_and_values(
             DatabaseBackend::Sqlite,
@@ -646,7 +646,7 @@ pub async fn apply_entitlement_envelope(
     })
 }
 
-pub async fn get_entitlement_summary(db: &DatabaseConnection) -> AppResult<EntitlementSummary> {
+pub async fn get_entitlement_summary(db: &impl ConnectionTrait) -> AppResult<EntitlementSummary> {
     if let Some(envelope) = active_envelope(db).await? {
         let effective_state = compute_effective_state(&envelope);
         return Ok(EntitlementSummary {
@@ -729,7 +729,7 @@ pub async fn check_entitlement_capability(
 /// included), whatever the entitlement state. `check_entitlement_capability` also refuses every
 /// capability while the entitlement is suspended, revoked or expired; this answers what the
 /// licence is, not whether it may be used right now.
-pub async fn licence_includes_capability(db: &DatabaseConnection, capability: &str) -> AppResult<bool> {
+pub async fn licence_includes_capability(db: &impl ConnectionTrait, capability: &str) -> AppResult<bool> {
     let summary = get_entitlement_summary(db).await?;
     Ok(parse_json_map(&summary.capability_map_json)
         .get(capability)

@@ -62,6 +62,7 @@ async fn joining_starts_ones_own_labour_tells_the_assignee_and_never_makes_an_ac
             requires_permit: None,
             actor_id: i64::from(tech),
             permit_drafting: None,
+            paper_permit_confirmed: None,
         },
     )
     .await

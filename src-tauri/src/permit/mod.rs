@@ -6,6 +6,7 @@ pub(crate) mod ended_hold;
 pub(crate) mod ended_under_work;
 pub mod energy_reference;
 pub mod handover_roles;
+pub mod paper;
 pub mod queries;
 pub mod required_set;
 pub mod requirement_rules;
@@ -21,7 +22,7 @@ mod access_tests;
 #[cfg(test)]
 mod lock_removal_tests;
 #[cfg(test)]
-mod module_gate_tests;
+pub(crate) mod module_gate_tests;
 #[cfg(test)]
 mod requirement_rules_tests;
 #[cfg(test)]
