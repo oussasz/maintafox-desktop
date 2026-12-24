@@ -451,7 +451,7 @@
     "plannedCrewSizeInvalid": "The crew size is a whole number of people from 1 to {{max}}.",
     "urgency": "Urgency",
     "selectUrgency": "Select urgency",
-    "assignment": "Schedule & crew (Planning SSOT)",
+    "assignment": "Schedule & crew",
     "assignedTeamId": "Crew",
     "primaryResponsibleId": "Technician (primary responsible)",
     "scheduledAt": "Scheduled at",

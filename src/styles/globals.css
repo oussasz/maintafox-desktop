@@ -1026,15 +1026,17 @@ svg.lucide {
    from its neighbours; labels sit on the line just above their field.
    Anything else standing beside fields (an icon button, a checkbox) goes in one
    wrapper with `field-action` and is centred on the fields. Other children must
-   span the whole width. A field with more than four children must group them. */
+   span the whole width. A field with more than four children must group them.
+   Exclude by [class~=…], never :not(.x): `@apply x` anywhere copies a rule naming
+   .x, with that other class in its place, and the copy matches everything. */
 .field-row.field-row {
   row-gap: 4px;
   align-items: stretch;
 }
 .field-row.field-row
-  > :is(:has(> label), label:has(> span:first-child)):not(.items-center):not(.field-action):not(
-    .hidden
-  ):not([hidden]),
+  > :is(:has(> label), label:has(> span:first-child)):not([class~="items-center"]):not(
+    [class~="field-action"]
+  ):not([class~="hidden"]):not([hidden]),
 .field-row.field-row > .field-action {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1043,11 +1045,13 @@ svg.lucide {
   align-content: start;
   min-width: 0;
 }
-.field-row.field-row > :is(:has(> label), label:has(> span:first-child)):not(.items-center) > * {
+.field-row.field-row
+  > :is(:has(> label), label:has(> span:first-child)):not([class~="items-center"])
+  > * {
   margin-block: 0 !important;
 }
 .field-row.field-row
-  > :is(:has(> label), label:has(> span:first-child)):not(.items-center)
+  > :is(:has(> label), label:has(> span:first-child)):not([class~="items-center"])
   > :first-child {
   align-self: end;
   /* Air for the ring of the active field: it must not touch its label. */
