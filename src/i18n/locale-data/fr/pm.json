@@ -25,6 +25,7 @@
     "transition": "Changer l'état du plan",
     "transitionOccurrence": "Changer l'état de l'échéance",
     "logExecution": "Saisir l'exécution",
+    "dueMenu": "Actions de l'échéance {{code}}",
     "viewFindings": "Voir les constats",
     "createFollowUpDi": "Créer une demande d'intervention (DI) de suivi",
     "createFollowUpWo": "Créer un OT de suivi",

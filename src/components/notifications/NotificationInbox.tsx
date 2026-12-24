@@ -73,6 +73,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NOTIFICATION_SEVERITY_TONE, mfTone, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
+import { usePermissionText } from "@/lib/permission-labels";
 import { cn } from "@/lib/utils";
 import {
   INBOX_VIEWS,
@@ -192,6 +193,7 @@ export function NotificationInbox({
   const { t } = useTranslation("notifications");
   const fmt = useFormatters();
   const permitTypeName = usePermitTypeName();
+  const { label: permissionName } = usePermissionText();
   const navigate = useNavigate();
   const urgency = useUrgencyScale();
   const refreshCounts = useNotificationStore((s) => s.refresh);
@@ -373,7 +375,7 @@ export function NotificationInbox({
     const busy = busyId === row.id;
     const unread = isUnread(row);
     const text = notificationText(row, t, fmt, permitTypeName);
-    const reason = notificationReason(row, t);
+    const reason = notificationReason(row, t, permissionName);
     const header = (
       <>
         <SeverityIcon severity={row.severity} />

@@ -8,7 +8,7 @@ import type { PmOccurrenceRow } from "@/services/pm-service";
 
 import { isOccurrenceOverdue } from "./pm-model";
 
-/** Asset code over its name; "—" when the plan has no single equipment. */
+/** Asset code then its name on one line; "—" when the plan has no single equipment. */
 export function PmAssetCell({
   code,
   name,
@@ -21,15 +21,15 @@ export function PmAssetCell({
     return <span className="text-xs text-text-muted">{t("labels.none")}</span>;
   }
   return (
-    <div className="min-w-0">
-      {code ? <div className="font-mono text-xs">{code}</div> : null}
+    <div className="flex min-w-0 items-baseline gap-f8 whitespace-nowrap">
+      {code ? <span className="font-mono text-xs">{code}</span> : null}
       {name ? (
-        <div
-          className="line-clamp-3 min-w-[8rem] max-w-[18rem] whitespace-normal text-xs text-text-muted"
+        <span
+          className="max-w-[10rem] truncate text-xs text-text-muted max-[1299px]:max-w-[8rem]"
           title={name}
         >
           {name}
-        </div>
+        </span>
       ) : null}
     </div>
   );
@@ -45,7 +45,14 @@ export function formatPmAsset(
 }
 
 /** Due date (and meter threshold), with the tolerance window when it is wider than the day. */
-export function PmDueLabel({ occurrence }: { occurrence: PmOccurrenceRow }) {
+export function PmDueLabel({
+  occurrence,
+  flagOverdue,
+}: {
+  occurrence: PmOccurrenceRow;
+  /** Say under the date that an open occurrence is past due (the due list). */
+  flagOverdue?: boolean;
+}) {
   const { t } = useTranslation("pm");
   const { formatDate, formatNumber } = useFormatters();
   const lines: string[] = [];
@@ -84,6 +91,9 @@ export function PmDueLabel({ occurrence }: { occurrence: PmOccurrenceRow }) {
           {line}
         </div>
       ))}
+      {flagOverdue && isOccurrenceOverdue(occurrence) ? (
+        <StatusChip label={t("labels.overdue")} tone="danger" />
+      ) : null}
     </div>
   );
 }
@@ -101,17 +111,23 @@ export function PmTimingChip({ timing }: { timing: string | null | undefined }) 
 }
 
 /** Occurrence status chip, plus an "Overdue" chip for an open occurrence past its due date. */
-export function PmOccurrenceStatus({ occurrence }: { occurrence: PmOccurrenceRow }) {
+export function PmOccurrenceStatus({
+  occurrence,
+  hideOverdue,
+}: {
+  occurrence: PmOccurrenceRow;
+  hideOverdue?: boolean;
+}) {
   const { t } = useTranslation("pm");
   return (
-    <div className="flex flex-wrap items-center gap-1">
+    <div className="flex items-center gap-f8">
       <StatusChip
         label={t(`occurrenceStatus.${occurrence.status}`, { defaultValue: occurrence.status })}
         tone={toneOf(PM_OCCURRENCE_STATUS_TONE, occurrence.status)}
         flow="pmOccurrence"
         code={occurrence.status}
       />
-      {isOccurrenceOverdue(occurrence) ? (
+      {!hideOverdue && isOccurrenceOverdue(occurrence) ? (
         <StatusChip label={t("labels.overdue")} tone="danger" />
       ) : null}
       {occurrence.status === "completed" ? (

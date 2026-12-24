@@ -42,6 +42,12 @@ describe("localizeDateTimeParams", () => {
     expect(formatDateTime(instant, "fr")).not.toBe(formatDateTime(instant, "en"));
   });
 
+  it("shows when a breakdown was found as a local time, never the stored text", () => {
+    expect(localizeDateTimeParams({ breakdown_at: "2026-10-19T06:30:00Z" }, "fr")).toEqual({
+      breakdown_at: formatDateTime(instant, "fr"),
+    });
+  });
+
   it("shows a number of hours with the language's decimal separator", () => {
     expect(localizeDateTimeParams({ hours: "2.5" }, "fr")).toEqual({ hours: "2,5" });
     expect(localizeDateTimeParams({ hours: "2.5" }, "en")).toEqual({ hours: "2.5" });

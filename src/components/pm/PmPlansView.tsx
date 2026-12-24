@@ -10,8 +10,8 @@ import type { PmPlanRow } from "@/services/pm-service";
 
 import { PmAssetCell } from "./pm-cells";
 
-/** Below a 1400 px window the active flag and the update date go (the lifecycle chip and the plan detail carry them). */
-const NARROW_HIDDEN = "max-[1399px]:hidden";
+/** Below a 1600 px window the strategy, the active flag and the update date go (the plan detail carries them). */
+const NARROW_HIDDEN = "max-[1599px]:hidden";
 
 interface PmPlansViewProps {
   plans: PmPlanRow[];
@@ -35,11 +35,9 @@ export function PmPlansView({ plans, loading, onOpenPlan }: PmPlansViewProps) {
       {
         accessorKey: "title",
         header: t("table.title"),
+        meta: { grow: true },
         cell: ({ row }) => (
-          <span
-            className="line-clamp-3 min-w-[8rem] max-w-[20rem] whitespace-normal text-sm"
-            title={row.original.title}
-          >
+          <span className="text-sm" title={row.original.title}>
             {row.original.title}
           </span>
         ),
@@ -65,6 +63,7 @@ export function PmPlansView({ plans, loading, onOpenPlan }: PmPlansViewProps) {
       {
         accessorKey: "strategy_type",
         header: t("table.strategy"),
+        meta: { className: NARROW_HIDDEN },
         cell: ({ row }) =>
           t(`strategy.${row.original.strategy_type}`, {
             defaultValue: row.original.strategy_type,
@@ -92,10 +91,7 @@ export function PmPlansView({ plans, loading, onOpenPlan }: PmPlansViewProps) {
           const crew =
             row.original.assigned_team_label || row.original.assigned_team_name || t("labels.none");
           return (
-            <span
-              className="line-clamp-2 min-w-[5rem] max-w-[12rem] whitespace-normal"
-              title={crew}
-            >
+            <span className="block max-w-[12rem] truncate" title={crew}>
               {crew}
             </span>
           );
@@ -131,11 +127,10 @@ export function PmPlansView({ plans, loading, onOpenPlan }: PmPlansViewProps) {
         columns={columns}
         data={plans}
         isLoading={loading}
+        density="compact"
+        emptyMessage={t("empty.noPlansMatch")}
         onRowClick={(row) => onOpenPlan(row.id)}
       />
-      {!loading && plans.length === 0 ? (
-        <p className="py-6 text-center text-sm text-text-muted">{t("empty.noPlansMatch")}</p>
-      ) : null}
     </div>
   );
 }

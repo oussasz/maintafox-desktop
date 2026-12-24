@@ -70,18 +70,24 @@ describe("PmDueQueueView", () => {
 
   it("offers Log execution only for an in-progress occurrence", () => {
     const execute = vi.fn();
+    const transition = vi.fn();
     renderQueue(
       [
         occ({ id: 1, status: "scheduled", plan_code: "PM-A" }),
         occ({ id: 2, status: "in_progress", plan_code: "PM-B" }),
       ],
-      { execute },
+      { execute, transition },
     );
     const buttons = screen.getAllByRole("button", { name: "Log execution" });
     expect(buttons).toHaveLength(1);
     fireEvent.click(buttons[0] as HTMLElement);
     expect(execute).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }));
-    expect(screen.getAllByRole("button", { name: "Change the due date's state" })).toHaveLength(2);
+    const menus = screen.getAllByRole("button", { name: /^Actions for the due date of/ });
+    expect(menus).toHaveLength(2);
+    // The state change sits in the row menu.
+    fireEvent.keyDown(menus[0] as HTMLElement, { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Change the due date's state" }));
+    expect(transition).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));
   });
 
   it("flags an open occurrence past its due date as overdue", () => {

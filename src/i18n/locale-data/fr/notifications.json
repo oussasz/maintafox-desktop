@@ -164,7 +164,7 @@
     "team_lead": "Vous dirigez l'équipe affectée.",
     "supervisor": "Vous encadrez la personne concernée.",
     "entity_manager": "Vous êtes responsable de ce site / secteur.",
-    "permission": "Vous détenez l'autorisation {{permission}}.",
+    "permission": "Vous détenez l'autorisation « {{permission}} ».",
     "escalation": "Escaladée vers vous (niveau {{level}}) : non acquittée {{minutes}} min après l'alerte.",
     "digest": "Votre résumé quotidien.",
     "other": "Envoyée par une règle de notification.",

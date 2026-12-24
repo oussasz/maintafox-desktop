@@ -697,7 +697,12 @@ export function WorkOrdersPage() {
       {
         accessorKey: "title",
         header: t("list.columns.title"),
-        meta: { grow: true, frozen: true },
+        // Under 1300 px the title gives up a little so the row menu stays in view.
+        meta: {
+          grow: true,
+          frozen: true,
+          growMinClass: "min-w-[13rem] max-[1299px]:min-w-[11rem]",
+        },
         cell: ({ row }) => (
           <div className="flex min-w-0 items-center gap-f8">
             <span className="truncate" title={row.original.title}>
@@ -714,7 +719,7 @@ export function WorkOrdersPage() {
         header: t("list.columns.equipment"),
         cell: ({ row }) => (
           <span
-            className="block max-w-[8rem] truncate text-xs text-text-muted"
+            className="block max-w-[8rem] truncate text-xs text-text-muted max-[1299px]:max-w-[6rem]"
             title={row.original.asset_label ?? undefined}
           >
             {row.original.asset_label ?? "—"}
@@ -745,7 +750,9 @@ export function WorkOrdersPage() {
                 flow="wo"
                 code={s}
               />
-              {isWoLifecycleState(lc) ? (
+              {/* The second word only when it says more than the status. */}
+              {isWoLifecycleState(lc) &&
+              t(`lifecycle.${lc}`) !== t(`status.${statusToI18nKey(s)}`) ? (
                 <span className="text-xs text-text-muted">{t(`lifecycle.${lc}`)}</span>
               ) : null}
               <WoDeisolationBadge wo={row.original} />

@@ -139,7 +139,9 @@ export function StatusChip({
     mark = <LevelMark level={level} />;
   } else if (position) {
     mark = <CycleMark filled={position.filled} state={position.state} />;
-  } else if (kind === "plain") {
+  } else if (kind === "plain" || (tone === "neutral" && !icon && !flow)) {
+    // A neutral state says nothing by itself: the word alone (an empty circle reads as a radio
+    // button left unticked).
     mark = null;
   } else {
     const Icon = icon ?? TONE_ICON[tone];

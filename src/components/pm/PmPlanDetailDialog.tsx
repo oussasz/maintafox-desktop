@@ -755,10 +755,12 @@ export function PmPlanDetailDialog({
                 {t("guidance.versionEffect")}
               </p>
               {siteReason ? <p className="text-xs text-text-muted">{siteReason}</p> : null}
-              <DataTable columns={versionColumns} data={versions} />
-              {versions.length === 0 && !detailLoading ? (
-                <p className="text-sm text-text-muted">{t("empty.noVersions")}</p>
-              ) : null}
+              <DataTable
+                columns={versionColumns}
+                data={versions}
+                isLoading={detailLoading === true && versions.length === 0}
+                emptyMessage={t("empty.noVersions")}
+              />
             </TabsContent>
 
             <TabsContent value="occurrences" className="space-y-3">
@@ -800,17 +802,21 @@ export function PmPlanDetailDialog({
                   </div>
                 </section>
               ) : null}
-              <DataTable columns={occurrenceColumns} data={occurrences} />
-              {occurrences.length === 0 && !detailLoading ? (
-                <p className="text-sm text-text-muted">{t("empty.noOccurrences")}</p>
-              ) : null}
+              <DataTable
+                columns={occurrenceColumns}
+                data={occurrences}
+                isLoading={detailLoading === true && occurrences.length === 0}
+                emptyMessage={t("empty.noOccurrences")}
+              />
             </TabsContent>
 
             <TabsContent value="executions" className="space-y-3">
-              <DataTable columns={executionColumns} data={executions} />
-              {executions.length === 0 && !detailLoading ? (
-                <p className="text-sm text-text-muted">{t("empty.noExecutions")}</p>
-              ) : null}
+              <DataTable
+                columns={executionColumns}
+                data={executions}
+                isLoading={detailLoading === true && executions.length === 0}
+                emptyMessage={t("empty.noExecutions")}
+              />
               {findingsFor != null ? (
                 <section className="space-y-2 rounded-tile border p-3" aria-live="polite">
                   <h4 className="text-sm font-medium">{t("sections.findings")}</h4>
