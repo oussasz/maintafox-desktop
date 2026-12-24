@@ -4,7 +4,8 @@
  * Each exported service function is called with a few argument shapes until it reaches the
  * IPC layer; the command it invokes must appear in `tauri::generate_handler![…]` in
  * src-tauri/src/lib.rs. A service calling an unregistered command is a dead button in the UI
- * (the backend answers "command not found").
+ * (the backend answers "command not found"). The phone app's direct calls are read from its
+ * sources: it calls a few commands by name, without a service.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -46,7 +47,27 @@ async function settle(p: unknown): Promise<void> {
 
 const services = import.meta.glob<Record<string, unknown>>("../*-service.ts", { eager: true });
 
+const phoneSources = import.meta.glob<string>("../../mobile/**/*.{ts,tsx}", {
+  eager: true,
+  query: "?raw",
+  import: "default",
+});
+
 describe("IPC command registration", () => {
+  it("every command the phone app calls by name is registered in lib.rs", () => {
+    const registered = registeredCommands();
+    const named = Object.entries(phoneSources)
+      .filter(([path]) => !path.includes("__tests__") && !path.includes("/preview/"))
+      .flatMap(([path, source]) =>
+        [...source.matchAll(/\binvoke(?:<[^>]*>)?\(\s*"([a-z0-9_]+)"/g)].map((m) => ({
+          command: m[1] ?? "",
+          path,
+        })),
+      );
+    expect(named.map((n) => n.command)).toContain("set_phone_order_notice_texts");
+    expect(named.filter((n) => !registered.has(n.command))).toEqual([]);
+  });
+
   it("every command invoked by a service is registered in lib.rs", async () => {
     const registered = registeredCommands();
     const invoked = new Map<string, string>();

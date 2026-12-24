@@ -389,6 +389,7 @@ pub fn run() {
         commands::notifications::get_unread_count,
         commands::notifications::list_pending_os_toasts,
         commands::notifications::show_os_toast,
+        commands::notifications::set_phone_order_notice_texts,
         commands::notifications::get_notification_channel_status,
         commands::notifications::mark_notification_read,
         commands::notifications::acknowledge_notification,
