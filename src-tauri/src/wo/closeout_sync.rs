@@ -777,8 +777,15 @@ pub(crate) async fn inbound_closeout_child_check(
     let Some(wo_id) = local_id(conn, "work_orders", &wo_sync).await? else {
         return Ok(None);
     };
-    let at = VerifiedAt::Recorded(field(&row, "verified_at").unwrap_or_default());
-    let verdict = judge_verifier(conn, wo_id, verifier, at).await?;
+    let verified_at = field(&row, "verified_at").unwrap_or_default();
+    let verdict = judge_verifier(conn, wo_id, verifier, VerifiedAt::Recorded(verified_at)).await?;
+    // Made void by a reopening: history, which no close counts. Whoever verified the first cycle may
+    // well have worked in the next one.
+    if matches!(verdict, VerifierVerdict::Refused { .. })
+        && crate::wo::reverification::made_void_by_a_reopening(conn, wo_id, verified_at).await?
+    {
+        return Ok(None);
+    }
     // The site's rule may arrive after the work done under it (or after its return to two people):
     // the verification waits for it.
     let waits_for_rule = match verdict {

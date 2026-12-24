@@ -1026,7 +1026,7 @@ pub(crate) async fn verifier_conflict(
     if responsible_of(conn, wo_id).await? == Some(verifier_user_id) {
         return Ok(Some(VERIFIER_IS_RESPONSIBLE));
     }
-    if has_labour(conn, wo_id, verifier_user_id).await? {
+    if has_labour(conn, wo_id, verifier_user_id).await? || has_labour_waiting(conn, wo_id, verifier_user_id).await? {
         return Ok(Some(VERIFIER_RECORDED_LABOUR));
     }
     Ok(did_an_earlier_finish(conn, wo_id, verifier_user_id)
@@ -1074,6 +1074,28 @@ async fn has_labour(conn: &impl ConnectionTrait, wo_id: i64, user_id: i64) -> Ap
                     OR (i.personnel_id IS NOT NULL AND i.personnel_id = \
                         (SELECT ua.personnel_id FROM user_accounts ua WHERE ua.id = ?2))) \
              LIMIT 1",
+            [wo_id.into(), user_id.into()],
+        ))
+        .await?
+        .is_some())
+}
+
+/// Hours of this person received from another device and not applied yet: hours that arrive once the
+/// work order is completed wait for its next status change (`wo::closeout_sync`), so they are not in
+/// its lines while it is verified and closed.
+async fn has_labour_waiting(conn: &impl ConnectionTrait, wo_id: i64, user_id: i64) -> AppResult<bool> {
+    Ok(conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT 1 AS w FROM sync_inbox i, user_accounts ua \
+              WHERE ua.id = ?2 AND i.entity_type = 'work_order_interveners' AND i.operation <> 'delete' \
+                AND i.apply_status IN ('pending', 'deferred') \
+                AND json_extract(i.payload_json, '$.work_order_sync_id') = \
+                    (SELECT wo.entity_sync_id FROM work_orders wo WHERE wo.id = ?1) \
+                AND (json_extract(i.payload_json, '$.intervener_sync_id') = ua.entity_sync_id \
+                     OR json_extract(i.payload_json, '$.personnel_sync_id') = \
+                        (SELECT p.entity_sync_id FROM personnel p WHERE p.id = ua.personnel_id)) \
+              LIMIT 1",
             [wo_id.into(), user_id.into()],
         ))
         .await?

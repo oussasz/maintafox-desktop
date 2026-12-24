@@ -484,3 +484,104 @@ async fn late_history_changes_nothing_stored_on_a_closed_order() {
     let shown = get_verifications(&db, wo_id).await.expect("read");
     assert!(shown[0].self_verified);
 }
+
+/// Hours entered on a phone that was offline arrive once the order is finished: they wait in the
+/// inbox, and count there already, for the verification and for the close.
+#[tokio::test]
+async fn hours_still_waiting_exclude_the_verifier() {
+    let db = setup().await;
+    let (nadia, karim) = (person(&db, "nadia").await, person(&db, "karim").await);
+    let (wo_id, sync) = finished(&db, nadia, nadia).await;
+    let Value::Object(hours) = json!({
+        "_sync_format": "row.v1",
+        "work_order_sync_id": sync,
+        "intervener_sync_id": user_sync_of(&db, karim).await,
+        "started_at": "2026-04-10T08:00:00Z",
+        "ended_at": "2026-04-10T10:00:00Z",
+        "hours_worked": 2.0,
+        "changed_by_sync_id": user_sync_of(&db, karim).await,
+    }) else {
+        unreachable!()
+    };
+    let verified = verification_row(&sync, &user_sync_of(&db, karim).await);
+    let outcome = apply(&db, "work_order_verifications", "ver-before-hours", &verified).await;
+    assert!(matches!(outcome, ApplyOutcome::Applied), "{outcome:?}");
+
+    inbox(&db, "b-hours", "work_order_interveners", "late-hours", 1, &hours).await;
+    materialize(&db).await;
+    assert_eq!(
+        inbox_status(&db, "work_order_interveners", "late-hours")
+            .await
+            .as_deref(),
+        Some("deferred")
+    );
+    let refused = refusal(&db, wo_id, karim, "ordinary order").await;
+    assert!(refused.contains(LABOUR), "{refused}");
+    mark_safety(&db, wo_id, "a lifted permit").await;
+    let refused = refusal(&db, wo_id, karim, "safety order").await;
+    assert!(refused.contains(ALWAYS_OTHER), "{refused}");
+    let refused = format!(
+        "{:?}",
+        close_here(&db, wo_id).await.expect_err("verified by the worker")
+    );
+    assert!(refused.contains("GATE_CLOSEOUT_VERIFIER_NOT_INDEPENDENT"), "{refused}");
+    verify_here(&db, wo_id).await;
+    close_here(&db, wo_id).await.expect("verified by someone else");
+}
+
+/// Nadia verified the first cycle and worked in the second: her verification is history on another PC
+/// too, the order comes in with the valid one.
+#[tokio::test]
+async fn the_verifier_of_an_earlier_cycle_may_work_in_the_next() {
+    let db = setup().await;
+    let (nadia, karim) = (person(&db, "nadia").await, person(&db, "karim").await);
+    let (wo_id, sync) = finished(&db, karim, karim).await;
+    mark_safety(&db, wo_id, "a lifted permit").await;
+    verify_now(&db, wo_id, nadia).await.expect("independent then");
+    let first = text(
+        &db,
+        "SELECT verified_at FROM work_order_verifications WHERE work_order_id = ?",
+        vec![wo_id.into()],
+    )
+    .await
+    .expect("time");
+    renamed_and_finished_again(&db, wo_id, nadia).await;
+    let by = user_sync_of(&db, nadia).await;
+    let history = with(verification_row(&sync, &by), &[("verified_at", json!(first))]);
+    let reopening = text(
+        &db,
+        "SELECT entity_sync_id FROM wo_state_transition_log WHERE wo_id = ? AND action = 'reopen'",
+        vec![wo_id.into()],
+    )
+    .await
+    .expect("reopening");
+    let reopening_row = wire(&db, "wo_state_transition_log", &reopening).await;
+    let outcome = apply(&db, "work_order_verifications", "ver-history", &history).await;
+    assert!(matches!(outcome, ApplyOutcome::Applied), "{outcome:?}");
+    // The reopening may still be in the inbox when the verification is judged.
+    exec(
+        &db,
+        "DELETE FROM wo_state_transition_log WHERE wo_id = ? AND action = 'reopen'",
+        vec![wo_id.into()],
+    )
+    .await;
+    let outcome = apply(&db, "work_order_verifications", "ver-alone", &history).await;
+    assert_eq!(code(&outcome), Some(codes::SELF_VERIFICATION), "{outcome:?}");
+    inbox(
+        &db,
+        "b-reopening",
+        "wo_state_transition_log",
+        &reopening,
+        1,
+        &reopening_row,
+    )
+    .await;
+    let outcome = apply(&db, "work_order_verifications", "ver-with", &history).await;
+    assert!(matches!(outcome, ApplyOutcome::Applied), "{outcome:?}");
+    // Made after it: judged as ever; and the history closes nothing.
+    materialize(&db).await;
+    let after = verified_at(&sync, &by, chrono::Utc::now() + chrono::Duration::minutes(2));
+    let outcome = apply(&db, "work_order_verifications", "ver-after", &after).await;
+    assert_eq!(code(&outcome), Some(codes::SELF_VERIFICATION), "{outcome:?}");
+    assert!(close_here(&db, wo_id).await.is_err(), "nobody verified this cycle");
+}

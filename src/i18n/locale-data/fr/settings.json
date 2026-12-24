@@ -616,9 +616,9 @@
     },
     "selfVerification": {
       "title": "Vérification des travaux",
-      "label": "Autoriser le responsable à vérifier son propre travail",
+      "label": "Autoriser la personne qui a fait le travail à le vérifier",
       "help": "La vérification reste obligatoire ; elle est marquée « Auto-vérifié ». Jamais pour un OT avec permis ou issu d'une demande « sécurité ».",
-      "active": "Le responsable peut vérifier son travail sur ce site",
+      "active": "La personne qui a fait le travail peut le vérifier sur ce site",
       "confirmOnBody": "À {{site}}, la personne qui a fait le travail d'un OT, ou en était responsable, pourra le vérifier elle-même, sauf pour un OT avec permis ou issu d'une demande « sécurité ». Les autres sites ne changent pas.",
       "confirmOffBody": "À {{site}}, une autre personne devra de nouveau vérifier chaque OT avant sa clôture."
     },
