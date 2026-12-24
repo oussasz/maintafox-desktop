@@ -5,7 +5,7 @@
  * Every field is one row: its label on the left, its control on the right.
  */
 import { ExternalLink, GitMerge, Trash2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
@@ -50,6 +50,9 @@ export function ElementDetail({
   const { t } = useTranslation("reliability");
   const navigate = useNavigate();
   const { doc, selection } = ws;
+  // The vote whose number is erased: the field stays empty and the diagram keeps its number
+  // until a new one is typed (it saves itself, so nothing is written meanwhile).
+  const [emptiedVote, setEmptiedVote] = useState<string | null>(null);
   const equipment = ws.model?.equipment ?? [];
   const fit = ws.model?.fit ?? null;
 
@@ -247,19 +250,30 @@ export function ElementDetail({
       nodeName(node, doc, t),
       <Row label={t("rams.workspace.detail.voteK")} help={t("rams.workspace.detail.voteHelp")}>
         <DecimalField
+          key={node.id}
           decimals={0}
           min={1}
           max={Math.max(1, n)}
-          value={node.k ?? 1}
+          value={emptiedVote === node.id ? null : (node.k ?? 1)}
           disabled={!editable}
-          onValueChange={(v) =>
+          onValueChange={(v) => {
+            if (v == null) {
+              setEmptiedVote(node.id);
+              return;
+            }
+            setEmptiedVote(null);
             ws.edit((d) =>
               updateNode(d, node.id, {
-                k: v != null ? Math.max(1, Math.min(Math.max(1, n), Math.round(v))) : 1,
+                k: Math.max(1, Math.min(Math.max(1, n), Math.round(v))),
               }),
-            )
-          }
+            );
+          }}
         />
+        {emptiedVote === node.id ? (
+          <p role="alert" className="text-xs text-tone-danger-fg">
+            {t("rams.workspace.detail.voteKEmpty", { k: node.k ?? 1 })}
+          </p>
+        ) : null}
       </Row>,
       deleteButton([node.id]),
     );

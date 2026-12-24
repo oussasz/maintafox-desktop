@@ -731,6 +731,7 @@ export function PmPage() {
         onDeleteVersion={(version) => setPendingDelete({ kind: "version", version })}
         onTransitionOccurrence={setTransitionOcc}
         onExecuteOccurrence={setExecuteOcc}
+        onRefreshForecast={() => setRefreshOpen(true)}
         onCreateWorkOrder={createWorkOrderFor}
         onLoadFindings={(id) => void loadFindings(id)}
         focusOccurrenceId={focusOccurrenceId}

@@ -37,12 +37,6 @@ const METER_TYPE_DOMAIN = "equipment.meter_type";
 /** Articles shown per search in the parts picker. */
 const ARTICLE_SEARCH_LIMIT = 8;
 
-function optionalNumber(raw: string): number | null {
-  if (!raw.trim()) return null;
-  const n = Number(raw.replace(",", "."));
-  return Number.isFinite(n) ? n : null;
-}
-
 // ── Tolerance ────────────────────────────────────────────────────────────────
 
 export function PmToleranceFields({
@@ -95,26 +89,22 @@ export function PmToleranceFields({
           <>
             <div className="grid gap-1">
               <Label htmlFor="pm-tol-early">{t("tolerance.early")}</Label>
-              <Input
+              <DecimalField
                 id="pm-tol-early"
-                type="number"
+                decimals={3}
                 min={0}
                 value={value.early}
-                onChange={(e) =>
-                  onChange({ ...value, early: Math.max(0, optionalNumber(e.target.value) ?? 0) })
-                }
+                onValueChange={(early) => onChange({ ...value, early })}
               />
             </div>
             <div className="grid gap-1">
               <Label htmlFor="pm-tol-late">{t("tolerance.late")}</Label>
-              <Input
+              <DecimalField
                 id="pm-tol-late"
-                type="number"
+                decimals={3}
                 min={0}
                 value={value.late}
-                onChange={(e) =>
-                  onChange({ ...value, late: Math.max(0, optionalNumber(e.target.value) ?? 0) })
-                }
+                onValueChange={(late) => onChange({ ...value, late })}
               />
             </div>
           </>
@@ -271,14 +261,13 @@ export function PmMeterSpecFields({
         <Label htmlFor={`${idPrefix}-interval`}>
           {unit ? t("fields.meterInterval", { unit }) : t("fields.meterIntervalNoUnit")}
         </Label>
-        <Input
+        <DecimalField
           id={`${idPrefix}-interval`}
-          type="number"
-          min={1}
+          decimals={3}
+          // Above 0, as saving requires: 0.001 is the smallest number with 3 decimals.
+          min={0.001}
           value={value.interval}
-          onChange={(e) =>
-            onChange({ ...value, interval: Math.max(1, optionalNumber(e.target.value) ?? 1) })
-          }
+          onValueChange={(interval) => onChange({ ...value, interval })}
         />
       </div>
       <div className="grid gap-1">

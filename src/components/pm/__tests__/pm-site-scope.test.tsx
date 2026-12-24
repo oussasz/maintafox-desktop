@@ -108,6 +108,7 @@ function renderDialog(p: PmPlanRow) {
         onTransitionOccurrence={vi.fn()}
         onExecuteOccurrence={vi.fn()}
         onCreateWorkOrder={vi.fn()}
+        onRefreshForecast={vi.fn()}
         onLoadFindings={vi.fn()}
         onReviseFromFinding={vi.fn().mockResolvedValue(undefined)}
       />

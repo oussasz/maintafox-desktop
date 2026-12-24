@@ -1810,7 +1810,8 @@
       "ccfAlign": "Donner à tous les membres la valeur de {{label}}",
       "ccfRemove": "Supprimer le groupe",
       "ccfEvent": "cause commune",
-      "ccfImportanceNote": "Pour un membre d'un groupe de cause commune, p et les mesures portent sur sa défaillance indépendante ; ses défaillances communes ont leurs propres lignes."
+      "ccfImportanceNote": "Pour un membre d'un groupe de cause commune, p et les mesures portent sur sa défaillance indépendante ; ses défaillances communes ont leurs propres lignes.",
+      "kRequired": "Indiquez combien d'éléments sont nécessaires : 1 ou plus."
     },
     "advanced": {
       "compute": "Calculer",
@@ -2487,7 +2488,8 @@
         "beta": "β (%)",
         "betaHelp": "Part des pannes due à une cause commune à tout le groupe.",
         "text": "Texte",
-        "law": "Loi"
+        "law": "Loi",
+        "voteKEmpty": "Indiquez un nombre, 1 ou plus. La valeur {{k}} est conservée en attendant."
       },
       "empty": {
         "body": "Le diagramme est vide. Placez des blocs avec la palette, ou partez des équipements de l’étude.",

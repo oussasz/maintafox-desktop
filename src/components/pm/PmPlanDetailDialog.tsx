@@ -53,6 +53,7 @@ import {
   PmTimingChip,
   formatPmAsset,
 } from "./pm-cells";
+import { pmTriggerWords } from "./pm-interval-words";
 import {
   PM_READINESS_BLOCKERS,
   PUBLISHABLE_PLAN_LIFECYCLES,
@@ -102,6 +103,8 @@ interface PmPlanDetailDialogProps {
   onDeleteVersion: (version: PmPlanVersion) => void;
   onTransitionOccurrence: (occurrence: PmOccurrenceRow) => void;
   onExecuteOccurrence: (occurrence: PmOccurrenceRow) => void;
+  /** "Rafraîchir la prévision", offered where a published plan has no due date yet. */
+  onRefreshForecast: () => void;
   /** "Créer l'ordre de travail" of a due date: creates it and opens it. */
   onCreateWorkOrder: (occurrence: PmOccurrenceRow) => void;
   onLoadFindings: (executionId: number) => void;
@@ -139,6 +142,7 @@ export function PmPlanDetailDialog({
   onDeleteVersion,
   onTransitionOccurrence,
   onExecuteOccurrence,
+  onRefreshForecast,
   onCreateWorkOrder,
   onLoadFindings,
   onReviseFromFinding,
@@ -274,6 +278,19 @@ export function PmPlanDetailDialog({
         ),
       },
       {
+        id: "frequency",
+        header: t("table.frequency"),
+        cell: ({ row }) =>
+          (plan
+            ? pmTriggerWords(
+                t,
+                formatNumber,
+                plan.strategy_type,
+                row.original.trigger_definition_json,
+              )
+            : null) ?? "—",
+      },
+      {
         id: "window",
         header: t("table.window"),
         cell: ({ row }) =>
@@ -367,6 +384,7 @@ export function PmPlanDetailDialog({
     [
       t,
       formatDate,
+      formatNumber,
       saving,
       plan,
       editAction,
@@ -519,6 +537,15 @@ export function PmPlanDetailDialog({
   // While the versions load nobody can say whether one is published: nothing is told.
   const remainingSteps =
     detailLoading || detailError ? [] : pmRemainingSteps(plan.lifecycle_status, versions);
+
+  // A published, running plan without a due date: the dates come from the forecast, said and
+  // offered here (walk A7), only when the forecast can work for this plan.
+  const forecastable =
+    (plan.lifecycle_status === "active" || plan.lifecycle_status === "suspended") &&
+    plan.is_active === 1 &&
+    plan.current_version_id != null;
+  const awaitingForecast =
+    forecastable && !detailLoading && detailError == null && occurrences.length === 0;
 
   const findings = findingsFor != null ? (findingsByExecutionId[findingsFor] ?? []) : [];
   const asset = formatPmAsset(plan.asset_code, plan.asset_name);
@@ -857,8 +884,24 @@ export function PmPlanDetailDialog({
                 columns={occurrenceColumns}
                 data={occurrences}
                 isLoading={detailLoading === true && occurrences.length === 0}
-                emptyMessage={t("empty.noOccurrences")}
+                emptyMessage={t(
+                  awaitingForecast && createAction.show
+                    ? "empty.noOccurrencesYet"
+                    : "empty.noOccurrences",
+                )}
               />
+              {awaitingForecast && createAction.show ? (
+                <div className="flex justify-center">
+                  <Button
+                    size="sm"
+                    disabled={saving || createAction.disabled}
+                    title={createAction.reason ?? undefined}
+                    onClick={onRefreshForecast}
+                  >
+                    {t("actions.refreshForecast")}
+                  </Button>
+                </div>
+              ) : null}
             </TabsContent>
 
             <TabsContent value="executions" className="space-y-3">

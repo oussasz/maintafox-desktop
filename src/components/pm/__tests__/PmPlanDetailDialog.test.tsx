@@ -184,6 +184,7 @@ function renderDialog(overrides: Partial<Parameters<typeof PmPlanDetailDialog>[0
     onTransitionOccurrence: vi.fn(),
     onExecuteOccurrence: vi.fn(),
     onCreateWorkOrder: vi.fn(),
+    onRefreshForecast: vi.fn(),
     onLoadFindings: vi.fn(),
     onReviseFromFinding: vi.fn().mockResolvedValue(undefined),
     ...overrides,
@@ -272,11 +273,37 @@ describe("PmPlanDetailDialog", () => {
     const draftPlan = { ...plan, lifecycle_status: "draft", current_version_id: null };
     renderDialog({ plan: draftPlan, versions: [] });
     expect(screen.getByTestId("pm-remaining-steps")).toHaveTextContent(
-      "Not active yet. Still to do: propose, approve, publish a version, activate.",
+      "Not active yet. Still to do: propose, approve, publish a version.",
     );
     cleanup();
     renderDialog();
     expect(screen.queryByTestId("pm-remaining-steps")).toBeNull();
+  });
+
+  it("shows each version's frequency in words", () => {
+    renderDialog({
+      versions: [
+        {
+          ...version,
+          trigger_definition_json: '{"interval_unit":"week","interval_value":11}',
+        },
+      ],
+    });
+    openTab("Versions");
+    expect(screen.getByText("Every 11 weeks")).toBeInTheDocument();
+  });
+
+  it("offers the forecast where a published running plan has no due date yet", () => {
+    const running = { ...plan, lifecycle_status: "active", current_version_id: version.id };
+    const props = renderDialog({ plan: running });
+    openTab("Occurrences");
+    expect(screen.getByText(/No due dates worked out yet/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh forecast" }));
+    expect(props.onRefreshForecast).toHaveBeenCalled();
+    cleanup();
+    renderDialog({ plan: { ...running, current_version_id: null } });
+    openTab("Occurrences");
+    expect(screen.queryByRole("button", { name: "Refresh forecast" })).toBeNull();
   });
 
   it("lists findings with translated type and severity and links the follow-ups", async () => {

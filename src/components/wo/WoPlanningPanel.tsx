@@ -107,7 +107,8 @@ interface TaskDraft {
   localId: string;
   id?: number;
   task_description: string;
-  sequence_order: number;
+  /** Null while the field is empty; the task is not added like that. */
+  sequence_order: number | null;
   estimated_minutes: string;
   is_mandatory: boolean;
   persisted: boolean;
@@ -1005,6 +1006,11 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
           return;
         }
 
+        if (row.sequence_order == null || row.sequence_order < 1) {
+          setError(t("planning.taskOrderRequired"));
+          return;
+        }
+
         setBusy(true);
         setError(null);
         try {
@@ -1025,7 +1031,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
           setBusy(false);
         }
       },
-      [tasksPartsDisabled, wo.id],
+      [t, tasksPartsDisabled, wo.id],
     );
 
     const addPartRow = useCallback(() => {
@@ -1581,12 +1587,12 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
                   }
                   disabled={tasksPartsDisabled || task.persisted}
                 />
-                <Input
-                  type="number"
-                  min="1"
+                <DecimalField
+                  decimals={0}
+                  min={1}
                   value={task.sequence_order}
-                  onChange={(e) =>
-                    updateTaskRow(task.localId, { sequence_order: Number(e.target.value) || 1 })
+                  onValueChange={(sequence_order) =>
+                    updateTaskRow(task.localId, { sequence_order })
                   }
                   disabled={tasksPartsDisabled || task.persisted}
                 />
