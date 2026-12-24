@@ -1008,51 +1008,150 @@ pub async fn save_failure_coding(
     save_failure_coding_by(db, input, None).await
 }
 
-/// A verifier who is the WO's primary responsible.
+/// A verifier who is the WO's responsible, or did the work of an earlier finish of it.
 pub(crate) const VERIFIER_IS_RESPONSIBLE: &str = "WO_SELF_VERIFICATION";
-/// Without a responsible, a verifier who recorded labour on the WO (CMMS Advisor D7).
+/// A verifier with labour recorded in their name on the WO.
 pub(crate) const VERIFIER_RECORDED_LABOUR: &str = "WO_VERIFIER_RECORDED_LABOUR";
 
-/// Why `verifier_user_id` may not verify the WO, if so: they are its primary responsible; or the
-/// WO has no responsible and they recorded labour on it (as the intervener user, or as the
-/// personnel record of their account). Used by the local save and by the re-check of a received
-/// verification (`wo::closeout_sync`).
+/// Why `verifier_user_id` may not verify the WO, if so (CMMS Advisor 2026-12-24): over all its
+/// cycles, they are its responsible, have labour in their name (as the intervener user, or as the
+/// personnel record of their account), or did the work of an earlier finish ([`who_did_the_work`]).
+/// Planning, approving, starting, finishing or typing the hours of someone else excludes nobody.
+/// The refusal, the "self-verified" mark and its count all ask here.
 pub(crate) async fn verifier_conflict(
     conn: &impl ConnectionTrait,
     wo_id: i64,
     verifier_user_id: i64,
 ) -> AppResult<Option<&'static str>> {
-    let row = conn
-        .query_one(Statement::from_sql_and_values(
-            DbBackend::Sqlite,
-            "SELECT primary_responsible_id FROM work_orders WHERE id = ?",
-            [wo_id.into()],
-        ))
-        .await?
-        .ok_or_else(|| AppError::NotFound {
-            entity: "WorkOrder".into(),
-            id: wo_id.to_string(),
-        })?;
-    let responsible: Option<i64> = row
-        .try_get("", "primary_responsible_id")
-        .map_err(|e| decode_err("primary_responsible_id", e))?;
-    if let Some(resp_id) = responsible {
-        return Ok((resp_id == verifier_user_id).then_some(VERIFIER_IS_RESPONSIBLE));
+    if responsible_of(conn, wo_id).await? == Some(verifier_user_id) {
+        return Ok(Some(VERIFIER_IS_RESPONSIBLE));
     }
-    let worked = conn
+    if has_labour(conn, wo_id, verifier_user_id).await? || has_labour_waiting(conn, wo_id, verifier_user_id).await? {
+        return Ok(Some(VERIFIER_RECORDED_LABOUR));
+    }
+    Ok(did_an_earlier_finish(conn, wo_id, verifier_user_id)
+        .await?
+        .then_some(VERIFIER_IS_RESPONSIBLE))
+}
+
+/// The rule before 0.9.5: the present responsible, or without one the people with labour. Kept for
+/// the verifications already recorded on ordinary orders (`wo::self_verification`).
+pub(crate) async fn verifier_conflict_before_095(
+    conn: &impl ConnectionTrait,
+    wo_id: i64,
+    verifier_user_id: i64,
+) -> AppResult<Option<&'static str>> {
+    if let Some(responsible) = responsible_of(conn, wo_id).await? {
+        return Ok((responsible == verifier_user_id).then_some(VERIFIER_IS_RESPONSIBLE));
+    }
+    Ok(has_labour(conn, wo_id, verifier_user_id)
+        .await?
+        .then_some(VERIFIER_RECORDED_LABOUR))
+}
+
+async fn responsible_of(conn: &impl ConnectionTrait, wo_id: i64) -> AppResult<Option<i64>> {
+    conn.query_one(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "SELECT primary_responsible_id FROM work_orders WHERE id = ?",
+        [wo_id.into()],
+    ))
+    .await?
+    .ok_or_else(|| AppError::NotFound {
+        entity: "WorkOrder".into(),
+        id: wo_id.to_string(),
+    })?
+    .try_get("", "primary_responsible_id")
+    .map_err(|e| decode_err("primary_responsible_id", e))
+}
+
+async fn has_labour(conn: &impl ConnectionTrait, wo_id: i64, user_id: i64) -> AppResult<bool> {
+    Ok(conn
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "SELECT 1 AS w FROM work_order_interveners i \
-             WHERE i.work_order_id = ? \
-               AND (i.intervener_id = ? \
+             WHERE i.work_order_id = ?1 \
+               AND (i.intervener_id = ?2 \
                     OR (i.personnel_id IS NOT NULL AND i.personnel_id = \
-                        (SELECT ua.personnel_id FROM user_accounts ua WHERE ua.id = ?))) \
+                        (SELECT ua.personnel_id FROM user_accounts ua WHERE ua.id = ?2))) \
              LIMIT 1",
-            [wo_id.into(), verifier_user_id.into(), verifier_user_id.into()],
+            [wo_id.into(), user_id.into()],
         ))
         .await?
-        .is_some();
-    Ok(worked.then_some(VERIFIER_RECORDED_LABOUR))
+        .is_some())
+}
+
+/// Hours of this person received from another device and not applied yet: hours that arrive once the
+/// work order is completed wait for its next status change (`wo::closeout_sync`), so they are not in
+/// its lines while it is verified and closed. Hours refused because it was closed count too: the work
+/// was done, and it may be reopened.
+async fn has_labour_waiting(conn: &impl ConnectionTrait, wo_id: i64, user_id: i64) -> AppResult<bool> {
+    Ok(conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT 1 AS w FROM sync_inbox i, user_accounts ua \
+              WHERE ua.id = ?2 AND i.entity_type = 'work_order_interveners' AND i.operation <> 'delete' \
+                AND (i.apply_status IN ('pending', 'deferred') \
+                     OR (i.apply_status = 'conflict' AND i.rejection_code = ?3)) \
+                AND json_extract(i.payload_json, '$.work_order_sync_id') = \
+                    (SELECT wo.entity_sync_id FROM work_orders wo WHERE wo.id = ?1) \
+                AND (json_extract(i.payload_json, '$.intervener_sync_id') = ua.entity_sync_id \
+                     OR json_extract(i.payload_json, '$.personnel_sync_id') = \
+                        (SELECT p.entity_sync_id FROM personnel p WHERE p.id = ua.personnel_id)) \
+              LIMIT 1",
+            [
+                wo_id.into(),
+                user_id.into(),
+                crate::wo::closeout_sync::codes::LABOUR_AFTER_CLOSE.into(),
+            ],
+        ))
+        .await?
+        .is_some())
+}
+
+/// What a finish (`completed` action event) keeps of who did the work: the accounts of the
+/// responsible and of the people with labour then, by sync identity (a local number means nothing on
+/// another PC). A reopened work order may name someone else and lose its labour lines.
+pub(crate) async fn who_did_the_work(conn: &impl ConnectionTrait, wo_id: i64) -> AppResult<String> {
+    conn.query_one(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "SELECT json_object('did_the_work', json_group_array(ua.entity_sync_id)) AS payload \
+           FROM user_accounts ua \
+          WHERE ua.entity_sync_id IS NOT NULL \
+            AND (ua.id = (SELECT wo.primary_responsible_id FROM work_orders wo WHERE wo.id = ?1) \
+                 OR EXISTS (SELECT 1 FROM work_order_interveners i \
+                             WHERE i.work_order_id = ?1 \
+                               AND (i.intervener_id = ua.id OR i.personnel_id = ua.personnel_id)))",
+        [wo_id.into()],
+    ))
+    .await?
+    .ok_or_else(|| AppError::Internal(anyhow::anyhow!("who did the work")))?
+    .try_get("", "payload")
+    .map_err(|e| decode_err("payload", e))
+}
+
+/// Whether a finish of the WO names this account ([`who_did_the_work`]). A finish received but not
+/// applied yet counts at once: it is applied after its work order. One made before 0.9.5 names nobody.
+async fn did_an_earlier_finish(conn: &impl ConnectionTrait, wo_id: i64, user_id: i64) -> AppResult<bool> {
+    Ok(conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "WITH finishes AS ( \
+                SELECT e.payload_json AS payload FROM wo_action_events e \
+                 WHERE e.wo_id = ?1 AND e.action_code = 'completed' \
+                UNION ALL \
+                SELECT json_extract(i.payload_json, '$.payload_json') FROM sync_inbox i \
+                 WHERE i.entity_type = 'wo_action_events' AND i.apply_status IN ('pending', 'deferred') \
+                   AND json_extract(i.payload_json, '$.wo_sync_id') = \
+                       (SELECT wo.entity_sync_id FROM work_orders wo WHERE wo.id = ?1) \
+                   AND json_extract(i.payload_json, '$.action_code') = 'completed') \
+             SELECT 1 AS w FROM finishes f, \
+                    json_each(CASE WHEN json_valid(f.payload) THEN f.payload ELSE '{}' END, '$.did_the_work') person \
+              WHERE person.value = (SELECT ua.entity_sync_id FROM user_accounts ua WHERE ua.id = ?2) \
+              LIMIT 1",
+            [wo_id.into(), user_id.into()],
+        ))
+        .await?
+        .is_some())
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -1064,7 +1163,7 @@ pub(crate) async fn verifier_conflict(
 /// Enforces:
 ///   - WO must be in `completed`
 ///   - `result` must be one of: pass, fail, monitor
-///   - `verified_by_id` must differ from `primary_responsible_id` (no self-verification)
+///   - `verified_by_id` did not do the work and was not its responsible ([`verifier_conflict`])
 ///   - Pass + return_to_service stamps `technically_verified_at` but does not change status
 ///   - It is dated after the latest reopening held here (`wo::reverification`)
 pub async fn save_verification(
@@ -1103,7 +1202,7 @@ pub async fn save_verification(
     assert_action_allowed(&current_status, WoAction::SupervisorReview)
         .map_err(|e| AppError::ValidationFailed(vec![e]))?;
 
-    // ── No self-verification (D7: without a responsible, nobody who recorded labour) ──
+    // ── No self-verification ──────────────────────────────────────────────
     // Lifted only where the site allows it, never on a safety order (`wo::self_verification`).
     match judge_verifier(&txn, input.wo_id, input.verified_by_id, VerifiedAt::Now).await? {
         VerifierVerdict::Refused {
@@ -1111,9 +1210,10 @@ pub async fn save_verification(
             ..
         } => {
             return Err(AppError::ValidationFailed(vec![
-                "GATE_CLOSEOUT_VERIFIER_ALWAYS_OTHER: Cet OT a un permis ou vient d'une demande « sécurité » : une autre \
-                 personne que celle qui a fait le travail doit toujours le vérifier. (This work order has a permit or \
-                 comes from a safety request: someone else must always verify it.)"
+                "GATE_CLOSEOUT_VERIFIER_ALWAYS_OTHER: Vous avez fait ce travail ou en étiez responsable : une autre \
+                 personne doit le vérifier avec son propre compte. Cet OT a un permis ou vient d'une demande \
+                 « sécurité » : aucune règle ne lève ce refus. (You did this work or were responsible for it: someone \
+                 else must verify it with their own account. No rule lifts this on a permit or safety order.)"
                     .to_string(),
             ]));
         }
@@ -1122,16 +1222,17 @@ pub async fn save_verification(
             ..
         } => {
             return Err(AppError::ValidationFailed(vec![
-                "GATE_CLOSEOUT_SELF_VERIFICATION: L'auto-verification n'est pas autorisee : le verificateur doit etre different \
-                 du responsable principal. (Self-verification is not allowed.)"
+                "GATE_CLOSEOUT_SELF_VERIFICATION: Vous avez fait ce travail ou en étiez responsable : une autre \
+                 personne doit le vérifier avec son propre compte. (You did this work or were responsible for it: \
+                 someone else must verify it with their own account.)"
                     .to_string(),
             ]));
         }
         VerifierVerdict::Refused { .. } => {
             return Err(AppError::ValidationFailed(vec![
-                "GATE_CLOSEOUT_VERIFIER_RECORDED_LABOUR: Sans responsable principal, le vérificateur doit être différent \
-                 de chaque personne qui a saisi de la main-d'œuvre sur l'OT. \
-                 (Without a responsible person, the verifier must not have recorded labour on the work order.)"
+                "GATE_CLOSEOUT_VERIFIER_RECORDED_LABOUR: Vous avez de la main-d'œuvre enregistrée sur cet OT : une autre \
+                 personne doit le vérifier avec son propre compte. (You have labour recorded on this work order: \
+                 someone else must verify it with their own account.)"
                     .to_string(),
             ]));
         }
@@ -1605,9 +1706,8 @@ pub(crate) async fn close_preflight(
         }
     }
 
-    // (e) Technical verification, by a verifier the self-verification rules still accept now (the
-    // responsible and, without one, the labour recorded since the verification: D7, checked again
-    // at close), made after the latest reopening (`wo::reverification`; no setting lifts it).
+    // (e) Technical verification, by a verifier the self-verification rules still accept now (what
+    // was recorded since the verification counts too: checked again at close), made after the latest reopening (`wo::reverification`; no setting lifts it).
     let rts_required = is_failure_required && policy.require_verification_return_to_service;
     let verifiers = conn
         .query_all(Statement::from_sql_and_values(
@@ -1644,10 +1744,9 @@ pub(crate) async fn close_preflight(
     }
     if accepted == 0 && !verifiers.is_empty() {
         preflight.add(
-            "GATE_CLOSEOUT_VERIFIER_NOT_INDEPENDENT: La vérification a été faite par le responsable de l'OT ou, sans \
-             responsable, par une personne qui a saisi de la main-d'œuvre : une vérification indépendante est requise. \
-             (The verification was made by the responsible or by someone who recorded labour: an independent \
-             verification is required.)",
+            "GATE_CLOSEOUT_VERIFIER_NOT_INDEPENDENT: La vérification a été faite par une personne qui a fait le travail ou \
+             en était responsable : une vérification indépendante est requise. (The verification was made by someone who \
+             did the work or was responsible for it: an independent verification is required.)",
         );
     } else if accepted == 0 && rts_required {
         preflight.add(

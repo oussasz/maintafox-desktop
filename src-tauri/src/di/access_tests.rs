@@ -731,3 +731,36 @@ async fn a_site_may_let_the_declarer_decide_on_their_own_request() {
         "switched off again"
     );
 }
+
+/// The approval opens straight after the triage, with the request the triage returned.
+#[tokio::test]
+async fn the_triage_returns_the_site_rule_with_the_request() {
+    use crate::di::review::{screen_di, DiScreenInput};
+    let f = fixture().await;
+    let here = create(&f.db, f.eq_a, f.t.site_a, f.site, "Declared after a phone call").await;
+    let elsewhere = create(&f.db, f.eq_b, f.t.site_b, f.site, "Declared for the other site").await;
+    crate::settings::site_rule_tests::set_rule(&f.db, f.t.site_a, access::DECLARER_DECISION_SETTING, true).await;
+    exec(&f.db, "UPDATE intervention_requests SET status = 'in_review'").await;
+    for (di, allowed) in [(here, true), (elsewhere, false)] {
+        let version = scalar(
+            &f.db,
+            &format!("SELECT row_version FROM intervention_requests WHERE id = {di}"),
+        )
+        .await;
+        let screened = screen_di(
+            &f.db,
+            DiScreenInput {
+                di_id: di,
+                actor_id: i64::from(f.site),
+                expected_row_version: version,
+                validated_urgency: "normal".into(),
+                classification_code_id: None,
+                reviewer_note: None,
+            },
+        )
+        .await
+        .expect("triage");
+        assert_eq!(screened.status, "awaiting_approval");
+        assert_eq!(screened.declarer_may_decide, allowed);
+    }
+}

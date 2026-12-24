@@ -620,10 +620,10 @@
     },
     "selfVerification": {
       "title": "Verification of the work",
-      "label": "Let the responsible verify their own work",
+      "label": "Let the person who did the work verify it",
       "help": "The verification is still required; it is marked \"Self-verified\". Never for a work order with a permit or from a \"safety\" request.",
-      "active": "The responsible may verify their own work at this site",
-      "confirmOnBody": "At {{site}}, the responsible of a work order will be able to verify their own work, except on a work order with a permit or from a \"safety\" request. Other sites do not change.",
+      "active": "The person who did the work may verify it at this site",
+      "confirmOnBody": "At {{site}}, the person who did the work of a work order, or was responsible for it, will be able to verify it themselves, except on a work order with a permit or from a \"safety\" request. Other sites do not change.",
       "confirmOffBody": "At {{site}}, another person must again verify each work order before its close."
     },
     "depannageValidation": {

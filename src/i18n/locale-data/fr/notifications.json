@@ -364,8 +364,8 @@
       "body": "{{changed_by}} a retiré à {{site}} l'autorisation d'approuver sa propre demande, le {{changed_at}} — motif : {{reason}}."
     },
     "self_verification_rule_received_on": {
-      "title": "Le responsable peut vérifier son propre travail à {{site}} (changé sur un autre poste)",
-      "body": "{{changed_by}} a autorisé à {{site}} le responsable d'un OT à vérifier son propre travail, le {{changed_at}} — motif : {{reason}}. Vérifiez que ce changement était voulu (Paramètres › Règles de travail)."
+      "title": "La personne qui a fait le travail peut le vérifier à {{site}} (changé sur un autre poste)",
+      "body": "{{changed_by}} a autorisé à {{site}} la personne qui a fait le travail d'un OT à le vérifier, le {{changed_at}} — motif : {{reason}}. Vérifiez que ce changement était voulu (Paramètres › Règles de travail)."
     },
     "self_verification_rule_received_off": {
       "title": "Chaque OT de {{site}} est de nouveau vérifié par une autre personne",

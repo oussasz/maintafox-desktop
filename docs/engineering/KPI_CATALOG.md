@@ -3526,7 +3526,7 @@ Per site and for the current month: requests approved or converted by the person
 
 Formula:
 Requests: COUNT DISTINCT intervention_requests with an "approved" or "converted" review event of the month whose actor is the declarer.
-Work orders: COUNT DISTINCT work_orders with a verification of the month made by the responsible or, without a responsible, by someone who recorded labour (`wo::closeout::verifier_conflict`).
+Work orders: COUNT DISTINCT work_orders with a verification of the month made by someone who was its responsible, now or at an earlier finish, or has labour recorded on it (`wo::closeout::verifier_conflict`).
 The month starts at local midnight on this PC. Computed in Rust (`settings::self_decisions::this_month`); IPC `list_site_settings` (`self_decisions_this_month`).
 
 Inputs:

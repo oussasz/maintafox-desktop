@@ -25,6 +25,8 @@ export interface DiActions {
   resubmit: boolean;
   approve: boolean;
   convert: boolean;
+  /** Only their own declaration keeps this user from approving or converting it. */
+  ownDecisionRefused: boolean;
   defer: boolean;
   reactivate: boolean;
   /** Close with a disposition (reject, duplicate, no work required…). */
@@ -42,6 +44,13 @@ export function diActions(
   // L1-34: the declarer of a request neither approves nor converts it (GATE_DI_SELF_*), unless
   // the site allows it (Settings › Working rules).
   const mayDecide = !isOwner || di.declarer_may_decide === true;
+  // The work order is created where the request is: the work-order create right is needed too.
+  const approvable = di.status === "awaiting_approval" && can(P.DI_APPROVE);
+  const convertible =
+    di.status === "approved" &&
+    di.converted_to_wo_id == null &&
+    can(P.DI_CONVERT) &&
+    can(P.OT_CREATE);
   const screener = can(P.DI_SCREEN) || can(P.DI_REVIEW);
   const editable = di.status === "submitted" || di.status === "returned_for_clarification";
   return {
@@ -50,14 +59,9 @@ export function diActions(
     screen: di.status === "in_review" && screener,
     returnForInfo: di.status === "in_review" && can(P.DI_REVIEW),
     resubmit: di.status === "returned_for_clarification" && isOwner && can(P.DI_CREATE_OWN),
-    approve: di.status === "awaiting_approval" && mayDecide && can(P.DI_APPROVE),
-    // The work order is created where the request is: the work-order create right is needed too.
-    convert:
-      di.status === "approved" &&
-      mayDecide &&
-      di.converted_to_wo_id == null &&
-      can(P.DI_CONVERT) &&
-      can(P.OT_CREATE),
+    approve: approvable && mayDecide,
+    convert: convertible && mayDecide,
+    ownDecisionRefused: (approvable || convertible) && !mayDecide,
     defer:
       (di.status === "in_review" ||
         di.status === "awaiting_approval" ||

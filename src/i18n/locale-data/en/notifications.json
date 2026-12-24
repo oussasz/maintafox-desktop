@@ -364,8 +364,8 @@
       "body": "{{changed_by}} withdrew at {{site}} the permission to approve one's own request on {{changed_at}} — reason: {{reason}}."
     },
     "self_verification_rule_received_on": {
-      "title": "The responsible may verify their own work at {{site}} (changed on another PC)",
-      "body": "{{changed_by}} allowed the responsible of a work order at {{site}} to verify their own work on {{changed_at}} — reason: {{reason}}. Check that this change was intended (Settings › Working rules)."
+      "title": "The person who did the work may verify it at {{site}} (changed on another PC)",
+      "body": "{{changed_by}} allowed the person who did the work of a work order at {{site}} to verify it on {{changed_at}} — reason: {{reason}}. Check that this change was intended (Settings › Working rules)."
     },
     "self_verification_rule_received_off": {
       "title": "Each work order at {{site}} is again verified by another person",

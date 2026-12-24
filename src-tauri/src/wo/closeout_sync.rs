@@ -35,9 +35,9 @@
 //!   (in its group: before and after the change) -> `WO_TASK_AFTER_COMPLETION`; a mandatory task
 //!   deleted, or made optional, unless its work order is a draft or in planning here ->
 //!   `WO_MANDATORY_TASK_REMOVED`;
-//! - R6 a verification by the work order's responsible -> `WO_SELF_VERIFICATION`; with no
-//!   responsible, by someone who recorded labour on it (D7) -> `WO_VERIFIER_RECORDED_LABOUR`; new
-//!   or changed while its work order is closed or cancelled here -> `WO_VERIFICATION_WRONG_STATUS`;
+//! - R6 a verification by the work order's responsible, or on a permit or safety order by who did an
+//!   earlier finish -> `WO_SELF_VERIFICATION`; by someone with labour on it (on an ordinary order
+//!   only without a responsible) -> `WO_VERIFIER_RECORDED_LABOUR`; new or changed while its work order is closed or cancelled here -> `WO_VERIFICATION_WRONG_STATUS`;
 //! - R7 a failure coding, a labour line or a tool new, changed or deleted while its work order is
 //!   closed or cancelled here (in its group: before and after the change) ->
 //!   `WO_FAILURE_DETAIL_AFTER_CLOSE` / `WO_LABOUR_AFTER_CLOSE` / `WO_TOOL_AFTER_CLOSE`.
@@ -777,8 +777,15 @@ pub(crate) async fn inbound_closeout_child_check(
     let Some(wo_id) = local_id(conn, "work_orders", &wo_sync).await? else {
         return Ok(None);
     };
-    let at = VerifiedAt::Recorded(field(&row, "verified_at").unwrap_or_default());
-    let verdict = judge_verifier(conn, wo_id, verifier, at).await?;
+    let verified_at = field(&row, "verified_at").unwrap_or_default();
+    let verdict = judge_verifier(conn, wo_id, verifier, VerifiedAt::Recorded(verified_at)).await?;
+    // Made void by a reopening: history, which no close counts. Whoever verified the first cycle may
+    // well have worked in the next one.
+    if matches!(verdict, VerifierVerdict::Refused { .. })
+        && crate::wo::reverification::made_void_by_a_reopening(conn, wo_id, verified_at).await?
+    {
+        return Ok(None);
+    }
     // The site's rule may arrive after the work done under it (or after its return to two people):
     // the verification waits for it.
     let waits_for_rule = match verdict {
@@ -808,13 +815,13 @@ pub(crate) async fn inbound_closeout_child_check(
             ..
         } => conflict(
             codes::SELF_VERIFICATION,
-            format!("verification {entity_sync_id} of work order {code} by its own responsible"),
+            format!(
+                "verification {entity_sync_id} of work order {code} by someone who did the work or was responsible for it"
+            ),
         ),
         VerifierVerdict::Refused { .. } => conflict(
             codes::VERIFIER_RECORDED_LABOUR,
-            format!(
-                "verification {entity_sync_id} of work order {code} (no responsible) by someone who recorded labour on it"
-            ),
+            format!("verification {entity_sync_id} of work order {code} by someone with labour recorded on it"),
         ),
         VerifierVerdict::Independent | VerifierVerdict::SelfAllowed { .. } => Ok(None),
     }

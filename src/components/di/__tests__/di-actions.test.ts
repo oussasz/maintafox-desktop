@@ -144,5 +144,14 @@ describe("the declarer's own request", () => {
       diActions(di({ status, ...rule }), 42, can);
     expect(own("awaiting_approval").approve).toBe(allowed);
     expect(own("approved").convert).toBe(allowed);
+    expect(own("awaiting_approval").ownDecisionRefused).toBe(!allowed);
+    expect(own("approved").ownDecisionRefused).toBe(!allowed);
+  });
+
+  it("the refusal is told only to someone who could otherwise decide", () => {
+    const waiting = di({ status: "awaiting_approval" });
+    expect(diActions(waiting, 7, can).ownDecisionRefused).toBe(false);
+    expect(diActions(waiting, 42, roles(P.DI_CREATE_OWN)).ownDecisionRefused).toBe(false);
+    expect(diActions(di({ status: "in_review" }), 42, can).ownDecisionRefused).toBe(false);
   });
 });

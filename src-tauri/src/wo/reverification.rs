@@ -60,6 +60,31 @@ pub(crate) const VERIFIED_AT_SQL: &str = concat!(
     " THEN wo.technically_verified_at END)"
 );
 
+/// Whether a verification dated `verified_at` is not after a reopening of the work order, held here or
+/// received and not applied yet (in its group the verifications come before the status changes).
+pub(crate) async fn made_void_by_a_reopening(
+    conn: &impl ConnectionTrait,
+    wo_id: i64,
+    verified_at: &str,
+) -> AppResult<bool> {
+    Ok(conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT 1 AS void FROM ( \
+                SELECT ro.acted_at AS at FROM wo_state_transition_log ro WHERE ro.wo_id = ?1 AND ro.action = 'reopen' \
+                UNION ALL \
+                SELECT json_extract(i.payload_json, '$.acted_at') FROM sync_inbox i \
+                 WHERE i.entity_type = 'wo_state_transition_log' AND i.apply_status IN ('pending', 'deferred') \
+                   AND json_extract(i.payload_json, '$.wo_sync_id') = \
+                       (SELECT wo.entity_sync_id FROM work_orders wo WHERE wo.id = ?1) \
+                   AND json_extract(i.payload_json, '$.action') = 'reopen') reopening \
+              WHERE datetime(?2) <= datetime(reopening.at) LIMIT 1",
+            [wo_id.into(), verified_at.into()],
+        ))
+        .await?
+        .is_some())
+}
+
 /// The time of the latest of the records given by `sql` (one bind: the work order), if any.
 async fn latest(conn: &impl ConnectionTrait, sql: &str, wo_id: i64) -> AppResult<Option<String>> {
     conn.query_one(Statement::from_sql_and_values(

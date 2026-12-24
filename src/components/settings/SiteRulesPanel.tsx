@@ -47,7 +47,7 @@ export const SELF_APPROVAL_SITE_RULE = "reliability.decisions.allow_self_approva
 export const DEPANNAGE_AUTO_VALIDATION_SITE_RULE = "wo.depannage.auto_validation";
 /** Per-site rule: requesters may approve and convert their own request (`di::access`). */
 export const DECLARER_DECISION_SITE_RULE = "di.allow_declarer_decision";
-/** Per-site rule: the responsible may verify their own work (`wo::self_verification`). */
+/** Per-site rule: the person who did the work may verify it (`wo::self_verification`). */
 export const SELF_VERIFICATION_SITE_RULE = "wo.allow_self_verification";
 /** Shortest reason accepted (same rule as the server). */
 const MIN_REASON_CHARS = 10;
