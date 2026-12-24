@@ -5,10 +5,12 @@
 //! set it there; without a row the rule's strict default applies (`SiteSettingDefinition::default`).
 //! Every change is audited in `site_setting_events` — who, when, old → new and the reason — and is
 //! made under step-up with a reason of at least [`super::catalog::MIN_REASON_CHARS`] characters.
+//! Switching a rule ON relaxes a control: an administrator does it ([`RELAXING_RIGHTS`]). Switching it
+//! off needs the settings right alone.
 //!
 //! By synchronisation, a rule that RELAXES a site (value `true`) is applied only when its audit
 //! event is here: a `site_setting_events` row for that site, rule, value and moment, made under
-//! step-up, with a reason, by someone holding `adm.settings`. While that event is still in the
+//! step-up, with a reason, by an administrator ([`RELAXING_RIGHTS`]). While that event is still in the
 //! inbox the rule waits for it; without one it is a sync conflict for a person to decide — never
 //! applied silently ([`inbound_site_setting_check`], [`inbound_site_setting_event_check`]).
 //!
@@ -51,6 +53,14 @@ pub const SITE_SETTINGS: &[SiteSettingDefinition] = &[
         key: crate::wo::self_verification::SELF_VERIFICATION_SETTING,
         default: false,
     },
+];
+
+/// The rights, together and for the whole plant, of the administrator who may switch a rule on. The
+/// delivered Administrator roles hold both; the delivered Supervisor roles hold `adm.settings` but
+/// not `adm.roles` (`rbac::permissions::SUPERVISOR_EXCLUSIONS`).
+pub(crate) const RELAXING_RIGHTS: [&str; 2] = [
+    crate::rbac::permissions::ADM_SETTINGS,
+    crate::rbac::permissions::ADM_ROLES,
 ];
 
 pub fn site_definition(key: &str) -> Option<&'static SiteSettingDefinition> {
@@ -225,7 +235,8 @@ pub struct SetSiteSettingInput {
     pub expected_row_version: Option<i64>,
 }
 
-/// Sets `key` at a planning site and appends its audit event, in one transaction.
+/// Sets `key` at a planning site and appends its audit event, in one transaction. Switching it on is
+/// refused to anyone but an administrator, judged as on the PCs that receive it ([`may_relax`]).
 pub async fn set_site_setting(
     db: &DatabaseConnection,
     input: &SetSiteSettingInput,
@@ -238,6 +249,9 @@ pub async fn set_site_setting(
         return Err(invalid("SETTING_REASON_REQUIRED"));
     }
     let tx = db.begin().await?;
+    if input.value && !may_relax(&tx, i64::from(actor_id)).await? {
+        return Err(invalid("SITE_RULE_ADMIN_REQUIRED"));
+    }
     let is_site = tx
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -414,9 +428,14 @@ async fn local_id<C: ConnectionTrait>(conn: &C, table: &str, sync_id: Option<&st
     .transpose()
 }
 
-/// Whether `user_id` holds `adm.settings` tenant-wide (or is an administrator).
-async fn holds_settings_right<C: ConnectionTrait>(conn: &C, user_id: i64) -> AppResult<bool> {
-    holds_tenant_right(conn, user_id, crate::rbac::permissions::ADM_SETTINGS).await
+/// Whether `user_id` may switch a rule on: every one of [`RELAXING_RIGHTS`], plant-wide.
+async fn may_relax<C: ConnectionTrait>(conn: &C, user_id: i64) -> AppResult<bool> {
+    for right in RELAXING_RIGHTS {
+        if !holds_tenant_right(conn, user_id, right).await? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// The single rule of a plant-wide right holder, over `user_accounts ua`: an active, not deleted
@@ -506,8 +525,8 @@ fn bool_of(raw: Option<&str>) -> Option<bool> {
 
 /// A per-site rule received by synchronisation (`site_settings`). Unknown rule or unreadable
 /// value: conflict. Turning a rule OFF (the strict side) is applied. Turning it ON is applied only
-/// with its audit event here (same site, rule, value and moment; step-up; a reason; made by a
-/// holder of `adm.settings`); until that event is here the rule waits (deferred), whether the event
+/// with its audit event here (same site, rule, value and moment; step-up; a reason; made by an
+/// administrator, [`RELAXING_RIGHTS`]); until that event is here the rule waits (deferred), whether the event
 /// is already in the inbox or not received yet. A later audited change that does not match (an
 /// older "on" replayed, another author, no step-up or reason) is a conflict.
 ///
@@ -603,17 +622,17 @@ pub(crate) async fn inbound_site_setting_check<C: ConnectionTrait>(
                 && get::<i64>(event, "required_step_up")? == 1
                 && reason.trim().chars().count() >= super::catalog::MIN_REASON_CHARS;
             let updated_by = local_id(conn, "user_accounts", text(payload, "updated_by_sync_id")).await?;
-            let by_holder = match by {
-                Some(u) => holds_settings_right(conn, u).await?,
+            let by_administrator = match by {
+                Some(u) => may_relax(conn, u).await?,
                 None => false,
             };
-            if audited_on && by.is_some() && by == updated_by && by_holder {
+            if audited_on && by.is_some() && by == updated_by && by_administrator {
                 return Ok(None);
             }
             return Ok(Some(InboundVerdict::Conflict {
                 code: "SITE_SETTING_UNAUDITED",
                 message: format!(
-                    "site rule '{key}' turned on without being its latest audited change by a holder of the settings right"
+                    "site rule '{key}' turned on without being its latest audited change by an administrator"
                 ),
             }));
         }
@@ -650,7 +669,7 @@ pub(crate) async fn inbound_site_setting_check<C: ConnectionTrait>(
     Ok(Some(InboundVerdict::Defer(if in_inbox {
         format!("site rule '{key}': its audit event is received but not applied yet")
     } else {
-        format!("site rule '{key}': waiting for its audit event (step-up, reason, settings right)")
+        format!("site rule '{key}': waiting for its audit event (step-up, reason, administrator)")
     })))
 }
 
@@ -788,8 +807,8 @@ async fn moved_by_publish<C: ConnectionTrait>(
     Ok(Some(None))
 }
 
-/// Who switched the rule `key` on (`author`: their sync id). `None`: a holder of the settings right
-/// here now. It waits while the account or its rights are still arriving; else it is a conflict.
+/// Who switched the rule `key` on (`author`: their sync id). `None`: an administrator here now
+/// ([`may_relax`]). It waits while the account or its rights are still arriving; else it is a conflict.
 async fn switched_on_by<C: ConnectionTrait>(
     conn: &C,
     key: &str,
@@ -809,22 +828,27 @@ async fn switched_on_by<C: ConnectionTrait>(
             "site rule '{key}': its author {author} is not applied yet"
         ))));
     };
-    if holds_settings_right(conn, user).await? {
+    if may_relax(conn, user).await? {
         return Ok(None);
     }
-    if crate::permit::sync_check::rights_may_still_arrive(conn, author, crate::rbac::permissions::ADM_SETTINGS).await?
-        || crate::sync::grant_check::admin_rights_may_still_arrive(conn, author).await?
-    {
+    // Waiting helps only when every right they lack is on its way.
+    let mut rights_arriving = true;
+    for right in RELAXING_RIGHTS {
+        rights_arriving = rights_arriving
+            && (holds_tenant_right(conn, user, right).await?
+                || crate::permit::sync_check::rights_may_still_arrive(conn, author, right).await?);
+    }
+    if rights_arriving || crate::sync::grant_check::admin_rights_may_still_arrive(conn, author).await? {
         return Ok(Some(InboundVerdict::Defer(format!(
             "site rule '{key}': the rights of its author {author} are still arriving"
         ))));
     }
-    unaudited("by someone who does not hold the settings right here")
+    unaudited("by someone who is not an administrator here")
 }
 
 /// An audit event of a per-site rule received by synchronisation (`site_setting_events`): known
-/// rule, readable values, a reason, and, when it relaxes the site, step-up and a holder of the
-/// settings right. The history alone decides on work already done ([`site_setting_was_on`]), so its
+/// rule, readable values, a reason, and, when it relaxes the site, step-up and an administrator
+/// ([`RELAXING_RIGHTS`]). The history alone decides on work already done ([`site_setting_was_on`]), so its
 /// author is judged when it arrives, never again afterwards: an administrator who leaves later does
 /// not undo the work done under the rule.
 pub(crate) async fn inbound_site_setting_event_check<C: ConnectionTrait>(

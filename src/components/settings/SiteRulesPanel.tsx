@@ -23,6 +23,7 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useFormatters } from "@/hooks/use-formatters";
+import { usePermissions } from "@/hooks/use-permissions";
 import { useStepUp } from "@/hooks/use-step-up";
 import { visibleOrgCode } from "@/lib/display";
 import {
@@ -32,6 +33,7 @@ import {
   listSiteSettings,
   setSiteSetting,
 } from "@/services/settings-service";
+import { P } from "@shared/rbac/permissions.generated";
 
 /**
  * Per-site rule: the proposer of a reliability decision, and the author or submitter of a work
@@ -64,6 +66,9 @@ export function SiteRulesPanel({
   const { t } = useTranslation("settings");
   const { formatDateTime } = useFormatters();
   const { withStepUp, StepUpDialogElement } = useStepUp();
+  // Switching a rule on is an administrator's act (`settings::site::RELAXING_RIGHTS`; the page itself
+  // needs the settings right); switching it off is not.
+  const maySwitchOn = usePermissions().can(P.ADM_ROLES);
   const [sites, setSites] = useState<SiteSettingView[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
@@ -189,12 +194,14 @@ export function SiteRulesPanel({
                     {site.self_decisions_this_month != null ? (
                       <span>{t("siteRules.thisMonth", { n: site.self_decisions_this_month })}</span>
                     ) : null}
+                    {!effective && !maySwitchOn ? <span>{t("siteRules.adminOnly")}</span> : null}
                   </p>
                 </div>
                 <div className="flex items-center gap-f8">
                   <Switch
                     id={`site-rule-${textKey}`}
                     checked={effective}
+                    disabled={!effective && !maySwitchOn}
                     onCheckedChange={(checked) => {
                       setReason("");
                       setAllSites(false);

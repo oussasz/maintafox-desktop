@@ -23,6 +23,13 @@ const svc = vi.hoisted(() => ({
 }));
 vi.mock("@/services/settings-service", () => svc);
 
+const rights = vi.hoisted(() => ({ administrator: true }));
+vi.mock("@/hooks/use-permissions", () => ({
+  usePermissions: () => ({
+    can: (right: string) => right === "adm.settings" || rights.administrator,
+  }),
+}));
+
 const stepUp = vi.hoisted(() => ({ calls: 0 }));
 vi.mock("@/hooks/use-step-up", () => ({
   useStepUp: () => ({
@@ -79,6 +86,7 @@ const SITES = [
 beforeEach(() => {
   vi.clearAllMocks();
   stepUp.calls = 0;
+  rights.administrator = true;
   svc.listSiteSettings.mockResolvedValue(SITES);
   svc.listSiteSettingEvents.mockResolvedValue([]);
   svc.setSiteSetting.mockResolvedValue(undefined);
@@ -178,6 +186,26 @@ describe("SiteRulesPanel", () => {
     fireEvent.change(await screen.findByLabelText("siteRules.site"), { target: { value: "7" } });
     expect(await screen.findByText("siteRules.unreadable")).toBeInTheDocument();
     expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("lets only an administrator switch a rule on; the settings right switches it off", async () => {
+    rights.administrator = false;
+    svc.listSiteSettings.mockResolvedValue([
+      SITES[0],
+      { ...SITES[0], site_node_id: 8, site_name: "Usine de Blida", value: true, row_version: 2 },
+    ]);
+    render(<SiteRulesPanel onToast={() => undefined} />);
+    fireEvent.change(await screen.findByLabelText("siteRules.site"), { target: { value: "7" } });
+    expect(await screen.findByText("siteRules.adminOnly")).toBeInTheDocument();
+    expect(screen.getByRole("switch")).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText("siteRules.site"), { target: { value: "8" } });
+    await waitFor(() => expect(screen.getByRole("switch")).toBeEnabled());
+    expect(screen.queryByText("siteRules.adminOnly")).toBeNull();
+    fireEvent.click(screen.getByRole("switch"));
+    expect(
+      await screen.findByRole("dialog", { name: "siteRules.confirmTitle" }),
+    ).toBeInTheDocument();
   });
 
   it("shows a failed load with a retry", async () => {
