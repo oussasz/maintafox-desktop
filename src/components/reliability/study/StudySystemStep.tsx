@@ -244,6 +244,9 @@ export function StudySystemStep({
       setSaving(false);
     }
   };
+  // A group whose "how many are needed" field is empty: nothing is saved until it is typed.
+  const kMissing =
+    !only && (rbd?.nodes.some((n) => n.node_type === "parallel" && n.k === 0) ?? false);
   const incomplete =
     (!only && rbd != null && (rbdResult?.issues.length ?? 1) > 0) ||
     (fta != null && (ftaResult?.issues.length ?? 1) > 0);
@@ -312,10 +315,12 @@ export function StudySystemStep({
                 saving ||
                 !dirty ||
                 incomplete ||
+                kMissing ||
                 (only ? fta == null : rbd == null && fta == null)
               }
               title={
                 reasonFor(P.RAM_ANALYZE) ??
+                (kMissing ? t("rams.system.kRequired") : undefined) ??
                 (incomplete ? t("rams.system.saveIncomplete") : undefined)
               }
               onClick={() => void save()}

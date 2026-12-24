@@ -1810,7 +1810,8 @@
       "ccfAlign": "Give all members the value of {{label}}",
       "ccfRemove": "Remove group",
       "ccfEvent": "common cause",
-      "ccfImportanceNote": "For a member of a common-cause group, p and the measures are about its independent failure; its common failures are rows of their own."
+      "ccfImportanceNote": "For a member of a common-cause group, p and the measures are about its independent failure; its common failures are rows of their own.",
+      "kRequired": "Enter how many items are needed: 1 or more."
     },
     "advanced": {
       "compute": "Compute",
@@ -2488,7 +2489,8 @@
         "beta": "β (%)",
         "betaHelp": "Share of failures due to a cause common to the whole group.",
         "text": "Text",
-        "law": "Law"
+        "law": "Law",
+        "voteKEmpty": "Enter a number, 1 or more. The value {{k}} is kept meanwhile."
       },
       "empty": {
         "body": "The diagram is empty. Place blocks with the palette, or start from the study’s equipment.",

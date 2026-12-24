@@ -47,9 +47,11 @@ describe("pm-model", () => {
   it("lists what is left before a plan works by itself (B5)", () => {
     const draft = [{ status: "draft" }];
     const published = [{ status: "superseded" }, { status: "published" }];
-    expect(pmRemainingSteps("draft", [])).toEqual(["propose", "approve", "publish", "activate"]);
-    expect(pmRemainingSteps("proposed", draft)).toEqual(["approve", "publish", "activate"]);
+    expect(pmRemainingSteps("draft", [])).toEqual(["propose", "approve", "publish"]);
+    expect(pmRemainingSteps("proposed", draft)).toEqual(["approve", "publish"]);
     expect(pmRemainingSteps("approved", published)).toEqual(["activate"]);
+    // Publishing a version of an approved plan activates it: one step is left, not two.
+    expect(pmRemainingSteps("approved", draft)).toEqual(["publish"]);
     expect(pmRemainingSteps("active", draft)).toEqual([]);
     expect(pmRemainingSteps("suspended", published)).toEqual([]);
   });

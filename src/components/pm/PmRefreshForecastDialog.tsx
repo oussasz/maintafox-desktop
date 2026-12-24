@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
+import { DecimalField } from "@/components/ui/decimal-field";
 import {
   Dialog,
   DialogContent,
@@ -46,7 +47,8 @@ export function PmRefreshForecastDialog({
   onRun,
 }: PmRefreshForecastDialogProps) {
   const { t } = useTranslation("pm");
-  const [horizonDays, setHorizonDays] = useState(30);
+  // Null while the field is empty; the forecast is not run like that.
+  const [horizonDays, setHorizonDays] = useState<number | null>(DEFAULT_HORIZON_DAYS);
   const [scope, setScope] = useState<"all" | "selected">("all");
   const [eventCodes, setEventCodes] = useState("");
   const [conditionCodes, setConditionCodes] = useState("");
@@ -72,6 +74,10 @@ export function PmRefreshForecastDialog({
     setError(null);
     if (scope === "selected" && activePlanId == null) {
       setError(t("hints.generationNeedLifecycle"));
+      return;
+    }
+    if (horizonDays == null || horizonDays < 1 || horizonDays > MAX_HORIZON_DAYS) {
+      setError(t("errors.horizonRequired", { max: MAX_HORIZON_DAYS }));
       return;
     }
     const parseCodes = (raw: string) =>
@@ -104,15 +110,13 @@ export function PmRefreshForecastDialog({
         <div className="grid gap-3 py-2">
           <div className="grid gap-1">
             <Label htmlFor="pm-forecast-horizon">{t("fields.horizonDays")}</Label>
-            <Input
+            <DecimalField
               id="pm-forecast-horizon"
-              type="number"
+              decimals={0}
               min={1}
               max={MAX_HORIZON_DAYS}
               value={horizonDays}
-              onChange={(e) =>
-                setHorizonDays(Math.min(MAX_HORIZON_DAYS, Math.max(1, Number(e.target.value) || 1)))
-              }
+              onValueChange={setHorizonDays}
             />
           </div>
           <div className="grid gap-1">

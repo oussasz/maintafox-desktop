@@ -490,3 +490,40 @@ describe("WoPlanningPanel — planned end", () => {
     expect(screen.queryByText("planning.scheduleStripTitle")).toBeNull();
   });
 });
+
+describe("WoPlanningPanel — step order field", () => {
+  it("stays empty when erased, adds nothing until a number is typed, and takes it as typed", async () => {
+    exec.addTask.mockResolvedValue({
+      id: 5,
+      task_description: "Grease",
+      sequence_order: 3,
+      estimated_minutes: null,
+      is_mandatory: false,
+    });
+    render(
+      <MemoryRouter>
+        <PermissionContext.Provider value={permissionsWithout()}>
+          <WoPlanningPanel wo={WO} canEdit />
+        </PermissionContext.Provider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /planning.addTask/ }));
+    fireEvent.change(screen.getByPlaceholderText("planning.taskDescription"), {
+      target: { value: "Grease" },
+    });
+    const order = screen.getByDisplayValue("1");
+    fireEvent.focus(order);
+    fireEvent.change(order, { target: { value: "" } });
+    expect(order).toHaveValue("");
+    fireEvent.click(screen.getByRole("button", { name: /planning.saveTask/ }));
+    expect(await screen.findByText("planning.taskOrderRequired")).toBeInTheDocument();
+    expect(exec.addTask).not.toHaveBeenCalled();
+
+    fireEvent.change(order, { target: { value: "3" } });
+    expect(order).toHaveValue("3");
+    fireEvent.click(screen.getByRole("button", { name: /planning.saveTask/ }));
+    await waitFor(() =>
+      expect(exec.addTask).toHaveBeenCalledWith(expect.objectContaining({ sequence_order: 3 })),
+    );
+  });
+});

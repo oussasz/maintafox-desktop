@@ -570,7 +570,8 @@
       "assign": "Impossible d'enregistrer l'assignation.",
       "addTask": "Impossible d'ajouter la tâche.",
       "addPart": "Impossible d'ajouter la pièce planifiée."
-    }
+    },
+    "taskOrderRequired": "Indiquez l'ordre de l'étape : 1 ou plus."
   },
   "cancel": {
     "title": "Annuler l'ordre de travail",

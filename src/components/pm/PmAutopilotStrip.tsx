@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { PermissionGate } from "@/components/PermissionGate";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DecimalField } from "@/components/ui/decimal-field";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { StatusChip } from "@/components/ui/status-chip";
@@ -55,7 +55,8 @@ export function PmAutopilotStrip() {
   const [enabled, setEnabled] = useState(true);
   /** Daily run time being edited; null keeps a schedule this screen cannot express. */
   const [dailyTime, setDailyTime] = useState<string | null>("00:00");
-  const [horizonDays, setHorizonDays] = useState(DEFAULT_HORIZON_DAYS);
+  // Null while the field is empty; the settings are not saved like that.
+  const [horizonDays, setHorizonDays] = useState<number | null>(DEFAULT_HORIZON_DAYS);
   const [error, setError] = useState<string | null>(null);
 
   const lastRunLabel = useMemo(() => {
@@ -77,6 +78,10 @@ export function PmAutopilotStrip() {
     // A custom schedule (not daily) is kept unchanged unless the user switches to a daily time.
     const cron_expr = dailyTime == null ? control.cron_expr : cronOfDailyTime(dailyTime);
     setError(null);
+    if (horizonDays == null || horizonDays < 1 || horizonDays > MAX_HORIZON_DAYS) {
+      setError(t("errors.horizonRequired", { max: MAX_HORIZON_DAYS }));
+      return;
+    }
     try {
       await updateGenerationSettings({
         enabled,
@@ -160,17 +165,13 @@ export function PmAutopilotStrip() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="pm-autopilot-horizon">{t("autopilot.horizonDays")}</Label>
-              <Input
+              <DecimalField
                 id="pm-autopilot-horizon"
-                type="number"
+                decimals={0}
                 min={1}
                 max={MAX_HORIZON_DAYS}
                 value={horizonDays}
-                onChange={(e) =>
-                  setHorizonDays(
-                    Math.min(MAX_HORIZON_DAYS, Math.max(1, Number(e.target.value) || 1)),
-                  )
-                }
+                onValueChange={setHorizonDays}
               />
             </div>
             {error ? (
