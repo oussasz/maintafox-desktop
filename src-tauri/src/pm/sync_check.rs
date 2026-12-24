@@ -221,10 +221,22 @@ async fn self_approval_verdict(
         return Ok(None);
     }
     if rule != SelfApprovalRule::Allowed {
-        // The site's opt-out made on another PC and not applied here yet.
-        if let Anchor::Node(node) = anchor {
-            if let Some(site) = crate::planning::weekly_schedule::planning_site_of_node(conn, node).await? {
-                if crate::permit::sync_check::site_rule_change_waiting(conn, site, true).await? {
+        // The site's opt-out made on another PC and not applied here yet: the plan rule, or the shared
+        // one it may follow. A plan without a site needs it at every site (`pm::four_eyes::rule_at`).
+        let site = match anchor {
+            Anchor::Node(node) => crate::planning::weekly_schedule::planning_site_of_node(conn, node).await?,
+            Anchor::Unknown | Anchor::Plant => None,
+        };
+        let sites = match site {
+            Some(site) => vec![site],
+            None => crate::settings::site::planning_sites(conn).await?,
+        };
+        for site in sites {
+            for key in [
+                crate::pm::four_eyes::PLAN_SELF_APPROVAL_SETTING,
+                crate::reliability::study::decisions::SELF_APPROVAL_SETTING,
+            ] {
+                if crate::permit::sync_check::site_rule_change_waiting_for(conn, site, key, true).await? {
                     return wait(format!("{what}: the site's four-eyes setting is still arriving"));
                 }
             }

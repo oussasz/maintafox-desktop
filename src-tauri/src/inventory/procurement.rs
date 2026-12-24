@@ -1742,6 +1742,9 @@ pub async fn list_procurement_requisitions(db: &DatabaseConnection) -> AppResult
                     COALESCE(r.purchase_priority, 'NORMAL') AS purchase_priority,
                     r.status, r.posting_state, r.posting_error, r.requested_by_id,
                     COALESCE(ua.display_name, ua.username) AS requested_by_name,
+                    EXISTS (SELECT 1 FROM inventory_state_events e
+                             WHERE e.entity_type = 'requisition' AND e.entity_id = r.id
+                               AND e.to_status = 'APPROVED' AND e.actor_id = r.requested_by_id) AS self_approved,
                     (SELECT COUNT(*) FROM procurement_requisition_lines x WHERE x.requisition_id = r.id) AS line_count,
                     (SELECT SUM(x.requested_qty * x.projected_unit_cost) FROM procurement_requisition_lines x
                       WHERE x.requisition_id = r.id AND x.projected_unit_cost IS NOT NULL) AS estimated_total,
@@ -1754,7 +1757,10 @@ pub async fn list_procurement_requisitions(db: &DatabaseConnection) -> AppResult
                 .to_string(),
         ))
         .await?;
-    rows.into_iter().map(map_requisition_row).collect()
+    let author_may_approve = crate::inventory::approvals::author_may_approve(db).await?;
+    rows.into_iter()
+        .map(|row| map_requisition_row(row, author_may_approve))
+        .collect()
 }
 
 pub async fn list_procurement_requisition_lines(
@@ -1802,7 +1808,10 @@ pub async fn list_purchase_orders(db: &DatabaseConnection) -> AppResult<Vec<Purc
                 .to_string(),
         ))
         .await?;
-    rows.into_iter().map(map_purchase_order_row).collect()
+    let author_may_approve = crate::inventory::approvals::author_may_approve(db).await?;
+    rows.into_iter()
+        .map(|row| map_purchase_order_row(row, author_may_approve))
+        .collect()
 }
 
 pub async fn list_purchase_order_lines(
@@ -2147,6 +2156,9 @@ pub(crate) async fn get_procurement_requisition(
                     COALESCE(r.purchase_priority, 'NORMAL') AS purchase_priority,
                     r.status, r.posting_state, r.posting_error, r.requested_by_id,
                     COALESCE(ua.display_name, ua.username) AS requested_by_name,
+                    EXISTS (SELECT 1 FROM inventory_state_events e
+                             WHERE e.entity_type = 'requisition' AND e.entity_id = r.id
+                               AND e.to_status = 'APPROVED' AND e.actor_id = r.requested_by_id) AS self_approved,
                     (SELECT COUNT(*) FROM procurement_requisition_lines x WHERE x.requisition_id = r.id) AS line_count,
                     (SELECT SUM(x.requested_qty * x.projected_unit_cost) FROM procurement_requisition_lines x
                       WHERE x.requisition_id = r.id AND x.projected_unit_cost IS NOT NULL) AS estimated_total,
@@ -2163,7 +2175,7 @@ pub(crate) async fn get_procurement_requisition(
             entity: "procurement_requisitions".to_string(),
             id: requisition_id.to_string(),
         })?;
-    map_requisition_row(row)
+    map_requisition_row(row, crate::inventory::approvals::author_may_approve(db).await?)
 }
 
 async fn get_purchase_order(db: &DatabaseConnection, purchase_order_id: i64) -> AppResult<PurchaseOrder> {
@@ -2192,7 +2204,7 @@ async fn get_purchase_order(db: &DatabaseConnection, purchase_order_id: i64) -> 
             entity: "purchase_orders".to_string(),
             id: purchase_order_id.to_string(),
         })?;
-    map_purchase_order_row(row)
+    map_purchase_order_row(row, crate::inventory::approvals::author_may_approve(db).await?)
 }
 
 async fn get_goods_receipt(db: &DatabaseConnection, goods_receipt_id: i64) -> AppResult<GoodsReceipt> {
@@ -2228,7 +2240,7 @@ pub async fn get_repairable_order(db: &DatabaseConnection, order_id: i64) -> App
     map_repairable_row(row)
 }
 
-fn map_requisition_row(row: sea_orm::QueryResult) -> AppResult<ProcurementRequisition> {
+fn map_requisition_row(row: sea_orm::QueryResult, author_may_approve: bool) -> AppResult<ProcurementRequisition> {
     Ok(ProcurementRequisition {
         id: row.try_get("", "id")?,
         req_number: row.try_get("", "req_number")?,
@@ -2243,6 +2255,8 @@ fn map_requisition_row(row: sea_orm::QueryResult) -> AppResult<ProcurementRequis
         posting_error: row.try_get("", "posting_error")?,
         requested_by_id: row.try_get("", "requested_by_id")?,
         requested_by_name: row.try_get("", "requested_by_name").ok().flatten(),
+        self_approved: row.try_get::<i64>("", "self_approved")? != 0,
+        author_may_approve,
         line_count: row.try_get("", "line_count").unwrap_or(0),
         estimated_total: row.try_get("", "estimated_total").ok().flatten(),
         estimate_complete: row.try_get::<i64>("", "unestimated_lines").unwrap_or(0) == 0,
@@ -2271,7 +2285,9 @@ fn map_requisition_line_row(row: sea_orm::QueryResult) -> AppResult<ProcurementR
     })
 }
 
-fn map_purchase_order_row(row: sea_orm::QueryResult) -> AppResult<PurchaseOrder> {
+fn map_purchase_order_row(row: sea_orm::QueryResult, author_may_approve: bool) -> AppResult<PurchaseOrder> {
+    let ordered_by_id: Option<i64> = row.try_get("", "ordered_by_id")?;
+    let approved_by_id: Option<i64> = row.try_get("", "approved_by_id")?;
     Ok(PurchaseOrder {
         id: row.try_get("", "id")?,
         po_number: row.try_get("", "po_number")?,
@@ -2283,11 +2299,13 @@ fn map_purchase_order_row(row: sea_orm::QueryResult) -> AppResult<PurchaseOrder>
         status: row.try_get("", "status")?,
         posting_state: row.try_get("", "posting_state")?,
         posting_error: row.try_get("", "posting_error")?,
-        ordered_by_id: row.try_get("", "ordered_by_id")?,
+        ordered_by_id,
         ordered_by_name: row.try_get("", "ordered_by_name").ok().flatten(),
         ordered_at: row.try_get("", "ordered_at")?,
-        approved_by_id: row.try_get("", "approved_by_id")?,
+        approved_by_id,
         approved_at: row.try_get("", "approved_at")?,
+        self_approved: approved_by_id.is_some() && approved_by_id == ordered_by_id,
+        author_may_approve,
         expected_delivery_date: row.try_get("", "expected_delivery_date").ok().flatten(),
         currency_code: row.try_get("", "currency_code").ok().flatten(),
         line_count: row.try_get("", "line_count").unwrap_or(0),

@@ -381,3 +381,119 @@ async fn a_local_write_records_the_person() {
     .await;
     assert_eq!(created, Some(author));
 }
+
+/// Sets the plan rule of `node` to the stored text `value`, or removes it.
+async fn plan_rule(db: &DatabaseConnection, node: i64, value: Option<&str>) {
+    let key = crate::pm::four_eyes::PLAN_SELF_APPROVAL_SETTING;
+    exec(
+        db,
+        &format!("DELETE FROM site_settings WHERE site_node_id = {node} AND setting_key = '{key}'"),
+    )
+    .await;
+    if let Some(value) = value {
+        exec(
+            db,
+            &format!(
+                "INSERT INTO site_settings (entity_sync_id, site_node_id, setting_key, value_json) \
+                 VALUES ('pm4e-plan-rule-{node}', {node}, '{key}', '{value}')"
+            ),
+        )
+        .await;
+    }
+}
+
+/// Never set, the plan rule leaves the shared rule in charge, as before it existed. Set, it decides
+/// alone; a value that cannot be read is strict, never "not set".
+#[tokio::test]
+async fn the_plan_rule_decides_alone_once_set_and_follows_the_shared_rule_before() {
+    use SelfApprovalRule::{Allowed, FourEyes};
+    let db = setup().await;
+    let at_site = || async { crate::pm::four_eyes::rule_at(&db, Anchor::Node(1)).await.expect("rule") };
+    assert_eq!(at_site().await, FourEyes, "nothing set");
+    plan_rule(&db, 1, Some("true")).await;
+    assert_eq!(at_site().await, Allowed, "the plan rule alone");
+    plan_rule(&db, 1, Some("yes please")).await;
+    assert_eq!(at_site().await, FourEyes, "unreadable");
+
+    plan_rule(&db, 1, None).await;
+    opt_out(&db, 1).await;
+    assert_eq!(at_site().await, Allowed, "never set: the shared rule, as before");
+    plan_rule(&db, 1, Some("false")).await;
+    assert_eq!(at_site().await, FourEyes, "off, whatever the shared rule says");
+    plan_rule(&db, 1, Some("yes please")).await;
+    assert_eq!(at_site().await, FourEyes, "unreadable, whatever the shared rule says");
+
+    // The Settings page shows what applies while the rule is not set.
+    let shown = || async {
+        let views = crate::settings::site::list_site_settings(&db, crate::pm::four_eyes::PLAN_SELF_APPROVAL_SETTING)
+            .await
+            .expect("rules");
+        let v = views.iter().find(|v| v.site_node_id == 1).expect("site");
+        (v.value, v.value_unreadable, v.default_value)
+    };
+    assert_eq!(shown().await, (None, true, false));
+    plan_rule(&db, 1, None).await;
+    assert_eq!(shown().await, (None, false, true), "follows the shared rule");
+    exec(&db, "DELETE FROM site_settings").await;
+    assert_eq!(shown().await, (None, false, false));
+}
+
+/// One manager alone: with the plan rule on, they approve their plan and publish its version, both
+/// flagged and counted this month; switched off, the next one is refused again. The shared rule was
+/// never touched.
+#[tokio::test]
+async fn under_the_plan_rule_the_author_approves_and_publishes_their_plan() {
+    let db = setup().await;
+    let author = person(&db, "pm4e_alone", true).await;
+    let plan = plan_by(&db, "PM-ALONE-1", author).await;
+    let proposed = transition(&db, &plan, "proposed", author).await.expect("propose");
+    let err = transition(&db, &proposed, "approved", author)
+        .await
+        .expect_err("not switched on yet");
+    assert_eq!(code_of(err), "PM_APPROVER_IS_AUTHOR");
+
+    plan_rule(&db, 1, Some("true")).await;
+    let approved = transition(&db, &proposed, "approved", author).await.expect("approve");
+    assert_eq!(approved.self_approved, Some(1), "flagged");
+    let version = version_by(&db, plan.id, author).await;
+    let published = publish(&db, &version, author).await.expect("publish");
+    assert_eq!(published.self_published, Some(1), "flagged");
+    let views = crate::settings::site::list_site_settings(&db, crate::pm::four_eyes::PLAN_SELF_APPROVAL_SETTING)
+        .await
+        .expect("rules");
+    let here = views.iter().find(|v| v.site_node_id == 1).expect("site");
+    assert_eq!(here.self_decisions_this_month, Some(2), "an approval and a publication");
+
+    plan_rule(&db, 1, Some("false")).await;
+    let version = version_by(&db, plan.id, author).await;
+    let err = publish(&db, &version, author).await.expect_err("switched off");
+    assert_eq!(code_of(err), "PM_PUBLISHER_IS_AUTHOR");
+}
+
+/// A plan for the whole plant needs the rule at every planning site, each by its own rule: the plan
+/// rule where it is set, the shared one elsewhere.
+#[tokio::test]
+async fn a_plant_wide_plan_needs_the_plan_rule_at_every_site() {
+    let db = setup().await;
+    let sites = crate::settings::site::planning_sites(&db).await.expect("sites");
+    assert!(sites.contains(&1));
+    exec(
+        &db,
+        "INSERT INTO org_nodes (id, entity_sync_id, code, name, node_type_id, parent_id, ancestor_path, \
+         depth, status, created_at, updated_at, row_version, structure_model_id) VALUES (902, 'pm4e_node902', \
+         'SITE-902', 'Site 902', 1, NULL, '/', 0, 'active', strftime('%Y-%m-%dT%H:%M:%SZ','now'), \
+         strftime('%Y-%m-%dT%H:%M:%SZ','now'), 1, 1)",
+    )
+    .await;
+    let plant = || async {
+        crate::pm::four_eyes::rule_at(&db, Anchor::Plant).await.expect("rule") == SelfApprovalRule::Allowed
+    };
+    for site in &sites {
+        plan_rule(&db, *site, Some("true")).await;
+    }
+    assert!(!plant().await, "one site is missing");
+    opt_out(&db, 902).await;
+    assert!(plant().await, "the last site follows its shared rule");
+    plan_rule(&db, 902, Some("false")).await;
+    assert!(!plant().await);
+}

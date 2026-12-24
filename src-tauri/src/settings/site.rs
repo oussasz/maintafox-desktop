@@ -57,6 +57,18 @@ pub const SITE_SETTINGS: &[SiteSettingDefinition] = &[
         key: crate::wo::self_verification::SELF_VERIFICATION_SETTING,
         default: false,
     },
+    // The author of a maintenance plan may approve and publish it (`pm::four_eyes`). Where it is not
+    // set, the shared self-approval rule above is read.
+    SiteSettingDefinition {
+        key: crate::pm::four_eyes::PLAN_SELF_APPROVAL_SETTING,
+        default: false,
+    },
+    // The author of a requisition or a purchase order may approve it, once every planning site has
+    // the rule on (`inventory::approvals`).
+    SiteSettingDefinition {
+        key: crate::inventory::approvals::PURCHASE_SELF_APPROVAL_SETTING,
+        default: false,
+    },
 ];
 
 /// The rights, together and for the whole plant, of the administrator who may switch a rule on. The
@@ -154,10 +166,18 @@ pub(crate) async fn rule_in_force<C: ConnectionTrait>(conn: &C, entity_sync_id: 
     Ok(bool_of(get::<Option<String>>(&r, "value_json")?.as_deref()) == Some(true) && get::<i64>(&r, "refused")? == 0)
 }
 
-/// The value of `key` at `site` (`None`: never set there). An unreadable stored value reads as
-/// `None` (the strict default applies) and is logged; the Settings screen flags it. A rule switched on
-/// here that the server refused reads as off ([`rule_refused_sql`]).
-pub async fn site_setting<C: ConnectionTrait>(db: &C, site_node_id: i64, key: &str) -> AppResult<Option<bool>> {
+/// What a site holds for a rule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StoredRule {
+    NotSet,
+    /// The stored value cannot be read: strict, never taken as "not set".
+    Unreadable,
+    /// A rule switched on here that the server refused reads as off ([`rule_refused_sql`]).
+    Set(bool),
+}
+
+/// What `site` holds for `key`.
+pub(crate) async fn stored_rule<C: ConnectionTrait>(db: &C, site_node_id: i64, key: &str) -> AppResult<StoredRule> {
     let row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -168,16 +188,54 @@ pub async fn site_setting<C: ConnectionTrait>(db: &C, site_node_id: i64, key: &s
             [site_node_id.into(), key.into()],
         ))
         .await?;
-    let Some(r) = row else { return Ok(None) };
+    let Some(r) = row else { return Ok(StoredRule::NotSet) };
     let v: String = get(&r, "value_json")?;
     let refused = get::<i64>(&r, "refused")? != 0;
     Ok(match serde_json::from_str::<bool>(v.trim()) {
-        Ok(b) => Some(b && !refused),
+        Ok(b) => StoredRule::Set(b && !refused),
         Err(_) => {
             tracing::error!(site_node_id, key, "site rule value unreadable: strict default applies");
-            None
+            StoredRule::Unreadable
         }
     })
+}
+
+/// The value of `key` at `site` (`None`: never set there). An unreadable stored value reads as
+/// `None` (the strict default applies) and is logged; the Settings screen flags it. A rule switched on
+/// here that the server refused reads as off ([`rule_refused_sql`]).
+pub async fn site_setting<C: ConnectionTrait>(db: &C, site_node_id: i64, key: &str) -> AppResult<Option<bool>> {
+    Ok(match stored_rule(db, site_node_id, key).await? {
+        StoredRule::Set(on) => Some(on),
+        StoredRule::NotSet | StoredRule::Unreadable => None,
+    })
+}
+
+/// Every planning site: the live nodes whose type can own work, outside a draft structure.
+pub(crate) async fn planning_sites<C: ConnectionTrait>(db: &C) -> AppResult<Vec<i64>> {
+    db.query_all(Statement::from_string(
+        DbBackend::Sqlite,
+        format!(
+            "SELECT n.id AS id FROM org_nodes n \
+             JOIN org_node_types t ON t.id = n.node_type_id AND t.can_own_work = 1 \
+             WHERE n.deleted_at IS NULL AND {NOT_A_DRAFT_NODE_SQL} ORDER BY n.id"
+        ),
+    ))
+    .await?
+    .iter()
+    .map(|r| get::<i64>(r, "id"))
+    .collect()
+}
+
+/// Whether the rule `key` is on at every planning site: for a record that belongs to no site. No
+/// planning site at all: off.
+pub(crate) async fn on_at_every_site<C: ConnectionTrait>(db: &C, key: &str) -> AppResult<bool> {
+    let sites = planning_sites(db).await?;
+    for site in &sites {
+        if site_setting(db, *site, key).await? != Some(true) {
+            return Ok(false);
+        }
+    }
+    Ok(!sites.is_empty())
 }
 
 /// Whether the rule `key` was on at `site` when something was done at `at`, from its audited changes
@@ -252,6 +310,8 @@ pub struct SiteSettingView {
     pub refused_value: Option<bool>,
     /// The stored value cannot be read: the default applies until someone sets the rule again.
     pub value_unreadable: bool,
+    /// Applies while `value` is `None`. For the plan rule never set at the site: the shared
+    /// self-approval rule as it is there (`pm::four_eyes`).
     pub default_value: bool,
     pub updated_by_name: Option<String>,
     pub updated_at: Option<String>,
@@ -290,6 +350,16 @@ pub async fn list_site_settings(db: &DatabaseConnection, key: &str) -> AppResult
         ))
         .await?;
     let counts = super::self_decisions::this_month(db, key).await?;
+    let mut inherited = std::collections::HashSet::new();
+    if key == crate::pm::four_eyes::PLAN_SELF_APPROVAL_SETTING {
+        for r in &rows {
+            let site: i64 = get(r, "site_node_id")?;
+            if site_setting(db, site, crate::reliability::study::decisions::SELF_APPROVAL_SETTING).await? == Some(true)
+            {
+                inherited.insert(site);
+            }
+        }
+    }
     rows.iter()
         .map(|r| {
             let site: i64 = get(r, "site_node_id")?;
@@ -307,7 +377,7 @@ pub async fn list_site_settings(db: &DatabaseConnection, key: &str) -> AppResult
                 value: parsed.flatten().map(|on| on && !refused),
                 refused_value,
                 value_unreadable: matches!(parsed, Some(None)),
-                default_value: def.default,
+                default_value: def.default || (value_json.is_none() && inherited.contains(&site)),
                 updated_by_name: get(r, "updated_by_name")?,
                 updated_at: get(r, "updated_at")?,
                 row_version: get(r, "row_version")?,

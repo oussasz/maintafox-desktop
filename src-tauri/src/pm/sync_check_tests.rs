@@ -593,3 +593,72 @@ async fn a_held_publisher_is_never_replaced() {
         .expect("check");
     assert_eq!(conflict_code(other), Some("PM_CHANGE_UNAUTHORISED"));
 }
+
+/// The plan rule judges a received self-approval as it judges one made here, and one still on its way
+/// is waited for, as the shared rule is.
+#[tokio::test]
+async fn a_received_self_approval_follows_the_plan_rule_and_waits_for_it() {
+    let db = setup().await;
+    let author = person(&db, "pm4e_planrule", true).await;
+    let plan = plan_by(&db, "PM-4E-PR1", author).await;
+    transition(&db, &plan, "proposed", author).await.expect("propose");
+    let sync = plan_sync(&db, plan.id).await;
+    let held = wire(&db, "pm_plans", &sync).await;
+    let own = || approved_payload(&held, &sync_of("pm4e_planrule"), true);
+    let key = crate::pm::four_eyes::PLAN_SELF_APPROVAL_SETTING;
+    let arriving = |value: &'static str| {
+        let db = &db;
+        async move {
+            exec(db, "DELETE FROM sync_inbox WHERE entity_type = 'site_settings'").await;
+            exec(
+                db,
+                &format!(
+                    "INSERT INTO sync_inbox (server_batch_id, checkpoint_token, entity_type, entity_sync_id, \
+                     operation, row_version, payload_json, payload_hash, apply_status) \
+                     SELECT 'pm4e-rule', 'pm4e-cp', 'site_settings', 'pm4e-rule-coming', 'upsert', 1, \
+                            json_object('site_node_sync_id', entity_sync_id, 'setting_key', '{key}', \
+                                        'value_json', '{value}'), 'pm4e-hash', 'deferred' \
+                       FROM org_nodes WHERE id = 1"
+                ),
+            )
+            .await;
+        }
+    };
+
+    assert_eq!(
+        conflict_code(check(&db, &sync, own()).await),
+        Some("PM_CHANGE_UNAUTHORISED")
+    );
+    arriving("false").await;
+    assert_eq!(
+        conflict_code(check(&db, &sync, own()).await),
+        Some("PM_CHANGE_UNAUTHORISED"),
+        "a rule arriving off lifts nothing"
+    );
+    arriving("true").await;
+    let waits = check(&db, &sync, own()).await;
+    assert!(matches!(waits, Some(InboundVerdict::Defer(_))), "{waits:?}");
+
+    exec(&db, "DELETE FROM sync_inbox WHERE entity_type = 'site_settings'").await;
+    exec(
+        &db,
+        &format!(
+            "INSERT INTO site_settings (entity_sync_id, site_node_id, setting_key, value_json) \
+             VALUES ('pm4e-rule-coming', 1, '{key}', 'true')"
+        ),
+    )
+    .await;
+    assert_eq!(conflict_code(check(&db, &sync, own()).await), None, "applied");
+
+    // Off here: refused even where the shared rule is on.
+    exec(
+        &db,
+        &format!("UPDATE site_settings SET value_json = 'false' WHERE setting_key = '{key}'"),
+    )
+    .await;
+    opt_out(&db, 1).await;
+    assert_eq!(
+        conflict_code(check(&db, &sync, own()).await),
+        Some("PM_CHANGE_UNAUTHORISED")
+    );
+}
