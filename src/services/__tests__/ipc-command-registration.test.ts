@@ -59,7 +59,7 @@ describe("IPC command registration", () => {
     const named = Object.entries(phoneSources)
       .filter(([path]) => !path.includes("__tests__") && !path.includes("/preview/"))
       .flatMap(([path, source]) =>
-        [...source.matchAll(/\binvoke(?:<[^>]*>)?\(\s*"([a-z0-9_]+)"/g)].map((m) => ({
+        [...source.matchAll(/\binvoke(?:Silent)?(?:<[^>]*>)?\(\s*"([a-z0-9_]+)"/g)].map((m) => ({
           command: m[1] ?? "",
           path,
         })),
