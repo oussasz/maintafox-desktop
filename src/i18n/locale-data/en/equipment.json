@@ -1166,5 +1166,9 @@
     "help": {
       "criticality": "The equipment's criticality class (A to D), from its assessment. \"To review\": the class comes from an older list and a planner must confirm it."
     }
+  },
+  "breakdownStop": {
+    "label": "Stopped (breakdown)",
+    "recordStatus": "Status of the record: {{status}}"
   }
 }

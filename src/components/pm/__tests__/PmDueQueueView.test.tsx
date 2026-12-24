@@ -51,12 +51,30 @@ function renderQueue(rows: PmOccurrenceRow[], handlers: Partial<Record<string, (
         onOpenPlan={handlers["open"] ?? vi.fn()}
         onTransition={handlers["transition"] ?? vi.fn()}
         onExecute={handlers["execute"] ?? vi.fn()}
+        onCreateWorkOrder={handlers["createWo"] ?? vi.fn()}
       />
     </MemoryRouter>,
   );
 }
 
 describe("PmDueQueueView", () => {
+  it("creates the work order of a due date that has none, in one click", () => {
+    const createWo = vi.fn();
+    const without = occ({
+      status: "generated",
+      linked_work_order_id: null,
+      linked_work_order_code: null,
+    });
+    renderQueue([without], { createWo });
+    fireEvent.click(screen.getByRole("button", { name: "Create the work order" }));
+    expect(createWo).toHaveBeenCalledWith(without);
+  });
+
+  it("offers no second work order on a due date that has one", () => {
+    renderQueue([occ({ status: "deferred" })]);
+    expect(screen.queryByRole("button", { name: "Create the work order" })).toBeNull();
+  });
+
   it("shows the asset, a translated status and the OT as a link", () => {
     renderQueue([occ()]);
     expect(screen.getByText("P-101")).toBeInTheDocument();

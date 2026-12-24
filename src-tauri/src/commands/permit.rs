@@ -21,6 +21,7 @@ use crate::permit::domain::{
     WorkPermitCreateInput, WorkPermitListFilter, WorkPermitListPage, WorkPermitStatusInput, WorkPermitUpdateInput,
 };
 use crate::permit::queries;
+use crate::permit::requirement_preview::{self, PermitPreviewInput, PermitPreviewItem};
 use crate::permit::safety_content;
 use crate::permit::workers;
 use crate::rbac::permissions::{PTW_CLOSE, PTW_ISSUE, PTW_VIEW};
@@ -77,6 +78,20 @@ pub async fn list_permit_types(state: State<'_, AppState>) -> AppResult<Vec<Perm
         PermissionScope::Global
     );
     queries::list_permit_types(&state.db).await
+}
+
+/// The permits the plant's rules would require of an order being prepared, or of any order on an
+/// equipment being described (`permit::requirement_preview`). Read only; it tells no more than the
+/// equipment record and the rule list of Données de référence, hence the equipment view right (the
+/// one the equipment picker and form need), so that the order's writer is told without `ptw.view`.
+#[tauri::command]
+pub async fn preview_permit_requirement(
+    input: PermitPreviewInput,
+    state: State<'_, AppState>,
+) -> AppResult<Vec<PermitPreviewItem>> {
+    let user = require_session!(state);
+    require_permission!(state, &user, crate::rbac::permissions::EQ_VIEW, PermissionScope::Global);
+    requirement_preview::preview(&state.db, input).await
 }
 
 #[tauri::command]

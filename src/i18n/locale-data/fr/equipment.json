@@ -1166,5 +1166,9 @@
     "help": {
       "criticality": "Classe de criticité de l’équipement (A à D), issue de son évaluation. « À revoir » : la classe vient d’une ancienne liste, un planificateur doit la confirmer."
     }
+  },
+  "breakdownStop": {
+    "label": "Arrêté (panne)",
+    "recordStatus": "Statut de la fiche : {{status}}"
   }
 }

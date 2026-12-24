@@ -865,6 +865,37 @@ function pmPlans() {
   }));
 }
 
+/** One version per plan: published, or still a draft on a plan not approved yet. */
+function pmPlanVersions(args: Args) {
+  const plan = PM_PLANS.find((p) => p.id === Number(args?.["planId"]));
+  if (!plan) return [];
+  const draft = ["draft", "proposed"].includes(plan.lifecycle);
+  return [
+    {
+      id: plan.id,
+      pm_plan_id: plan.id,
+      version_no: 1,
+      status: draft ? "draft" : "published",
+      effective_from: at(-200),
+      effective_to: null,
+      trigger_definition_json: '{"type":"calendar","interval_unit":"month","interval_value":3}',
+      task_package_json: null,
+      required_parts_json: null,
+      required_skills_json: null,
+      required_tools_json: null,
+      estimated_duration_hours: 2,
+      planned_crew_size: 1,
+      estimated_labor_cost: null,
+      estimated_parts_cost: null,
+      estimated_service_cost: null,
+      change_reason: null,
+      row_version: 1,
+      created_at: at(-200),
+      updated_at: at(-200),
+    },
+  ];
+}
+
 function pmOccurrence(
   id: number,
   planId: number,
@@ -1386,6 +1417,7 @@ export const OVERVIEW_ANSWERS: Record<string, Answer> = {
   get_pm_compliance: pmCompliance,
   list_pm_plans: pmPlans,
   list_pm_occurrences: pmOccurrences,
+  list_pm_plan_versions: pmPlanVersions,
   get_pm_due_metrics: pmDueMetrics,
   get_pm_generation_status: pmGenerationStatus,
   list_budget_versions: () => [BUDGET_VERSION],

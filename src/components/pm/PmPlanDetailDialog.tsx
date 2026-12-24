@@ -57,7 +57,8 @@ import {
   allowedOccurrenceTargets,
   allowedPlanLifecycleTargets,
 } from "./pm-labels";
-import { canLogExecution } from "./pm-model";
+import { canCreateWorkOrder, canLogExecution } from "./pm-model";
+import { pmRemainingSteps } from "./pm-remaining-steps";
 import { usePmPlanActions } from "./pm-site-scope";
 import { usePmFindingTypeLabel } from "./use-pm-finding-type-label";
 
@@ -89,6 +90,8 @@ interface PmPlanDetailDialogProps {
   onDeleteVersion: (version: PmPlanVersion) => void;
   onTransitionOccurrence: (occurrence: PmOccurrenceRow) => void;
   onExecuteOccurrence: (occurrence: PmOccurrenceRow) => void;
+  /** "Créer l'ordre de travail" of a due date: creates it and opens it. */
+  onCreateWorkOrder: (occurrence: PmOccurrenceRow) => void;
   onLoadFindings: (executionId: number) => void;
   /** "Revise the plan" from a finding (draft version); resolves when created. */
   onReviseFromFinding: (finding: PmFinding) => Promise<void>;
@@ -124,6 +127,7 @@ export function PmPlanDetailDialog({
   onDeleteVersion,
   onTransitionOccurrence,
   onExecuteOccurrence,
+  onCreateWorkOrder,
   onLoadFindings,
   onReviseFromFinding,
   focusOccurrenceId,
@@ -278,6 +282,14 @@ export function PmPlanDetailDialog({
           const publishBlocked = !plan || !PUBLISHABLE_PLAN_LIFECYCLES.has(plan.lifecycle_status);
           // Four-eyes asked of the server (undefined: still asked).
           const publishRefusal = isDraft && mayPublish ? publishRefusals[v.id] : null;
+          /** Why "Publier" is greyed, written under it on a draft (B4). */
+          const publishReason =
+            editAction.reason ??
+            (!isDraft
+              ? t("hints.publishDraftOnly")
+              : publishBlocked
+                ? t("hints.publishBlockedByLifecycle")
+                : (publishRefusal ?? null));
           return (
             <div className="flex flex-wrap gap-1">
               {editAction.show ? (
@@ -294,27 +306,25 @@ export function PmPlanDetailDialog({
                 </Button>
               ) : null}
               {editAction.show ? (
-                <Button
-                  size="sm"
-                  disabled={
-                    !isDraft ||
-                    saving ||
-                    publishBlocked ||
-                    editAction.disabled ||
-                    publishRefusal !== null
-                  }
-                  title={
-                    editAction.reason ??
-                    (!isDraft
-                      ? t("hints.publishDraftOnly")
-                      : publishBlocked
-                        ? t("hints.publishBlockedByLifecycle")
-                        : (publishRefusal ?? undefined))
-                  }
-                  onClick={() => onPublishVersion(v)}
-                >
-                  {t("actions.publish")}
-                </Button>
+                <span className="inline-flex max-w-[16rem] flex-col gap-f3">
+                  <Button
+                    size="sm"
+                    className="self-start"
+                    disabled={!isDraft || saving || publishRefusal !== null || !!publishReason}
+                    title={publishReason ?? undefined}
+                    onClick={() => onPublishVersion(v)}
+                  >
+                    {t("actions.publish")}
+                  </Button>
+                  {isDraft && publishReason ? (
+                    <span
+                      className="whitespace-normal text-xs text-text-muted"
+                      data-testid="pm-publish-reason"
+                    >
+                      {publishReason}
+                    </span>
+                  ) : null}
+                </span>
               ) : null}
               {deleteAction.show ? (
                 <Button
@@ -392,6 +402,11 @@ export function PmPlanDetailDialog({
           return (
             <PermissionGate permission={P.PM_EDIT}>
               <div className="flex flex-wrap gap-1">
+                {canCreateWorkOrder(occ) ? (
+                  <Button size="sm" disabled={saving} onClick={() => onCreateWorkOrder(occ)}>
+                    {t("actions.createWorkOrder")}
+                  </Button>
+                ) : null}
                 {allowedOccurrenceTargets(occ.status).length > 0 ? (
                   <Button size="sm" variant="outline" onClick={() => onTransitionOccurrence(occ)}>
                     {t("actions.transitionOccurrence")}
@@ -408,7 +423,7 @@ export function PmPlanDetailDialog({
         },
       },
     ],
-    [t, onTransitionOccurrence, onExecuteOccurrence],
+    [t, onTransitionOccurrence, onExecuteOccurrence, onCreateWorkOrder, saving],
   );
 
   const executionColumns: ColumnDef<PmExecutionRow>[] = useMemo(
@@ -494,6 +509,10 @@ export function PmPlanDetailDialog({
 
   if (!plan) return null;
 
+  // While the versions load nobody can say whether one is published: nothing is told.
+  const remainingSteps =
+    detailLoading || detailError ? [] : pmRemainingSteps(plan.lifecycle_status, versions);
+
   const findings = findingsFor != null ? (findingsByExecutionId[findingsFor] ?? []) : [];
   const asset = formatPmAsset(plan.asset_code, plan.asset_name);
   const pct = (kpi: PmRateKpi) => (kpi.value_pct != null ? formatPercent(kpi.value_pct) : "—");
@@ -559,6 +578,13 @@ export function PmPlanDetailDialog({
               </Button>
             </PermissionGate>
           </div>
+          {remainingSteps.length > 0 ? (
+            <p className="mt-2 text-sm text-tone-warning-fg" data-testid="pm-remaining-steps">
+              {t("remaining.line", {
+                steps: remainingSteps.map((step) => t(`remaining.${step}`)).join(", "),
+              })}
+            </p>
+          ) : null}
         </DialogHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
@@ -778,6 +804,15 @@ export function PmPlanDetailDialog({
                       entityId={focused.linked_work_order_id}
                     />
                     <PermissionGate permission={P.PM_EDIT}>
+                      {canCreateWorkOrder(focused) ? (
+                        <Button
+                          size="sm"
+                          disabled={saving}
+                          onClick={() => onCreateWorkOrder(focused)}
+                        >
+                          {t("actions.createWorkOrder")}
+                        </Button>
+                      ) : null}
                       {allowedOccurrenceTargets(focused.status).length > 0 ? (
                         <Button
                           size="sm"

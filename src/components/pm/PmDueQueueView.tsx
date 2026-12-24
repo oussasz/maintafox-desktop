@@ -11,7 +11,7 @@ import { P } from "@shared/rbac/permissions.generated";
 
 import { PmAssetCell, PmDueLabel, PmOccurrenceStatus } from "./pm-cells";
 import { allowedOccurrenceTargets } from "./pm-labels";
-import { canLogExecution } from "./pm-model";
+import { canCreateWorkOrder, canLogExecution } from "./pm-model";
 
 interface PmDueQueueViewProps {
   occurrences: PmOccurrenceRow[];
@@ -19,6 +19,9 @@ interface PmDueQueueViewProps {
   onOpenPlan: (planId: number) => void;
   onTransition: (occurrence: PmOccurrenceRow) => void;
   onExecute: (occurrence: PmOccurrenceRow) => void;
+  /** "Créer l'ordre de travail": creates it and opens it. */
+  onCreateWorkOrder: (occurrence: PmOccurrenceRow) => void;
+  saving?: boolean;
 }
 
 export function PmDueQueueView({
@@ -27,6 +30,8 @@ export function PmDueQueueView({
   onOpenPlan,
   onTransition,
   onExecute,
+  onCreateWorkOrder,
+  saving = false,
 }: PmDueQueueViewProps) {
   const { t } = useTranslation("pm");
 
@@ -111,6 +116,11 @@ export function PmDueQueueView({
               onKeyDown={(e) => e.stopPropagation()}
             >
               <PermissionGate permission={P.PM_EDIT}>
+                {canCreateWorkOrder(occ) ? (
+                  <Button size="sm" disabled={saving} onClick={() => onCreateWorkOrder(occ)}>
+                    {t("actions.createWorkOrder")}
+                  </Button>
+                ) : null}
                 {hasTargets ? (
                   <Button size="sm" variant="outline" onClick={() => onTransition(occ)}>
                     {t("actions.transitionOccurrence")}
@@ -127,7 +137,7 @@ export function PmDueQueueView({
         },
       },
     ],
-    [t, onOpenPlan, onTransition, onExecute],
+    [t, onOpenPlan, onTransition, onExecute, onCreateWorkOrder, saving],
   );
 
   return (

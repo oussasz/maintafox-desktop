@@ -270,6 +270,38 @@ export type ForcedRemovalItem = z.infer<typeof ForcedRemovalItemSchema>;
 export type LotoCardPrintJobRecord = z.infer<typeof LotoCardPrintJobSchema>;
 export type PermitComplianceKpi30dRecord = z.infer<typeof PermitComplianceKpi30dSchema>;
 
+/** What is being prepared, for {@link previewPermitRequirement}. */
+export interface PermitPreviewInput {
+  /** The equipment of the order; its own class and criticality are read. */
+  equipment_id?: number | null;
+  work_type_code?: string | null;
+  /** A dépannage without a chosen type: the plant's type for immediate corrective work. */
+  breakdown?: boolean;
+  /** Chosen in the equipment form, when there is no `equipment_id`. */
+  class_code?: string | null;
+  criticality_code?: string | null;
+}
+
+const PermitPreviewItemSchema = z.object({
+  rule_code: z.string(),
+  rule_label: z.string(),
+  permit_type_code: z.string(),
+  permit_type_name: z.string(),
+});
+export type PermitPreviewItem = z.infer<typeof PermitPreviewItemSchema>;
+
+/** The permits the plant's rules would require, told before anything is saved (read only). */
+export async function previewPermitRequirement(
+  input: PermitPreviewInput,
+): Promise<PermitPreviewItem[]> {
+  const raw = await invoke<unknown>(
+    "preview_permit_requirement",
+    { input },
+    { notifyOnError: false },
+  );
+  return z.array(PermitPreviewItemSchema).parse(raw);
+}
+
 export async function listPermitTypes(): Promise<PermitTypeRecord[]> {
   const raw = await invoke<unknown>("list_permit_types");
   return z.array(PermitTypeSchema).parse(raw);

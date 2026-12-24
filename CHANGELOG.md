@@ -29,6 +29,14 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
   nothing under that permit until the lock is checked on site and settled in the sync centre (#528).
 - The licence notice and its password window no longer show over the lock screen; the log records
   the start and end of each unlock (#531).
+- Permits: "Dépannage", "Nouvel OT" and the equipment form say before saving that a permit is
+  required, with the plant rule that asks for it; without such a rule nothing is said. The rules and
+  the gates did not change.
+- A machine stopped by a breakdown shows "Arrêté (panne)" and its work order in the equipment list,
+  the record and the equipment picker, until its return to service is confirmed.
+- Maintenance plans: changing the unit of a period takes that unit's usual number unless one was
+  typed; a plan not active yet says what is left to do; a due date has "Créer l'ordre de travail".
+- "Publier" and "Soumettre vérification" say in writing why they are greyed.
 - The Inter font ships with the PC app (SIL OFL 1.1) instead of relying on a font installed on the PC.
 - Version set to `0.9.5` in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and
   `src-tauri/tauri.conf.json`.

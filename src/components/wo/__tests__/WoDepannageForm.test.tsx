@@ -9,6 +9,7 @@ const i18nMock = vi.hoisted(() => ({
     if (opts && "types" in opts) return `${key}:${String(opts["types"])}`;
     if (opts && "count" in opts && "code" in opts)
       return `${key}:${String(opts["code"])}:${String(opts["count"])}`;
+    if (opts && "rules" in opts) return `${key}:${String(opts["rules"])}`;
     return opts && "code" in opts ? `${key}:${String(opts["code"])}` : key;
   },
   i18n: { language: "fr" },
@@ -23,6 +24,12 @@ vi.mock("@/hooks/use-permissions", () => ({
 }));
 const svc = vi.hoisted(() => ({ listWos: vi.fn(), startDepannageWo: vi.fn(), getWo: vi.fn() }));
 vi.mock("@/services/wo-service", () => svc);
+const permits = vi.hoisted(() => ({ previewPermitRequirement: vi.fn() }));
+vi.mock("@/services/permit-service", () => permits);
+const licence = vi.hoisted(() => ({ permits: true }));
+vi.mock("@/hooks/use-licence-modules", () => ({
+  useLicenceModules: () => ({ loading: false, includes: () => licence.permits }),
+}));
 vi.mock("@/components/wo/use-wo-people", () => ({
   useWoPeopleOptions: () => ({ options: [], loading: false, failed: false }),
 }));
@@ -32,7 +39,9 @@ vi.mock("@/stores/work-order-types-catalog-store", () => ({
 }));
 vi.mock("@/components/common/urgency/UrgencySelect", () => ({ UrgencySelect: () => null }));
 vi.mock("@/components/wo/WoPermitRequirementField", () => ({
-  WoPermitRequirementField: () => null,
+  WoPermitRequirementField: ({ checked, disabled }: { checked: boolean; disabled?: boolean }) => (
+    <input type="checkbox" aria-label="permit-box" checked={checked} disabled={disabled} readOnly />
+  ),
 }));
 vi.mock("@/components/assets/AssetPicker", () => ({
   AssetPicker: ({ onChange }: { onChange: (a: { id: number; asset_code: string }) => void }) => (
@@ -48,6 +57,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   svc.listWos.mockResolvedValue({ items: [], total: 0 });
   svc.getWo.mockResolvedValue({ wo: { required_permits: [] } });
+  permits.previewPermitRequirement.mockResolvedValue([]);
+  licence.permits = true;
 });
 
 function fillRequired() {
@@ -99,6 +110,59 @@ describe("WoDepannageForm", () => {
     expect(at).toBeLessThanOrEqual(Date.now());
     expect(await screen.findByText("depannage.result.started:OT-0005")).toBeInTheDocument();
     expect(onCreated).toHaveBeenCalled();
+  });
+
+  describe("permit told before launching (B2)", () => {
+    const rule = {
+      rule_code: "CRITICITE_A",
+      rule_label: "Équipement critique",
+      permit_type_code: "loto",
+      permit_type_name: "LOTO",
+    };
+
+    it("names the plant rule that matches the chosen machine, and ticks the box", async () => {
+      permits.previewPermitRequirement.mockResolvedValue([rule]);
+      render(<WoDepannageForm onClose={vi.fn()} onOpenWo={vi.fn()} />);
+      expect(permits.previewPermitRequirement).not.toHaveBeenCalled();
+      expect(screen.getByLabelText("permit-box")).not.toBeChecked();
+      fireEvent.click(screen.getByText("pick-asset"));
+      expect(await screen.findByTestId("permit-preview")).toHaveTextContent(
+        "permitPreview.order:Équipement critique",
+      );
+      expect(permits.previewPermitRequirement).toHaveBeenCalledWith({
+        equipment_id: 9,
+        work_type_code: null,
+        breakdown: true,
+      });
+      expect(screen.getByLabelText("permit-box")).toBeChecked();
+      expect(screen.getByLabelText("permit-box")).toBeDisabled();
+    });
+
+    it("says nothing when no rule matches", async () => {
+      render(<WoDepannageForm onClose={vi.fn()} onOpenWo={vi.fn()} />);
+      fireEvent.click(screen.getByText("pick-asset"));
+      await waitFor(() => expect(permits.previewPermitRequirement).toHaveBeenCalled());
+      expect(screen.queryByTestId("permit-preview")).toBeNull();
+      expect(screen.queryByTestId("permit-preview-failed")).toBeNull();
+      expect(screen.getByLabelText("permit-box")).toBeEnabled();
+    });
+
+    it("speaks of a paper permit where the permits module is not in the licence", async () => {
+      licence.permits = false;
+      permits.previewPermitRequirement.mockResolvedValue([rule]);
+      render(<WoDepannageForm onClose={vi.fn()} onOpenWo={vi.fn()} />);
+      fireEvent.click(screen.getByText("pick-asset"));
+      expect(await screen.findByText(/^permitPreview\.orderPaper/)).toBeInTheDocument();
+    });
+
+    it("says it does not know when the rules cannot be read, never that no permit is needed", async () => {
+      permits.previewPermitRequirement.mockRejectedValue(new Error("down"));
+      render(<WoDepannageForm onClose={vi.fn()} onOpenWo={vi.fn()} />);
+      fireEvent.click(screen.getByText("pick-asset"));
+      expect(await screen.findByTestId("permit-preview-failed")).toHaveTextContent(
+        "permitPreview.unread",
+      );
+    });
   });
 
   it("explains a dépannage left waiting for its permit", async () => {

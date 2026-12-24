@@ -44,7 +44,8 @@
     "retry": "Réessayer",
     "removePart": "Retirer {{code}}",
     "revisePlan": "Réviser le plan",
-    "recordReading": "Saisir un relevé compteur"
+    "recordReading": "Saisir un relevé compteur",
+    "createWorkOrder": "Créer l'ordre de travail"
   },
   "views": {
     "plans": "Plans",
@@ -459,7 +460,8 @@
     "planDuplicated": "Plan {{code}} créé en brouillon à partir du plan d'origine.",
     "planDuplicatedMeterToChoose": "Plan {{code}} créé en brouillon. Choisissez son compteur dans la version avant de la publier.",
     "planDuplicatedRefreshFailed": "Le plan {{code}} est bien créé, mais l'écran n'a pas pu être actualisé. Actualisez la liste pour l'ouvrir.",
-    "readingRecorded": "Relevé enregistré ; la prévision de l'équipement a été mise à jour."
+    "readingRecorded": "Relevé enregistré ; la prévision de l'équipement a été mise à jour.",
+    "workOrderCreated": "Ordre de travail {{code}} créé."
   },
   "archive": {
     "title": "Plans retirés",
@@ -552,5 +554,12 @@
     "active": "Réactiver le plan",
     "suspended": "Suspendre le plan",
     "retired": "Retirer le plan"
+  },
+  "remaining": {
+    "line": "Pas encore actif : il reste à {{steps}}.",
+    "propose": "proposer le plan",
+    "approve": "l'approuver",
+    "publish": "publier une version",
+    "activate": "activer le plan"
   }
 }

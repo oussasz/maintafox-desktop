@@ -1063,7 +1063,9 @@
       "detectionPlaceholder": "How the failure was detected"
     },
     "linkedPermitsLabel": "Work permits:",
-    "linkedPermits": "Work permits: {{list}}"
+    "linkedPermits": "Work permits: {{list}}",
+    "verifyNeedsResult": "Choose the result first.",
+    "verifyNeedsReturnToService": "To submit, tick \"{{box}}\"."
   },
   "audit": {
     "title": "Work order history",
@@ -1443,5 +1445,13 @@
     "closedAt": "{{when}}",
     "note": "Reason: {{note}}",
     "loadFailed": "Could not load the work orders and requests on retired equipment."
+  },
+  "permitPreview": {
+    "order": "Permit required (rule: {{rules}})",
+    "orderPaper": "Paper permit required (rule: {{rules}})",
+    "machine": "Permit required for every work order (rule: {{rules}})",
+    "machinePaper": "Paper permit required for every work order (rule: {{rules}})",
+    "unread": "The permit rules could not be read: the work order will say whether a permit is required.",
+    "boxLocked": "Required by a plant rule, shown under the equipment."
   }
 }

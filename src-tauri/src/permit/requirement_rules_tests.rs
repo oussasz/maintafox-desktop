@@ -1244,7 +1244,7 @@ async fn a_request_flagged_after_its_work_order_was_linked_protects_it() {
 }
 
 /// A work order on the pump created directly (the form), with the explicit tick given.
-fn direct_input(actor: i64, requires_permit: Option<bool>) -> crate::wo::domain::WoCreateInput {
+pub(super) fn direct_input(actor: i64, requires_permit: Option<bool>) -> crate::wo::domain::WoCreateInput {
     crate::wo::domain::WoCreateInput {
         type_code: "corrective".into(),
         equipment_id: Some(1),
@@ -1964,7 +1964,7 @@ async fn a_draft_edit_stamped_by_a_rule_keeps_its_old_and_new_values() {
 }
 
 /// The pump becomes criticality A (its `EQUIPMENT.CRITICALITY` value).
-async fn make_critical(db: &DatabaseConnection, equipment_id: i64) {
+pub(super) async fn make_critical(db: &DatabaseConnection, equipment_id: i64) {
     exec(
         db,
         &format!(

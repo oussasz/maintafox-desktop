@@ -327,7 +327,7 @@ impl PermitFlagOutcome {
 }
 
 /// The equipment's class code: its `EQUIPMENT.CLASS` value, else its legacy class.
-async fn equipment_class_code(db: &impl ConnectionTrait, equipment_id: i64) -> AppResult<Option<String>> {
+pub(super) async fn equipment_class_code(db: &impl ConnectionTrait, equipment_id: i64) -> AppResult<Option<String>> {
     Ok(db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -344,7 +344,10 @@ async fn equipment_class_code(db: &impl ConnectionTrait, equipment_id: i64) -> A
 /// The equipment's criticality code: its `EQUIPMENT.CRITICALITY` value, else its legacy criticality
 /// read as A–D (`assets::identity::normalize_criticality_to_canon`; a legacy code that does not read
 /// gives none, as on the equipment screen, which asks for it to be reviewed).
-async fn equipment_criticality_code(db: &impl ConnectionTrait, equipment_id: i64) -> AppResult<Option<String>> {
+pub(super) async fn equipment_criticality_code(
+    db: &impl ConnectionTrait,
+    equipment_id: i64,
+) -> AppResult<Option<String>> {
     let Some(row) = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
