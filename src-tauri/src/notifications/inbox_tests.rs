@@ -1227,3 +1227,204 @@ async fn a_work_order_notice_follows_its_site() {
     .await;
     assert_eq!(seen(db.clone()).await, vec!["41".to_string(), "42".to_string()]);
 }
+
+/// A request waiting to be looked at, entered by `submitter` on `node` at `submitted_at`.
+async fn new_request(db: &DatabaseConnection, id: i64, node: i64, submitter: i64, submitted_at: &str) {
+    exec(
+        db,
+        &format!(
+            "INSERT INTO intervention_requests (id, code, equipment_id, org_node_id, status, title, description, \
+             origin_type, impact_level, production_impact, safety_flag, environmental_flag, quality_flag, \
+             reported_urgency, observed_at, submitted_at, submitter_id, entity_sync_id, created_at, updated_at, \
+             row_version) \
+             VALUES (?, ?, 1, ?, 'submitted', 'Leak', 'Oil leak', 'operator', 'minor', 0, 0, 0, 0, 'high', {NOW}, \
+             ?, ?, ?, {NOW}, {NOW}, 1)"
+        ),
+        vec![
+            id.into(),
+            format!("DI-{id}").into(),
+            node.into(),
+            submitted_at.into(),
+            submitter.into(),
+            format!("nt-new-di-{id}").into(),
+        ],
+    )
+    .await;
+}
+
+/// The notifications of a new request that ring: unread and not resolved.
+async fn ringing(db: &DatabaseConnection, user_id: i64) -> i64 {
+    scalar_i64(
+        db,
+        "SELECT COUNT(*) FROM notifications n JOIN notification_events e ON e.id = n.notification_event_id \
+         WHERE n.recipient_user_id = ? AND e.category_code = 'di_new' AND n.read_at IS NULL \
+           AND n.resolved_at IS NULL AND n.already_true = 0",
+        vec![user_id.into()],
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_new_request_is_told_once_to_the_reviewers_of_its_site() {
+    use crate::notifications::os_toast::pending_os_toasts;
+    use crate::rbac::permissions::{DI_REVIEW, DI_VIEW};
+    let db = db().await;
+    org_node(&db, 931, None).await;
+    org_node(&db, 932, None).await;
+    for id in [131, 132, 133, 134] {
+        user(&db, id, None).await;
+    }
+    grant_on_node(&db, 131, DI_REVIEW, 931).await;
+    grant(&db, 132, &[DI_REVIEW, DI_VIEW]).await;
+    grant_on_node(&db, 133, DI_REVIEW, 932).await;
+    grant(&db, 134, &[DI_VIEW]).await;
+
+    // A request that waited before this PC started watching is history: listed as read.
+    new_request(&db, 501, 931, 134, &past(60)).await;
+    tick(&db).await;
+    assert_eq!(notifications_of(&db, 132, "di_new").await, 1, "listed");
+    assert_eq!(ringing(&db, 132).await, 0, "history does not ring");
+    let toasts = pending_os_toasts(&db, 132, Some(0)).await.expect("toasts");
+    assert!(toasts.items.is_empty(), "nor is it a system message");
+
+    // A new one rings once, whatever the number of rounds.
+    watching_since_yesterday(&db).await;
+    new_request(&db, 502, 931, 134, &past(5)).await;
+    tick(&db).await;
+    tick(&db).await;
+    assert_eq!(ringing(&db, 131).await, 1, "reviewer of its site");
+    assert_eq!(ringing(&db, 132).await, 1, "plant-wide reviewer");
+    assert_eq!(
+        notifications_of(&db, 133, "di_new").await,
+        0,
+        "reviewer of another site"
+    );
+    assert_eq!(notifications_of(&db, 134, "di_new").await, 0, "no review right");
+    let toasts = pending_os_toasts(&db, 132, Some(0)).await.expect("toasts");
+    assert_eq!(toasts.items.len(), 1);
+    assert_eq!(toasts.items[0].title, "New request DI-502");
+    assert_eq!(toasts.items[0].category_code, "di_new");
+
+    // Taken up: the notice clears itself, and is no longer a system message to show.
+    exec(
+        &db,
+        "UPDATE intervention_requests SET status = 'in_review' WHERE id = 502",
+        vec![],
+    )
+    .await;
+    tick(&db).await;
+    assert_eq!(ringing(&db, 132).await, 0);
+    let toasts = pending_os_toasts(&db, 132, Some(0)).await.expect("toasts");
+    assert!(toasts.items.is_empty(), "already dealt with");
+
+    // Back to its first state (a concurrent version received): not told a second time.
+    exec(
+        &db,
+        "UPDATE intervention_requests SET status = 'submitted' WHERE id = 502",
+        vec![],
+    )
+    .await;
+    tick(&db).await;
+    assert_eq!(ringing(&db, 132).await, 0, "never twice for the same request");
+    assert_eq!(notifications_of(&db, 132, "di_new").await, 2, "requests 501 and 502");
+}
+
+#[tokio::test]
+async fn a_new_request_is_not_told_to_the_person_who_entered_it_nor_doubled_by_the_safety_alert() {
+    use crate::rbac::permissions::{DI_REVIEW, DI_VIEW};
+    let db = db().await;
+    org_node(&db, 941, None).await;
+    for id in [141, 142] {
+        user(&db, id, None).await;
+        grant(&db, id, &[DI_REVIEW, DI_VIEW]).await;
+    }
+    tick(&db).await;
+    watching_since_yesterday(&db).await;
+    new_request(&db, 511, 941, 141, &past(5)).await;
+    tick(&db).await;
+    assert_eq!(notifications_of(&db, 141, "di_new").await, 0, "their own request");
+    assert_eq!(ringing(&db, 142).await, 1, "the other reviewer is told");
+
+    // A request flagged safety has its own alert, to the same people: no second notice.
+    new_request(&db, 512, 941, 141, &past(5)).await;
+    exec(
+        &db,
+        "UPDATE intervention_requests SET safety_flag = 1 WHERE id = 512",
+        vec![],
+    )
+    .await;
+    tick(&db).await;
+    assert_eq!(notifications_of(&db, 142, "di_new").await, 1);
+}
+
+#[tokio::test]
+async fn what_arrived_while_the_session_was_locked_is_offered_in_one_batch() {
+    use crate::notifications::os_toast::pending_os_toasts;
+    use crate::rbac::permissions::{DI_REVIEW, DI_VIEW};
+    let db = db().await;
+    org_node(&db, 951, None).await;
+    user(&db, 151, None).await;
+    user(&db, 152, None).await;
+    grant(&db, 151, &[DI_REVIEW, DI_VIEW]).await;
+    tick(&db).await;
+    watching_since_yesterday(&db).await;
+    let start = pending_os_toasts(&db, 151, None).await.expect("sign-in");
+    for id in 521..546 {
+        new_request(&db, id, 951, 152, &past(5)).await;
+    }
+    tick(&db).await;
+    let after_unlock = pending_os_toasts(&db, 151, Some(start.watermark))
+        .await
+        .expect("unlock");
+    assert_eq!(after_unlock.items.len(), 25);
+}
+
+/// The scheduler runs before the PC joins its plant: what the join brings is history, even a
+/// request entered since the app was started.
+#[tokio::test]
+async fn the_requests_received_by_a_first_join_do_not_ring() {
+    use crate::rbac::permissions::{DI_REVIEW, DI_VIEW};
+    const PLANT: &str = "tenant-new-request";
+    let db = db().await;
+    org_node(&db, 961, None).await;
+    user(&db, 161, None).await;
+    user(&db, 162, None).await;
+    grant(&db, 161, &[DI_REVIEW, DI_VIEW]).await;
+    tick(&db).await;
+    watching_since_yesterday(&db).await;
+    crate::commands::product_license::record_activation_claim_for_tests(&db, PLANT, "fp-1", "token-1")
+        .await
+        .expect("claim");
+
+    // Received by the join, seen by a round before the join is complete.
+    new_request(&db, 551, 961, 162, &past(5)).await;
+    exec(
+        &db,
+        "INSERT INTO sync_inbox (server_batch_id, checkpoint_token, entity_type, entity_sync_id, operation, \
+         row_version, payload_json, payload_hash, apply_status) \
+         VALUES ('snapshot-1', 'c1', 'intervention_requests', 'nt-new-di-551', 'upsert', 1, '{}', 'h', 'applied')",
+        vec![],
+    )
+    .await;
+    tick(&db).await;
+    assert_eq!(notifications_of(&db, 161, "di_new").await, 1, "listed");
+    assert_eq!(ringing(&db, 161).await, 0, "received by the join");
+
+    // Received by the join, seen only once it is complete.
+    new_request(&db, 552, 961, 162, &past(5)).await;
+    crate::sync::plant_join::record_complete_pull(&db, PLANT)
+        .await
+        .expect("complete pull");
+    tick(&db).await;
+    assert_eq!(notifications_of(&db, 161, "di_new").await, 2);
+    assert_eq!(ringing(&db, 161).await, 0, "history of the join");
+
+    // Joined: later pulls leave the watch as it is, and a new request rings.
+    watching_since_yesterday(&db).await;
+    crate::sync::plant_join::record_complete_pull(&db, PLANT)
+        .await
+        .expect("later pull");
+    new_request(&db, 553, 961, 162, &past(5)).await;
+    tick(&db).await;
+    assert_eq!(ringing(&db, 161).await, 1);
+}

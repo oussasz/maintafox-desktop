@@ -160,6 +160,27 @@ pub const FIXED_ROUTING_CATEGORIES: &[&str] = &[
     "wo_depannage_permit_needed",
 ];
 
+/// Notification category of a new request waiting to be looked at (`notifications::watchers`,
+/// migration 311): told once to the holders of `di.review` at its site.
+pub const DI_NEW_CATEGORY: &str = "di_new";
+
+/// Categories about something a person has just entered: that person is not told about it.
+pub const NOT_TOLD_TO_SUBMITTER: &[&str] = &[DI_NEW_CATEGORY];
+
+/// SQL list of the categories whose rows never leave the PC (`sync::row_spec` row filters): the
+/// persistent safety notices (`settings::received_notice::SAFETY_NOTICE_CATEGORIES`) and
+/// [`DI_NEW_CATEGORY`]. Every PC raises the notice of a new request for itself; a PC of an earlier
+/// version has neither its category nor its event, and would refuse its rule and preference rows
+/// and wait for ever for the event of a notice read elsewhere. A test keeps the list the same.
+#[macro_export]
+macro_rules! local_notice_categories_sql {
+    () => {
+        "('safety_rule_received', 'loto_forced_removal', 'pm_concurrent_versions', 'permit_suspended_work_held', \
+         'permit_ended_under_work', 'wo_permit_rule_missing', 'insp_anomaly_origin_cancelled', 'di_safety_alert', \
+         'di_new')"
+    };
+}
+
 /// Categories that can be neither muted nor re-routed, locally or by synchronisation: always sent
 /// to this audience, whatever their rule row says (inactive, other audiences) and whatever the
 /// recipients' preferences say. The notice that a safety rule changed on another PC exists to catch
@@ -289,6 +310,19 @@ mod tests {
                 Audience::Named("team"),
                 Audience::Permission(crate::rbac::permissions::OT_VIEW.into())
             ]
+        );
+    }
+
+    #[test]
+    fn the_categories_that_stay_on_the_pc_are_the_safety_notices_and_the_new_request() {
+        let mut expected: Vec<String> = crate::settings::received_notice::SAFETY_NOTICE_CATEGORIES
+            .iter()
+            .map(|c| format!("'{c}'"))
+            .collect();
+        expected.push(format!("'{DI_NEW_CATEGORY}'"));
+        assert_eq!(
+            crate::local_notice_categories_sql!(),
+            format!("({})", expected.join(", "))
         );
     }
 

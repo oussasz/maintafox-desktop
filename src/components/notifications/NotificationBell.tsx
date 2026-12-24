@@ -23,11 +23,12 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const authenticated = useSessionStore((s) => s.info?.is_authenticated === true);
   const locked = useSessionStore((s) => s.info?.is_locked === true);
+  const userId = useSessionStore((s) => s.info?.user_id ?? null);
   const counts = useNotificationStore((s) => s.counts);
   const refresh = useNotificationStore((s) => s.refresh);
   const reset = useNotificationStore((s) => s.reset);
   const { t } = useTranslation("notifications");
-  useOsToasts(authenticated && !locked);
+  useOsToasts(authenticated && !locked ? userId : null);
   const alerts = useBellAlerts(authenticated && !locked);
   const refreshAlerts = alerts.refresh;
 

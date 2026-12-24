@@ -199,8 +199,24 @@ pub(crate) async fn first_join_snapshot_row(
 /// exchanges caught up with the server head, received rows materialized). Records that a complete
 /// pull was done ([`COMPLETE_PULL_DONE_KEY`]), then the fact when this PC holds no user account and
 /// received none; erases the fact otherwise. Returns whether the fact holds now.
+///
+/// The first complete pull for this organisation ends the first join: the requests it brought are
+/// history, so this PC tells about new requests from that moment
+/// (`notifications::watchers::restart_new_request_watch`).
 pub(crate) async fn record_complete_pull(conn: &impl ConnectionTrait, tenant_id: &str) -> AppResult<bool> {
     if !tenant_id.trim().is_empty() {
+        let recorded = conn
+            .query_one(Statement::from_sql_and_values(
+                DatabaseBackend::Sqlite,
+                "SELECT value FROM system_config WHERE key = ?",
+                [COMPLETE_PULL_DONE_KEY.into()],
+            ))
+            .await?
+            .map(|r| r.try_get::<String>("", "value"))
+            .transpose()?;
+        if recorded.as_deref() != Some(tenant_id) {
+            crate::notifications::watchers::restart_new_request_watch(conn, Utc::now()).await?;
+        }
         conn.execute(Statement::from_sql_and_values(
             DatabaseBackend::Sqlite,
             "INSERT INTO system_config (key, value, updated_at) VALUES (?, ?, ?)
