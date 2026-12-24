@@ -106,7 +106,7 @@ export function ArticleEditorFields({
   };
 
   return (
-    <div className="grid gap-3 md:grid-cols-3">
+    <div className="field-row grid gap-3 md:grid-cols-3">
       {/* ── CLASSIFICATION ── */}
       <Field id="article-code" label={t("article.form.code")} required>
         <Input

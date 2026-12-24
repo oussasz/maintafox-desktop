@@ -197,7 +197,7 @@ export function ExternalCompanyDialog({
           <DialogTitle>{draft.id ? t("companies.editTitle") : t("companies.addTitle")}</DialogTitle>
           <DialogDescription>{t("companies.formDescription")}</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="field-row grid gap-3 sm:grid-cols-2">
           <FormField name="co-name" label={t("companies.name")} required className="sm:col-span-2">
             <Input
               id="co-name"

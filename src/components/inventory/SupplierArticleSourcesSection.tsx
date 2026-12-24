@@ -489,7 +489,7 @@ export function SupplierArticleSourcesSection({
                 </Select>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="field-row grid grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="source-priority">
                   {t("procurement.suppliers.sources.fields.priority")}

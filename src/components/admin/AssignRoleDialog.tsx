@@ -195,7 +195,7 @@ export function AssignRoleDialog({
             <p className="text-xs text-text-secondary">{t("console.scope.hint")}</p>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="field-row grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="assign-from">{t("console.assign.validFrom")}</Label>
               <DateField id="assign-from" value={validFrom} onChange={(v) => setValidFrom(v)} />

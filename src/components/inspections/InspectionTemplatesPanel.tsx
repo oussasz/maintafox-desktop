@@ -473,7 +473,7 @@ export function TemplateBuilderDialog({ target, onClose, onSaved }: TemplateBuil
             <DialogDescription>{t("templates.builderIntro")}</DialogDescription>
           </DialogHeader>
           {!template ? (
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className="field-row grid gap-3 md:grid-cols-3">
               <FormField
                 name="tpl-code"
                 label={t("templates.code")}

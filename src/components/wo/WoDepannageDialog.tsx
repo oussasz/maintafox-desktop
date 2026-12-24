@@ -364,7 +364,7 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
         </div>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="field-row grid grid-cols-2 gap-4">
         <FormField
           name="depannage-breakdown-at"
           label={t("depannage.breakdownAt.label")}
@@ -447,7 +447,7 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
         />
       </FormField>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="field-row grid grid-cols-2 gap-4">
         <FormField name="depannage-type" label={t("form.type.label")}>
           <Select value={typeCode} onValueChange={setTypeCode}>
             <SelectTrigger id="depannage-type" className="w-full">

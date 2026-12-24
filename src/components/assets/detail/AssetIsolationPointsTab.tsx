@@ -166,7 +166,7 @@ export function AssetIsolationPointsTab({ asset }: { asset: Asset }) {
 
       {draft ? (
         <form
-          className="grid gap-2 rounded-tile border border-dashed border-surface-border p-3 sm:grid-cols-2"
+          className="field-row grid gap-2 rounded-tile border border-dashed border-surface-border p-3 sm:grid-cols-2"
           onSubmit={(e) => void handleSave(e)}
         >
           <p className="text-sm font-medium sm:col-span-2">

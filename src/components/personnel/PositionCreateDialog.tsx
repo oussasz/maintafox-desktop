@@ -159,7 +159,7 @@ export function PositionCreateDialog({ open, onClose, onCreated }: PositionCreat
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
           {/* Required fields */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="field-row grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="pos-code">{t("position.field.code", "Code")} *</Label>
               <Input

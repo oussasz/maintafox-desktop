@@ -1198,7 +1198,7 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
         ) : null}
         {canIssue && setupOpen ? (
           <form
-            className="grid gap-2 rounded-tile border border-dashed border-surface-border p-2 sm:grid-cols-4"
+            className="field-row grid gap-2 rounded-tile border border-dashed border-surface-border p-2 sm:grid-cols-4"
             onSubmit={(e) => void handleAddIsolation(e)}
           >
             <FormField

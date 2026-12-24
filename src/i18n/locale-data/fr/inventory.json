@@ -1,7 +1,7 @@
 {
   "filters": {
     "searchArticle": "Rechercher code ou nom d'article",
-    "searchWarehouse": "Rechercher code ou nom de magasin",
+    "searchWarehouse": "Code ou nom du magasin",
     "family": "Famille",
     "status": "Statut",
     "statusActive": "Actif",
@@ -491,7 +491,7 @@
       "RECONCILED": "Rapproché"
     },
     "requisitions": {
-      "searchPlaceholder": "Rechercher un numéro de demande ou une origine",
+      "searchPlaceholder": "N° de demande ou origine",
       "empty": "Aucune demande d'achat.",
       "emptyDescription": "Créez une demande pour démarrer le flux d'achat.",
       "kanbanEmpty": "Aucune demande",
@@ -566,7 +566,7 @@
     },
     "purchaseOrders": {
       "create": "Créer un bon de commande",
-      "searchPlaceholder": "Rechercher un numéro de BC ou un fournisseur",
+      "searchPlaceholder": "N° de BC ou fournisseur",
       "empty": "Aucun bon de commande.",
       "emptyDescription": "Créez un bon de commande depuis une demande approuvée.",
       "kanbanEmpty": "Aucun bon de commande",
@@ -1206,9 +1206,9 @@
       "article": "Article",
       "selectArticle": "Choisir un article",
       "stockHint": "Disponible {{available}} {{unit}} · point de commande {{reorderPoint}}",
-      "location": "Emplacement de livraison",
-      "noLocation": "Aucun emplacement préféré",
-      "quantity": "Quantité demandée",
+      "location": "Livrer à",
+      "noLocation": "Sans préférence",
+      "quantity": "Quantité",
       "source": "Motif de la demande",
       "sourceHint": "Les demandes pour un OT se créent depuis l'ordre de travail pour rester liées à celui-ci.",
       "sourceRef": "Référence (facultatif)",
@@ -1222,7 +1222,7 @@
       "lineLabel": "Ligne {{n}}",
       "addLine": "Ajouter une ligne",
       "removeLine": "Supprimer la ligne {{n}}",
-      "estimatedCost": "Coût unitaire estimé ({{currency}})",
+      "estimatedCost": "Coût unitaire ({{currency}})",
       "estimatedCostHint": "Les coûts estimés donnent le montant de la demande, comparé aux plafonds d'approbation. Le coût moyen de l'article est proposé s'il existe.",
       "lineTotal": "Ligne : {{total}}",
       "total": "Total estimé : {{total}}",
@@ -1797,7 +1797,7 @@
     "formLabel": "Sortie vers un OT",
     "scan": {
       "label": "Scanner ou saisir un article",
-      "placeholder": "Code-barres, code article, lot ou numéro de série",
+      "placeholder": "Code-barres, article, lot ou n° de série",
       "hint": "Un lecteur de codes-barres saisit le code puis valide avec Entrée.",
       "submit": "Rechercher",
       "notFound": "Aucun résultat pour ce code",
