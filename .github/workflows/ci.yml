@@ -166,11 +166,12 @@ jobs:
         shard: [1, 2, 3]
     env:
       RUST_TEST_SHARDS: "3"
-      # One ~400,000-line crate: linking its test executables with full debug info (several at once) exhausted
-      # the 16 GB runner. Line tables keep file:line in backtraces; incremental compilation is useless in CI.
+      # One ~400,000-line crate: compiling its test executable needs almost all of the 16 GB runner (15.3 GB
+      # plus swap seen with line tables), and the runner is lost when it starves. No debug info: panic
+      # messages still name file:line, backtraces keep the function names. Incremental is useless in CI.
       CARGO_INCREMENTAL: "0"
-      CARGO_PROFILE_DEV_DEBUG: line-tables-only
-      CARGO_PROFILE_TEST_DEBUG: line-tables-only
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -234,12 +235,17 @@ jobs:
           ( while true; do echo "[mon] $(date +%H:%M:%S) mem_used_mb=$(free -m | awk 'NR==2{print $3}') swap_used_mb=$(free -m | awk 'NR==3{print $3}') disk_free=$(df -h / | awk 'NR==2{print $4}')"; sleep 30; done ) &
           MON=$!
           trap 'kill "$MON" 2>/dev/null || true' EXIT
-          # Build once, list every test, then run only this shard's tests (exact names).
-          cargo test --lib --no-run
-          cargo test --lib -- --list --format terse | bash ../scripts/ci/rust-shard.sh select "$SHARD" "$RUST_TEST_SHARDS" > "$SHARD_SELECTED_FILE"
+          # Build once, list every test, then run only this shard's tests (exact names). The built program is
+          # run directly: a second `cargo test` compiled the crate again (5 more minutes at the memory peak).
+          cargo test --lib --no-run --message-format=json-render-diagnostics > "$RUNNER_TEMP/lib-build.json"
+          bin=$(jq -r 'select(.reason == "compiler-artifact" and .profile.test and .executable != null) | .executable' "$RUNNER_TEMP/lib-build.json")
+          if [ ! -x "$bin" ]; then echo "::error::Expected one library test executable, got: '$bin'"; exit 1; fi
+          # What `cargo test` sets for a running test (the working directory is already the package).
+          export CARGO_MANIFEST_DIR="$PWD"
+          "$bin" --list --format terse | bash ../scripts/ci/rust-shard.sh select "$SHARD" "$RUST_TEST_SHARDS" > "$SHARD_SELECTED_FILE"
           echo "Shard $SHARD/$RUST_TEST_SHARDS runs $(wc -l < "$SHARD_SELECTED_FILE") of $(wc -l < "$SHARD_ALL_FILE") library tests."
           mapfile -t names < "$SHARD_SELECTED_FILE"
-          cargo test --lib -- --exact "${names[@]}" 2>&1 | tee "$SHARD_TEST_LOG"
+          "$bin" --exact "${names[@]}" 2>&1 | tee "$SHARD_TEST_LOG"
           bash ../scripts/ci/rust-shard.sh proof "$SHARD"
 
       - name: Upload the shard proof
