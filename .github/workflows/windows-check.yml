@@ -1,0 +1,69 @@
+name: Windows installer check
+
+# Runs an already built test installer on a GitHub Windows machine: silent install, start,
+# screenshot, database, close, start again, uninstall; then the same installer over 0.9.3.
+# It builds nothing and uses no licence, account or data. Which build: scripts/windows-check/run-id.txt
+# (the "Test installer (Windows)" run that produced the installer).
+
+on:
+  push:
+    branches:
+      - "windows-check/**"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "Fresh install", key: "fresh", previous: "" }
+          - { name: "Upgrade over 0.9.3", key: "upgrade", previous: "v0.9.3" }
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Read the build to check
+        id: build
+        shell: pwsh
+        run: '"run=$((Get-Content scripts/windows-check/run-id.txt).Trim())" >> $env:GITHUB_OUTPUT'
+
+      - name: Get the test installer
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: maintafox-test-installer-*
+          merge-multiple: true
+          path: installer
+          run-id: ${{ steps.build.outputs.run }}
+          github-token: ${{ github.token }}
+
+      - name: Get the published version
+        if: matrix.previous != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download ${{ matrix.previous }} --pattern "*-setup.exe" --dir previous
+
+      - name: Check
+        shell: pwsh
+        run: ./scripts/windows-check/check.ps1 -Out check -Upgrade:$${{ matrix.previous != '' }}
+
+      - name: Keep the screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: maintafox-windows-check-${{ matrix.key }}
+          path: check/
+          if-no-files-found: warn
+          retention-days: 14
