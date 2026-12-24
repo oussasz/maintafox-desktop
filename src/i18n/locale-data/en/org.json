@@ -231,7 +231,6 @@
     "failed": "Export failed",
     "saved": "File saved",
     "printTitle": "Organization structure",
-    "printedAt": "Printed on {{date}}",
     "fileBase": "organization",
     "imageFailed": "The image of the structure could not be produced.",
     "nothingToExport": "The structure is empty: nothing to export.",

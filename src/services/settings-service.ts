@@ -321,6 +321,8 @@ export interface DocumentHeaderSettingValue {
   version: number;
   content_json: unknown;
   html: string;
+  /** Footer written by the company; absent until it writes one (prints carry the default one). */
+  footer_html?: string;
   logo_relative_path: string | null;
 }
 
@@ -342,6 +344,7 @@ export function parseDocumentHeaderValue(
       version: typeof parsed.version === "number" ? parsed.version : 1,
       content_json: parsed.content_json ?? EMPTY_DOCUMENT_HEADER.content_json,
       html: typeof parsed.html === "string" ? parsed.html : "",
+      ...(typeof parsed.footer_html === "string" ? { footer_html: parsed.footer_html } : {}),
       logo_relative_path:
         typeof parsed.logo_relative_path === "string" ? parsed.logo_relative_path : null,
     };

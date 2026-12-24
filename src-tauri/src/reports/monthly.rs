@@ -79,6 +79,16 @@ fn month_name(locale: ReportLocale, year: i32, month: u32) -> String {
     }
 }
 
+/// Fields of the header that belong to one printed document (its title, number, date, page):
+/// the text stored in them is only their name, so the report leaves them out.
+const DOCUMENT_ONLY_FIELDS: &[&str] = &[
+    "doc-field-title",
+    "doc-field-number",
+    "doc-field-date",
+    "doc-field-page",
+    "doc-field-pages",
+];
+
 /// Plain text lines of the company document header (HTML stored by the header editor).
 pub fn header_lines(html: &str) -> Vec<String> {
     let mut text = String::with_capacity(html.len());
@@ -95,7 +105,13 @@ pub fn header_lines(html: &str) -> Vec<String> {
             } else if tag.starts_with("</td") || tag.starts_with("</th") {
                 text.push_str("  ");
             }
-            i = end;
+            // A field holds text only: the span ends at the next tag.
+            let field = tag.starts_with("<span") && DOCUMENT_ONLY_FIELDS.iter().any(|f| tag.contains(f));
+            i = if field {
+                html[end..].find('<').map(|e| end + e).unwrap_or(bytes.len())
+            } else {
+                end
+            };
         } else {
             let next = html[i..].find('<').map(|e| i + e).unwrap_or(bytes.len());
             text.push_str(&html[i..next]);
@@ -673,6 +689,16 @@ mod tests {
             ["ACME Industries", "Zone industrielle 12", "Oran", "Tél +213 41 00 00"]
         );
         assert!(header_lines("").is_empty());
+    }
+
+    #[test]
+    fn header_lines_leave_out_the_fields_of_one_document() {
+        let html = "<table class=\"doc-zones\"><tbody><tr>\
+                    <td><p><span class=\"doc-field doc-field-company\">ACME Industries</span></p></td>\
+                    <td><p><span class=\"doc-field doc-field-title\">Document</span> \
+                    <span class=\"doc-field doc-field-number\">N°</span></p>\
+                    <p>Oran</p></td></tr></tbody></table>";
+        assert_eq!(header_lines(html), ["ACME Industries", "Oran"]);
     }
 
     #[test]

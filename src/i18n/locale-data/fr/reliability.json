@@ -1944,7 +1944,6 @@
       "failed": "L'export n'a pas abouti",
       "studyTitle": "Étude de fiabilité : {{title}}",
       "noteTitle": "Note de décision : {{title}}",
-      "printedAt": "Édité le {{date}}",
       "scope": "Périmètre",
       "equipment": "Équipements",
       "period": "Période",
