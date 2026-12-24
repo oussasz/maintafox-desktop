@@ -2583,7 +2583,7 @@ export const ProcurementRepairablePanel = forwardRef<
                     }}
                   />
 
-                  <div className="mt-3 grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] min-[1440px]:grid-cols-[minmax(0,1fr)_380px]">
+                  <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_320px] min-[1440px]:grid-cols-[minmax(0,1fr)_380px]">
                     <DataTable
                       columns={supplierColumns}
                       density="compact"

@@ -37,7 +37,7 @@ export function PmDueQueueView({
   onExecute,
 }: PmDueQueueViewProps) {
   const { t } = useTranslation("pm");
-  const { formatDate } = useFormatters();
+  const { formatDate, formatNumber } = useFormatters();
 
   const columns: ColumnDef<PmOccurrenceRow>[] = useMemo(
     () => [
@@ -135,7 +135,17 @@ export function PmDueQueueView({
                         variant="ghost"
                         size="icon"
                         aria-label={t("actions.dueMenu", {
-                          code: [occ.plan_code, occ.due_at ? formatDate(occ.due_at) : null]
+                          code: [
+                            occ.plan_code,
+                            occ.asset_code,
+                            occ.due_at
+                              ? formatDate(occ.due_at)
+                              : occ.due_meter_value != null
+                                ? t("labels.dueAtReading", {
+                                    value: formatNumber(occ.due_meter_value),
+                                  })
+                                : null,
+                          ]
                             .filter(Boolean)
                             .join(", "),
                         })}
@@ -156,7 +166,7 @@ export function PmDueQueueView({
         },
       },
     ],
-    [t, formatDate, onOpenPlan, onTransition, onExecute],
+    [t, formatDate, formatNumber, onOpenPlan, onTransition, onExecute],
   );
 
   return (
