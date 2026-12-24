@@ -26,6 +26,7 @@ import { HomePanel, usePanelLoad } from "@/components/dashboard/home/HomeParts";
 import { HomePlanningPanel } from "@/components/dashboard/home/HomePlanningPanel";
 import { HomeSinceYesterdayPanel } from "@/components/dashboard/home/HomeSinceYesterdayPanel";
 import { HomeSupervisionPanel } from "@/components/dashboard/home/HomeSupervisionPanel";
+import { HomeFirstSteps } from "@/components/guidance/HomeFirstSteps";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/data-state";
@@ -215,7 +216,9 @@ export function DashboardPage() {
       case DASHBOARD_WIDGET_IDS.ATTENTION:
         return (
           <div className="space-y-f21">
-            <HomeAttentionPanel refreshSignal={panelSignal} />
+            <div data-guide="home-attention" className="rounded-card">
+              <HomeAttentionPanel refreshSignal={panelSignal} />
+            </div>
             <HomeSinceYesterdayPanel refreshSignal={panelSignal} />
           </div>
         );
@@ -303,6 +306,8 @@ export function DashboardPage() {
           </Button>
         </div>
       ) : null}
+
+      <HomeFirstSteps />
 
       <div
         className="flex flex-wrap items-center gap-f13"

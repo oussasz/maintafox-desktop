@@ -789,5 +789,9 @@
   "messages": {
     "open": "Messages",
     "aria": "Messages, {{count}} non lus"
+  },
+  "guide": {
+    "open": "Aide et visites",
+    "help": "Aide"
   }
 }

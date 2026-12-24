@@ -1,5 +1,6 @@
 // What the technician sees of a new work order: the mark in the list, the number on the tab, the
-// banner, the question about notifications and the phone's notification while the app is hidden.
+// banner, the question about notifications and the words handed to the engine, which raises the
+// phone's notification (Rust `notifications::phone_orders`).
 
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,7 +11,7 @@ import type { WorkOrder } from "@shared/ipc-types";
 
 import { NOTIFICATION_ASKED_KEY } from "../components/NotificationQuestion";
 import { markSeen, recordList, resetNewOrders } from "../lib/new-orders";
-import { notifyIfHidden } from "../lib/phone-notify";
+import { sendOrderNoticeTexts } from "../lib/phone-notify";
 import { SAMPLE_WORK_ORDERS } from "../preview/sample-data";
 import { FieldApp } from "../screens/FieldApp";
 import { WorkOrdersScreen } from "../screens/WorkOrdersScreen";
@@ -28,6 +29,7 @@ const ORDER = {
 };
 
 const NOTIFY = "plugin:notification|notify";
+const WORDS = "set_phone_order_notice_texts";
 const ALLOWED = "plugin:notification|is_permission_granted";
 const ASK = "plugin:notification|request_permission";
 
@@ -46,6 +48,7 @@ function engine(extra: IpcHandlers = {}): IpcHandlers {
     },
     [ALLOWED]: () => true,
     [NOTIFY]: () => null,
+    [WORDS]: () => null,
     ...extra,
   };
 }
@@ -137,16 +140,14 @@ describe("my work orders", () => {
     expect(stored.seen).toContain(ORDER.code);
   });
 
-  it("notifies once while the app is hidden, with the code only", async () => {
+  it("raises no notification from the page, even hidden", async () => {
     visibility("hidden");
     alreadyRead();
     answer(engine());
     renderMobile(<WorkOrdersScreen userId={ME} name={null} />);
-    await waitFor(() => expect(calls(NOTIFY)).toHaveLength(1));
-    const body = `\u{2068}${ORDER.code}\u{2069}`;
-    expect(calls(NOTIFY)[0]?.[1]).toEqual({
-      options: { title: "Nouvel ordre de travail", body, largeBody: body },
-    });
+    await screen.findByText(ORDER.title);
+    await waitFor(() => expect(recordList(ME, [ORDER.code])).toEqual([]));
+    expect(calls(NOTIFY)).toHaveLength(0);
   });
 
   it("puts the number on the tab", async () => {
@@ -159,11 +160,27 @@ describe("my work orders", () => {
 });
 
 describe("the phone notification", () => {
-  it("is not sent without the permission", async () => {
-    visibility("hidden");
-    answer({ [ALLOWED]: () => false });
-    await notifyIfHidden("title", "body");
-    expect(calls(NOTIFY)).toHaveLength(0);
+  it("is given its words in the phone's language when the person is signed in", async () => {
+    answer(engine());
+    renderMobile(<FieldApp session={{ ...sessionOf(ME) }} />);
+    await waitFor(() => expect(calls(WORDS).length).toBeGreaterThan(0));
+    expect(calls(WORDS)[0]?.[1]).toEqual({
+      texts: {
+        titleOne: "Nouvel ordre de travail",
+        titleMany: "Nouveaux ordres de travail",
+        pair: " et ",
+        middle: ", ",
+        end: " et ",
+      },
+    });
+  });
+
+  it("joins the codes the Arabic way", async () => {
+    answer({ [WORDS]: () => null });
+    await sendOrderNoticeTexts("one", "many", "ar");
+    expect(calls(WORDS)[0]?.[1]).toEqual({
+      texts: { titleOne: "one", titleMany: "many", pair: " و", middle: " و", end: " و" },
+    });
   });
 
   it("asks once, says what it cannot do, then asks Android", async () => {

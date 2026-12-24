@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { toDateTimeLocal } from "@/components/planning/planning-model";
@@ -20,6 +20,8 @@ vi.mock("@/services/wo-service", () => ({
   listWorkOrderSubtypes: vi.fn(() => Promise.resolve([])),
   listWorkOrderTypes: vi.fn(() => Promise.resolve([])),
 }));
+const permits = vi.hoisted(() => ({ previewPermitRequirement: vi.fn() }));
+vi.mock("@/services/permit-service", () => permits);
 vi.mock("@/components/assets/AssetPicker", () => ({
   AssetPicker: ({ value }: { value: { asset_code: string } | null }) => (
     <div data-testid="asset-picker">{value?.asset_code ?? "none"}</div>
@@ -46,6 +48,7 @@ vi.mock("@/components/wo/WoPermitRequirementField", () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  permits.previewPermitRequirement.mockResolvedValue([]);
 });
 
 describe("WoCreateForm equipment pre-fill", () => {
@@ -70,6 +73,96 @@ describe("WoCreateForm equipment pre-fill", () => {
       />,
     );
     await waitFor(() => expect(assetSvc.getAssetByIdSilent).toHaveBeenCalledWith(7));
+  });
+});
+
+describe("WoCreateForm permit told before saving (B2)", () => {
+  const rule = {
+    rule_code: "CRITICITE_A",
+    rule_label: "Équipement critique",
+    permit_type_code: "loto",
+    permit_type_name: "LOTO",
+  };
+  /** As the list gives it: without the set of required permits. */
+  const draft = {
+    id: 5,
+    row_version: 3,
+    title: "Replace breaker",
+    type_code: "",
+    subtype_code: "",
+    urgency_code: "",
+    equipment_id: 7,
+    requires_permit: false,
+  } as unknown as WorkOrder;
+
+  beforeEach(() => {
+    assetSvc.getAssetByIdSilent.mockResolvedValue({ id: 7, asset_code: "P-07" });
+    permits.previewPermitRequirement.mockResolvedValue([rule]);
+  });
+
+  it("says it on a new order as soon as the equipment is known", async () => {
+    const { findByTestId } = render(
+      <WoCreateForm
+        initial={null}
+        prefillEquipmentId={7}
+        onSubmitted={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(await findByTestId("permit-preview")).toBeInTheDocument();
+    expect(await findByTestId("permit-box")).toBeDisabled();
+    expect(permits.previewPermitRequirement).toHaveBeenLastCalledWith({
+      equipment_id: 7,
+      work_type_code: null,
+    });
+  });
+
+  it("asks for the draft itself: the engine knows what was lifted on it", async () => {
+    permits.previewPermitRequirement.mockResolvedValue([]);
+    const { queryByTestId, getByTestId } = render(
+      <WoCreateForm initial={draft} onSubmitted={vi.fn()} onCancel={vi.fn()} />,
+    );
+    await waitFor(() =>
+      expect(permits.previewPermitRequirement).toHaveBeenLastCalledWith({
+        wo_id: 5,
+        equipment_id: 7,
+        work_type_code: null,
+      }),
+    );
+    await act(async () => {
+      await permits.previewPermitRequirement.mock.results.at(-1)?.value;
+    });
+    expect(queryByTestId("permit-preview")).toBeNull();
+    expect(getByTestId("permit-box")).toBeEnabled();
+  });
+
+  it("asks for a draft whose equipment could not be read", async () => {
+    assetSvc.getAssetByIdSilent.mockResolvedValue(null);
+    const { findByTestId } = render(
+      <WoCreateForm initial={draft} onSubmitted={vi.fn()} onCancel={vi.fn()} />,
+    );
+    expect(await findByTestId("permit-preview")).toBeInTheDocument();
+    expect(permits.previewPermitRequirement).toHaveBeenLastCalledWith({
+      wo_id: 5,
+      equipment_id: null,
+      work_type_code: null,
+    });
+  });
+
+  it("only tells: the order is saved with what the person ticked", async () => {
+    const updateDraft = vi.fn(() => Promise.resolve());
+    useWoStore.setState({ updateDraft } as unknown as Partial<
+      ReturnType<typeof useWoStore.getState>
+    >);
+    const { findByTestId, getByText } = render(
+      <WoCreateForm initial={draft} onSubmitted={vi.fn()} onCancel={vi.fn()} />,
+    );
+    await findByTestId("permit-preview");
+    const save = getByText("form.update").closest("button") as HTMLButtonElement;
+    await waitFor(() => expect(save).not.toBeDisabled());
+    fireEvent.click(save);
+    await waitFor(() => expect(updateDraft).toHaveBeenCalledTimes(1));
+    expect(updateDraft).toHaveBeenCalledWith(expect.objectContaining({ requires_permit: false }));
   });
 });
 

@@ -393,7 +393,7 @@ async fn site_holder(db: &DatabaseConnection, username: &str, site: i64, permiss
     user
 }
 
-async fn add_second_site(db: &DatabaseConnection) {
+pub(super) async fn add_second_site(db: &DatabaseConnection) {
     exec(
         db,
         "INSERT OR IGNORE INTO org_nodes (id, entity_sync_id, code, name, node_type_id, status, created_at, \
@@ -1244,7 +1244,7 @@ async fn a_request_flagged_after_its_work_order_was_linked_protects_it() {
 }
 
 /// A work order on the pump created directly (the form), with the explicit tick given.
-fn direct_input(actor: i64, requires_permit: Option<bool>) -> crate::wo::domain::WoCreateInput {
+pub(super) fn direct_input(actor: i64, requires_permit: Option<bool>) -> crate::wo::domain::WoCreateInput {
     crate::wo::domain::WoCreateInput {
         type_code: "corrective".into(),
         equipment_id: Some(1),
@@ -1380,7 +1380,7 @@ async fn a_manual_work_order_from_a_safety_request_gets_the_rule_too() {
 // ── Review of AU-04: draft edits (B1) and unreadable rules (S1) ───────────────────────────────
 
 /// A draft edit that changes nothing but what `change` sets.
-fn draft_edit(wo: &crate::wo::domain::WorkOrder) -> crate::wo::domain::WoDraftUpdateInput {
+pub(super) fn draft_edit(wo: &crate::wo::domain::WorkOrder) -> crate::wo::domain::WoDraftUpdateInput {
     crate::wo::domain::WoDraftUpdateInput {
         id: wo.id,
         expected_row_version: wo.row_version,
@@ -1964,7 +1964,7 @@ async fn a_draft_edit_stamped_by_a_rule_keeps_its_old_and_new_values() {
 }
 
 /// The pump becomes criticality A (its `EQUIPMENT.CRITICALITY` value).
-async fn make_critical(db: &DatabaseConnection, equipment_id: i64) {
+pub(super) async fn make_critical(db: &DatabaseConnection, equipment_id: i64) {
     exec(
         db,
         &format!(

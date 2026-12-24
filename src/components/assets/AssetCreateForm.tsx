@@ -11,8 +11,8 @@ import { useTranslation } from "react-i18next";
 
 import { EquipmentParentPicker } from "@/components/assets/EquipmentParentPicker";
 import {
-  EquipmentSearchSelect,
   type EquipmentSearchOption,
+  EquipmentSearchSelect,
 } from "@/components/assets/EquipmentSearchSelect";
 import { assetFormDisabledReasonKey } from "@/components/assets/asset-form-reason";
 import { isRetiredStatus } from "@/components/assets/asset-tones";
@@ -22,13 +22,15 @@ import {
   EntityFormFieldGroup,
   EntityFormFooter,
   EntityFormHint,
+  type EntityFormImageItem,
   EntityFormImageUploader,
   EntityFormSection,
   orderImagesForUpload,
   pickEntityFormImages,
   revealFirstFormError,
-  type EntityFormImageItem,
 } from "@/components/entity-form";
+import { PermitPreviewNote } from "@/components/permits/PermitPreviewNote";
+import { usePermitPreview } from "@/components/permits/use-permit-preview";
 import { ReferenceCombobox } from "@/components/reference/ReferenceCombobox";
 import { FormField } from "@/components/ui/FormField";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -203,6 +205,13 @@ export function AssetCreateForm() {
   );
 
   const watchedClassCode = watch("class_code");
+  const watchedCriticality = watch("criticality_code");
+  // From the plant's permit rules, never from the criticality letter itself.
+  const permitPreview = usePermitPreview(
+    watchedCriticality?.trim()
+      ? { class_code: watchedClassCode || null, criticality_code: watchedCriticality }
+      : null,
+  );
   const watchedFamilyCode = watch("family_code");
   const prevClassRef = useRef<string | null>(null);
   const prevFamilyRef = useRef<string | null>(null);
@@ -478,6 +487,7 @@ export function AssetCreateForm() {
               aria-invalid={!!errors.criticality_code}
             />
           </FormField>
+          <PermitPreviewNote preview={permitPreview} subject="machine" />
         </EntityFormSection>
 
         <EntityFormSection title={t("createForm.sections.organization")}>

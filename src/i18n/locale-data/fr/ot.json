@@ -1063,7 +1063,9 @@
       "detectionPlaceholder": "Comment la défaillance a été détectée"
     },
     "linkedPermitsLabel": "Permis de travail :",
-    "linkedPermits": "Permis de travail : {{list}}"
+    "linkedPermits": "Permis de travail : {{list}}",
+    "verifyNeedsResult": "Choisissez d'abord le résultat.",
+    "verifyNeedsReturnToService": "Pour soumettre, cochez « {{box}} »."
   },
   "audit": {
     "title": "Historique de l’ordre de travail",
@@ -1432,5 +1434,14 @@
     "closedAt": "Le {{when}}",
     "note": "Motif : {{note}}",
     "loadFailed": "Impossible de charger les OT et demandes sur équipement réformé."
+  },
+  "permitPreview": {
+    "order": "Permis obligatoire (règle : {{rules}})",
+    "orderPaper": "Permis papier obligatoire (règle : {{rules}})",
+    "machine": "Permis obligatoire pour chaque ordre de travail (règle : {{rules}})",
+    "machinePaper": "Permis papier obligatoire pour chaque ordre de travail (règle : {{rules}})",
+    "unread": "Les règles de permis n'ont pas pu être lues : l'OT dira si un permis est obligatoire.",
+    "boxLocked": "Permis obligatoire : la raison est indiquée sous l'équipement.",
+    "safetyRequest": "demande signalée « sécurité »"
   }
 }

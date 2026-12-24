@@ -459,6 +459,7 @@ export function Sidebar({ items }: SidebarProps) {
       <nav
         aria-label={t("sidebar.mainMenu")}
         data-rail-expanded={expanded ? "true" : "false"}
+        data-guide="home-menu"
         onMouseEnter={onRailEnter}
         onMouseLeave={onRailLeave}
         onFocus={onRailFocus}

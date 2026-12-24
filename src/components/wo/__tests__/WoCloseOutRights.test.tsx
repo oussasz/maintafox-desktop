@@ -3,7 +3,7 @@
  * (L5-08), by the same rules as the backend: `ot.edit` at the work order's site for the close-out
  * details (not on a closed or cancelled order), `ot.close` for closing a completed order.
  */
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import enCommon from "@/i18n/en/common.json";
@@ -156,6 +156,21 @@ describe("WoCloseOutPanel actions by right and state (L5-08)", () => {
     rights.loading = true;
     show({ ...WO, status_code: "closed" } as WorkOrder, false);
     expect(await screen.findByText(enOt.closeout.blocked.closed)).toBeVisible();
+  });
+
+  it("says beside Submit verification what is still to fill in (B4)", async () => {
+    show(WO, true);
+    const submit = await screen.findByRole("button", { name: enOt.closeout.submitVerification });
+    expect(submit).toBeDisabled();
+    expect(submit).toHaveAccessibleDescription(enOt.closeout.verifyNeedsResult);
+    fireEvent.click(screen.getByLabelText(enOt.closeout.resultPass));
+    expect(submit).toBeDisabled();
+    expect(submit).toHaveAccessibleDescription(
+      `To submit, tick "${enOt.closeout.returnToService}".`,
+    );
+    fireEvent.click(screen.getByLabelText(enOt.closeout.returnToService));
+    expect(submit).toBeEnabled();
+    expect(submit).not.toHaveAccessibleDescription();
   });
 
   it("offers closing to a holder of ot.close without ot.edit, as close_wo does", async () => {

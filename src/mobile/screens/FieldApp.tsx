@@ -1,5 +1,5 @@
 import { AlertTriangle, ClipboardList, ScanLine, Settings } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { SessionInfo } from "@shared/ipc-types";
 
@@ -8,6 +8,7 @@ import { signOut } from "../hooks/use-session-phase";
 import { useMobileT } from "../i18n";
 import { useBackStep } from "../lib/back-steps";
 import { useNewOrders } from "../lib/new-orders";
+import { sendOrderNoticeTexts } from "../lib/phone-notify";
 import { claimUnsentPhotos } from "../lib/unsent-photos";
 import { type UserError, toUserError } from "../lib/user-error";
 import { TabBar, type TabItem } from "../ui/kit";
@@ -34,7 +35,7 @@ export function FieldApp({
   session: SessionInfo;
   initialTab?: FieldTab;
 }) {
-  const { t } = useMobileT();
+  const { t, language } = useMobileT();
   // Before any screen reads them: photos someone else left in memory are forgotten.
   useState(() => claimUnsentPhotos(session.user_id ?? null));
   const [tab, setTab] = useState<FieldTab>(initialTab);
@@ -46,6 +47,11 @@ export function FieldApp({
   // Android Back on another tab returns to "my work orders"; only from there does it leave the app.
   useBackStep(tab !== "work", () => setTab("work"));
   const newOrders = useNewOrders(session.user_id);
+  // The engine raises the new-order notification: it is given the words of the chosen language.
+  useEffect(() => {
+    if (mustChange) return;
+    void sendOrderNoticeTexts(t("wo.new.notifyOne"), t("wo.new.notifyMany"), language);
+  }, [t, language, mustChange, session.user_id]);
 
   async function onSignOut() {
     setSignOutError(null);
