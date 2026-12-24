@@ -65,7 +65,7 @@
     },
     "offlineLicenceExpired": {
       "title": "Licence has ended",
-      "text": "Tell your administrator. Once the licence is renewed, connect the phone to the network, then sign in again."
+      "text": "First check the phone's date. If it is right, tell your administrator. Once the licence is renewed, connect the phone to the network, then sign in again."
     },
     "offlinePeriodEnded": {
       "title": "Too long without a network",

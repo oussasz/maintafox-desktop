@@ -502,7 +502,9 @@ pub(crate) async fn apply_claim_entitlement_envelope(
             );
             // Refused because this device's clock is wrong, it still says what time it is.
             if let Some(server_time) = server_time {
-                crate::auth::offline_sign_in::record_use(db, server_time).await?;
+                if let Err(e) = crate::auth::offline_sign_in::record_use(db, server_time).await {
+                    tracing::warn!(error = %e, "The licence server's time could not be recorded");
+                }
             }
             return Ok(());
         }
@@ -3209,8 +3211,9 @@ const PHONE_POLICY_REFRESH_HOURS: i64 = 24;
 /// The activation a phone may refresh now ([`phone_licence_to_refresh`]).
 pub(crate) struct PhoneLicence {
     pub token: String,
-    /// The last recorded refresh is a day old or more ([`phone_refresh_due`]), or the update a forced
-    /// update asked for is installed: only a refresh can end that denial.
+    /// The last recorded refresh is a day old or more ([`phone_refresh_due`]), the update a forced
+    /// update asked for is installed (only a refresh can end that denial), or only a new signed licence
+    /// can allow the sign-in without a network again (`offline_sign_in::needs_signed_licence`).
     pub refresh_due: bool,
 }
 
@@ -3246,7 +3249,10 @@ pub(crate) async fn phone_licence_to_refresh(db: &DatabaseConnection) -> AppResu
     if !refreshable || !record_has_valid_activation_claim(&record) {
         return Ok(None);
     }
-    let refresh_due = phone_refresh_due(&record, Utc::now()) || forced_minimum_met(&record);
+    let now = Utc::now();
+    let refresh_due = phone_refresh_due(&record, now)
+        || forced_minimum_met(&record)
+        || crate::auth::offline_sign_in::needs_signed_licence(db, now).await?;
     Ok(record.activation_claim.map(|claim| PhoneLicence {
         token: claim.activation_token.trim().to_string(),
         refresh_due,

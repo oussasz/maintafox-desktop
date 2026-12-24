@@ -95,16 +95,18 @@ pub struct OfflineAccess {
 }
 
 /// The latest instant the app was used at under the licence signed at `licence_signed_at`. The next
-/// signed licence makes it void: one is only taken while this device's clock agrees with the server's
-/// (`license::security::validate_signed_timestamp_window`), so a clock that was once ahead does not
-/// shut the device out for good. A mere contact does not: it is dated by this device's own clock.
+/// signed licence makes it void: one is only taken while this device's clock is near the server's, at
+/// most 5 minutes behind (`license::security::validate_signed_timestamp_window`), so a clock that was
+/// once ahead does not shut the device out for good. A mere contact does not: it is dated by this
+/// device's own clock.
 #[derive(Serialize, Deserialize)]
 struct LastUse {
-    licence_signed_at: DateTime<Utc>,
+    /// `None`: the app is used with no signed licence stored.
+    licence_signed_at: Option<DateTime<Utc>>,
     used_at: DateTime<Utc>,
 }
 
-async fn last_use_under(db: &DatabaseConnection, licence_signed_at: DateTime<Utc>) -> AppResult<Option<DateTime<Utc>>> {
+async fn last_use(db: &DatabaseConnection) -> AppResult<Option<LastUse>> {
     let Some(row) = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -116,26 +118,44 @@ async fn last_use_under(db: &DatabaseConnection, licence_signed_at: DateTime<Utc
         return Ok(None);
     };
     let stored: String = row.try_get("", "value")?;
-    let Ok(last_use) = serde_json::from_str::<LastUse>(&stored) else {
+    let last_use = serde_json::from_str(&stored).ok();
+    if last_use.is_none() {
         tracing::warn!("offline_sign_in::last use unreadable, not counted");
-        return Ok(None);
-    };
-    Ok((last_use.licence_signed_at == licence_signed_at).then_some(last_use.used_at))
+    }
+    Ok(last_use)
+}
+
+/// The last use under the licence signed at `licence_signed_at` (`None`: with no signed licence).
+async fn last_use_under(
+    db: &DatabaseConnection,
+    licence_signed_at: Option<DateTime<Utc>>,
+) -> AppResult<Option<DateTime<Utc>>> {
+    Ok(last_use(db)
+        .await?
+        .filter(|last| last.licence_signed_at == licence_signed_at)
+        .map(|last| last.used_at))
+}
+
+/// Whether only a new signed licence can make the sign-in without a network possible here again, the
+/// clock being right: the app is used with none stored, or its last use is dated after `now`. A phone
+/// then refreshes its licence without waiting for its daily refresh.
+pub(crate) async fn needs_signed_licence(db: &DatabaseConnection, now: DateTime<Utc>) -> AppResult<bool> {
+    let signed_at = signed_offline_terms(db).await?.map(|signed| signed.issued_at);
+    Ok(last_use_under(db, signed_at)
+        .await?
+        .is_some_and(|used_at| signed_at.is_none() || used_at > now + Duration::minutes(CLOCK_TOLERANCE_MINUTES)))
 }
 
 /// Records that the app is used at `now`: at every sign-in without a network, accepted or not, and
 /// while a session is used (`touch_session`); or that the licence server says it is `now`. The instant
-/// recorded only moves forward under one signed licence, so a clock set back is seen. Without a signed
-/// licence nothing is recorded: no sign-in is accepted offline then.
+/// recorded only moves forward under one signed licence, so a clock set back is seen.
 pub async fn record_use(db: &DatabaseConnection, now: DateTime<Utc>) -> AppResult<()> {
-    let Some(signed) = signed_offline_terms(db).await? else {
-        return Ok(());
-    };
-    let used_at = last_use_under(db, signed.issued_at)
+    let licence_signed_at = signed_offline_terms(db).await?.map(|signed| signed.issued_at);
+    let used_at = last_use_under(db, licence_signed_at)
         .await?
         .map_or(now, |last| last.max(now));
     let value = serde_json::to_string(&LastUse {
-        licence_signed_at: signed.issued_at,
+        licence_signed_at,
         used_at,
     })?;
     db.execute(Statement::from_sql_and_values(
@@ -195,7 +215,7 @@ pub async fn check(
         return Ok(Err(OfflineRefusal::LicenceUnconfirmed));
     };
     let mut last_known = contact.max(signed.issued_at);
-    if let Some(used_at) = last_use_under(db, signed.issued_at).await? {
+    if let Some(used_at) = last_use_under(db, Some(signed.issued_at)).await? {
         last_known = last_known.max(used_at);
     }
     // First: the end date and the period below cannot be judged on a clock known to be wrong.

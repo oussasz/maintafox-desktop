@@ -65,7 +65,7 @@
     },
     "offlineLicenceExpired": {
       "title": "Licence arrivée à son terme",
-      "text": "Prévenez votre administrateur. Une fois la licence renouvelée, connectez le téléphone au réseau, puis reconnectez-vous."
+      "text": "Vérifiez d'abord la date du téléphone. Si elle est juste, prévenez votre administrateur. Une fois la licence renouvelée, connectez le téléphone au réseau, puis reconnectez-vous."
     },
     "offlinePeriodEnded": {
       "title": "Trop longtemps sans réseau",
