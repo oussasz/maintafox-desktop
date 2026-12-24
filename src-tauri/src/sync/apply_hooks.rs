@@ -1228,7 +1228,8 @@ async fn after_received_work_order(
     };
     // Running here without a live permit of a type it requires (one added just now, or held here
     // while the sender's set lacked it: its start was judged with the sender's set). Not where the
-    // permit is on paper: no live permit can exist here, and the start was confirmed for its types.
+    // permit is on paper: no live permit can exist here, and the start was confirmed for the types its
+    // sender knew (a further type held only here is not reported: KNOWN_LIMITS).
     if status.as_deref() == Some("in_progress") && crate::permit::paper::on_paper(conn, wo_id).await?.is_none() {
         for uncovered in crate::permit::requirement_rules::required_types_without_live_permit(conn, wo_id).await? {
             if !missing.iter().any(|(t, _)| *t == uncovered.0) {

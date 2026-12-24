@@ -519,8 +519,8 @@ async fn apply_claim_entitlement_envelope(
 }
 
 /// Whether `envelope` reuses the id of an envelope stored here while its signature does not verify.
-/// Applying it would rewrite that row (the one in force included) with unverified content
-/// (`apply_entitlement_envelope` updates a row of the same id in place), so it is never applied.
+/// `apply_entitlement_envelope` would not rewrite that row with it either; refused here before, so
+/// nothing of it is recorded.
 async fn envelope_would_overwrite_unverified(
     db: &DatabaseConnection,
     envelope: &crate::entitlements::domain::EntitlementEnvelopeInput,

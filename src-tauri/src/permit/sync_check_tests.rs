@@ -1711,10 +1711,11 @@ async fn a_paper_start_received_is_a_finding_only_for_a_type_nobody_was_asked_ab
         )
         .await
         .expect("stamped");
-        let required = crate::permit::requirement_rules::required_types_without_live_permit(&db, wo_id)
+        let required = super::wo_gate::permit_requirement(&db, wo_id)
             .await
-            .expect("types");
-        assert_eq!(required.len(), 1, "the rule's type is required here: {required:?}");
+            .expect("requirement")
+            .permit_types;
+        assert_eq!(required, vec!["loto".to_string()], "the rule's type is required here");
         let wo_sync = text(
             &db,
             &format!("SELECT entity_sync_id FROM work_orders WHERE id = {wo_id}"),
