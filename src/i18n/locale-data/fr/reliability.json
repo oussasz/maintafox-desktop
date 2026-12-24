@@ -2490,7 +2490,7 @@
         "betaHelp": "Part des pannes due à une cause commune à tout le groupe.",
         "text": "Texte",
         "law": "Loi",
-        "voteKEmpty": "Indiquez un nombre, 1 ou plus. La valeur {{k}} reste en attendant."
+        "voteKEmpty": "Indiquez un nombre, 1 ou plus. La valeur {{k}} est conservée en attendant."
       },
       "empty": {
         "body": "Le diagramme est vide. Placez des blocs avec la palette, ou partez des équipements de l’étude.",
