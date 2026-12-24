@@ -39,6 +39,7 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { POSTING_STATE_TONE, PROCUREMENT_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
+import { describeAppError } from "@/lib/app-error";
 import { formatAssetLabel, formatEntityCode, formatOrDash } from "@/lib/display";
 import { cn } from "@/lib/utils";
 import {
@@ -50,6 +51,7 @@ import {
   updateInventoryProcurementPostingState,
   upsertInventoryDocumentLink,
 } from "@/services/inventory-service";
+import { pushAppToast } from "@/store/app-toast-store";
 import { formatDate, intlLocaleForLanguage } from "@/utils/format-date";
 import type {
   InventoryDocumentLink,
@@ -284,13 +286,15 @@ export function PurchaseOrderWorkspace({
 
   const handlePrint = () => {
     if (!detail) return;
-    void printPoFiche(
+    printPoFiche(
       detail,
       (key) =>
         (t as (k: string, o?: { defaultValue?: string }) => string)(key, {
           defaultValue: key,
         }),
       locale,
+    ).catch((err: unknown) =>
+      pushAppToast({ title: describeAppError(err).title, variant: "destructive" }),
     );
   };
 

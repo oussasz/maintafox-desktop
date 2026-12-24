@@ -5,6 +5,7 @@ import {
   deleteRow,
   deleteTable,
   isInTable,
+  selectedRect,
 } from "@tiptap/pm/tables";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import {
@@ -67,17 +68,17 @@ export interface DocumentFrameEditorProps {
 
 const FONT_SIZES = [7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36];
 const COLOURS = [
-  "#1b2430",
-  "#5b6572",
-  "#9aa3ad",
-  "#1d4ed8",
-  "#0e7490",
-  "#15803d",
-  "#b45309",
-  "#c2410c",
-  "#b91c1c",
-  "#7e22ce",
-];
+  ["black", "#1b2430"],
+  ["grey", "#5b6572"],
+  ["lightGrey", "#9aa3ad"],
+  ["blue", "#1d4ed8"],
+  ["teal", "#0e7490"],
+  ["green", "#15803d"],
+  ["ochre", "#b45309"],
+  ["orange", "#c2410c"],
+  ["red", "#b91c1c"],
+  ["purple", "#7e22ce"],
+] as const;
 const PICTURE_STEP = 1.15;
 /** An A4 page in CSS pixels, and the smallest it is drawn. */
 const SHEET_WIDTH = 794;
@@ -239,6 +240,8 @@ export function DocumentFrameEditor({
 
   const useFrameEditor = (name: FramePart, content: string) => {
     const self = useRef<Editor | null>(null);
+    const start = useRef(content);
+    const untouched = useRef<string | null>(null);
     /** True (event handled) when the clipboard or drop holds picture files. */
     const takeFiles = (files: FileList | null | undefined): boolean => {
       const images = Array.from(files ?? []).filter((f) => f.type.startsWith("image/"));
@@ -262,7 +265,15 @@ export function DocumentFrameEditor({
         handleDrop: (_view, event) => takeFiles(event.dataTransfer?.files),
       },
       onFocus: () => setPart(name),
-      onUpdate: ({ editor: ed }) => handlers.current.onChange(name, ed.getHTML()),
+      onCreate: ({ editor: ed }) => {
+        untouched.current = ed.getHTML();
+      },
+      // The editor writes the same page a little differently (13.0% for 13%): once a change is
+      // undone, the text given at the start is handed back, so nothing counts as changed.
+      onUpdate: ({ editor: ed }) => {
+        const html = ed.getHTML();
+        handlers.current.onChange(name, html === untouched.current ? start.current : html);
+      },
     });
     self.current = editor;
     return editor;
@@ -298,6 +309,10 @@ export function DocumentFrameEditor({
     editor.commands.focus();
   };
   const inTable = isInTable(editor.state);
+  // The last row or column goes with the whole table, not alone.
+  const rect = inTable ? selectedRect(editor.state) : null;
+  const allRows = !!rect && rect.bottom - rect.top === rect.map.height;
+  const allColumns = !!rect && rect.right - rect.left === rect.map.width;
   const zonesTable = Boolean(editor.getAttributes("table")["zones"]);
   const picture = editor.isActive("image");
   const size = currentFontSize(editor);
@@ -407,17 +422,18 @@ export function DocumentFrameEditor({
                   <Palette className="size-4" aria-hidden />
                   <span
                     className="h-[3px] w-4 rounded-full"
-                    style={{ background: colour || COLOURS[0] }}
+                    style={{ background: colour || COLOURS[0][1] }}
                   />
                 </span>
               }
               disabled={!can}
               className="grid min-w-0 grid-cols-5 gap-f3"
             >
-              {COLOURS.map((c) => (
+              {COLOURS.map(([name, c]) => (
                 <DropdownMenuItem
                   key={c}
-                  aria-label={c}
+                  aria-label={t(`documentHeader.colours.${name}`)}
+                  title={t(`documentHeader.colours.${name}`)}
                   className="p-f5"
                   onSelect={() => setStyle({ color: c })}
                 >
@@ -529,10 +545,10 @@ export function DocumentFrameEditor({
                 {t(`documentHeader.table.${zonesTable ? "showBorders" : "hideBorders"}`)}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => tableCommand(deleteRow)}>
+              <DropdownMenuItem disabled={allRows} onSelect={() => tableCommand(deleteRow)}>
                 {t("documentHeader.table.deleteRow")}
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => tableCommand(deleteColumn)}>
+              <DropdownMenuItem disabled={allColumns} onSelect={() => tableCommand(deleteColumn)}>
                 {t("documentHeader.table.deleteColumn")}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => tableCommand(deleteTable)}>

@@ -48,6 +48,7 @@ import {
 import { StatusChip } from "@/components/ui/status-chip";
 import type { Tone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
+import { describeAppError } from "@/lib/app-error";
 import { cn } from "@/lib/utils";
 import {
   type InventoryArticleRow,
@@ -979,7 +980,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                   size="sm"
                   className="mt-1 gap-1.5"
                   onClick={() =>
-                    void printIssueSlip(
+                    printIssueSlip(
                       {
                         outcome: outcome.result,
                         articleCode: outcome.articleCode,
@@ -989,6 +990,8 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                       },
                       (key) => (t as (k: string) => string)(key),
                       i18n.language,
+                    ).catch((err: unknown) =>
+                      pushAppToast({ title: describeAppError(err).title, variant: "destructive" }),
                     )
                   }
                 >

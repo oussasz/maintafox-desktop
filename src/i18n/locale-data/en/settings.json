@@ -180,7 +180,19 @@
       "hideBorders": "Hide the borders"
     },
     "headerPlaceholder": "Write your header here",
-    "footerPlaceholder": "Write your footer here"
+    "footerPlaceholder": "Write your footer here",
+    "colours": {
+      "black": "Black",
+      "grey": "Grey",
+      "lightGrey": "Light grey",
+      "blue": "Blue",
+      "teal": "Teal",
+      "green": "Green",
+      "ochre": "Ochre",
+      "orange": "Orange",
+      "red": "Red",
+      "purple": "Purple"
+    }
   },
   "auditLog": {
     "technicalSetting": "Technical setting",

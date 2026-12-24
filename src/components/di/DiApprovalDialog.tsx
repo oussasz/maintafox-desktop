@@ -237,22 +237,22 @@ export function DiApprovalDialog() {
     if (!di) return;
     const tPrint = i18n.getFixedT(i18n.language, "di");
     void (async () => {
-      const [originMap, symptomText, urgencyText] = await Promise.all([
-        loadDiOriginLabelMap(),
-        fetchDiSymptomLabel(di.symptom_code_id),
-        urgencyLabelFor(di.validated_urgency ?? di.reported_urgency, i18n.language),
-      ]);
-      const sheet = buildApprovalSheet(
-        di,
-        approverName,
-        note,
-        tPrint,
-        intlLocaleForLanguage(i18n.language),
-        resolveDiOriginLabel(originMap, di.origin_type),
-        symptomText,
-        urgencyText,
-      );
       try {
+        const [originMap, symptomText, urgencyText] = await Promise.all([
+          loadDiOriginLabelMap(),
+          fetchDiSymptomLabel(di.symptom_code_id),
+          urgencyLabelFor(di.validated_urgency ?? di.reported_urgency, i18n.language),
+        ]);
+        const sheet = buildApprovalSheet(
+          di,
+          approverName,
+          note,
+          tPrint,
+          intlLocaleForLanguage(i18n.language),
+          resolveDiOriginLabel(originMap, di.origin_type),
+          symptomText,
+          urgencyText,
+        );
         await printDocument(sheet);
       } catch (err) {
         console.error("[DiApprovalDialog] print failed", err);

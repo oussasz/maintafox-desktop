@@ -44,7 +44,8 @@ function PreviewPages({ frame, title }: { frame: DocumentFrame; title: string })
   const ref = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
-    const doc = ref.current?.contentDocument;
+    const holder = ref.current;
+    const doc = holder?.contentDocument;
     if (!doc) return;
     const lines = Array.from({ length: SAMPLE_LINES }, (_, i) => {
       const qty = (i % 5) + 1;
@@ -80,6 +81,11 @@ function PreviewPages({ frame, title }: { frame: DocumentFrame; title: string })
     doc.open();
     doc.write(buildDocumentHtml({ ...sheet, css: `${sheet.css ?? ""}${PREVIEW_CSS}` }, frame));
     doc.close();
+    // The page holds the keyboard: Escape is passed on, or it would not close the window.
+    doc.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      holder.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
     void paginateDocument(doc);
   }, [frame, i18n.language, t, ts]);
 

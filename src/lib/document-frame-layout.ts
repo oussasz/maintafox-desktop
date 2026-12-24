@@ -91,6 +91,7 @@ export function applyFrameLayout(
     case "centre":
       return `${pictures("center")}${aligned(lines, "center")}${tables}`;
     case "side": {
+      if (parts.pictures.length === 0) return `${aligned(lines, "left")}${tables}`;
       const share = pictureColumnShare(pictures("left"));
       return `${documentColumnsHtml([
         { html: pictures("left"), share },

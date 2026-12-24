@@ -1082,13 +1082,7 @@
         "print": "Imprimer"
       },
       "print": {
-        "pageTitle": "Bon de commande",
         "heading": "Bon de commande",
-        "confidential": "Confidentiel",
-        "reference": "Référence",
-        "issueDate": "Date d'émission",
-        "header": "En-tête",
-        "lines": "Lignes",
         "buyer": "Acheteur",
         "approver": "Approbateur",
         "supplierSig": "Fournisseur",

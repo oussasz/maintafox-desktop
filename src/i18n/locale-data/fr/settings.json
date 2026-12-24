@@ -180,7 +180,19 @@
       "hideBorders": "Masquer les bordures"
     },
     "headerPlaceholder": "Écrivez votre en-tête ici",
-    "footerPlaceholder": "Écrivez votre pied de page ici"
+    "footerPlaceholder": "Écrivez votre pied de page ici",
+    "colours": {
+      "black": "Noir",
+      "grey": "Gris",
+      "lightGrey": "Gris clair",
+      "blue": "Bleu",
+      "teal": "Bleu-vert",
+      "green": "Vert",
+      "ochre": "Ocre",
+      "orange": "Orange",
+      "red": "Rouge",
+      "purple": "Violet"
+    }
   },
   "auditLog": {
     "technicalSetting": "Paramètre technique",

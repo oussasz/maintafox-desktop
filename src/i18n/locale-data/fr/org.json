@@ -231,7 +231,6 @@
     "failed": "Échec de l’export",
     "saved": "Fichier enregistré",
     "printTitle": "Structure de l’organisation",
-    "printedAt": "Imprimé le {{date}}",
     "fileBase": "organisation",
     "imageFailed": "L’image de la structure n’a pas pu être produite.",
     "nothingToExport": "La structure est vide : rien à exporter.",

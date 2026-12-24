@@ -32,7 +32,7 @@ describe("the urgency scale read for a print", () => {
 
   it("reads again after a failed read", async () => {
     list.mockRejectedValueOnce(new Error("busy"));
-    await useUrgencyScaleStore.getState().ensureLoaded();
+    await expect(urgencyLabelFor("high", "fr")).rejects.toThrow("busy");
     expect(useUrgencyScaleStore.getState().loaded).toBe(false);
     list.mockResolvedValue([level("high", "Élevée", 3)]);
     expect(await urgencyLabelFor("high", "fr")).toBe("Élevée");
