@@ -1964,7 +1964,13 @@
       "noteFileBase": "decision-note",
       "labelled": "{{label}}: {{value}}",
       "plannedCost": "Cost of a planned replacement",
-      "failureCost": "Cost of a breakdown (lost production included)"
+      "failureCost": "Cost of a breakdown (lost production included)",
+      "colZone": "Zone",
+      "colInterval": "Interval",
+      "colJustification": "Justification",
+      "fmecaMissing": "The FMECA could not be loaded: it is missing from this report.",
+      "rcmMissing": "The RCM decision could not be loaded: it is missing from this report.",
+      "noDiagram": "This report does not contain the diagram / model: see the study screen."
     },
     "summary": {
       "title": "In short:",

@@ -2,7 +2,8 @@
  * Export of a reliability study, or of its decision note for management (L2-14), through the
  * app's shared export transport: print (the print dialog also saves as PDF) and CSV for Excel,
  * both written through `src/export`. The figures are read again when the button is pressed: the
- * study's saved costs and plan, or the analysis on screen for the note.
+ * study's saved costs and plan, or the analysis on screen for the note. The study report also
+ * reads the FMECA and RCM worksheets; one that fails to load is reported as missing.
  */
 import { Download, FileSpreadsheet, Printer } from "lucide-react";
 import { useState } from "react";
@@ -20,6 +21,10 @@ import { saveCsvWithDialog } from "@/export/csv";
 import { loadDocumentHeaderHtml } from "@/export/templates/document-header";
 import { useFormatters } from "@/hooks/use-formatters";
 import { describeAppError } from "@/lib/app-error";
+import {
+  getReliabilityStudyFmeca,
+  getReliabilityStudyRcm,
+} from "@/services/reliability-model-service";
 import {
   type LifeAnalysis,
   type ReliabilityStudy,
@@ -56,7 +61,7 @@ export function StudyExportMenu({
   const [busy, setBusy] = useState(false);
 
   const build = async (): Promise<StudyReport> => {
-    const [a, decisions] = await Promise.all([
+    const [a, decisions, fmeca, rcm] = await Promise.all([
       analysis
         ? Promise.resolve(analysis)
         : getReliabilityStudyLifeAnalysis({
@@ -68,15 +73,28 @@ export function StudyExportMenu({
       scope === "study"
         ? listReliabilityStudyDecisions(study.id)
         : Promise.resolve([] as StudyDecision[]),
+      scope === "study"
+        ? getReliabilityStudyFmeca(study.id).catch(() => null)
+        : Promise.resolve(null),
+      scope === "study"
+        ? getReliabilityStudyRcm(study.id).catch(() => null)
+        : Promise.resolve(null),
     ]);
     const currency = a.cost_currency_code ?? currencyCode;
-    return buildStudyReport(scope, study, a, decisions, {
-      t: (key, opts) => (t as (k: string, o?: Record<string, unknown>) => string)(key, opts),
-      number: formatNumber,
-      decimal: formatDecimal,
-      money: (v) => formatCurrency(v, currency),
-      date: formatDate,
-    });
+    return buildStudyReport(
+      scope,
+      study,
+      a,
+      decisions,
+      {
+        t: (key, opts) => (t as (k: string, o?: Record<string, unknown>) => string)(key, opts),
+        number: formatNumber,
+        decimal: formatDecimal,
+        money: (v) => formatCurrency(v, currency),
+        date: formatDate,
+      },
+      { fmeca, rcm },
+    );
   };
 
   const fail = (err: unknown) => {
