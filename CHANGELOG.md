@@ -53,6 +53,9 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 - Planning: a work order closed, started or cancelled (and a preventive occurrence or request no
   longer waiting) leaves the backlog and every count at once, comes back if reopened to planning, and
   « Commit to schedule » refuses it when opened, in plain words.
+- Planning: a preventive occurrence and its work order are one line of the backlog, not two — the work
+  order's once it is in planning, the occurrence's while the order is a draft or cancelled. A slot held
+  by either takes the job out of the backlog and the « to commit » bars.
 - Dashboard « Failure modes » and the reliability report name the failure mode of each failure (every
   one showed as « no mode »).
 - Work order checklist: « crew qualified » no longer ticks when a member of the assigned team would be

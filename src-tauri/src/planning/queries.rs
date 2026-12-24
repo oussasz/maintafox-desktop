@@ -49,10 +49,21 @@ pub(crate) const WO_SCHEDULE_CANDIDATE_STATUS_SQL: &str =
 // home count), for the "to commit" bars and when a commitment is asked for. It is judged on the
 // source as it is now: a candidate left in the table by an earlier refresh is neither shown nor
 // counted once its source has moved on, and comes back if the source returns (reopened order).
+//
+// A preventive occurrence and the work order it carries are one job, shown on one line: the work
+// order's while that order is to be scheduled (or holds the job's slot), otherwise the
+// occurrence's (order still a draft, or cancelled). The other line is refused a commitment.
 
-/// Work order still to be scheduled (aliases `wo` = `work_orders`, `wos` = its status).
+/// Work order still to be scheduled (aliases `wo` = `work_orders`, `wos` = its status): in a
+/// planning status, and its job holds no slot through the occurrence it carries.
 pub(crate) fn wo_to_schedule_sql() -> String {
-    format!("wos.code IN ({WO_SCHEDULE_CANDIDATE_STATUS_SQL}) AND wo.cancelled_at IS NULL")
+    let slot_held = super::load::active_commitment_sql_as("jm");
+    format!(
+        "wos.code IN ({WO_SCHEDULE_CANDIDATE_STATUS_SQL}) AND wo.cancelled_at IS NULL \
+         AND NOT EXISTS (SELECT 1 FROM schedule_commitments jm \
+             JOIN pm_occurrences jo ON jo.id = jm.source_id \
+             WHERE jm.source_type = 'pm_occurrence' AND jo.linked_work_order_id = wo.id AND {slot_held})"
+    )
 }
 
 /// Occurrence statuses the refresh makes candidates of.
@@ -68,6 +79,7 @@ const DI_TO_SCHEDULE_SQL: &str = "ir.status = 'approved' AND ir.converted_to_wo_
 /// The rule over a candidate (alias `sc`).
 fn still_to_schedule_sql() -> String {
     let work_order = wo_to_schedule_sql();
+    let order_holds_slot = super::load::active_commitment_sql_as("wm");
     format!(
         "CASE sc.source_type \
              WHEN 'work_order' THEN EXISTS (SELECT 1 FROM work_orders wo \
@@ -77,7 +89,11 @@ fn still_to_schedule_sql() -> String {
                  LEFT JOIN work_orders wo ON wo.id = po.linked_work_order_id \
                  LEFT JOIN work_order_statuses wos ON wos.id = wo.status_id \
                  WHERE po.id = sc.source_id AND (po.status IN ({PM_SLOT_NO_LONGER_AWAITED_SQL}) \
-                     OR wos.code IN ({WO_STARTED_OR_DONE_SQL}))) \
+                     OR wos.code IN ({WO_STARTED_OR_DONE_SQL}) \
+                     OR ({work_order} AND EXISTS (SELECT 1 FROM schedule_candidates ws \
+                         WHERE ws.source_type = 'work_order' AND ws.source_id = wo.id)) \
+                     OR EXISTS (SELECT 1 FROM schedule_commitments wm WHERE wm.source_type = 'work_order' \
+                         AND wm.source_id = wo.id AND {order_holds_slot}))) \
              WHEN 'inspection_follow_up' THEN NOT EXISTS (SELECT 1 FROM intervention_requests ir \
                  WHERE ir.id = sc.source_id AND NOT ({DI_TO_SCHEDULE_SQL})) \
              ELSE 1 \
@@ -107,7 +123,7 @@ pub(crate) async fn enforce_still_to_schedule(db: &impl ConnectionTrait, candida
     }
     Err(crate::errors::org_validation_failed(
         "PLANNING_NOT_TO_SCHEDULE",
-        "This work is not to be scheduled: it was started, closed or cancelled, or is not ready for planning.",
+        "This work is not to be scheduled: it was committed, started, closed or cancelled, is carried by its work order, or is not ready for planning.",
         HashMap::new(),
     ))
 }
