@@ -39,8 +39,8 @@ describe("pm-model", () => {
 
   it("offers the work order on a due date that has none and can become ready (B5)", () => {
     expect(canCreateWorkOrder({ status: "generated", linked_work_order_id: null })).toBe(true);
-    expect(canCreateWorkOrder({ status: "deferred", linked_work_order_id: null })).toBe(true);
-    expect(canCreateWorkOrder({ status: "deferred", linked_work_order_id: 4 })).toBe(false);
+    expect(canCreateWorkOrder({ status: "deferred", linked_work_order_id: null })).toBe(false);
+    expect(canCreateWorkOrder({ status: "generated", linked_work_order_id: 4 })).toBe(false);
     expect(canCreateWorkOrder({ status: "completed", linked_work_order_id: null })).toBe(false);
   });
 

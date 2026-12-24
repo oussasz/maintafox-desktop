@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AssetStatusBadge } from "@/components/assets/AssetStatusBadge";
+import { useSessionStore } from "@/store/session-store";
 import { useBreakdownStopsStore } from "@/stores/breakdown-stops-store";
 
 vi.mock("react-i18next", () => ({
@@ -16,7 +17,8 @@ vi.mock("@/services/asset-search-service", () => svc);
 describe("AssetStatusBadge", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    useBreakdownStopsStore.setState({ byAsset: new Map(), readAt: 0 });
+    useBreakdownStopsStore.setState({ byAsset: new Map(), userId: null, readAt: 0 });
+    useSessionStore.setState({ info: null });
   });
 
   it("reads one list for every mark and shows the stopped machine with its order (B3)", async () => {
@@ -38,8 +40,19 @@ describe("AssetStatusBadge", () => {
     render(<AssetStatusBadge code="MY_STATUS" assetId={1} />);
     expect(await screen.findByText("breakdownStop.label")).toBeInTheDocument();
     svc.listBreakdownStops.mockResolvedValueOnce([]);
-    useBreakdownStopsStore.getState().refresh(true);
+    useBreakdownStopsStore.setState({ readAt: 0 });
+    useBreakdownStopsStore.getState().refresh(null);
     await waitFor(() => expect(screen.getByText("MY_STATUS")).toBeInTheDocument());
+  });
+
+  it("never shows one person the list another person read", async () => {
+    svc.listBreakdownStops.mockResolvedValueOnce([{ asset_id: 1, wo_id: 7, wo_code: "OT-0007" }]);
+    render(<AssetStatusBadge code="MY_STATUS" assetId={1} />);
+    expect(await screen.findByText("OT-0007")).toBeInTheDocument();
+    svc.listBreakdownStops.mockReturnValueOnce(new Promise(() => {}));
+    act(() => useSessionStore.setState({ info: { user_id: 2 } as never }));
+    expect(screen.queryByText("OT-0007")).toBeNull();
+    expect(svc.listBreakdownStops).toHaveBeenCalledTimes(2);
   });
 
   it("asks nothing where no equipment is given", () => {

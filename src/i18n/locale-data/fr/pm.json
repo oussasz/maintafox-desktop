@@ -557,9 +557,9 @@
   },
   "remaining": {
     "line": "Pas encore actif : il reste à {{steps}}.",
-    "propose": "proposer le plan",
-    "approve": "l'approuver",
+    "propose": "proposer",
+    "approve": "approuver",
     "publish": "publier une version",
-    "activate": "activer le plan"
+    "activate": "activer"
   }
 }

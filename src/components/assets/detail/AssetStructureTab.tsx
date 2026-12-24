@@ -83,7 +83,7 @@ function AssetLinkRow({
           {t(`structure.relation.${relation}`, { defaultValue: t("structure.relation.other") })}
         </span>
       ) : null}
-      <AssetStatusBadge code={asset.status_code} />
+      <AssetStatusBadge code={asset.status_code} assetId={asset.id} />
       <ChevronRight className="h-4 w-4 text-text-muted" aria-hidden />
     </button>
   );

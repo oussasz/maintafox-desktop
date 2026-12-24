@@ -556,10 +556,10 @@
     "retired": "Retire the plan"
   },
   "remaining": {
-    "line": "Not active yet: still to do: {{steps}}.",
-    "propose": "propose the plan",
-    "approve": "approve it",
+    "line": "Not active yet. Still to do: {{steps}}.",
+    "propose": "propose",
+    "approve": "approve",
     "publish": "publish a version",
-    "activate": "activate the plan"
+    "activate": "activate"
   }
 }

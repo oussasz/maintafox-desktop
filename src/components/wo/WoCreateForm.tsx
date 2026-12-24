@@ -292,11 +292,21 @@ export function WoCreateForm({
     selectedAsset != null && selectedAsset.id > 0 ? selectedAsset.id : null;
 
   // Told before creating, from the plant's rules; the engine applies them again at the creation.
-  const permitPreview = usePermitPreview(
+  const matchedPermits = usePermitPreview(
     selectedEquipmentId == null
       ? null
       : { equipment_id: selectedEquipmentId, work_type_code: typeCode || null },
   );
+  // A permit someone lifted on this order stays lifted when the order is saved again.
+  const liftedPermits = new Set(
+    (initial?.required_permits ?? [])
+      .filter((p) => p.state === "cleared")
+      .map((p) => p.permit_type_code),
+  );
+  const permitPreview = {
+    ...matchedPermits,
+    items: matchedPermits.items.filter((i) => !liftedPermits.has(i.permit_type_code)),
+  };
   const permitByRule = permitPreview.items.length > 0;
 
   const currentErrors = useMemo(

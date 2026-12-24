@@ -64,7 +64,9 @@ pub async fn preview(db: &impl ConnectionTrait, input: PermitPreviewInput) -> Ap
         ),
         None => (
             given(input.class_code.as_deref()),
-            given(input.criticality_code.as_deref()),
+            // A legacy word the form still shows reads as A-D, as it will once saved.
+            given(input.criticality_code.as_deref())
+                .map(|code| crate::assets::identity::normalize_criticality_to_canon(&code).unwrap_or(code)),
         ),
     };
     let work_type = match given(input.work_type_code.as_deref()) {

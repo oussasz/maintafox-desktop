@@ -3,15 +3,15 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PermissionGate } from "@/components/PermissionGate";
-import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
 import { DataTable } from "@/components/data/DataTable";
 import { Button } from "@/components/ui/button";
 import type { PmOccurrenceRow } from "@/services/pm-service";
 import { P } from "@shared/rbac/permissions.generated";
 
+import { PmWorkOrderCell } from "./PmWorkOrderCell";
 import { PmAssetCell, PmDueLabel, PmOccurrenceStatus } from "./pm-cells";
 import { allowedOccurrenceTargets } from "./pm-labels";
-import { canCreateWorkOrder, canLogExecution } from "./pm-model";
+import { canLogExecution } from "./pm-model";
 
 interface PmDueQueueViewProps {
   occurrences: PmOccurrenceRow[];
@@ -92,16 +92,9 @@ export function PmDueQueueView({
         id: "wo",
         accessorFn: (o) => o.linked_work_order_code ?? "",
         header: t("table.workOrder"),
-        cell: ({ row }) =>
-          row.original.linked_work_order_code ? (
-            <LinkedEntityBadge
-              entity="work_order"
-              code={row.original.linked_work_order_code}
-              entityId={row.original.linked_work_order_id}
-            />
-          ) : (
-            <span className="text-xs text-text-muted">{t("labels.none")}</span>
-          ),
+        cell: ({ row }) => (
+          <PmWorkOrderCell occurrence={row.original} saving={saving} onCreate={onCreateWorkOrder} />
+        ),
       },
       {
         id: "actions",
@@ -116,11 +109,6 @@ export function PmDueQueueView({
               onKeyDown={(e) => e.stopPropagation()}
             >
               <PermissionGate permission={P.PM_EDIT}>
-                {canCreateWorkOrder(occ) ? (
-                  <Button size="sm" disabled={saving} onClick={() => onCreateWorkOrder(occ)}>
-                    {t("actions.createWorkOrder")}
-                  </Button>
-                ) : null}
                 {hasTargets ? (
                   <Button size="sm" variant="outline" onClick={() => onTransition(occ)}>
                     {t("actions.transitionOccurrence")}

@@ -177,13 +177,15 @@ export function canLogExecution(occ: Pick<PmOccurrence, "status">): boolean {
 
 /**
  * "Créer l'ordre de travail" stands on a due date that can become "prête à planifier" (the step
- * that creates its order) and has no order yet.
+ * that creates its order) and has no order yet. Not on a deferred one: that step erases the reason
+ * someone gave for deferring it, which stays a choice made in "Changer l'état".
  */
 export function canCreateWorkOrder(
   occ: Pick<PmOccurrence, "status" | "linked_work_order_id">,
 ): boolean {
   return (
     occ.linked_work_order_id == null &&
+    occ.status !== "deferred" &&
     allowedOccurrenceTargetsFor(occ.status).includes("ready_for_scheduling")
   );
 }

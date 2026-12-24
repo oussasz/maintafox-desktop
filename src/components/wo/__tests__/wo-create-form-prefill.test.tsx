@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { toDateTimeLocal } from "@/components/planning/planning-model";
@@ -20,6 +20,8 @@ vi.mock("@/services/wo-service", () => ({
   listWorkOrderSubtypes: vi.fn(() => Promise.resolve([])),
   listWorkOrderTypes: vi.fn(() => Promise.resolve([])),
 }));
+const permits = vi.hoisted(() => ({ previewPermitRequirement: vi.fn() }));
+vi.mock("@/services/permit-service", () => permits);
 vi.mock("@/components/assets/AssetPicker", () => ({
   AssetPicker: ({ value }: { value: { asset_code: string } | null }) => (
     <div data-testid="asset-picker">{value?.asset_code ?? "none"}</div>
@@ -46,6 +48,7 @@ vi.mock("@/components/wo/WoPermitRequirementField", () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  permits.previewPermitRequirement.mockResolvedValue([]);
 });
 
 describe("WoCreateForm equipment pre-fill", () => {
@@ -70,6 +73,61 @@ describe("WoCreateForm equipment pre-fill", () => {
       />,
     );
     await waitFor(() => expect(assetSvc.getAssetByIdSilent).toHaveBeenCalledWith(7));
+  });
+});
+
+describe("WoCreateForm permit told before saving (B2)", () => {
+  const rule = {
+    rule_code: "CRITICITE_A",
+    rule_label: "Équipement critique",
+    permit_type_code: "loto",
+    permit_type_name: "LOTO",
+  };
+  const draft = (state: "missing" | "cleared") =>
+    ({
+      id: 5,
+      row_version: 3,
+      title: "Replace breaker",
+      type_code: "",
+      equipment_id: 7,
+      requires_permit: state !== "cleared",
+      required_permits: [{ permit_type_code: "loto", state }],
+    }) as unknown as WorkOrder;
+
+  beforeEach(() => {
+    assetSvc.getAssetByIdSilent.mockResolvedValue({ id: 7, asset_code: "P-07" });
+    permits.previewPermitRequirement.mockResolvedValue([rule]);
+  });
+
+  it("says it on a new order as soon as the equipment is known", async () => {
+    const { findByTestId } = render(
+      <WoCreateForm
+        initial={null}
+        prefillEquipmentId={7}
+        onSubmitted={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(await findByTestId("permit-preview")).toBeInTheDocument();
+    expect(await findByTestId("permit-box")).toBeDisabled();
+  });
+
+  it("announces no permit someone lifted on this order: saving does not put it back", async () => {
+    const { queryByTestId } = render(
+      <WoCreateForm initial={draft("cleared")} onSubmitted={vi.fn()} onCancel={vi.fn()} />,
+    );
+    await waitFor(() => expect(permits.previewPermitRequirement).toHaveBeenCalled());
+    await act(async () => {
+      await permits.previewPermitRequirement.mock.results[0]?.value;
+    });
+    expect(queryByTestId("permit-preview")).toBeNull();
+  });
+
+  it("still announces one that was not lifted", async () => {
+    const { findByTestId } = render(
+      <WoCreateForm initial={draft("missing")} onSubmitted={vi.fn()} onCancel={vi.fn()} />,
+    );
+    expect(await findByTestId("permit-preview")).toBeInTheDocument();
   });
 });
 

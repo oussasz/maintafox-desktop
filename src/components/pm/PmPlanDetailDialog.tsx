@@ -44,6 +44,7 @@ import type {
 import { P } from "@shared/rbac/permissions.generated";
 
 import { PmPlanCoveragePanel } from "./PmPlanCoveragePanel";
+import { PmWorkOrderCell } from "./PmWorkOrderCell";
 import {
   PmAssetCell,
   PmDueLabel,
@@ -57,7 +58,7 @@ import {
   allowedOccurrenceTargets,
   allowedPlanLifecycleTargets,
 } from "./pm-labels";
-import { canCreateWorkOrder, canLogExecution } from "./pm-model";
+import { canLogExecution } from "./pm-model";
 import { pmRemainingSteps } from "./pm-remaining-steps";
 import { usePmPlanActions } from "./pm-site-scope";
 import { usePmFindingTypeLabel } from "./use-pm-finding-type-label";
@@ -310,7 +311,13 @@ export function PmPlanDetailDialog({
                   <Button
                     size="sm"
                     className="self-start"
-                    disabled={!isDraft || saving || publishRefusal !== null || !!publishReason}
+                    disabled={
+                      !isDraft ||
+                      saving ||
+                      publishBlocked ||
+                      editAction.disabled ||
+                      publishRefusal !== null
+                    }
                     title={publishReason ?? undefined}
                     onClick={() => onPublishVersion(v)}
                   >
@@ -383,16 +390,9 @@ export function PmPlanDetailDialog({
       {
         id: "wo",
         header: t("table.workOrder"),
-        cell: ({ row }) =>
-          row.original.linked_work_order_code ? (
-            <LinkedEntityBadge
-              entity="work_order"
-              code={row.original.linked_work_order_code}
-              entityId={row.original.linked_work_order_id}
-            />
-          ) : (
-            <span className="text-xs text-text-muted">{t("labels.none")}</span>
-          ),
+        cell: ({ row }) => (
+          <PmWorkOrderCell occurrence={row.original} saving={saving} onCreate={onCreateWorkOrder} />
+        ),
       },
       {
         id: "actions",
@@ -402,11 +402,6 @@ export function PmPlanDetailDialog({
           return (
             <PermissionGate permission={P.PM_EDIT}>
               <div className="flex flex-wrap gap-1">
-                {canCreateWorkOrder(occ) ? (
-                  <Button size="sm" disabled={saving} onClick={() => onCreateWorkOrder(occ)}>
-                    {t("actions.createWorkOrder")}
-                  </Button>
-                ) : null}
                 {allowedOccurrenceTargets(occ.status).length > 0 ? (
                   <Button size="sm" variant="outline" onClick={() => onTransitionOccurrence(occ)}>
                     {t("actions.transitionOccurrence")}
@@ -798,21 +793,12 @@ export function PmPlanDetailDialog({
                     <PmDueLabel occurrence={focused} />
                     <PmAssetCell code={focused.asset_code} name={focused.asset_name} />
                     <PmOccurrenceStatus occurrence={focused} />
-                    <LinkedEntityBadge
-                      entity="work_order"
-                      code={focused.linked_work_order_code}
-                      entityId={focused.linked_work_order_id}
+                    <PmWorkOrderCell
+                      occurrence={focused}
+                      saving={saving}
+                      onCreate={onCreateWorkOrder}
                     />
                     <PermissionGate permission={P.PM_EDIT}>
-                      {canCreateWorkOrder(focused) ? (
-                        <Button
-                          size="sm"
-                          disabled={saving}
-                          onClick={() => onCreateWorkOrder(focused)}
-                        >
-                          {t("actions.createWorkOrder")}
-                        </Button>
-                      ) : null}
                       {allowedOccurrenceTargets(focused.status).length > 0 ? (
                         <Button
                           size="sm"

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { WoDepannageForm } from "@/components/wo/WoDepannageDialog";
@@ -142,9 +142,23 @@ describe("WoDepannageForm", () => {
       render(<WoDepannageForm onClose={vi.fn()} onOpenWo={vi.fn()} />);
       fireEvent.click(screen.getByText("pick-asset"));
       await waitFor(() => expect(permits.previewPermitRequirement).toHaveBeenCalled());
+      await act(async () => {
+        await permits.previewPermitRequirement.mock.results[0]?.value;
+      });
       expect(screen.queryByTestId("permit-preview")).toBeNull();
       expect(screen.queryByTestId("permit-preview-failed")).toBeNull();
       expect(screen.getByLabelText("permit-box")).toBeEnabled();
+    });
+
+    it("only tells: the order is sent with what the person ticked", async () => {
+      permits.previewPermitRequirement.mockResolvedValue([rule]);
+      svc.startDepannageWo.mockReturnValue(new Promise(() => {}));
+      render(<WoDepannageForm onClose={vi.fn()} onOpenWo={vi.fn()} />);
+      fillRequired();
+      await screen.findByTestId("permit-preview");
+      fireEvent.click(screen.getByTestId("depannage-submit"));
+      await waitFor(() => expect(svc.startDepannageWo).toHaveBeenCalledTimes(1));
+      expect(svc.startDepannageWo.mock.calls[0]?.[0]).toMatchObject({ requires_permit: false });
     });
 
     it("speaks of a paper permit where the permits module is not in the licence", async () => {

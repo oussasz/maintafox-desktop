@@ -16,8 +16,9 @@ vi.mock("@/hooks/use-permissions", () => ({
   usePermissions: () => ({ can: () => true, canAny: () => true, isLoading: false }),
 }));
 // Every right at the plan's site (the site gating is tested in `pm-site-scope.test.tsx`).
+const access = vi.hoisted(() => ({ loading: false }));
 vi.mock("@/hooks/use-access-at", () => ({
-  useAccessAt: () => ({ loading: false, can: () => true }),
+  useAccessAt: () => ({ can: () => !access.loading, loading: access.loading, failed: false }),
 }));
 vi.mock("@/services/reference-service", () => ({
   listPublishedReferenceValuesByDomainCode: vi
@@ -228,11 +229,19 @@ describe("PmPlanDetailDialog", () => {
     );
   });
 
+  it("keeps Publish greyed while the rights at the plan's site are still read", () => {
+    access.loading = true;
+    renderDialog({ versions: [{ ...version, status: "draft" }] });
+    openTab("Versions");
+    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+    access.loading = false;
+  });
+
   it("says on a plan not active yet what is left to do, and nothing on an active one (B5)", () => {
     const draftPlan = { ...plan, lifecycle_status: "draft", current_version_id: null };
     renderDialog({ plan: draftPlan, versions: [] });
     expect(screen.getByTestId("pm-remaining-steps")).toHaveTextContent(
-      "Not active yet: still to do: propose the plan, approve it, publish a version, activate the plan.",
+      "Not active yet. Still to do: propose, approve, publish a version, activate.",
     );
     cleanup();
     renderDialog();

@@ -79,6 +79,11 @@ async fn the_equipment_form_is_told_what_applies_to_every_order() {
         rules_of(&told(&db, chosen(CRITICAL_ASSET_CRITICALITY)).await),
         vec![CRITICAL_ASSET_RULE_CODE]
     );
+    // A legacy word still shown by the form reads as the letter it will be saved as.
+    assert_eq!(
+        rules_of(&told(&db, chosen("CRITIQUE")).await),
+        vec![CRITICAL_ASSET_RULE_CODE]
+    );
     assert_eq!(told(&db, chosen("C")).await, vec![]);
     assert_eq!(told(&db, PermitPreviewInput::default()).await, vec![]);
 }

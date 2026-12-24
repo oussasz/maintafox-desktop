@@ -71,7 +71,7 @@ describe("PmDueQueueView", () => {
   });
 
   it("offers no second work order on a due date that has one", () => {
-    renderQueue([occ({ status: "deferred" })]);
+    renderQueue([occ({ status: "generated" })]);
     expect(screen.queryByRole("button", { name: "Create the work order" })).toBeNull();
   });
 
