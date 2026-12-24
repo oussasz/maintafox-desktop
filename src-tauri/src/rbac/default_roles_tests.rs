@@ -121,8 +121,51 @@ async fn account_with_role(db: &DatabaseConnection, username: &str, role: &str) 
     .await;
 }
 
+/// The plant's first administrator (`is_admin`), whose changes of the roles the sync server accepts.
+async fn first_administrator(db: &DatabaseConnection, username: &str) {
+    account_with_role(db, username, "Administrator").await;
+    exec(
+        db,
+        "UPDATE user_accounts SET is_admin = 1 WHERE username = ?",
+        vec![username.into()],
+    )
+    .await;
+}
+
+async fn records(db: &DatabaseConnection) -> i64 {
+    scalar_i64(
+        db,
+        "SELECT COUNT(*) FROM rbac_settings WHERE key LIKE 'role_right_withdrawn:%'",
+        vec![],
+    )
+    .await
+}
+
+async fn pending(db: &DatabaseConnection) -> i64 {
+    scalar_i64(
+        db,
+        "SELECT COUNT(*) FROM system_config WHERE key = ?",
+        vec![crate::rbac::withdrawn_rights::NEW_PLANT_PENDING_KEY.into()],
+    )
+    .await
+}
+
 /// The first administrator creates the plant on this PC, then signs in.
 async fn found_plant(db: &DatabaseConnection) {
+    create_plant(db).await;
+    login_impl(
+        &AppState::new(db.clone()),
+        LoginRequest {
+            username: "chef".into(),
+            password: PASSWORD.into(),
+        },
+        &AtomicBool::new(false),
+    )
+    .await
+    .expect("first sign-in");
+}
+
+async fn create_plant(db: &DatabaseConnection) {
     record_activation_claim_for_tests(db, TENANT, "fp-roles", "token-roles")
         .await
         .expect("claim");
@@ -138,16 +181,6 @@ async fn found_plant(db: &DatabaseConnection) {
     )
     .await
     .expect("first administrator");
-    login_impl(
-        &AppState::new(db.clone()),
-        LoginRequest {
-            username: "chef".into(),
-            password: PASSWORD.into(),
-        },
-        &AtomicBool::new(false),
-    )
-    .await
-    .expect("first sign-in");
 }
 
 /// A PC or a phone joins the plant: its local data is reset, then it receives what the plant holds.
@@ -160,12 +193,14 @@ async fn join(server: &mut TestServer, device: &str) -> DatabaseConnection {
     db
 }
 
-async fn receive(server: &mut TestServer, device: &str, db: &DatabaseConnection) {
+/// Exchanges with the server; whether the rights in use here changed (the app then reads them again).
+async fn receive(server: &mut TestServer, device: &str, db: &DatabaseConnection) -> bool {
     let report = server.exchange(device, db).await;
     assert!(
         report.conflicts == 0 && report.materialized.conflicts == 0 && report.materialized.errors.is_empty(),
         "{device}: {report:?}"
     );
+    report.materialized.rights_changed
 }
 
 /// The "Technicien" role model opens what the phone asks for when a technician works with it: the
@@ -312,14 +347,21 @@ async fn a_device_joining_a_new_plant_gets_the_same_roles() {
 async fn a_delivered_right_removed_by_the_administrator_is_removed_on_every_device() {
     let mut server = TestServer::new();
     let first = started_device_db().await;
-    account_with_role(&first, "plant.admin", "Administrator").await;
+    first_administrator(&first, "plant.admin").await;
     receive(&mut server, "first", &first).await;
     let connected = join(&mut server, "connected").await;
     assert!(holds(&connected, OPERATOR, p::EQ_MANAGE).await, "as delivered");
 
     change_role(&first, "plant.admin", OPERATOR, &[], &[p::EQ_MANAGE]).await;
     receive(&mut server, "first", &first).await;
-    receive(&mut server, "connected", &connected).await;
+    assert!(
+        receive(&mut server, "connected", &connected).await,
+        "the open session reads its rights again"
+    );
+    assert!(
+        !holds(&connected, OPERATOR, p::EQ_MANAGE).await,
+        "gone on arrival, without a restart"
+    );
     let late = join(&mut server, "late").await;
     let mut kept = Vec::new();
     for (device, db) in [("connected", &connected), ("late", &late)] {
@@ -469,15 +511,102 @@ async fn an_editor_without_the_settings_right_records_nothing_the_server_would_r
     change_role(&db, "role.editor", OPERATOR, &[], &[p::EQ_MANAGE]).await;
     restart(&db).await;
     assert!(!holds(&db, OPERATOR, p::EQ_MANAGE).await);
-    assert_eq!(
-        scalar_i64(
-            &db,
-            "SELECT COUNT(*) FROM rbac_settings WHERE key LIKE 'role_right_withdrawn:%'",
-            vec![]
-        )
-        .await,
-        0
+    assert_eq!(records(&db).await, 0);
+}
+
+/// Another administrator (the delivered "Administrator" role, not the plant's first): the sync
+/// server does not know the delivered rights and would refuse the record. None is written; the
+/// removal and the giving back hold on their PC. Once a role made in the plant gives them
+/// `adm.settings`, the server accepts it and the record is written.
+#[tokio::test]
+async fn another_administrators_removal_stays_on_their_pc_unless_the_server_knows_their_right() {
+    let db = started_device_db().await;
+    first_administrator(&db, "plant.admin").await;
+    account_with_role(&db, "second.admin", "Administrator").await;
+    let changes: [(&[&str], &[&str], bool); 3] = [
+        (&[], &[p::EQ_MANAGE], false),
+        (&[p::EQ_MANAGE], &[], true),
+        (&[], &[p::EQ_MANAGE], false),
+    ];
+    for (add, remove, held) in changes {
+        change_role(&db, "second.admin", OPERATOR, add, remove).await;
+        restart(&db).await;
+        assert_eq!(holds(&db, OPERATOR, p::EQ_MANAGE).await, held);
+        assert_eq!(records(&db).await, 0);
+    }
+
+    exec(
+        &db,
+        "INSERT INTO roles (entity_sync_id, name, role_type, status, is_system, created_at, updated_at, row_version) \
+         VALUES ('role-plant', 'Plant settings', 'custom', 'active', 0, \
+                 '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', 1)",
+        vec![],
+    )
+    .await;
+    exec(
+        &db,
+        "INSERT INTO role_permissions (role_id, permission_id, granted_at, granted_by_id) \
+         SELECT (SELECT id FROM roles WHERE entity_sync_id = 'role-plant'), id, '2026-01-01T00:00:00Z', \
+                (SELECT id FROM user_accounts WHERE username = 'plant.admin') \
+           FROM permissions WHERE name = ?",
+        vec![p::ADM_SETTINGS.into()],
+    )
+    .await;
+    exec(
+        &db,
+        "INSERT INTO user_scope_assignments (entity_sync_id, user_id, role_id, scope_type, scope_reference, \
+         assigned_by_id, created_at, updated_at, row_version) \
+         SELECT 'second-settings', (SELECT id FROM user_accounts WHERE username = 'second.admin'), id, 'tenant', ?, \
+                (SELECT id FROM user_accounts WHERE username = 'plant.admin'), \
+                '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', 1 \
+           FROM roles WHERE entity_sync_id = 'role-plant'",
+        vec![TENANT.into()],
+    )
+    .await;
+    change_role(&db, "second.admin", OPERATOR, &[], &[p::OT_CLOSE]).await;
+    assert_eq!(records(&db).await, 1);
+}
+
+/// The first administrator did not sign in yet on the PC that created the plant: another
+/// administrator's sign-in there writes nothing the server would refuse, and the first one's still
+/// records it.
+#[tokio::test]
+async fn the_new_plant_record_waits_for_the_first_administrator() {
+    let db = started_device_db().await;
+    create_plant(&db).await;
+    assert!(
+        !holds(&db, OPERATOR, p::EQ_MANAGE).await,
+        "already the shorter role here"
     );
+    account_with_role(&db, "second.admin", "Administrator").await;
+    let second = account_id(&db, "second.admin").await;
+    crate::rbac::withdrawn_rights::record_new_plant(&db, second)
+        .await
+        .expect("another administrator");
+    assert_eq!((records(&db).await, pending(&db).await), (0, 1));
+
+    let chef = account_id(&db, "chef").await;
+    crate::rbac::withdrawn_rights::record_new_plant(&db, chef)
+        .await
+        .expect("the first administrator");
+    assert_eq!((records(&db).await, pending(&db).await), (3, 0));
+}
+
+/// A PC that created a plant, then was reset before its first administrator signed in, takes no
+/// right away from the plant it joins next.
+#[tokio::test]
+async fn a_reset_forgets_the_record_a_new_plant_was_waiting_for() {
+    let db = started_device_db().await;
+    create_plant(&db).await;
+    assert_eq!(pending(&db).await, 1);
+    reset_local_tenant_runtime_data_impl(&db).await.expect("reset");
+    assert_eq!(pending(&db).await, 0);
+    first_administrator(&db, "installed.admin").await;
+    crate::rbac::withdrawn_rights::record_new_plant(&db, account_id(&db, "installed.admin").await)
+        .await
+        .expect("sign-in");
+    assert_eq!(records(&db).await, 0);
+    assert!(holds(&db, OPERATOR, p::EQ_MANAGE).await, "as delivered");
 }
 
 /// A right removed by the earlier version (on that PC only): given back, then removed again, it
@@ -486,7 +615,7 @@ async fn an_editor_without_the_settings_right_records_nothing_the_server_would_r
 async fn a_right_removed_before_the_update_is_given_back_then_removed_everywhere() {
     let mut server = TestServer::new();
     let first = started_device_db().await;
-    account_with_role(&first, "plant.admin", "Administrator").await;
+    first_administrator(&first, "plant.admin").await;
     receive(&mut server, "first", &first).await;
     let connected = join(&mut server, "connected").await;
     exec(

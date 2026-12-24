@@ -16,16 +16,18 @@
 //! on two devices write the same row). An earlier version of the app stores them and ignores them.
 //!
 //! The sync server accepts a change of `rbac_settings` only signed by a holder of `adm.settings`
-//! plant-wide: an editor without that right writes no such row (the removal then stays on their
-//! device, as before; `docs/KNOWN_LIMITS.md`), and the rows of a new plant, whose first
-//! administrator is created before anybody can sign, are written at that administrator's sign-in.
+//! plant-wide, as far as it knows the rights itself ([`server_accepts`]): it never receives the
+//! delivered rights, so the delivered "Administrator" role gives none there. From anyone else no such
+//! row is written (the removal then stays on their device, as before; `docs/KNOWN_LIMITS.md`), and
+//! the rows of a new plant, whose first administrator is created before anybody can sign, are written
+//! at that administrator's sign-in. On arrival the author's `adm.roles` is not checked: the record
+//! only takes delivered rights away.
 
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 
 use crate::commands::admin_governance::{write_admin_event, AdminEventRecord, APPLY_RESULT_APPLIED};
 use crate::errors::{AppError, AppResult};
 use crate::rbac::permissions::{ADM_ROLES, ADM_SETTINGS, EQ_MANAGE, OT_CLOSE, OT_EMERGENCY_ASSIGN};
-use crate::settings::site::holds_tenant_right;
 
 /// `rbac_settings` key prefix of a withdrawn delivered right.
 pub(crate) const WITHDRAWN_KEY_PREFIX: &str = "role_right_withdrawn:";
@@ -87,6 +89,34 @@ pub(crate) async fn apply_at_start(conn: &impl ConnectionTrait) -> AppResult<()>
     Ok(())
 }
 
+/// Whether the sync server accepts from `user_id` what the plant-wide `permission` allows: an active
+/// account that is the plant's first administrator (`is_admin`), or that holds the permission
+/// through a grant the server received. A delivered grant (no author) is never sent, so it does not
+/// count there (`holdsTenantRight` in the server's `authority.ts`).
+async fn server_accepts(conn: &impl ConnectionTrait, user_id: i64, permission: &str) -> AppResult<bool> {
+    use crate::rbac::resolver::{assignment_clock, permanent_binds, PERMANENT_ASSIGNMENT_IN_FORCE_SQL};
+    let mut values: Vec<sea_orm::Value> = permanent_binds(&assignment_clock()).into();
+    values.push(permission.into());
+    values.push(user_id.into());
+    Ok(conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!(
+                "SELECT 1 AS ok FROM user_accounts ua
+                  WHERE ua.is_active = 1 AND ua.deleted_at IS NULL AND (ua.is_admin = 1 OR EXISTS (
+                        SELECT 1 FROM user_scope_assignments usa
+                          JOIN role_permissions rp ON rp.role_id = usa.role_id AND rp.granted_by_id IS NOT NULL
+                          JOIN permissions p ON p.id = rp.permission_id
+                         WHERE usa.user_id = ua.id AND usa.scope_type = 'tenant'
+                           AND {PERMANENT_ASSIGNMENT_IN_FORCE_SQL} AND p.name = ?))
+                    AND ua.id = ?"
+            ),
+            values,
+        ))
+        .await?
+        .is_some())
+}
+
 /// Records for every device that the delivered `permissions` are withdrawn from the role.
 async fn record(conn: &impl ConnectionTrait, role_id: i64, permissions: &[String]) -> AppResult<()> {
     for permission in permissions {
@@ -95,7 +125,7 @@ async fn record(conn: &impl ConnectionTrait, role_id: i64, permissions: &[String
             "INSERT INTO rbac_settings (key, value)
              SELECT ? || entity_sync_id || ':' || ?, ? FROM roles
               WHERE id = ? AND is_system = 0 AND COALESCE(entity_sync_id, '') <> ''
-             ON CONFLICT(key) DO NOTHING",
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE value <> excluded.value",
             [
                 WITHDRAWN_KEY_PREFIX.into(),
                 permission.clone().into(),
@@ -145,11 +175,11 @@ pub(crate) async fn record_removed_by(
     if delivered.is_empty() {
         return Ok(());
     }
-    if !holds_tenant_right(conn, user_id, ADM_SETTINGS).await? {
+    if !server_accepts(conn, user_id, ADM_SETTINGS).await? {
         tracing::warn!(
             user_id,
             role_id,
-            "rbac::withdrawn_rights the editor may not change the plant settings: the removal stays on this device"
+            "rbac::withdrawn_rights the sync server would refuse the record from this editor: the removal stays on this device"
         );
         return Ok(());
     }
@@ -213,7 +243,8 @@ pub(crate) async fn record_new_plant(db: &DatabaseConnection, user_id: i64) -> A
         return Ok(());
     };
     // Both rights: the sync server judges the rows on the first, a role is changed with the second.
-    if !holds_tenant_right(db, user_id, ADM_SETTINGS).await? || !holds_tenant_right(db, user_id, ADM_ROLES).await? {
+    // From anyone else they wait here for the first administrator's next sign-in.
+    if !server_accepts(db, user_id, ADM_SETTINGS).await? || !server_accepts(db, user_id, ADM_ROLES).await? {
         return Ok(());
     }
     let withdrawn: Vec<String> = serde_json::from_str(&raw).map_err(text)?;
