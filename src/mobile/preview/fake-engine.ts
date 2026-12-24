@@ -249,7 +249,7 @@ export function signedInAnswers(): Answers {
     // Not asked yet: the preview shows the question about new work orders.
     "plugin:notification|is_permission_granted": () => null,
     "plugin:notification|request_permission": () => "granted",
-    "plugin:notification|notify": () => null,
+    set_phone_order_notice_texts: () => null,
     get_sync_worker_status: () => SAMPLE_SYNC,
     run_sync_now: () => null,
     "plugin:event|listen": () => 1,

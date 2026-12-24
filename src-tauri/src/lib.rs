@@ -141,12 +141,21 @@ pub fn run() {
 
         // Local AI assistants (ADR-006): the engine is started on first use only.
         app.manage(ai::AiRuntime::new(app.handle()));
+        app.manage(notifications::phone_orders::PhoneOrderNotices::default());
 
         // Graceful shutdown on main window destruction
         let shutdown_handle = app.handle().clone();
         app.get_webview_window("main")
             .expect("main window must exist")
             .on_window_event(move |event| {
+                // The phone's new-order notification is raised only while the app is off screen.
+                #[cfg(mobile)]
+                if matches!(event, tauri::WindowEvent::Suspended | tauri::WindowEvent::Resumed) {
+                    if let Some(notices) = shutdown_handle.try_state::<notifications::phone_orders::PhoneOrderNotices>()
+                    {
+                        notices.set_on_screen(matches!(event, tauri::WindowEvent::Resumed));
+                    }
+                }
                 // The window stays open while an update is between its backup and the restart.
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     if crate::updater::writes_barred() {
