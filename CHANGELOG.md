@@ -18,6 +18,9 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 
 ### Added
 
+- The company's own logo at the top of the side menu, on every PC (Settings › General): shown as it
+  is when it carries the name, with the company's name beside it when it is only an icon. Colours
+  that would vanish on the navy menu give a white version, or an own one; prints keep the original.
 - First steps for a new plant: a short welcome, then a list on the home page (site, machine, team,
   technician, order, closing) whose ticks come from the plant's own records; it can be hidden and
   opened again from the new "?" menu.

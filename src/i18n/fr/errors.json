@@ -1146,6 +1146,8 @@
     "GATE_SET_POLICY_DOMAIN_REQUIRED": "Politique refusée : indiquez le domaine concerné.",
     "GATE_SET_POLICY_JSON_INVALID": "Politique refusée : son contenu n'est pas dans un format lisible.",
     "GATE_SET_POLICY_NO_DRAFT": "Test refusé : aucun brouillon n'existe pour le domaine « {{domain}} ». Créez d'abord un brouillon.",
+    "GATE_COMPANY_LOGO_INVALID": "Logo refusé : l'image ne peut pas être lue. Choisissez un autre fichier.",
+    "GATE_COMPANY_LOGO_TOO_LARGE": "Logo refusé : l'image dépasse {{max_kb}} Ko. Choisissez-en une plus petite.",
     "GATE_SET_LOGO_UNREADABLE": "Logo refusé : le fichier est introuvable ou illisible. Vérifiez qu'il existe et que vous pouvez l'ouvrir.",
     "GATE_SET_LOGO_PATH_OUTSIDE": "Logo refusé : son emplacement est en dehors du dossier de données de l'application.",
     "GATE_SET_LOGO_PATH_INVALID": "Logo refusé : son chemin relatif n'est pas valide.",
