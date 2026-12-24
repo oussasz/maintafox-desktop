@@ -3111,7 +3111,8 @@ async fn the_rule_covers_the_labour_person_of_an_order_without_a_responsible() {
     verify_now(&db, wo_id, admin).await.expect("allowed");
 }
 
-/// Never on a work order with a permit (required, lifted since, or linked) or a safety origin.
+/// Never on a work order that requires a permit, required one (its rule lifted since) or has a safety
+/// origin.
 #[tokio::test]
 async fn a_safety_order_is_never_verified_by_who_did_the_work() {
     let db = setup().await;
@@ -3154,6 +3155,264 @@ async fn a_safety_order_is_never_verified_by_who_did_the_work() {
         .await;
     }
     verify_now(&db, wo_id, admin).await.expect("an ordinary order again");
+}
+
+/// A permit linked to the order, or a request flagged "sécurité" behind it, counts like a requirement.
+#[tokio::test]
+async fn a_linked_permit_or_a_safety_request_needs_another_verifier() {
+    for link in ["permit", "request"] {
+        let db = setup().await;
+        let (wo_id, _, admin) = completed_by_the_admin(&db).await;
+        set_rule(&db, SITE, SELF_VERIFICATION_SETTING, true).await;
+        if link == "permit" {
+            exec(
+                &db,
+                "INSERT INTO work_permits (entity_sync_id, code, linked_work_order_id, permit_type_id, asset_id, \
+                 entity_id, status, row_version) \
+                 SELECT 'self-ver-permit', 'PTW-SELF', ?, id, 1, 1, 'closed', 1 FROM permit_types ORDER BY id LIMIT 1",
+                vec![wo_id.into()],
+            )
+            .await;
+        } else {
+            exec(
+                &db,
+                "INSERT INTO intervention_requests (code, equipment_id, org_node_id, status, title, description, \
+                 origin_type, impact_level, reported_urgency, safety_flag, submitted_at, submitter_id, created_at, \
+                 updated_at) VALUES ('DI-SELF', 1, 1, 'submitted', 'Fuite', 'Fuite', 'operator', 'unknown', 'medium', \
+                 1, datetime('now'), ?, datetime('now'), datetime('now'))",
+                vec![admin.into()],
+            )
+            .await;
+            exec(
+                &db,
+                "UPDATE work_orders SET source_di_id = (SELECT id FROM intervention_requests WHERE code = 'DI-SELF') \
+                  WHERE id = ?",
+                vec![wo_id.into()],
+            )
+            .await;
+        }
+        let refused = verify_now(&db, wo_id, admin).await.expect_err(link);
+        assert!(
+            refused.contains("GATE_CLOSEOUT_VERIFIER_ALWAYS_OTHER"),
+            "{link}: {refused}"
+        );
+    }
+}
+
+/// A requirement ticked, then removed by hand (in the draft, or later before the start), still asks
+/// for another verifier.
+#[tokio::test]
+async fn a_permit_requirement_removed_by_hand_still_needs_another_verifier() {
+    use crate::wo::workflow::actions::permit_requirement::{set_permit_requirement, WoPermitRequirementInput};
+    for status in ["draft", "planning"] {
+        let db = setup().await;
+        let (wo_id, _, admin) = completed_by_the_admin(&db).await;
+        set_rule(&db, SITE, SELF_VERIFICATION_SETTING, true).await;
+        // As created with the requirement ticked: no history row says so.
+        exec(
+            &db,
+            "UPDATE work_orders SET requires_permit = 1 WHERE id = ?",
+            vec![wo_id.into()],
+        )
+        .await;
+        set_wo_status(&db, wo_id, status).await;
+        let expected_row_version = row_version_of(&db, wo_id).await;
+        let unticked = if status == "draft" {
+            let edit = json!({
+                "id": wo_id,
+                "expected_row_version": expected_row_version,
+                "requires_permit": false,
+            });
+            crate::wo::queries::update_wo_draft_fields(&db, serde_json::from_value(edit).expect("edit"), Some(admin))
+                .await
+        } else {
+            set_permit_requirement(
+                &db,
+                WoPermitRequirementInput {
+                    wo_id,
+                    expected_row_version,
+                    requires_permit: false,
+                },
+                admin,
+            )
+            .await
+        }
+        .expect(status);
+        assert!(!unticked.requires_permit, "{status}");
+        set_wo_status(&db, wo_id, "completed").await;
+        let refused = verify_now(&db, wo_id, admin).await.expect_err(status);
+        assert!(
+            refused.contains("GATE_CLOSEOUT_VERIFIER_ALWAYS_OTHER"),
+            "{status}: {refused}"
+        );
+    }
+}
+
+/// Allowed when it was made; the order then needs a permit: it no longer closes on it.
+#[tokio::test]
+async fn a_requirement_that_comes_after_the_verification_refuses_the_close() {
+    let db = setup().await;
+    let (wo_id, _, admin) = completed_by_the_admin(&db).await;
+    set_rule(&db, SITE, SELF_VERIFICATION_SETTING, true).await;
+    verify_now(&db, wo_id, admin).await.expect("the site allows it");
+    exec(
+        &db,
+        "UPDATE work_orders SET requires_permit = 1 WHERE id = ?",
+        vec![wo_id.into()],
+    )
+    .await;
+    let refused = format!("{:?}", close_here(&db, wo_id).await);
+    assert!(refused.contains("GATE_CLOSEOUT_VERIFIER_NOT_INDEPENDENT"), "{refused}");
+}
+
+/// An order placed at a site that allows it, on the equipment of a site that does not: refused.
+#[tokio::test]
+async fn an_order_on_the_equipment_of_a_strict_site_follows_that_site_too() {
+    let db = setup().await;
+    let (wo_id, _, admin) = completed_by_the_admin(&db).await;
+    let other: i64 = 9002;
+    exec(
+        &db,
+        "INSERT INTO org_nodes (id, entity_sync_id, code, name, node_type_id, status, created_at, updated_at, \
+         structure_model_id) SELECT ?, 'test-org-9002', 'SITE-9002', 'Other site', node_type_id, status, created_at, \
+         updated_at, structure_model_id FROM org_nodes WHERE id = ?",
+        vec![other.into(), SITE.into()],
+    )
+    .await;
+    exec(
+        &db,
+        "UPDATE work_orders SET entity_id = ? WHERE id = ?",
+        vec![other.into(), wo_id.into()],
+    )
+    .await;
+    set_rule(&db, other, SELF_VERIFICATION_SETTING, true).await;
+    let refused = verify_now(&db, wo_id, admin)
+        .await
+        .expect_err("the equipment's site is strict");
+    assert!(refused.contains("GATE_CLOSEOUT_SELF_VERIFICATION"), "{refused}");
+    set_rule(&db, SITE, SELF_VERIFICATION_SETTING, true).await;
+    verify_now(&db, wo_id, admin).await.expect("both sites allow it");
+}
+
+/// The history of the rule relaxes nothing when it was not written by a holder of the settings right:
+/// refused on arrival, and the verification made under it too.
+#[tokio::test]
+async fn a_rule_switched_on_by_someone_without_the_right_allows_nothing() {
+    use chrono::Duration;
+    let db = setup().await;
+    let (_, sync, _) = completed_by_the_admin(&db).await;
+    let by = admin_sync(&db).await;
+    super::closeout_tests::tests::create_second_user(&db).await;
+    let hours = |h: i64| chrono::Utc::now() - Duration::hours(h);
+    set_rule_at(&db, SITE, SELF_VERIFICATION_SETTING, false, hours(10)).await;
+    let site_sync = text(
+        &db,
+        "SELECT entity_sync_id FROM org_nodes WHERE id = ?",
+        vec![SITE.into()],
+    )
+    .await
+    .expect("site");
+    let switched_on = |author: Value| {
+        let Value::Object(event) = json!({
+            "_sync_format": "row.v1",
+            "site_node_sync_id": site_sync,
+            "setting_key": SELF_VERIFICATION_SETTING,
+            "old_value_json": "false",
+            "new_value_json": "true",
+            "reason": "Un seul responsable sur ce site",
+            "changed_by_sync_id": author,
+            "required_step_up": 1,
+            "changed_at": hours(5).format("%Y-%m-%dT%H:%M:%SZ").to_string(),
+        }) else {
+            unreachable!()
+        };
+        event
+    };
+    for author in [Value::Null, json!("test-verifier-sync")] {
+        let outcome = apply(&db, "site_setting_events", "rule-forged", &switched_on(author.clone())).await;
+        assert_eq!(code(&outcome), Some("SITE_SETTING_UNAUDITED"), "{author}: {outcome:?}");
+    }
+    let outcome = apply(
+        &db,
+        "site_setting_events",
+        "rule-ahead",
+        &switched_on(json!("not-here-yet")),
+    )
+    .await;
+    assert!(matches!(outcome, ApplyOutcome::Deferred { .. }), "{outcome:?}");
+    let verified = verified_at(&sync, &by, hours(2));
+    let outcome = apply(&db, "work_order_verifications", "ver-forged", &verified).await;
+    assert_eq!(code(&outcome), Some(codes::SELF_VERIFICATION), "{outcome:?}");
+
+    let outcome = apply(&db, "site_setting_events", "rule-real", &switched_on(json!(by))).await;
+    assert!(matches!(outcome, ApplyOutcome::Applied), "{outcome:?}");
+    let outcome = apply(&db, "work_order_verifications", "ver-real", &verified).await;
+    assert!(matches!(outcome, ApplyOutcome::Applied), "{outcome:?}");
+}
+
+/// The rule, the order, its verification and its close received together: applied. Without the rule:
+/// a conflict, the order is not closed here.
+#[tokio::test]
+async fn an_order_verified_by_who_did_it_arrives_with_the_rule_that_allows_it() {
+    let source = setup().await;
+    let (wo_id, rv) = create_wo_in_progress(&source).await;
+    advance_to_completed_verified(&source, wo_id, rv).await;
+    let admin = admin_id(&source).await;
+    exec(
+        &source,
+        "UPDATE work_orders SET primary_responsible_id = ? WHERE id = ?",
+        vec![admin.into(), wo_id.into()],
+    )
+    .await;
+    reopen_and_complete_again(&source, wo_id).await;
+    let owns_work = "UPDATE org_node_types SET can_own_work = 1 WHERE id = \
+                     (SELECT node_type_id FROM org_nodes WHERE id = ?)";
+    exec(&source, owns_work, vec![SITE.into()]).await;
+    crate::settings::site::set_site_setting(
+        &source,
+        &crate::settings::site::SetSiteSettingInput {
+            site_node_id: SITE,
+            key: SELF_VERIFICATION_SETTING.into(),
+            value: true,
+            reason: "Un seul responsable sur ce site".into(),
+            expected_row_version: None,
+        },
+        i32::try_from(admin).expect("id"),
+        true,
+    )
+    .await
+    .expect("switched on");
+    verify_now(&source, wo_id, admin).await.expect("the site allows it");
+    close_here(&source, wo_id).await.expect("closed there");
+
+    let sync = wo_sync(&source, wo_id).await;
+    let rows = rows_of(&source, wo_id, CHILD_TABLES).await;
+    let wo_row = wire(&source, "work_orders", &sync).await;
+    let mut with_rule = Vec::new();
+    for table in ["site_settings", "site_setting_events"] {
+        let id = text(
+            &source,
+            &format!("SELECT entity_sync_id FROM {table} WHERE setting_key = ?"),
+            vec![SELF_VERIFICATION_SETTING.into()],
+        )
+        .await
+        .expect("rule");
+        let row = wire(&source, table, &id).await;
+        with_rule.push((table.to_string(), id, row));
+    }
+    with_rule.extend(rows.iter().cloned());
+
+    let target = target_pc().await;
+    exec(&target, owns_work, vec![SITE.into()]).await;
+    let result = receive(&target, "b-with-rule", (&sync, &wo_row), &with_rule, 5).await;
+    assert_eq!(result.conflicts, 0, "{:?}", conflict_codes(&target).await);
+    assert_eq!(status_by_sync(&target, &sync).await.as_deref(), Some("closed"));
+
+    let strict = target_pc().await;
+    exec(&strict, owns_work, vec![SITE.into()]).await;
+    let result = receive(&strict, "b-without-rule", (&sync, &wo_row), &rows, 5).await;
+    assert!(result.conflicts > 0);
+    assert_ne!(status_by_sync(&strict, &sync).await.as_deref(), Some("closed"));
 }
 
 /// Received from another device: judged by the rule in force when it was made, whatever it is now;

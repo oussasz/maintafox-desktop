@@ -625,6 +625,12 @@ pub(crate) async fn inbound_site_setting_check<C: ConnectionTrait>(
     // for its event like a row waiting for its parent, instead of becoming a conflict a person must
     // resolve for a legitimate change. While it waits the rule is not on here (the strict side), and
     // the wait shows in the sync status as a deferred row.
+    //
+    // Not for an author who may not change it: their event is refused
+    // ([`inbound_site_setting_event_check`]) and would never come.
+    if let Some(verdict) = switched_on_by(conn, key, text(payload, "updated_by_sync_id")).await? {
+        return Ok(Some(verdict));
+    }
     let waiting = conn
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -782,9 +788,45 @@ async fn moved_by_publish<C: ConnectionTrait>(
     Ok(Some(None))
 }
 
+/// Who switched the rule `key` on (`author`: their sync id). `None`: a holder of the settings right
+/// here now. It waits while the account or its rights are still arriving; else it is a conflict.
+async fn switched_on_by<C: ConnectionTrait>(
+    conn: &C,
+    key: &str,
+    author: Option<&str>,
+) -> AppResult<Option<InboundVerdict>> {
+    let unaudited = |why: &str| {
+        Ok(Some(InboundVerdict::Conflict {
+            code: "SITE_SETTING_UNAUDITED",
+            message: format!("site rule '{key}' turned on {why}"),
+        }))
+    };
+    let Some(author) = author else {
+        return unaudited("without its author");
+    };
+    let Some(user) = local_id(conn, "user_accounts", Some(author)).await? else {
+        return Ok(Some(InboundVerdict::Defer(format!(
+            "site rule '{key}': its author {author} is not applied yet"
+        ))));
+    };
+    if holds_settings_right(conn, user).await? {
+        return Ok(None);
+    }
+    if crate::permit::sync_check::rights_may_still_arrive(conn, author, crate::rbac::permissions::ADM_SETTINGS).await? {
+        return Ok(Some(InboundVerdict::Defer(format!(
+            "site rule '{key}': the rights of its author {author} are still arriving"
+        ))));
+    }
+    unaudited("by someone who does not hold the settings right here")
+}
+
 /// An audit event of a per-site rule received by synchronisation (`site_setting_events`): known
-/// rule, readable values, a reason, and step-up when it relaxes the site.
-pub(crate) async fn inbound_site_setting_event_check(
+/// rule, readable values, a reason, and, when it relaxes the site, step-up and a holder of the
+/// settings right. The history alone decides on work already done ([`site_setting_was_on`]), so its
+/// author is judged when it arrives, never again afterwards: an administrator who leaves later does
+/// not undo the work done under the rule.
+pub(crate) async fn inbound_site_setting_event_check<C: ConnectionTrait>(
+    conn: &C,
     payload: &serde_json::Map<String, serde_json::Value>,
 ) -> AppResult<Option<InboundVerdict>> {
     let key = text(payload, "setting_key").unwrap_or_default();
@@ -817,6 +859,9 @@ pub(crate) async fn inbound_site_setting_event_check(
     };
     if at > Utc::now() + chrono::Duration::minutes(MAX_CLOCK_SKEW_MINUTES) {
         return conflict(format!("site rule '{key}': change dated in the future ({at})"));
+    }
+    if new_value {
+        return switched_on_by(conn, key, text(payload, "changed_by_sync_id")).await;
     }
     Ok(None)
 }

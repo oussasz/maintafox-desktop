@@ -192,13 +192,15 @@ Each figure says which one it shows, and its list link applies the same rule.
 
 ## Working rules by site (owner decision 2026-12-24)
 
-Settings › Working rules lets one site relax two rules, both strict by default: the declarer of a request may approve and convert it (`di.allow_declarer_decision`), and the person who did the work may verify it (`wo.allow_self_verification`). Never relaxed, whatever the switches: the verification of a work order with a permit or from a "safety" request, the isolation checked by a second person, the removal of locks, one's own missing qualification.
+Settings › Working rules lets one site relax two rules, both strict by default: the declarer of a request may approve and convert it (`di.allow_declarer_decision`), and the person who did the work may verify it (`wo.allow_self_verification`). Never relaxed, whatever the switches: the verification of a work order that has or had a permit requirement (also one ticked and removed by hand) or that comes from a "safety" request, the isolation checked by a second person, the removal of locks, one's own missing qualification.
 
 | Limit | Impact | Handled in |
 |---|---|---|
 | A PC or phone not yet updated does not know the two rules: it holds the change of the rule as a sync conflict, and refuses a work order closed after a verification made under it. Update every device before relaxing a rule (the page says so). | Data | Release (upgrade every device first) |
 | A work order received from another device is judged by the rule in force when it was verified, from the history of the rule's changes. The clocks of two devices may differ: a verification made up to 10 minutes before the rule was switched on, or after it was switched off, is accepted. Without a readable history the rule counts as off. | Safety | Accepted |
-| A work order that arrives before the change of the rule that allows it waits until that change arrives. | UX | Accepted |
+| A work order received while the change of the rule that allows it is received too but not applied yet waits for it, for as long as that takes. When that change has not been received at all, or was refused, the work order is a conflict: once the change is here, accept the received version in the sync centre. | UX | Accepted |
+| A device that has not received that the rule was switched off keeps verifying and closing under it. More than 10 minutes after the switch-off, the other devices refuse such a work order while it stays closed on its own: reopen it there and have someone else verify it. Synchronise every device after switching a rule off. | Data | Accepted |
+| The change of a rule is judged with the rights its author holds when it arrives. One made by an administrator who has left since is refused by a PC that joins later (the rule counts as off there): switch the rule off and on again. | Data | Accepted |
 | A request approved or converted by its declarer on another device is not judged again on arrival (unchanged): it shows "Self-approved" there. | Data | Accepted |
 | A request or a work order whose place belongs to no planning site follows the strict rule; no switch covers it. | UX | Accepted |
 | The self-approval rule of reliability decisions still covers work permits, maintenance plans and stock counts together. | Safety | Later version (own rule for permits) |

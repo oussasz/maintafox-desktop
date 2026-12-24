@@ -7,7 +7,9 @@
 //! required, and it stays visible as made by the person who did the work.
 //!
 //! Never lifted, whatever the site chose, for a work order that required a permit (also one lifted
-//! since, or a permit linked to it) or that comes from a request flagged "sécurité".
+//! since, by the clearing of a rule or by hand, or a permit linked to it) or that comes from a request
+//! flagged "sécurité". A work order placed at another site than its equipment follows both sites: each
+//! must allow it.
 //!
 //! A recorded verification is judged by the value in force when it was made
 //! (`settings::site::site_setting_was_on`): switching the rule off later does not undo it, and
@@ -63,35 +65,49 @@ pub(crate) async fn judge_verifier(
     let Some(code) = verifier_conflict(conn, wo_id, verifier_user_id).await? else {
         return Ok(VerifierVerdict::Independent);
     };
-    let rule = rule_of(conn, wo_id).await?;
-    let SiteRule::Of(site) = rule else {
-        return Ok(VerifierVerdict::Refused { code, rule });
+    let sites = match rules_of(conn, wo_id).await? {
+        Ok(sites) => sites,
+        Err(rule) => return Ok(VerifierVerdict::Refused { code, rule }),
     };
-    let allowed = match at {
-        VerifiedAt::Now => site_setting(conn, site, SELF_VERIFICATION_SETTING).await? == Some(true),
-        VerifiedAt::Recorded(raw) => match instant(raw) {
-            Some(when) => site_setting_was_on(conn, site, SELF_VERIFICATION_SETTING, when).await?,
-            None => false,
-        },
-    };
-    Ok(if allowed {
-        VerifierVerdict::SelfAllowed { site }
-    } else {
-        VerifierVerdict::Refused { code, rule }
-    })
+    for site in [Some(sites.order), sites.equipment].into_iter().flatten() {
+        let allowed = match at {
+            VerifiedAt::Now => site_setting(conn, site, SELF_VERIFICATION_SETTING).await? == Some(true),
+            VerifiedAt::Recorded(raw) => match instant(raw) {
+                Some(when) => site_setting_was_on(conn, site, SELF_VERIFICATION_SETTING, when).await?,
+                None => false,
+            },
+        };
+        if !allowed {
+            return Ok(VerifierVerdict::Refused {
+                code,
+                rule: SiteRule::Of(site),
+            });
+        }
+    }
+    Ok(VerifierVerdict::SelfAllowed { site: sites.order })
 }
 
-async fn rule_of(conn: &impl ConnectionTrait, wo_id: i64) -> AppResult<SiteRule> {
+/// The sites whose rule decides on a work order.
+struct RuleSites {
+    order: i64,
+    /// The site of its equipment, when it is another one.
+    equipment: Option<i64>,
+}
+
+/// `Err`: no site rule can allow it.
+async fn rules_of(conn: &impl ConnectionTrait, wo_id: i64) -> AppResult<Result<RuleSites, SiteRule>> {
     let row = conn
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT wo.entity_id, \
+            "SELECT wo.entity_id, eq.installed_at_node_id AS equipment_node, \
                     (COALESCE(wo.requires_permit, 0) <> 0 OR COALESCE(wo.permit_from_safety_di, 0) <> 0 \
                      OR wo.permit_rule_code IS NOT NULL OR wo.permit_rule_cleared_at IS NOT NULL \
                      OR EXISTS (SELECT 1 FROM work_permits p WHERE p.linked_work_order_id = wo.id) \
+                     OR EXISTS (SELECT 1 FROM wo_action_events e \
+                                 WHERE e.wo_id = wo.id AND e.action_code = 'permit_requirement_changed') \
                      OR EXISTS (SELECT 1 FROM intervention_requests r \
                                  WHERE r.id = wo.source_di_id AND COALESCE(r.safety_flag, 0) <> 0)) AS safety \
-               FROM work_orders wo WHERE wo.id = ?",
+               FROM work_orders wo LEFT JOIN equipment eq ON eq.id = wo.equipment_id WHERE wo.id = ?",
             [wo_id.into()],
         ))
         .await?
@@ -102,12 +118,20 @@ async fn rule_of(conn: &impl ConnectionTrait, wo_id: i64) -> AppResult<SiteRule>
     let read = |e: sea_orm::DbErr| AppError::Internal(anyhow::anyhow!("self verification: {e}"));
     let safety: i64 = row.try_get("", "safety").map_err(read)?;
     let node: Option<i64> = row.try_get("", "entity_id").map_err(read)?;
+    let equipment_node: Option<i64> = row.try_get("", "equipment_node").map_err(read)?;
     if safety != 0 {
-        return Ok(SiteRule::NeverLifted);
+        return Ok(Err(SiteRule::NeverLifted));
     }
-    let site = match node {
-        Some(node) => crate::planning::weekly_schedule::planning_site_of_node(conn, node).await?,
-        None => None,
+    let Some(order) = site_of(conn, node).await? else {
+        return Ok(Err(SiteRule::NoSite));
     };
-    Ok(site.map_or(SiteRule::NoSite, SiteRule::Of))
+    let equipment = site_of(conn, equipment_node).await?.filter(|site| *site != order);
+    Ok(Ok(RuleSites { order, equipment }))
+}
+
+async fn site_of(conn: &impl ConnectionTrait, node: Option<i64>) -> AppResult<Option<i64>> {
+    match node {
+        Some(node) => crate::planning::weekly_schedule::planning_site_of_node(conn, node).await,
+        None => Ok(None),
+    }
 }

@@ -1386,17 +1386,21 @@ async fn a_synced_site_opt_out_needs_its_audited_change() {
     let mut no_step_up = event_payload.as_object().cloned().expect("object");
     no_step_up.insert("required_step_up".into(), serde_json::json!(0));
     assert!(matches!(
-        inbound_site_setting_event_check(&no_step_up).await.expect("check"),
+        inbound_site_setting_event_check(&f.db, &no_step_up)
+            .await
+            .expect("check"),
         Some(InboundVerdict::Conflict { .. })
     ));
     let mut no_reason = event_payload.as_object().cloned().expect("object");
     no_reason.insert("reason".into(), "ok".into());
     assert!(matches!(
-        inbound_site_setting_event_check(&no_reason).await.expect("check"),
+        inbound_site_setting_event_check(&f.db, &no_reason)
+            .await
+            .expect("check"),
         Some(InboundVerdict::Conflict { .. })
     ));
     assert!(
-        inbound_site_setting_event_check(event_payload.as_object().expect("object"))
+        inbound_site_setting_event_check(&f.db, event_payload.as_object().expect("object"))
             .await
             .expect("check")
             .is_none()
@@ -3856,19 +3860,19 @@ async fn site_rule_times_are_instants_and_never_in_the_future() {
     };
     // An event dated far ahead would stay "latest" for ever: refused.
     assert!(matches!(
-        inbound_site_setting_event_check(&event("2099-01-01T00:00:00Z"))
+        inbound_site_setting_event_check(&f.db, &event("2099-01-01T00:00:00Z"))
             .await
             .expect("check"),
         Some(InboundVerdict::Conflict { .. })
     ));
     // Within the tolerated clock difference, and any RFC 3339 form: accepted.
     let soon = (chrono::Utc::now() + chrono::Duration::minutes(2)).to_rfc3339();
-    assert!(inbound_site_setting_event_check(&event(&soon))
+    assert!(inbound_site_setting_event_check(&f.db, &event(&soon))
         .await
         .expect("check")
         .is_none());
     assert!(
-        inbound_site_setting_event_check(&event("2026-10-17T11:00:00.000+00:00"))
+        inbound_site_setting_event_check(&f.db, &event("2026-10-17T11:00:00.000+00:00"))
             .await
             .expect("check")
             .is_none()
