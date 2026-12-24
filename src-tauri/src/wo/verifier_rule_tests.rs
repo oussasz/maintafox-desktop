@@ -187,8 +187,8 @@ async fn naming_someone_else_after_the_work_does_not_make_a_verifier() {
             person(&db, "karim").await,
             person(&db, "nadia").await,
         );
-        set_rule(&db, SITE, SELF_VERIFICATION_SETTING, true).await;
         let (wo_id, _) = finished(&db, admin, karim).await;
+        set_rule(&db, SITE, SELF_VERIFICATION_SETTING, true).await;
         renamed_and_finished_again(&db, wo_id, nadia).await;
         mark_safety(&db, wo_id, mark).await;
         for (who, name) in [(admin, "first"), (nadia, "present"), (karim, "worker")] {

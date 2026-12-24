@@ -64,16 +64,18 @@ pub(crate) async fn judge_verifier(
     verifier_user_id: i64,
     at: VerifiedAt<'_>,
 ) -> AppResult<VerifierVerdict> {
-    let rules = rules_of(conn, wo_id).await?;
-    let conflict = match (at, &rules) {
-        (VerifiedAt::Recorded(_), Ok(_) | Err(SiteRule::NoSite)) => {
-            verifier_conflict_before_095(conn, wo_id, verifier_user_id).await?
-        }
-        _ => verifier_conflict(conn, wo_id, verifier_user_id).await?,
-    };
-    let Some(code) = conflict else {
+    // The full rule first: it covers everyone the narrower one does, and most verifiers stop here,
+    // without reading what makes the order a safety one (its audit trail included).
+    let Some(mut code) = verifier_conflict(conn, wo_id, verifier_user_id).await? else {
         return Ok(VerifierVerdict::Independent);
     };
+    let rules = rules_of(conn, wo_id).await?;
+    if let (VerifiedAt::Recorded(_), Ok(_) | Err(SiteRule::NoSite)) = (at, &rules) {
+        let Some(before) = verifier_conflict_before_095(conn, wo_id, verifier_user_id).await? else {
+            return Ok(VerifierVerdict::Independent);
+        };
+        code = before;
+    }
     let sites = match rules {
         Ok(sites) => sites,
         Err(rule) => return Ok(VerifierVerdict::Refused { code, rule }),
