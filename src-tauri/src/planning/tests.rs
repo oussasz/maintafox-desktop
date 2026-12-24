@@ -6932,3 +6932,89 @@ async fn an_occurrence_or_request_no_longer_waiting_leaves_the_backlog() {
         assert!(refused.contains("PLANNING_NOT_TO_SCHEDULE"), "{refused}");
     }
 }
+
+#[tokio::test]
+async fn a_preventive_occurrence_and_its_work_order_are_one_line_in_every_state() {
+    let db = setup_db().await;
+    let team_id = get_any_team_id(&db).await;
+    let occurrence = pm_occurrence_with_skills(&db, "[]").await;
+    let (order, actor) = create_planning_wo(&db, "Graissage pompe").await;
+    set_wo_status(&db, order, "draft").await;
+    exec_sql(
+        &db,
+        &format!(
+            "UPDATE pm_occurrences SET status = 'ready_for_scheduling', linked_work_order_id = {order} \
+             WHERE id = {occurrence}"
+        ),
+    )
+    .await;
+    let (by_occurrence, by_order, none) = ((vec![occurrence], vec![]), (vec![], vec![order]), (vec![], vec![]));
+
+    // A draft order is not planned yet: the occurrence stands for the job.
+    refresh_all(&db).await;
+    assert_eq!(job_lines(&db).await, by_occurrence);
+
+    // In planning but not recalculated yet: still one line. Recalculated: the order's.
+    set_wo_status(&db, order, "planning").await;
+    assert_eq!(job_lines(&db).await, by_occurrence);
+    refresh_all(&db).await;
+    assert_eq!(job_lines(&db).await, by_order);
+    let home = crate::home::planning::backlog(&db).await.expect("home backlog");
+    assert_eq!(home.candidates, 1);
+    let pm_candidate = candidate_of(&db, "pm_occurrence", occurrence).await;
+    let wo_candidate = candidate_of(&db, "work_order", order).await;
+    let refused = refusal_of(&db, actor, pm_candidate, team_id).await;
+    assert!(refused.contains("PLANNING_NOT_TO_SCHEDULE"), "{refused}");
+
+    // Cancelled order: the preventive work is still due.
+    set_wo_status(&db, order, "cancelled").await;
+    assert_eq!(job_lines(&db).await, by_occurrence);
+
+    // Started: nothing to schedule. Reopened to planning, the occurrence still open or completed.
+    set_wo_status(&db, order, "in_progress").await;
+    assert_eq!(job_lines(&db).await, none);
+    set_wo_status(&db, order, "planning").await;
+    assert_eq!(job_lines(&db).await, by_order);
+    exec_sql(
+        &db,
+        &format!("UPDATE pm_occurrences SET status = 'completed' WHERE id = {occurrence}"),
+    )
+    .await;
+    assert_eq!(job_lines(&db).await, by_order);
+    exec_sql(
+        &db,
+        &format!("UPDATE pm_occurrences SET status = 'ready_for_scheduling' WHERE id = {occurrence}"),
+    )
+    .await;
+
+    // A slot held by either line takes the job out of the backlog and the "to commit" bars.
+    for (source_type, source_id, held, other) in [
+        ("pm_occurrence", occurrence, pm_candidate, wo_candidate),
+        ("work_order", order, wo_candidate, pm_candidate),
+    ] {
+        exec_sql(
+            &db,
+            &format!(
+                "INSERT INTO schedule_commitments (schedule_candidate_id, source_type, source_id, \
+                 schedule_period_start, schedule_period_end, committed_start, committed_end, assigned_team_id, \
+                 status) VALUES ({held}, '{source_type}', {source_id}, '2026-10-01', '2026-10-01', \
+                 '2026-10-01T08:00:00Z', '2026-10-01T10:00:00Z', {team_id}, 'committed')"
+            ),
+        )
+        .await;
+        assert_eq!(job_lines(&db).await, none, "{source_type} holds the slot");
+        assert!(proposed_ids(&db, "2026-10-01", "2026-10-02", None).await.is_empty());
+        let refused = refusal_of(&db, actor, other, team_id).await;
+        assert!(refused.contains("PLANNING_NOT_TO_SCHEDULE"), "{refused}");
+        exec_sql(&db, "UPDATE schedule_commitments SET status = 'cancelled'").await;
+        assert_eq!(job_lines(&db).await, by_order);
+    }
+}
+
+/// The backlog's lines of a job: by occurrence and by work order.
+async fn job_lines(db: &DatabaseConnection) -> (Vec<i64>, Vec<i64>) {
+    (
+        backlog_of(db, "pm_occurrence").await,
+        backlog_of(db, "work_order").await,
+    )
+}

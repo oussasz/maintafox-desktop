@@ -568,7 +568,7 @@
     "PLANNING_WEEK_STATUS": "L'état de cette semaine ne permet pas cette action : rechargez le programme.",
     "PLANNING_WEEK_DAY_INVALID": "« {{day}} » n'est pas une date (AAAA-MM-JJ).",
     "PLANNING_ALREADY_COMMITTED": "Ce travail a déjà un créneau au planning : replanifiez-le ou libérez d'abord son créneau.",
-    "PLANNING_NOT_TO_SCHEDULE": "Ce travail n'est pas à planifier : il a été démarré, clôturé ou annulé, ou n'est pas encore prêt à planifier.",
+    "PLANNING_NOT_TO_SCHEDULE": "Ce travail n'est pas à planifier : il a été engagé, démarré, clôturé ou annulé, il est repris par son ordre de travail, ou n'est pas encore prêt à planifier.",
     "PLANNING_COMMITMENT_REASON_REQUIRED": "Indiquez pourquoi le créneau est libéré ou l'engagement annulé.",
     "PLANNING_COMMITMENT_FROZEN": "Ce travail est dans une semaine gelée : il ne change que par un break-in enregistré.",
     "PLANNING_COMMITMENT_NOT_ACTIVE": "Cet engagement n'est plus actif.",
