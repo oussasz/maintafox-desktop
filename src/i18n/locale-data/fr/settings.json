@@ -605,6 +605,10 @@
     "updateFirst": "Avant d'assouplir une règle, mettez à jour tous les PC et tous les téléphones : un appareil ancien refuserait le travail fait sous cette règle.",
     "alwaysTwo": "Toujours deux personnes, quelle que soit la règle : vérifier une consignation et sa levée, retirer de force un cadenas, lever une habilitation manquante, et vérifier un OT avec permis ou issu d'une demande « sécurité ».",
     "thisMonth": "Décisions prises seul ce mois-ci : {{n}}",
+    "refusedOn": "Le serveur a refusé l'activation : la règle reste désactivée. Le premier administrateur de l'usine doit l'activer.",
+    "refusedOff": "Le serveur a refusé la désactivation : elle vaut sur ce poste seulement. Ouvrez la synchronisation pour en voir la raison.",
+    "refusedChange": "refusé par le serveur",
+    "adminOnly": "Seul un administrateur peut activer cette règle.",
     "allSites": "Appliquer à tous les sites ({{n}})",
     "declarerDecision": {
       "title": "Demandes d'intervention",
@@ -649,6 +653,7 @@
     "SITE_SETTING_STALE": "Quelqu'un a modifié la règle de ce site entre-temps. Rechargez puis réessayez.",
     "SITE_SETTING_NOT_A_SITE": "Ce nœud d'organisation n'est pas un site de planification (son type ne peut pas porter de travaux).",
     "SITE_SETTING_UNKNOWN": "Règle de site inconnue.",
+    "SITE_RULE_ADMIN_REQUIRED": "Seul un administrateur peut activer cette règle : elle permet à une personne de décider seule.",
     "FIRST_ADMIN_ALREADY_EXISTS": "Un administrateur existe déjà pour cette organisation : connectez-vous avec ce compte.",
     "FIRST_ADMIN_PLANT_JOIN_REQUIRED": "Ce poste n'a pas encore rejoint votre site : il doit se synchroniser une fois pour vérifier si votre organisation a déjà des comptes. Connectez-le au réseau, puis réessayez.",
     "LICENSE_RECONCILE_ADMIN_REQUIRED": "Ce changement de licence demande un administrateur : connectez-vous en tant qu'administrateur ; l'écran de licence vous demande alors de confirmer votre identité et applique le changement.",

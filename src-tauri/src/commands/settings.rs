@@ -94,7 +94,8 @@ pub async fn list_site_settings(
     settings::site::list_site_settings(&state.db, &key).await
 }
 
-/// Sets a per-site rule. Requires `adm.settings` and a fresh step-up; the reason is audited.
+/// Sets a per-site rule. Requires `adm.settings` and a fresh step-up; the reason is audited. Switching
+/// it on also needs an administrator (`settings::site::RELAXING_RIGHTS`, checked there).
 #[tauri::command]
 pub async fn set_site_setting(input: settings::site::SetSiteSettingInput, state: State<'_, AppState>) -> AppResult<()> {
     let user = require_session!(state);

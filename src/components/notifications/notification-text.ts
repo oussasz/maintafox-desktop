@@ -160,6 +160,37 @@ export interface NotificationText {
   body: string | null;
 }
 
+/** What a `sync_conflict` notification is about (`notifications:syncKind.*`). */
+export type SyncKind = "twoPcs" | "refused" | "ruleRefused" | "applied" | "notApplied";
+
+/** Two PCs changed the same record. */
+const TWO_PCS_CONFLICTS: ReadonlySet<string> = new Set([
+  "SERVER_CONFLICT",
+  "CONCURRENT_EDIT",
+  "STALE_INBOUND",
+  "EQUAL_VERSION_DIVERGENCE",
+]);
+/** Received and applied here, for a person to review (the engine's review-only conflicts). */
+const APPLIED_CONFLICTS: ReadonlySet<string> = new Set([
+  "PERMIT_ENDED_BEFORE_START",
+  "PERMIT_ENDED_DURING_WORK",
+  "WO_EXECUTION_UNAUTHORISED_APPLIED",
+  "WO_EXECUTION_RIGHT_ENDED_SINCE",
+]);
+/** This PC's own changes that never reached the server's judgement. */
+const NOT_SENT_CONFLICTS: ReadonlySet<string> = new Set(["OUTBOX_DEAD_LETTER", "STAGE_ERROR"]);
+const SITE_RULE_ENTITIES: ReadonlySet<string> = new Set(["site_settings", "site_setting_events"]);
+
+/** Which one, from the parameters the watcher stores (`notifications::watchers`). */
+export function syncKind(row: Pick<NotificationSummary, "message_params">): SyncKind {
+  const params = row.message_params ?? {};
+  const type = String(params["conflict_type"] ?? "");
+  if (TWO_PCS_CONFLICTS.has(type)) return "twoPcs";
+  if (APPLIED_CONFLICTS.has(type)) return "applied";
+  if (params["source_scope"] !== "outbox" || NOT_SENT_CONFLICTS.has(type)) return "notApplied";
+  return SITE_RULE_ENTITIES.has(String(params["entity_type"] ?? "")) ? "ruleRefused" : "refused";
+}
+
 /** Title and body of a notification for the reader. */
 export function notificationText(
   row: Pick<NotificationSummary, "title" | "body" | "message_key" | "message_params">,
@@ -185,6 +216,12 @@ export function notificationText(
       title: tr("messages.daily_digest.title", params),
       body: parts.length > 0 ? parts.join(" · ") : null,
     };
+  }
+  if (row.message_key === "sync_conflict") {
+    const kind = syncKind(row);
+    if (kind !== "twoPcs") {
+      return { title: t(`syncKind.${kind}.title`), body: t(`syncKind.${kind}.body`) };
+    }
   }
   return {
     title: tr(`messages.${row.message_key}.title`, params),

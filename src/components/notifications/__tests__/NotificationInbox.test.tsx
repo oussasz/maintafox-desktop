@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -285,6 +285,30 @@ describe("NotificationInbox", () => {
     });
     expect(onNavigate).toHaveBeenCalledTimes(1);
     window.removeEventListener(OPEN_SYNC_CENTER_EVENT, opened);
+  });
+
+  it("the bell says what happened when every synchronisation notice is of one kind", async () => {
+    const notice = (id: number, conflict_type: string) =>
+      row({
+        id,
+        message_key: "sync_conflict",
+        message_params: { entity_type: "site_settings", conflict_type, source_scope: "outbox" },
+        module_code: "sync",
+      });
+    svc.listNotifications.mockResolvedValue([
+      notice(1, "site_rule_right_required"),
+      notice(2, "site_rule_right_required"),
+    ]);
+    renderInbox("compact");
+    expect(await screen.findByText("syncKind.ruleRefused.body")).toBeInTheDocument();
+    cleanup();
+
+    svc.listNotifications.mockResolvedValue([
+      notice(1, "site_rule_right_required"),
+      notice(2, "SERVER_CONFLICT"),
+    ]);
+    renderInbox("compact");
+    expect(await screen.findByText("inbox.syncGroup.body")).toBeInTheDocument();
   });
 
   it("the full inbox keeps each synchronisation conflict as its own row", async () => {

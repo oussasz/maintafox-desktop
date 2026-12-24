@@ -583,7 +583,7 @@ async fn candidates_of(
             let rows = conn
                 .query_all(Statement::from_string(
                     DbBackend::Sqlite,
-                    "SELECT conflict_key, entity_type, conflict_type, created_at FROM sync_conflicts \
+                    "SELECT conflict_key, entity_type, conflict_type, source_scope, created_at FROM sync_conflicts \
                      WHERE requires_operator_review = 1 AND status IN ('new', 'triaged', 'escalated')"
                         .to_string(),
                 ))
@@ -598,7 +598,7 @@ async fn candidates_of(
                     since: parse_time(&created),
                     source_module: "sync",
                     message_key: "sync_conflict",
-                    params: json!({ "entity_type": entity, "conflict_type": kind, "created_at": created }),
+                    params: json!({ "entity_type": entity, "conflict_type": kind, "source_scope": s(r, "source_scope")?, "created_at": created }),
                     urgency: None,
                     action_url: "/sync-center".to_string(),
                     severity: severity.clone(),

@@ -106,6 +106,8 @@ export const KNOWN_CONFLICT_KINDS = new Set([
   // An RCM decision received that leaves a critical FMECA mode to run to failure (L2-15).
   "RCM_RUN_TO_FAILURE_CRITICAL",
   "SITE_SETTING_UNAUDITED",
+  // The server's own refusal of a site rule change (`checkSiteRuleRight`).
+  "site_rule_right_required",
   "SITE_SETTING_INVALID",
   "SITE_SETTING_EVENT_INVALID",
   "SITE_SETTING_NOT_A_SITE",
