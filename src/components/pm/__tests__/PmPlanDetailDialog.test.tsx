@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
@@ -183,6 +183,7 @@ function renderDialog(overrides: Partial<Parameters<typeof PmPlanDetailDialog>[0
     onDeleteVersion: vi.fn(),
     onTransitionOccurrence: vi.fn(),
     onExecuteOccurrence: vi.fn(),
+    onCreateWorkOrder: vi.fn(),
     onLoadFindings: vi.fn(),
     onReviseFromFinding: vi.fn().mockResolvedValue(undefined),
     ...overrides,
@@ -265,6 +266,17 @@ describe("PmPlanDetailDialog", () => {
     renderDialog({ plan: { ...plan, lifecycle_status: "proposed" } });
     expect(await screen.findByTestId("pm-plan-approval-refusal")).toBeInTheDocument();
     expect(screen.getByText("workingRulesLink")).toBeInTheDocument();
+  });
+
+  it("says on a plan not active yet what is left to do, and nothing on an active one (B5)", () => {
+    const draftPlan = { ...plan, lifecycle_status: "draft", current_version_id: null };
+    renderDialog({ plan: draftPlan, versions: [] });
+    expect(screen.getByTestId("pm-remaining-steps")).toHaveTextContent(
+      "Not active yet. Still to do: propose, approve, publish a version, activate.",
+    );
+    cleanup();
+    renderDialog();
+    expect(screen.queryByTestId("pm-remaining-steps")).toBeNull();
   });
 
   it("lists findings with translated type and severity and links the follow-ups", async () => {

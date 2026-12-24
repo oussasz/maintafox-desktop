@@ -104,6 +104,11 @@ pub(crate) async fn claim_would_seed_demo(
     Ok(!seeded)
 }
 
+/// Whether this PC started the plant with the sample data of its licence.
+pub(crate) async fn sample_data_seeded(db: &DatabaseConnection) -> AppResult<bool> {
+    Ok(load_bootstrap_state(db).await?.is_some_and(|s| s.demo_seeded))
+}
+
 async fn load_bootstrap_state(db: &DatabaseConnection) -> AppResult<Option<TenantBootstrapState>> {
     let setting = settings::get_setting(db, TENANT_BOOTSTRAP_KEY, TENANT_BOOTSTRAP_SCOPE).await?;
     let Some(setting) = setting else {

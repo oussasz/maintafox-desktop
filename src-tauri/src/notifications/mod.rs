@@ -30,6 +30,7 @@ pub mod email;
 pub mod emitter;
 pub mod inbox;
 pub mod os_toast;
+pub mod phone_orders;
 pub mod router;
 pub mod scheduler;
 pub mod watchers;
