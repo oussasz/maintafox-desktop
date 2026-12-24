@@ -283,14 +283,6 @@ export function PmPlanDetailDialog({
           const publishBlocked = !plan || !PUBLISHABLE_PLAN_LIFECYCLES.has(plan.lifecycle_status);
           // Four-eyes asked of the server (undefined: still asked).
           const publishRefusal = isDraft && mayPublish ? publishRefusals[v.id] : null;
-          /** Why "Publier" is greyed, written under it on a draft (B4). */
-          const publishReason =
-            editAction.reason ??
-            (!isDraft
-              ? t("hints.publishDraftOnly")
-              : publishBlocked
-                ? t("hints.publishBlockedByLifecycle")
-                : (publishRefusal ?? null));
           return (
             <div className="flex flex-wrap gap-1">
               {editAction.show ? (
@@ -307,31 +299,27 @@ export function PmPlanDetailDialog({
                 </Button>
               ) : null}
               {editAction.show ? (
-                <span className="inline-flex max-w-[16rem] flex-col gap-f3">
-                  <Button
-                    size="sm"
-                    className="self-start"
-                    disabled={
-                      !isDraft ||
-                      saving ||
-                      publishBlocked ||
-                      editAction.disabled ||
-                      publishRefusal !== null
-                    }
-                    title={publishReason ?? undefined}
-                    onClick={() => onPublishVersion(v)}
-                  >
-                    {t("actions.publish")}
-                  </Button>
-                  {isDraft && publishReason ? (
-                    <span
-                      className="whitespace-normal text-xs text-text-muted"
-                      data-testid="pm-publish-reason"
-                    >
-                      {publishReason}
-                    </span>
-                  ) : null}
-                </span>
+                <Button
+                  size="sm"
+                  disabled={
+                    !isDraft ||
+                    saving ||
+                    publishBlocked ||
+                    editAction.disabled ||
+                    publishRefusal !== null
+                  }
+                  title={
+                    editAction.reason ??
+                    (!isDraft
+                      ? t("hints.publishDraftOnly")
+                      : publishBlocked
+                        ? t("hints.publishBlockedByLifecycle")
+                        : (publishRefusal ?? undefined))
+                  }
+                  onClick={() => onPublishVersion(v)}
+                >
+                  {t("actions.publish")}
+                </Button>
               ) : null}
               {deleteAction.show ? (
                 <Button

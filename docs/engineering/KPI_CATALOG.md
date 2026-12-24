@@ -2006,6 +2006,7 @@ Within the current registry filter scope, count assets in active/in-service (or 
 Formula:
 active_count = COUNT scoped WHERE status IN (IN_SERVICE, STANDBY, active_in_service, …)
 down_count = COUNT scoped WHERE status IN (OUT_OF_SERVICE, down, out_of_service, inactive, …)
+  OR a breakdown order keeps the machine stopped (return to service not confirmed; not counted as active)
 value = down_count
 
 Inputs:

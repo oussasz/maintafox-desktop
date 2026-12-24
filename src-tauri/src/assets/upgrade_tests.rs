@@ -817,6 +817,30 @@ async fn registry_strip_reads_reference_tags_and_module_open_rules() {
         assert_eq!(page.total, expected, "{focus}");
     }
 
+    // A breakdown stops a machine whose status still says "in service": it counts as down, in the
+    // tile and in the list the tile opens, never as running.
+    exec(
+        &db,
+        "UPDATE work_orders SET is_depannage = 1, machine_stopped = 1 WHERE code = 'OT-DONE'",
+    )
+    .await;
+    let p = get_equipment_registry_metrics(&db, filters(100, 0))
+        .await
+        .expect("metrics");
+    let status = p
+        .cells
+        .iter()
+        .find(|c| c.semantic_key == k::EQUIP_STATUS_SUMMARY)
+        .expect("status cell");
+    assert_eq!((status.active_count, status.down_count), (Some(3), Some(2)));
+    assert_eq!(metric(&p, k::EQUIP_CRITICAL_AT_RISK), 2.0, "EQ-DONE-OT is stopped too");
+    for (focus, expected) in [("status_down", 2), ("critical_at_risk", 2)] {
+        let mut f = filters(100, 0);
+        f.registry_focus = Some(focus.into());
+        let page = search::search_assets_page(&db, f).await.expect("focus");
+        assert_eq!(page.total, expected, "{focus} with a breakdown");
+    }
+
     let mut with_retired = filters(100, 0);
     with_retired.include_decommissioned = Some(true);
     assert_eq!(

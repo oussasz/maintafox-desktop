@@ -369,7 +369,7 @@
     "healthScore": "Score de santé",
     "openWork": "Travaux ouverts",
     "staleMeters": "Compteurs obsolètes",
-    "contextStatus": "Actifs hors service ou en maintenance",
+    "contextStatus": "Actifs hors service, en maintenance ou arrêtés par une panne",
     "contextStatusDetail": "{{active}} en service · {{down}} hors service",
     "contextCriticalRisk": "Actifs du niveau de criticité le plus élevé, à l'arrêt ou avec une DI ou un OT ouverts",
     "contextHealth": "Score indicatif : activité récente, travaux ouverts et relevés de compteurs",

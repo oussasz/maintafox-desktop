@@ -33,10 +33,11 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
   required, with the plant rule that asks for it; without such a rule nothing is said. The rules and
   the gates did not change.
 - A machine stopped by a breakdown shows "Arrêté (panne)" and its work order in the equipment list,
-  the record and the equipment picker, until its return to service is confirmed.
+  the record and the equipment picker, until its return to service is confirmed, and counts as down
+  in the counters of the equipment list.
 - Maintenance plans: changing the unit of a period takes that unit's usual number unless one was
   typed; a plan not active yet says what is left to do; a due date has "Créer l'ordre de travail".
-- "Publier" and "Soumettre vérification" say in writing why they are greyed.
+- "Soumettre vérification" says in writing why it is greyed.
 - The Inter font ships with the PC app (SIL OFL 1.1) instead of relying on a font installed on the PC.
 - Version set to `0.9.5` in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and
   `src-tauri/tauri.conf.json`.
