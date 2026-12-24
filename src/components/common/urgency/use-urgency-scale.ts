@@ -92,8 +92,9 @@ export async function urgencyLabelFor(
 ): Promise<string> {
   if (!code) return "";
   await useUrgencyScaleStore.getState().ensureLoaded();
-  const { levels, error } = useUrgencyScaleStore.getState();
-  if (error) throw new Error(error);
+  const { levels, loaded, error } = useUrgencyScaleStore.getState();
+  // Names already read stay good when only a later refresh failed.
+  if (error && !loaded) throw new Error(error);
   const level = levels.find((l) => l.code === code);
   return level ? urgencyLevelLabel(level, language) : code;
 }

@@ -5,7 +5,7 @@ vi.mock("@/services/urgency-scale-service", () => ({ listUrgencyLevels: list }))
 
 import { urgencyLabelFor } from "@/components/common/urgency/use-urgency-scale";
 
-import { useUrgencyScaleStore } from "../urgency-scale-store";
+import { refreshUrgencyScale, useUrgencyScaleStore } from "../urgency-scale-store";
 
 const level = (code: string, label_fr: string, rank: number) => ({
   code,
@@ -35,6 +35,14 @@ describe("the urgency scale read for a print", () => {
     await expect(urgencyLabelFor("high", "fr")).rejects.toThrow("busy");
     expect(useUrgencyScaleStore.getState().loaded).toBe(false);
     list.mockResolvedValue([level("high", "Élevée", 3)]);
+    expect(await urgencyLabelFor("high", "fr")).toBe("Élevée");
+  });
+
+  it("keeps the names already read when a later refresh fails", async () => {
+    list.mockResolvedValueOnce([level("high", "Élevée", 3)]);
+    await refreshUrgencyScale();
+    list.mockRejectedValueOnce(new Error("busy"));
+    await refreshUrgencyScale();
     expect(await urgencyLabelFor("high", "fr")).toBe("Élevée");
   });
 });
