@@ -21,11 +21,19 @@ vi.mock("@/components/entity-form", async (importOriginal) => ({
   ...(await importOriginal<typeof EntityForm>()),
   EntityFormImageUploader: () => null,
 }));
-vi.mock("@/components/reference/ReferenceCombobox", () => ({ ReferenceCombobox: () => null }));
+const permits = vi.hoisted(() => ({ previewPermitRequirement: vi.fn() }));
+vi.mock("@/services/permit-service", () => permits);
+// A list is reduced to "the user chose A".
+vi.mock("@/components/reference/ReferenceCombobox", () => ({
+  ReferenceCombobox: (props: { id: string; onChange?: (code: string | null) => void }) => (
+    <button type="button" data-testid={props.id} onClick={() => props.onChange?.("A")} />
+  ),
+}));
 
 const closeCreateForm = vi.fn();
 beforeEach(() => {
   vi.clearAllMocks();
+  permits.previewPermitRequirement.mockResolvedValue([]);
   useEquipmentTaxonomyStore.setState({
     catalog: { statuses: [], criticalities: [], classes: [], families: [], subfamilies: [] },
     loading: false,
@@ -64,5 +72,26 @@ describe("AssetCreateForm disabled reason", () => {
     expect(screen.getByText("actionReason.catalogLoading")).toBeInTheDocument();
     await waitFor(() => expect(create).toBeEnabled());
     expect(screen.queryByText("actionReason.catalogLoading")).not.toBeInTheDocument();
+  });
+});
+
+describe("AssetCreateForm permit told (B2)", () => {
+  it("says it once a criticality is chosen, from the plant's rules", async () => {
+    permits.previewPermitRequirement.mockResolvedValue([
+      {
+        rule_code: "CRITICITE_A",
+        rule_label: "Équipement critique",
+        permit_type_code: "loto",
+        permit_type_name: "LOTO",
+      },
+    ]);
+    render(<AssetCreateForm />);
+    const criticality = await screen.findByTestId("criticality_code");
+    expect(screen.queryByTestId("permit-preview")).toBeNull();
+    fireEvent.click(criticality);
+    expect(await screen.findByTestId("permit-preview")).toHaveTextContent("permitPreview.machine");
+    expect(permits.previewPermitRequirement).toHaveBeenLastCalledWith(
+      expect.objectContaining({ criticality_code: "A" }),
+    );
   });
 });

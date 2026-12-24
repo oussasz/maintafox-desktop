@@ -214,7 +214,9 @@ export function AssetRegistryPage() {
         id: "status",
         accessorFn: (a) => a.status_code,
         header: t("list.columns.status"),
-        cell: ({ row }) => <AssetStatusBadge code={row.original.status_code} />,
+        cell: ({ row }) => (
+          <AssetStatusBadge code={row.original.status_code} assetId={row.original.id} />
+        ),
       },
       {
         id: "location",

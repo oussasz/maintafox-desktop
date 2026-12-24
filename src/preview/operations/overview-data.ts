@@ -865,6 +865,62 @@ function pmPlans() {
   }));
 }
 
+function pmGovernanceKpis() {
+  const none = { numerator: 0, denominator: 0, value_pct: null, derivation: "" };
+  return {
+    as_of: at(0),
+    from: at(-90),
+    to: at(0),
+    pm_plan_id: null,
+    criticality_code: null,
+    compliance: none,
+    overdue_risk: none,
+    first_pass_completion: none,
+    follow_up_ratio: none,
+    failures_found_by_pm: 0,
+    effort_variance: {
+      sample_size: 0,
+      estimated_hours: 0,
+      actual_hours: 0,
+      variance_hours: 0,
+      variance_pct: null,
+      derivation: "",
+    },
+    derivation_rules: [],
+  };
+}
+
+/** One version per plan: published, or still a draft on a plan not approved yet. */
+function pmPlanVersions(args: Args) {
+  const plan = PM_PLANS.find((p) => p.id === Number(args?.["pmPlanId"]));
+  if (!plan) return [];
+  const draft = ["draft", "proposed"].includes(plan.lifecycle);
+  return [
+    {
+      id: plan.id,
+      pm_plan_id: plan.id,
+      version_no: 1,
+      status: draft ? "draft" : "published",
+      effective_from: at(-200),
+      effective_to: null,
+      trigger_definition_json: '{"type":"calendar","interval_unit":"month","interval_value":3}',
+      task_package_json: null,
+      required_parts_json: null,
+      required_skills_json: null,
+      required_tools_json: null,
+      estimated_duration_hours: 2,
+      planned_crew_size: 1,
+      estimated_labor_cost: null,
+      estimated_parts_cost: null,
+      estimated_service_cost: null,
+      change_reason: null,
+      row_version: 1,
+      created_at: at(-200),
+      updated_at: at(-200),
+    },
+  ];
+}
+
 function pmOccurrence(
   id: number,
   planId: number,
@@ -907,9 +963,9 @@ function pmOccurrence(
 
 const PM_OCCURRENCES = [
   pmOccurrence(1, 1, -1, 8, "scheduled", "OT-2026-0416"),
-  pmOccurrence(2, 4, -3, 8, "ready_for_scheduling", null),
+  pmOccurrence(2, 4, -3, 8, "generated", null),
   pmOccurrence(3, 2, 0, 14, "scheduled", "OT-2026-0407"),
-  pmOccurrence(4, 3, 3, 8, "ready_for_scheduling", null),
+  pmOccurrence(4, 3, 3, 8, "ready_for_scheduling", "OT-2026-0412"),
   pmOccurrence(5, 5, 2, 8, "generated", null),
   pmOccurrence(6, 2, 5, 14, "forecasted", null),
   pmOccurrence(7, 4, 6, 8, "forecasted", null),
@@ -1386,6 +1442,16 @@ export const OVERVIEW_ANSWERS: Record<string, Answer> = {
   get_pm_compliance: pmCompliance,
   list_pm_plans: pmPlans,
   list_pm_occurrences: pmOccurrences,
+  list_pm_plan_versions: pmPlanVersions,
+  list_pm_planning_readiness: () => ({
+    as_of: at(0),
+    candidate_count: 0,
+    ready_count: 0,
+    blocked_count: 0,
+    derivation_rules: [],
+    candidates: [],
+  }),
+  get_pm_governance_kpi_report: pmGovernanceKpis,
   get_pm_due_metrics: pmDueMetrics,
   get_pm_generation_status: pmGenerationStatus,
   list_budget_versions: () => [BUDGET_VERSION],

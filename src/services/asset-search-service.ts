@@ -161,3 +161,17 @@ export async function suggestAssetNames(
   });
   return z.array(AssetSuggestionSchema).parse(raw) as AssetSuggestion[];
 }
+
+/** A machine a breakdown order keeps stopped; the order is named to whoever may view orders. */
+const BreakdownStopSchema = z.object({
+  asset_id: z.number(),
+  wo_id: z.number().nullable(),
+  wo_code: z.string().nullable(),
+});
+export type BreakdownStop = z.infer<typeof BreakdownStopSchema>;
+
+/** Every machine stopped by a breakdown now ("Arrêté (panne)"), as the first page counts them. */
+export async function listBreakdownStops(): Promise<BreakdownStop[]> {
+  const raw = await invoke<unknown>("list_breakdown_stops", undefined, { notifyOnError: false });
+  return z.array(BreakdownStopSchema).parse(raw);
+}

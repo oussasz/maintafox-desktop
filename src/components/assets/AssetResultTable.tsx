@@ -193,7 +193,7 @@ export function AssetResultTable() {
                       {asset.family_name ?? "—"}
                     </TableCell>
                     <TableCell>
-                      <AssetStatusBadge code={asset.status_code} />
+                      <AssetStatusBadge code={asset.status_code} assetId={asset.id} />
                     </TableCell>
                     <TableCell className="text-xs text-text-muted">
                       {asset.org_node_name ?? "—"}
