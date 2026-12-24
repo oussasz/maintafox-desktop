@@ -25,6 +25,7 @@
     "transition": "Change the plan's state",
     "transitionOccurrence": "Change the due date's state",
     "logExecution": "Log execution",
+    "dueMenu": "Actions for the due date of {{code}}",
     "viewFindings": "View findings",
     "createFollowUpDi": "Create a follow-up request (DI)",
     "createFollowUpWo": "Create a follow-up work order",

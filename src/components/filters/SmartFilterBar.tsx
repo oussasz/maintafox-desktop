@@ -260,7 +260,12 @@ export function SmartFilterBar({
                   }}
                 >
                   <SelectTrigger className={cn(mfInput.filterSelect, "w-full min-w-[160px]")}>
-                    <SelectValue placeholder={t("smartFilter.addFilter")} />
+                    {/* Nothing picked means everything: the same word as the other filters. */}
+                    <SelectValue
+                      placeholder={
+                        def.value.length === 0 ? t("smartFilter.all") : t("smartFilter.addFilter")
+                      }
+                    />
                   </SelectTrigger>
                   <SelectContent>
                     {remaining.length === 0 ? (

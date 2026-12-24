@@ -280,6 +280,9 @@ const REPAIRABLE_ACTION_TARGET: Record<RepairableActionKind, string> = {
   receive: "RETURNED_FROM_REPAIR",
 };
 
+/** Columns the detail carries too: left out under a 1600 px window so the row menu stays in view. */
+const SECONDARY_COLUMN = "max-[1599px]:hidden";
+
 /** Destructive / irreversible step waiting for the user's confirmation. */
 type PendingConfirm = {
   title: string;
@@ -1350,6 +1353,7 @@ export const ProcurementRepairablePanel = forwardRef<
         id: "requested_by",
         accessorFn: (req) => req.requested_by_name ?? "",
         header: t("procurement.requisitions.columns.requestedBy"),
+        meta: { className: SECONDARY_COLUMN },
         cell: ({ row }) => (
           <span className="text-xs text-text-muted">{row.original.requested_by_name ?? "—"}</span>
         ),
@@ -1357,13 +1361,16 @@ export const ProcurementRepairablePanel = forwardRef<
       {
         accessorKey: "updated_at",
         header: t("procurement.requisitions.columns.updated"),
+        meta: { className: SECONDARY_COLUMN },
         cell: ({ row }) => (
           <span className="text-xs text-text-muted">{formatDateTime(row.original.updated_at)}</span>
         ),
       },
       {
         id: "actions",
-        header: t("procurement.requisitions.columns.actions"),
+        header: () => (
+          <span className="sr-only">{t("procurement.requisitions.columns.actions")}</span>
+        ),
         enableSorting: false,
         cell: ({ row }) => (
           <RowActionsMenu
@@ -1392,15 +1399,23 @@ export const ProcurementRepairablePanel = forwardRef<
         id: "supplier",
         accessorFn: (po) => po.supplier_name ?? po.supplier_company_name ?? "",
         header: t("procurement.purchaseOrders.columns.supplier"),
-        cell: ({ row }) =>
-          row.original.supplier_name ??
-          row.original.supplier_company_name ??
-          t("procurement.purchaseOrders.noSupplier"),
+        cell: ({ row }) => {
+          const name =
+            row.original.supplier_name ??
+            row.original.supplier_company_name ??
+            t("procurement.purchaseOrders.noSupplier");
+          return (
+            <span className="block max-w-[14rem] truncate max-[1299px]:max-w-[9rem]" title={name}>
+              {name}
+            </span>
+          );
+        },
       },
       {
         id: "ordered_by",
         accessorFn: (po) => po.ordered_by_name ?? "",
         header: t("procurement.purchaseOrders.columns.orderedBy"),
+        meta: { className: SECONDARY_COLUMN },
         cell: ({ row }) => (
           <span className="text-xs text-text-muted">{row.original.ordered_by_name ?? "—"}</span>
         ),
@@ -1417,13 +1432,16 @@ export const ProcurementRepairablePanel = forwardRef<
       {
         accessorKey: "updated_at",
         header: t("procurement.purchaseOrders.columns.updated"),
+        meta: { className: SECONDARY_COLUMN },
         cell: ({ row }) => (
           <span className="text-xs text-text-muted">{formatDateTime(row.original.updated_at)}</span>
         ),
       },
       {
         id: "actions",
-        header: t("procurement.purchaseOrders.columns.actions"),
+        header: () => (
+          <span className="sr-only">{t("procurement.purchaseOrders.columns.actions")}</span>
+        ),
         enableSorting: false,
         cell: ({ row }) => (
           <RowActionsMenu
@@ -1469,7 +1487,9 @@ export const ProcurementRepairablePanel = forwardRef<
       },
       {
         id: "actions",
-        header: t("procurement.repairables.columns.actions"),
+        header: () => (
+          <span className="sr-only">{t("procurement.repairables.columns.actions")}</span>
+        ),
         enableSorting: false,
         cell: ({ row }) => (
           <RowActionsMenu
@@ -1537,7 +1557,9 @@ export const ProcurementRepairablePanel = forwardRef<
       },
       {
         id: "actions",
-        header: t("procurement.requisitions.columns.actions"),
+        header: () => (
+          <span className="sr-only">{t("procurement.requisitions.columns.actions")}</span>
+        ),
         enableSorting: false,
         cell: ({ row }) => (
           <RowActionsMenu
@@ -1588,7 +1610,11 @@ export const ProcurementRepairablePanel = forwardRef<
       {
         accessorKey: "reason",
         header: t("procurement.lifecycle.columns.reason"),
-        cell: ({ row }) => formatOrDash(row.original.note ?? row.original.reason),
+        cell: ({ row }) => (
+          <span className="block min-w-[10rem] max-w-[20rem] whitespace-normal">
+            {formatOrDash(row.original.note ?? row.original.reason)}
+          </span>
+        ),
       },
       {
         accessorKey: "changed_at",
@@ -1604,7 +1630,18 @@ export const ProcurementRepairablePanel = forwardRef<
   const supplierColumns: ColumnDef<InventorySupplierRow>[] = useMemo(
     () => [
       { accessorKey: "code", header: t("procurement.suppliers.columns.code") },
-      { accessorKey: "name", header: t("procurement.suppliers.columns.name") },
+      {
+        accessorKey: "name",
+        header: t("procurement.suppliers.columns.name"),
+        cell: ({ row }) => (
+          <span
+            className="block max-w-[11rem] truncate max-[1439px]:max-w-[9rem] 2xl:max-w-[18rem]"
+            title={row.original.name}
+          >
+            {row.original.name}
+          </span>
+        ),
+      },
       {
         accessorKey: "status_code",
         header: t("procurement.suppliers.columns.status"),
@@ -2312,6 +2349,7 @@ export const ProcurementRepairablePanel = forwardRef<
                       ) : (
                         <DataTable
                           columns={reqColumns}
+                          density="compact"
                           data={filteredRequisitions}
                           isLoading={loading}
                           searchable={false}
@@ -2397,6 +2435,7 @@ export const ProcurementRepairablePanel = forwardRef<
                   ) : (
                     <DataTable
                       columns={poColumns}
+                      density="compact"
                       data={filteredPurchaseOrders}
                       isLoading={loading}
                       searchable={false}
@@ -2442,6 +2481,7 @@ export const ProcurementRepairablePanel = forwardRef<
                   ) : (
                     <DataTable
                       columns={repairColumns}
+                      density="compact"
                       data={filteredRepairables}
                       isLoading={loading}
                       searchable={false}
@@ -2474,6 +2514,7 @@ export const ProcurementRepairablePanel = forwardRef<
                   ) : (
                     <DataTable
                       columns={grColumns}
+                      density="compact"
                       data={goodsReceipts}
                       isLoading={loading}
                       searchable={false}
@@ -2552,9 +2593,10 @@ export const ProcurementRepairablePanel = forwardRef<
                     }}
                   />
 
-                  <div className="mt-3 grid gap-4 lg:grid-cols-[1fr_380px]">
+                  <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_320px] min-[1440px]:grid-cols-[minmax(0,1fr)_380px]">
                     <DataTable
                       columns={supplierColumns}
+                      density="compact"
                       data={filteredInventorySuppliers}
                       isLoading={loading}
                       searchable={false}
@@ -2923,6 +2965,7 @@ export const ProcurementRepairablePanel = forwardRef<
                   </div>
                   <DataTable
                     columns={eventColumns}
+                    density="compact"
                     data={filteredEvents}
                     isLoading={loading}
                     searchable={false}

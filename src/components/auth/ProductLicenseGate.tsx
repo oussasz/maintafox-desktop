@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { AuthLockLayer } from "@/components/auth/AuthLockLayer";
+import { LicenceNotice } from "@/components/auth/LicenceNotice";
 import { ActivationStatusCard } from "@/components/auth/activation/ActivationStatusCard";
 import { ActivationStepper } from "@/components/auth/activation/ActivationStepper";
 import { ActivationTechnicalDetails } from "@/components/auth/activation/ActivationTechnicalDetails";
@@ -12,6 +13,7 @@ import { AuthField } from "@/components/auth/shell/AuthField";
 import { AuthAlert, AuthButton, AuthStatusChip } from "@/components/auth/shell/AuthPrimitives";
 import { AuthShell } from "@/components/auth/shell/AuthShell";
 import { MaintafoxWordmark } from "@/components/branding/MaintafoxWordmark";
+import { Button } from "@/components/ui/button";
 import { ForcedUpdatePanel } from "@/components/updates/ForcedUpdatePanel";
 import { ProductLicenseGateContext } from "@/contexts/product-license-gate-context";
 import { mfAuth } from "@/design-system/tokens";
@@ -947,23 +949,48 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
       {/* A licence update refused in the background while the app is open (renewal, upgrade):
           offered here so it is applied before the licence locks the plant. */}
       {sessionLocked ? null : stepUpRetry && warning ? (
-        <div className="fixed bottom-4 right-4 z-50 w-[min(28rem,calc(100vw-2rem))] space-y-2">
+        <div className="fixed bottom-4 right-4 z-50 flex max-w-[min(44rem,calc(100vw-2rem))] flex-col items-end gap-f8">
           {/* Why the check run after "Confirm identity" failed. */}
-          {errorBlock}
-          {licenceRefusalBlock}
+          {error != null ? (
+            <LicenceNotice
+              tone={error.referenceCode === "network_unreachable" ? "warning" : "danger"}
+              title={t(`activation.errors.${error.catalogKey ?? error.referenceCode}.title`, {
+                defaultValue: error.title,
+              })}
+            >
+              {t(`activation.errors.${error.catalogKey ?? error.referenceCode}.message`, {
+                defaultValue: error.message,
+              })}
+            </LicenceNotice>
+          ) : null}
+          <LicenceNotice
+            tone="warning"
+            action={
+              <Button
+                size="sm"
+                loading={confirmingIdentity}
+                disabled={confirmingIdentity}
+                onClick={() => void onConfirmIdentity()}
+              >
+                {t("stepUp.submit")}
+              </Button>
+            }
+          >
+            {warning}
+          </LicenceNotice>
         </div>
       ) : overdueRefusal && !overdueRefusalHidden ? (
-        <div className="fixed bottom-4 right-4 z-50 w-[min(28rem,calc(100vw-2rem))]">
-          <AuthAlert tone="warning">
-            <p>{overdueRefusal}</p>
-            <AuthButton
-              variant="ghost"
-              className="mt-2"
-              onClick={() => setOverdueRefusalHidden(true)}
-            >
-              {t("session.singleAdministrator.dismiss")}
-            </AuthButton>
-          </AuthAlert>
+        <div className="fixed bottom-4 right-4 z-50 flex max-w-[min(44rem,calc(100vw-2rem))] justify-end">
+          <LicenceNotice
+            tone="warning"
+            action={
+              <Button size="sm" variant="outline" onClick={() => setOverdueRefusalHidden(true)}>
+                {t("session.singleAdministrator.dismiss")}
+              </Button>
+            }
+          >
+            {overdueRefusal}
+          </LicenceNotice>
         </div>
       ) : null}
     </>

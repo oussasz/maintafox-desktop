@@ -644,6 +644,10 @@ export function PmPlanDetailDialog({
                 <dd>{plan.requires_permit === 1 ? t("labels.yes") : t("labels.no")}</dd>
                 <dt className="text-text-muted">{t("fields.description")}</dt>
                 <dd className="whitespace-pre-line">{plan.description || t("labels.none")}</dd>
+                <dt className="text-text-muted">{t("fields.isActive")}</dt>
+                <dd>{plan.is_active === 1 ? t("labels.yes") : t("labels.no")}</dd>
+                <dt className="text-text-muted">{t("table.updated")}</dt>
+                <dd>{formatDate(plan.updated_at)}</dd>
                 {/* Who wrote, proposed and approved the plan (four-eyes record); not recorded on a
                     plan written before that was kept: the line is left out. */}
                 {plan.created_by_name ? (
@@ -791,7 +795,12 @@ export function PmPlanDetailDialog({
                 {t("guidance.versionEffect")}
               </p>
               {siteReason ? <p className="text-xs text-text-muted">{siteReason}</p> : null}
-              <DataTable columns={versionColumns} data={versions} />
+              <DataTable
+                columns={versionColumns}
+                data={versions}
+                isLoading={detailLoading === true && versions.length === 0}
+                emptyMessage={t("empty.noVersions")}
+              />
               {/* Why "Publier" is greyed, said in the window, not only in a tooltip. */}
               {publishReasons.map((r) => (
                 <p
@@ -803,9 +812,6 @@ export function PmPlanDetailDialog({
                 </p>
               ))}
               {publishReasons.some((r) => r.lifted) ? <WorkingRulesLink /> : null}
-              {versions.length === 0 && !detailLoading ? (
-                <p className="text-sm text-text-muted">{t("empty.noVersions")}</p>
-              ) : null}
             </TabsContent>
 
             <TabsContent value="occurrences" className="space-y-3">
@@ -847,17 +853,21 @@ export function PmPlanDetailDialog({
                   </div>
                 </section>
               ) : null}
-              <DataTable columns={occurrenceColumns} data={occurrences} />
-              {occurrences.length === 0 && !detailLoading ? (
-                <p className="text-sm text-text-muted">{t("empty.noOccurrences")}</p>
-              ) : null}
+              <DataTable
+                columns={occurrenceColumns}
+                data={occurrences}
+                isLoading={detailLoading === true && occurrences.length === 0}
+                emptyMessage={t("empty.noOccurrences")}
+              />
             </TabsContent>
 
             <TabsContent value="executions" className="space-y-3">
-              <DataTable columns={executionColumns} data={executions} />
-              {executions.length === 0 && !detailLoading ? (
-                <p className="text-sm text-text-muted">{t("empty.noExecutions")}</p>
-              ) : null}
+              <DataTable
+                columns={executionColumns}
+                data={executions}
+                isLoading={detailLoading === true && executions.length === 0}
+                emptyMessage={t("empty.noExecutions")}
+              />
               {findingsFor != null ? (
                 <section className="space-y-2 rounded-tile border p-3" aria-live="polite">
                   <h4 className="text-sm font-medium">{t("sections.findings")}</h4>
