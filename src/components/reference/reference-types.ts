@@ -401,9 +401,9 @@ export function createButtonLabel(cfg: ReferenceTypeConfig, locale: string): str
   const isFr = locale.toLowerCase().startsWith("fr");
   if (isFr) {
     const article = cfg.gender === "f" ? "une" : "un";
-    return `+ Créer ${article} ${cfg.entityLabelFr}`;
+    return `Créer ${article} ${cfg.entityLabelFr}`;
   }
-  return `+ Create ${cfg.entityLabelEn}`;
+  return `Create ${cfg.entityLabelEn}`;
 }
 
 export function emptyStateLabel(cfg: ReferenceTypeConfig, locale: string): string {

@@ -1512,8 +1512,8 @@
       "code": "Code",
       "name": "Nom",
       "active": "Magasin actif",
-      "locationCode": "Code emplacement",
-      "locationName": "Nom emplacement",
+      "locationCode": "Code",
+      "locationName": "Nom",
       "defaultBin": "Emplacement par défaut"
     },
     "actions": {
@@ -1528,7 +1528,7 @@
       "warehouseCode": "ex. MAG-01",
       "warehouseName": "ex. Magasin central",
       "locationCode": "ex. A-01-02",
-      "locationName": "ex. Allée A, rayon 1, étagère 2"
+      "locationName": "ex. Allée A"
     }
   },
   "nonStock": {
