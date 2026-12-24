@@ -264,7 +264,8 @@ export function PmMeterSpecFields({
         <DecimalField
           id={`${idPrefix}-interval`}
           decimals={3}
-          min={0}
+          // Above 0, as saving requires: 0.001 is the smallest number with 3 decimals.
+          min={0.001}
           value={value.interval}
           onValueChange={(interval) => onChange({ ...value, interval })}
         />
