@@ -38,7 +38,7 @@ import { P } from "@shared/rbac/permissions.generated";
 
 /**
  * Per-site rule: the proposer of a reliability decision, and the author or submitter of a work
- * permit, may approve it.
+ * permit, may approve it. Plans follow it only where `PLAN_APPROVAL_SITE_RULE` is not set.
  */
 export const SELF_APPROVAL_SITE_RULE = "reliability.decisions.allow_self_approval";
 /**
@@ -50,19 +50,38 @@ export const DEPANNAGE_AUTO_VALIDATION_SITE_RULE = "wo.depannage.auto_validation
 export const DECLARER_DECISION_SITE_RULE = "di.allow_declarer_decision";
 /** Per-site rule: the person who did the work may verify it (`wo::self_verification`). */
 export const SELF_VERIFICATION_SITE_RULE = "wo.allow_self_verification";
+/** Per-site rule: the author of a maintenance plan may approve and publish it (`pm::four_eyes`). */
+export const PLAN_APPROVAL_SITE_RULE = "pm.allow_self_approval";
+/**
+ * Per-site rule: the author of a purchase request or order may approve it, once every site has the
+ * rule on (`inventory::approvals`): a purchase belongs to no site.
+ */
+export const PURCHASE_APPROVAL_SITE_RULE = "inventory.allow_purchase_self_approval";
 /** Shortest reason accepted (same rule as the server). */
-const MIN_REASON_CHARS = 10;
+export const MIN_REASON_CHARS = 10;
 
 export function SiteRulesPanel({
   onToast,
   rule = SELF_APPROVAL_SITE_RULE,
   textKey = "selfApproval",
+  reloadKey = 0,
+  onChanged,
 }: {
   onToast: (msg: { title: string; variant?: "default" | "destructive" | "success" }) => void;
   /** The site rule shown (a key of the backend's site settings). */
   rule?: string;
   /** Its texts under `siteRules.<textKey>` (label, help, active, title). */
-  textKey?: "selfApproval" | "depannageValidation" | "declarerDecision" | "selfVerification";
+  textKey?:
+    | "selfApproval"
+    | "depannageValidation"
+    | "declarerDecision"
+    | "selfVerification"
+    | "planApproval"
+    | "purchaseApproval";
+  /** Changes when a rule was changed on the page. */
+  reloadKey?: number;
+  /** This rule was changed here. */
+  onChanged?: () => void;
 }) {
   const { t } = useTranslation("settings");
   const { formatDateTime } = useFormatters();
@@ -118,17 +137,21 @@ export function SiteRulesPanel({
 
   useEffect(() => {
     void load();
-  }, [load, shownSync]);
+  }, [load, shownSync, reloadKey]);
 
   useEffect(() => {
     if (siteId != null) void loadEvents(siteId);
-  }, [siteId, loadEvents, shownSync]);
+  }, [siteId, loadEvents, shownSync, reloadKey]);
 
   const site = useMemo(
     () => sites?.find((s) => s.site_node_id === siteId) ?? null,
     [sites, siteId],
   );
   const effective = site ? (site.value ?? site.default_value) : false;
+  // The purchase rule counts only once every site has it on.
+  const sitesOn = sites?.filter((s) => s.value === true).length ?? 0;
+  const sitesTotal = sites?.length ?? 0;
+  const waitsForSites = rule === PURCHASE_APPROVAL_SITE_RULE && sitesOn < sitesTotal;
   const onOff = (v: boolean) => (v ? t("siteRules.on") : t("siteRules.off"));
 
   return (
@@ -184,7 +207,14 @@ export function SiteRulesPanel({
                         label={t("siteRules.unreadable", { value: onOff(site.default_value) })}
                       />
                     ) : site.value == null ? (
-                      <span>{t("siteRules.notSet", { value: onOff(site.default_value) })}</span>
+                      <span>
+                        {t(
+                          rule === PLAN_APPROVAL_SITE_RULE
+                            ? "siteRules.planApproval.notSet"
+                            : "siteRules.notSet",
+                          { value: onOff(site.default_value) },
+                        )}
+                      </span>
                     ) : (
                       <span>
                         {t("siteRules.lastChange", {
@@ -197,7 +227,14 @@ export function SiteRulesPanel({
                       <StatusChip
                         tone="warning"
                         icon={ShieldAlert}
-                        label={t(`siteRules.${textKey}.active`)}
+                        label={
+                          waitsForSites
+                            ? t("siteRules.purchaseApproval.waitsForSites", {
+                                on: sitesOn,
+                                total: sitesTotal,
+                              })
+                            : t(`siteRules.${textKey}.active`)
+                        }
                       />
                     ) : null}
                     {site.self_decisions_this_month != null ? (
@@ -311,6 +348,7 @@ export function SiteRulesPanel({
           onToast({ title: t("siteRules.saved"), variant: "success" });
           await load();
           await loadEvents(site.site_node_id);
+          onChanged?.();
         }}
       >
         <label className="grid gap-f5 text-sm">

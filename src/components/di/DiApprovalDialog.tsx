@@ -23,6 +23,7 @@ import {
   useDiReferenceLabels,
 } from "@/components/di/di-reference-labels";
 import { diStatusToI18nKey } from "@/components/di/status-meta";
+import { WorkingRulesLink } from "@/components/settings/WorkingRulesLink";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -415,12 +416,13 @@ export function DiApprovalDialog() {
           <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
             {/* First thing read: why there is no approve button, else when the WO code comes. */}
             {isDeclarer && (di.status === "awaiting_approval" || di.status === "approved") ? (
-              <p
+              <div
                 role="note"
-                className="rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
+                className="space-y-2 rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
               >
-                {t(mayDecide ? "review.selfAllowed" : "review.selfDecision")}
-              </p>
+                <p>{t(mayDecide ? "review.selfAllowed" : "review.selfDecision")}</p>
+                {mayDecide ? null : <WorkingRulesLink onOpen={handleClose} />}
+              </div>
             ) : (
               <div className="rounded-tile bg-tone-success-bg border border-tone-success-border py-3 px-4 space-y-1">
                 <p className="text-center font-mono font-bold text-tone-success-fg">{di.code}</p>

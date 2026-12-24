@@ -107,7 +107,7 @@
       "validate": "Valider le dépannage",
       "validated": "Dépannage validé le {{date}}",
       "autoApproved": "Approuvé automatiquement à la clôture (règle du site), sans validateur.",
-      "notStarter": "Vous avez lancé ce dépannage : un autre approbateur doit le valider."
+      "notStarter": "Vous avez lancé ce dépannage : un autre approbateur doit le valider, sauf si la règle du site l'approuve automatiquement à la clôture."
     },
     "times": {
       "response": "Temps de réponse",

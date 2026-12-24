@@ -39,6 +39,10 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
+// The way out itself is tested in `working-rules-link.test.tsx`.
+vi.mock("@/components/settings/WorkingRulesLink", () => ({
+  WorkingRulesLink: () => <button type="button">workingRulesLink</button>,
+}));
 const closeout = vi.hoisted(() => ({
   saveFailureDetail: vi.fn(),
   saveVerification: vi.fn(),
@@ -148,6 +152,48 @@ describe("WoCloseOutPanel close confirmation", () => {
 
     expect(await screen.findByText("Failure coding is incomplete")).toBeInTheDocument();
     expect(onClosed).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["GATE_WO_DEPANNAGE_NOT_VALIDATED", true],
+    ["GATE_CLOSEOUT_SELF_VERIFICATION", true],
+    // A permit or a safety request: always another person, no rule lifts it.
+    ["GATE_CLOSEOUT_VERIFIER_ALWAYS_OTHER", false],
+  ])(
+    "offers the rules page under a refused close only when a rule lifts it: %s",
+    async (code, lifted) => {
+      closeout.closeWo.mockRejectedValue(
+        new CloseoutBlockingError("blocked", [{ code, text: "Refused by a rule" }]),
+      );
+      render(<WoCloseOutPanel wo={WO} canEdit onClosed={vi.fn()} />);
+      fireEvent.click(screen.getByRole("button", { name: enOt.closeout.closeWo }));
+      const confirm = await screen.findByRole("dialog", { name: enOt.closeout.confirmCloseTitle });
+      fireEvent.click(
+        within(confirm).getByRole("button", { name: enOt.closeout.confirmCloseAction }),
+      );
+      expect(await screen.findByText("Refused by a rule")).toBeInTheDocument();
+      expect(screen.queryAllByText("workingRulesLink")).toHaveLength(lifted ? 1 : 0);
+    },
+  );
+
+  it("offers the rules page when one's own work cannot be verified alone", async () => {
+    closeout.saveVerification.mockRejectedValue({
+      code: "VALIDATION_FAILED",
+      message: "Validation failed",
+      details: [
+        {
+          field: "verified_by_id",
+          message: "refused",
+          code: "GATE_CLOSEOUT_SELF_VERIFICATION",
+          params: {},
+        },
+      ],
+    });
+    render(<WoCloseOutPanel wo={WO} canEdit onClosed={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("radio", { name: enOt.closeout.resultFail }));
+    fireEvent.click(screen.getByRole("button", { name: enOt.closeout.submitVerification }));
+    fireEvent.click(await screen.findByRole("button", { name: enOt.closeout.confirmVerifyAction }));
+    expect(await screen.findByText("workingRulesLink")).toBeInTheDocument();
   });
 
   it("says why a reopening is refused, not only that it is", async () => {

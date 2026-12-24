@@ -3412,7 +3412,7 @@ Module:
 Preventive maintenance — plan approval and version publish
 
 Description:
-PM plans approved, and PM plan versions published, without a second person in the period: the approval flagged "auto-approbation" or the publish flagged "auto-publication" (migration 308). Allowed only on sites that opted out of four-eyes (`reliability.decisions.allow_self_approval`; a plant-wide plan only when every site opted out); 0 is expected elsewhere. Same reading as the permit and stock-count self-approvals (KPI-080).
+PM plans approved, and PM plan versions published, without a second person in the period: the approval flagged "auto-approbation" or the publish flagged "auto-publication" (migration 308). Allowed only on sites whose plan rule is on (`pm.allow_self_approval`; where it was never set, `reliability.decisions.allow_self_approval`; a plant-wide plan only when every site allows it); 0 is expected elsewhere. Same reading as the permit and stock-count self-approvals (KPI-080).
 
 Formula:
 COUNT pm_plans WHERE self_approved = 1 AND approved_at in the period + COUNT pm_plan_versions WHERE self_published = 1 AND published_at in the period; previous = the period before.
@@ -3438,10 +3438,10 @@ Audit:
 - Received PM changes applied without their author (`PM_CHANGE_AUTHOR_NOT_RECEIVED` audit events), refused ones (`PM_CHANGE_UNAUTHORISED` sync conflicts)
 
 Displayed:
-- Not shown yet (plan detail shows who proposed, approved and published, with the self-approval flag)
+- Per site and for the current month on Settings, "Règles de travail" (KPI "Decisions made alone"); the plan detail shows who proposed, approved and published, with the self-approval flag
 
 Status:
-Planned (fields persisted and queryable since migration 308; not computed yet)
+Partly implemented (current month on the rules page; no period comparison yet)
 
 ---
 
@@ -3519,22 +3519,26 @@ Nom:
 Decisions made alone (Décisions prises seul)
 
 Module:
-Requests and work orders — Settings, "Règles de travail"
+Requests, work orders, maintenance plans and purchases — Settings, "Règles de travail"
 
 Description:
-Per site and for the current month: requests approved or converted by the person who declared them, and work orders verified by the person who did the work. Possible only where the site's rule allows it (`di.allow_declarer_decision`, `wo.allow_self_verification`), or before this version for older requests; 0 is expected elsewhere. A request or a work order counts once. Same reading as the permit, stock-count and PM self-approvals (KPI-076, KPI-080, KPI-083).
+Per site and for the current month: requests approved or converted by the person who declared them, work orders verified by the person who did the work, maintenance plans approved and plan versions published by their author, and purchase requests and orders approved by their author. Possible only where the site's rule allows it (`di.allow_declarer_decision`, `wo.allow_self_verification`, `pm.allow_self_approval`, `inventory.allow_purchase_self_approval`), or before this version for older requests; 0 is expected elsewhere. A request or a work order counts once. A purchase belongs to no site: the plant's total is shown at every site. Same reading as the permit, stock-count and PM self-approvals (KPI-076, KPI-080, KPI-083).
 
 Formula:
 Requests: COUNT DISTINCT intervention_requests with an "approved" or "converted" review event of the month whose actor is the declarer.
 Work orders: COUNT DISTINCT work_orders with a verification of the month made by someone who was its responsible, now or at an earlier finish, or has labour recorded on it (`wo::closeout::verifier_conflict`).
+Plans: COUNT pm_plans self-approved + COUNT pm_plan_versions self-published in the month (KPI-083).
+Purchases: COUNT requisitions with an approval event of the month made by their requester + COUNT purchase orders approved in the month by the person who ordered them.
 The month starts at local midnight on this PC. Computed in Rust (`settings::self_decisions::this_month`); IPC `list_site_settings` (`self_decisions_this_month`).
 
 Inputs:
-- Request review events, work order verifications
+- Request review events, work order verifications, plan approvals and publishes, purchase approvals
 
 Required fields:
 - `di_review_events.event_type`, `actor_id`, `acted_at`; `intervention_requests.submitter_id`, `org_node_id`
 - `work_order_verifications.verified_by_id`, `verified_at`; `work_orders.primary_responsible_id`, `entity_id`
+- `pm_plans.self_approved`, `approved_at`; `pm_plan_versions.self_published`, `published_at`
+- `procurement_requisitions.requested_by_id`, its status events; `purchase_orders.ordered_by_id`, `approved_by_id`, `approved_at`
 
 Permission:
 `adm.settings`

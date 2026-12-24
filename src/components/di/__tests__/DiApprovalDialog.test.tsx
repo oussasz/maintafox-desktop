@@ -37,6 +37,10 @@ vi.mock("react-i18next", () => ({
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock("react-router-dom", () => ({ useNavigate: () => navigate }));
 vi.mock("@/i18n", () => ({ i18n: { language: "en" } }));
+// The way out itself is tested in `working-rules-link.test.tsx`.
+vi.mock("@/components/settings/WorkingRulesLink", () => ({
+  WorkingRulesLink: () => <button type="button">workingRulesLink</button>,
+}));
 vi.mock("@/components/common/LinkedEntityBadge", () => ({ LinkedEntityBadge: () => null }));
 vi.mock("@/components/di/di-reference-labels", () => ({
   useDiReferenceLabels: () => ({ originLabel: () => "Operator", symptomLabel: () => "Vibration" }),
@@ -242,6 +246,7 @@ describe("DiApprovalDialog", () => {
     review.approvalDi = di({ submitter_id: 5 } as unknown as Partial<InterventionRequest>);
     const { unmount } = render(<DiApprovalDialog />);
     expect(screen.getByText(enDi.review.selfDecision)).toBeInTheDocument();
+    expect(screen.getByText("workingRulesLink")).toBeInTheDocument();
     // It takes the place of the work-order code notice at the top of the dialog.
     expect(screen.queryByText(enDi.review.woCodeAssignedOnConvert)).toBeNull();
     expect(screen.queryByRole("button", { name: enDi.review.approveOnly })).toBeNull();

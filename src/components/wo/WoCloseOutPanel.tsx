@@ -34,6 +34,7 @@ import {
 } from "@/components/ai/coding-suggestions";
 import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
 import { ReferenceCombobox } from "@/components/reference/ReferenceCombobox";
+import { WorkingRulesLink } from "@/components/settings/WorkingRulesLink";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -65,7 +66,12 @@ import { PERMIT_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useSession } from "@/hooks/use-session";
 import { useStepUp } from "@/hooks/use-step-up";
-import { type RefusalReason, appErrorReason, describeAppError } from "@/lib/app-error";
+import {
+  type RefusalReason,
+  appErrorReason,
+  appErrorReasons,
+  describeAppError,
+} from "@/lib/app-error";
 import { formatPersonLabel } from "@/lib/display";
 import { permitOnPaper } from "@/lib/paper-permit";
 import { usePermissionText } from "@/lib/permission-labels";
@@ -165,6 +171,15 @@ function CodingLabel({
     </div>
   );
 }
+
+/** Refusals that a rule of Settings › Working rules lifts (never one for a permit or safety order). */
+const LIFTED_BY_A_RULE = new Set([
+  "GATE_CLOSEOUT_SELF_VERIFICATION",
+  "GATE_CLOSEOUT_VERIFIER_RECORDED_LABOUR",
+  "GATE_WO_DEPANNAGE_NOT_VALIDATED",
+]);
+const liftedByARule = (reasons: readonly RefusalReason[]) =>
+  reasons.some((r) => r.code != null && LIFTED_BY_A_RULE.has(r.code));
 
 function ErrorBanner({ message }: { message: string }) {
   return (
@@ -276,7 +291,10 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   /** A verification was made by the person who did the work, as the site allows. */
   const [selfVerified, setSelfVerified] = useState(false);
   const [savingVerification, setSavingVerification] = useState(false);
-  const [verificationError, setVerificationError] = useState<string | null>(null);
+  const [verificationError, setVerificationError] = useState<{
+    title: string;
+    lifted: boolean;
+  } | null>(null);
 
   // ── S4 — Close ────────────────────────────────────────────────────────
   const [closing, setClosing] = useState(false);
@@ -665,7 +683,12 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
         setVerificationNotes("");
         await refreshActiveWo();
       })
-      .catch((err: unknown) => setVerificationError(describeAppError(err).title))
+      .catch((err: unknown) =>
+        setVerificationError({
+          title: describeAppError(err).title,
+          lifted: liftedByARule(appErrorReasons(err)),
+        }),
+      )
       .finally(() => setSavingVerification(false));
   }, [
     canEdit,
@@ -1319,7 +1342,8 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
               />
             </div>
 
-            {verificationError && <ErrorBanner message={verificationError} />}
+            {verificationError && <ErrorBanner message={verificationError.title} />}
+            {verificationError?.lifted ? <WorkingRulesLink /> : null}
 
             <Button
               onClick={() => setConfirmAction("verify")}
@@ -1444,6 +1468,11 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
                     </li>
                   ))}
                 </ul>
+                {liftedByARule(blockingReasons) ? (
+                  <div className="mt-2">
+                    <WorkingRulesLink />
+                  </div>
+                ) : null}
               </div>
             )}
 
