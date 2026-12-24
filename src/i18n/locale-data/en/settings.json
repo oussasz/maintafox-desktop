@@ -605,6 +605,9 @@
     "updateFirst": "Before relaxing a rule, update every PC and every phone: an older device would refuse the work done under that rule.",
     "alwaysTwo": "Always two people, whatever the rule: verifying an isolation and its removal, forcing a lock off, lifting a missing qualification, and verifying a work order with a permit or from a \"safety\" request.",
     "thisMonth": "Decisions made alone this month: {{n}}",
+    "refusedOn": "The server refused to switch it on: the rule stays off. The plant's first administrator can switch it on.",
+    "refusedOff": "The server refused to switch it off: it is off on this PC only. The plant's first administrator can switch the rule off everywhere.",
+    "refusedChange": "refused by the server",
     "adminOnly": "Only an administrator can switch this rule on.",
     "allSites": "Apply to all sites ({{n}})",
     "declarerDecision": {

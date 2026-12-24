@@ -48,6 +48,7 @@ import {
   localDayBounds,
   notificationReason,
   notificationText,
+  syncKind,
   tomorrowMorning,
 } from "@/components/notifications/notification-text";
 import { usePermitTypeName } from "@/components/permits/permit-type-name";
@@ -322,6 +323,13 @@ export function NotificationInbox({
     syncRows.length,
     counts.by_module.find((m) => m.module_code === "sync")?.unread ?? 0,
   );
+  // One sentence for the row of the bell: what happened when all are of one kind, else a general one.
+  const syncKinds = new Set(syncRows.map(syncKind));
+  const [onlyKind] = syncKinds;
+  const syncBody =
+    onlyKind != null && syncKinds.size === 1 && syncCount === syncRows.length
+      ? t(`syncKind.${onlyKind}.body`)
+      : t("inbox.syncGroup.body");
   const groups = grouped && !compact ? groupByObject(listRows) : listRows.map((r) => [r]);
 
   const openSyncGroup = async () => {
@@ -350,7 +358,7 @@ export function NotificationInbox({
           <span className="block text-sm font-semibold text-text-primary">
             {t("inbox.syncGroup.title", { count: syncCount })}
           </span>
-          <p className="mt-0.5 text-sm text-text-muted">{t("inbox.syncGroup.body")}</p>
+          <p className="mt-0.5 text-sm text-text-muted">{syncBody}</p>
           <span className="mt-1 block text-xs font-medium text-primary">
             {t("inbox.syncGroup.action")}
           </span>

@@ -28,6 +28,48 @@ const typeName = (code: string, storedName: string) => {
 };
 
 describe("notification text", () => {
+  it("says what happened to a change that was not synchronised", () => {
+    const title = (message_params: Record<string, unknown> | null) =>
+      notificationText(
+        { title: "s", body: null, message_key: "sync_conflict", message_params },
+        t,
+        fmt,
+        typeName,
+      ).title;
+    const params = (entity_type: string, conflict_type: string, source_scope: string) => ({
+      entity_type,
+      conflict_type,
+      source_scope,
+    });
+    // Two PCs changed the same record, found here or by the server.
+    expect(title(params("equipment", "SERVER_CONFLICT", "outbox"))).toContain(
+      "messages.sync_conflict.title",
+    );
+    expect(title(params("site_settings", "CONCURRENT_EDIT", "inbound"))).toContain(
+      "messages.sync_conflict.title",
+    );
+    // The server refused a change of this PC.
+    const refused = "site_rule_right_required";
+    expect(title(params("site_settings", refused, "outbox"))).toBe("syncKind.ruleRefused.title");
+    expect(title(params("site_setting_events", refused, "outbox"))).toBe(
+      "syncKind.ruleRefused.title",
+    );
+    expect(title(params("work_orders", "signature_invalid", "outbox"))).toBe(
+      "syncKind.refused.title",
+    );
+    // Not sent, a received row not applied, or a notice written before the scope was stored.
+    expect(title(params("work_orders", "OUTBOX_DEAD_LETTER", "outbox"))).toBe(
+      "syncKind.notApplied.title",
+    );
+    expect(title(params("site_settings", "SITE_SETTING_UNAUDITED", "inbound"))).toBe(
+      "syncKind.notApplied.title",
+    );
+    expect(title({ entity_type: "site_settings", conflict_type: refused })).toBe(
+      "syncKind.notApplied.title",
+    );
+    expect(title(null)).toBe("syncKind.notApplied.title");
+  });
+
   it("names shipped permit types and keeps any other code as written", () => {
     const text = notificationText(
       {

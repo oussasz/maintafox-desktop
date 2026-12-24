@@ -14,6 +14,10 @@
 //! inbox the rule waits for it; without one it is a sync conflict for a person to decide — never
 //! applied silently ([`inbound_site_setting_check`], [`inbound_site_setting_event_check`]).
 //!
+//! A change made here that the server refused relaxes nothing here either: no other PC has it
+//! ([`server_refused_sql`]). The stored value stays as it was written; it reads as off, and the
+//! Settings page says so.
+//!
 //! A stored value that cannot be read never breaks the screens using it: the rule reads as its
 //! strict default and the Settings screen shows the value as unreadable.
 
@@ -79,20 +83,78 @@ fn get<T: sea_orm::TryGetable>(r: &QueryResult, col: &str) -> AppResult<T> {
     r.try_get("", col).map_err(|e| decode_err(col, e))
 }
 
+/// SQL condition: the server refused the change that the row `alias` of `table` records, whatever its
+/// reason, and has not taken it since. A change is known by its moment (`time`, the column holding
+/// it): sending it again, or "keep mine", makes another outbox row of the same change, and it stays
+/// refused until one of them is acknowledged. One received from the server was accepted there.
+fn server_refused_sql(table: &str, alias: &str, time: &str) -> String {
+    let same = |other: &str| {
+        format!(
+            "{other}.entity_type = '{table}' AND {other}.entity_sync_id = {alias}.entity_sync_id \
+             AND json_extract({other}.payload_json, '$.{time}') = {alias}.{time}"
+        )
+    };
+    format!(
+        "(EXISTS (SELECT 1 FROM sync_rejections sr JOIN sync_outbox so ON so.id = sr.linked_record_id \
+                   WHERE sr.source = 'outbox' AND sr.entity_type = '{table}' \
+                     AND sr.entity_sync_id = {alias}.entity_sync_id AND {}) \
+          AND NOT EXISTS (SELECT 1 FROM sync_outbox sa WHERE {} AND sa.status = 'acked') \
+          AND NOT EXISTS (SELECT 1 FROM sync_inbox si WHERE {} AND si.apply_status = 'applied'))",
+        same("so"),
+        same("sa"),
+        same("si"),
+    )
+}
+
+/// SQL condition: the server refused the last change of the rule `s` (`site_settings`), or the audited
+/// change it was made with ([`server_refused_sql`]). A rule without its event relaxes nothing on the
+/// PCs that receive it.
+fn rule_refused_sql() -> String {
+    format!(
+        "({} OR EXISTS (SELECT 1 FROM site_setting_events se \
+                         WHERE se.setting_key = s.setting_key AND se.changed_at = s.updated_at \
+                           AND (se.site_node_id = s.site_node_id OR se.site_node_id IN ({})) AND {}))",
+        server_refused_sql("site_settings", "s", "updated_at"),
+        crate::org::validation::NODES_REPLACED_BY_SQL.replace('?', "s.site_node_id"),
+        server_refused_sql("site_setting_events", "se", "changed_at"),
+    )
+}
+
+/// Whether the rule `entity_sync_id` held here is on and counts (not refused by the server).
+pub(crate) async fn rule_in_force<C: ConnectionTrait>(conn: &C, entity_sync_id: &str) -> AppResult<bool> {
+    let row = conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!(
+                "SELECT s.value_json, {} AS refused FROM site_settings s WHERE s.entity_sync_id = ?",
+                rule_refused_sql()
+            ),
+            [entity_sync_id.into()],
+        ))
+        .await?;
+    let Some(r) = row else { return Ok(false) };
+    Ok(bool_of(get::<Option<String>>(&r, "value_json")?.as_deref()) == Some(true) && get::<i64>(&r, "refused")? == 0)
+}
+
 /// The value of `key` at `site` (`None`: never set there). An unreadable stored value reads as
-/// `None` (the strict default applies) and is logged; the Settings screen flags it.
+/// `None` (the strict default applies) and is logged; the Settings screen flags it. A rule switched on
+/// here that the server refused reads as off ([`rule_refused_sql`]).
 pub async fn site_setting<C: ConnectionTrait>(db: &C, site_node_id: i64, key: &str) -> AppResult<Option<bool>> {
     let row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT value_json FROM site_settings WHERE site_node_id = ? AND setting_key = ?",
+            format!(
+                "SELECT s.value_json, {} AS refused FROM site_settings s WHERE s.site_node_id = ? AND s.setting_key = ?",
+                rule_refused_sql()
+            ),
             [site_node_id.into(), key.into()],
         ))
         .await?;
     let Some(r) = row else { return Ok(None) };
     let v: String = get(&r, "value_json")?;
+    let refused = get::<i64>(&r, "refused")? != 0;
     Ok(match serde_json::from_str::<bool>(v.trim()) {
-        Ok(b) => Some(b),
+        Ok(b) => Some(b && !refused),
         Err(_) => {
             tracing::error!(site_node_id, key, "site rule value unreadable: strict default applies");
             None
@@ -105,7 +167,8 @@ pub async fn site_setting<C: ConnectionTrait>(db: &C, site_node_id: i64, key: &s
 /// clocks may differ by [`MAX_CLOCK_SKEW_MINUTES`], so a value in force within that margin counts.
 ///
 /// Strict when it is not known: no change recorded, or one whose time cannot be read. A stored
-/// "off" whose own change has not arrived yet counts from its time.
+/// "off" whose own change has not arrived yet counts from its time. A rule switched on here that the
+/// server refused was never on ([`server_refused_sql`]).
 pub(crate) async fn site_setting_was_on<C: ConnectionTrait>(
     db: &C,
     site_node_id: i64,
@@ -116,12 +179,13 @@ pub(crate) async fn site_setting_was_on<C: ConnectionTrait>(
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             format!(
-                "SELECT e.changed_at AS at, e.new_value_json AS value, 0 AS stored, e.id AS seq \
+                "SELECT e.changed_at AS at, e.new_value_json AS value, 0 AS stored, e.id AS seq, {} AS refused \
                    FROM site_setting_events e \
                   WHERE (e.site_node_id = ? OR e.site_node_id IN ({})) AND e.setting_key = ? \
                  UNION ALL \
-                 SELECT s.updated_at, s.value_json, 1, 0 FROM site_settings s \
+                 SELECT s.updated_at, s.value_json, 1, 0, 0 FROM site_settings s \
                   WHERE s.site_node_id = ? AND s.setting_key = ?",
+                server_refused_sql("site_setting_events", "e", "changed_at"),
                 crate::org::validation::NODES_REPLACED_BY_SQL
             ),
             [
@@ -137,8 +201,8 @@ pub(crate) async fn site_setting_was_on<C: ConnectionTrait>(
     for r in &rows {
         let value = bool_of(get::<Option<String>>(r, "value")?.as_deref()).unwrap_or(false);
         let stored = get::<i64>(r, "stored")? != 0;
-        if stored && value {
-            // A rule switched on counts through its audited change only.
+        if value && (stored || get::<i64>(r, "refused")? != 0) {
+            // A rule switched on counts through its audited change only, and not one refused.
             continue;
         }
         let Some(changed) = get::<Option<String>>(r, "at")?.as_deref().and_then(instant) else {
@@ -161,8 +225,12 @@ pub struct SiteSettingView {
     pub site_node_id: i64,
     pub site_code: String,
     pub site_name: String,
-    /// `None`: never set at this site, or unreadable (the default applies).
+    /// `None`: never set at this site, or unreadable (the default applies). As [`site_setting`]: a
+    /// rule switched on here that the server refused is off.
     pub value: Option<bool>,
+    /// The last change, made here, was refused by the server: the value it set (on: it does not
+    /// count; off: it counts here, the other PCs keep the rule on).
+    pub refused_value: Option<bool>,
     /// The stored value cannot be read: the default applies until someone sets the rule again.
     pub value_unreadable: bool,
     pub default_value: bool,
@@ -189,13 +257,15 @@ pub async fn list_site_settings(db: &DatabaseConnection, key: &str) -> AppResult
             DbBackend::Sqlite,
             format!(
                 "SELECT n.id AS site_node_id, n.code AS site_code, n.name AS site_name, s.value_json, \
-                        COALESCE(u.display_name, u.username) AS updated_by_name, s.updated_at, s.row_version \
+                        COALESCE(u.display_name, u.username) AS updated_by_name, s.updated_at, s.row_version, \
+                        {} AS refused \
                  FROM org_nodes n \
                  JOIN org_node_types t ON t.id = n.node_type_id AND t.can_own_work = 1 \
                  LEFT JOIN site_settings s ON s.site_node_id = n.id AND s.setting_key = ? \
                  LEFT JOIN user_accounts u ON u.id = s.updated_by_id \
                  WHERE n.deleted_at IS NULL AND {NOT_A_DRAFT_NODE_SQL} \
-                 ORDER BY n.name COLLATE NOCASE, n.id"
+                 ORDER BY n.name COLLATE NOCASE, n.id",
+                rule_refused_sql()
             ),
             [key.into()],
         ))
@@ -205,15 +275,18 @@ pub async fn list_site_settings(db: &DatabaseConnection, key: &str) -> AppResult
         .map(|r| {
             let site: i64 = get(r, "site_node_id")?;
             let value_json: Option<String> = get(r, "value_json")?;
+            let refused = get::<i64>(r, "refused")? != 0;
             let parsed = value_json
                 .as_deref()
                 .map(|v| serde_json::from_str::<bool>(v.trim()).ok());
+            let refused_value = parsed.flatten().filter(|_| refused);
             Ok(SiteSettingView {
                 site_node_id: site,
                 self_decisions_this_month: counts.as_ref().map(|c| c.get(&site).copied().unwrap_or(0)),
                 site_code: get(r, "site_code")?,
                 site_name: get(r, "site_name")?,
-                value: parsed.flatten(),
+                value: parsed.flatten().map(|on| on && !refused),
+                refused_value,
                 value_unreadable: matches!(parsed, Some(None)),
                 default_value: def.default,
                 updated_by_name: get(r, "updated_by_name")?,
@@ -269,7 +342,11 @@ pub async fn set_site_setting(
     let current = tx
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT value_json, row_version FROM site_settings WHERE site_node_id = ? AND setting_key = ?",
+            format!(
+                "SELECT CASE WHEN {} THEN 'false' ELSE s.value_json END AS value_json, s.row_version \
+                   FROM site_settings s WHERE s.site_node_id = ? AND s.setting_key = ?",
+                rule_refused_sql()
+            ),
             [input.site_node_id.into(), input.key.clone().into()],
         ))
         .await?;
@@ -352,6 +429,8 @@ pub struct SiteSettingEvent {
     pub changed_by_name: Option<String>,
     pub required_step_up: bool,
     pub changed_at: String,
+    /// Made here and refused by the server.
+    pub refused: bool,
 }
 
 /// The changes of `key` at a site, newest first, including those made at the nodes it replaced
@@ -368,10 +447,11 @@ pub async fn list_site_setting_events(
             DbBackend::Sqlite,
             format!(
                 "SELECT e.id, e.old_value_json, e.new_value_json, e.reason, e.required_step_up, e.changed_at, \
-                        COALESCE(u.display_name, u.username) AS changed_by_name \
+                        COALESCE(u.display_name, u.username) AS changed_by_name, {} AS refused \
                  FROM site_setting_events e LEFT JOIN user_accounts u ON u.id = e.changed_by_id \
                  WHERE (e.site_node_id = ? OR e.site_node_id IN ({})) AND e.setting_key = ? \
                  ORDER BY e.changed_at DESC, e.id DESC LIMIT ?",
+                server_refused_sql("site_setting_events", "e", "changed_at"),
                 crate::org::validation::NODES_REPLACED_BY_SQL
             ),
             [
@@ -395,6 +475,7 @@ pub async fn list_site_setting_events(
                 changed_by_name: get(r, "changed_by_name")?,
                 required_step_up: get::<i64>(r, "required_step_up")? != 0,
                 changed_at: get(r, "changed_at")?,
+                refused: get::<i64>(r, "refused")? != 0,
             })
         })
         .collect()
@@ -750,7 +831,7 @@ async fn moved_by_publish<C: ConnectionTrait>(
     let Some(held) = conn
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT s.site_node_id, s.setting_key, s.value_json, s.updated_by_id, s.updated_at, \
+            "SELECT s.site_node_id, s.setting_key, s.updated_by_id, s.updated_at, \
                     CASE WHEN n.deleted_at IS NULL THEN 0 ELSE 1 END AS site_deleted \
              FROM site_settings s JOIN org_nodes n ON n.id = s.site_node_id \
              WHERE s.entity_sync_id = ?",
@@ -762,7 +843,7 @@ async fn moved_by_publish<C: ConnectionTrait>(
     };
     let held_site: i64 = get(&held, "site_node_id")?;
     let held_key: String = get(&held, "setting_key")?;
-    let held_on = bool_of(Some(get::<String>(&held, "value_json")?.as_str())) == Some(true);
+    let held_on = rule_in_force(conn, entity_sync_id).await?;
     if held_site == site || held_key != key || !held_on || get::<i64>(&held, "site_deleted")? == 0 {
         return Ok(None);
     }

@@ -5,8 +5,8 @@ use chrono::{DateTime, Duration, Utc};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 
 use super::site::{
-    inbound_site_setting_event_check, set_site_setting, site_setting, site_setting_was_on, InboundVerdict,
-    SetSiteSettingInput, SITE_SETTINGS,
+    inbound_site_setting_event_check, list_site_setting_events, list_site_settings, set_site_setting, site_setting,
+    site_setting_was_on, InboundVerdict, SetSiteSettingInput, SITE_SETTINGS,
 };
 use crate::wo::self_verification::SELF_VERIFICATION_SETTING;
 
@@ -328,4 +328,213 @@ async fn a_received_change_is_judged_by_the_same_right() {
 
     // The rule held here before stays as it was.
     assert_eq!(site_setting(&db, 1, key).await.expect("read"), Some(true));
+}
+
+/// The server's answer to everything `db` has to send: every change taken, except those of the entity
+/// types in `refused`.
+async fn server_answers(db: &DatabaseConnection, batch: &str, refused: &[&str]) {
+    use crate::sync::domain::{ApplySyncBatchInput, SyncAckInput, SyncRejectedItemInput};
+    let push = crate::sync::queries::get_sync_push_payload(db, Some(1000))
+        .await
+        .expect("push");
+    let (mut acknowledged_items, mut rejected_items) = (Vec::new(), Vec::new());
+    for item in push.outbox_batch {
+        if refused.contains(&item.entity_type.as_str()) {
+            rejected_items.push(SyncRejectedItemInput {
+                idempotency_key: item.idempotency_key,
+                entity_sync_id: item.entity_sync_id,
+                operation: item.operation,
+                rejection_code: "site_rule_right_required".into(),
+                rejection_message: "The author does not hold adm.settings.".into(),
+            });
+        } else {
+            acknowledged_items.push(SyncAckInput {
+                idempotency_key: item.idempotency_key,
+                entity_sync_id: item.entity_sync_id,
+                operation: item.operation,
+                server_seq: Some(1),
+                duplicate: false,
+            });
+        }
+    }
+    assert_eq!(
+        rejected_items.is_empty(),
+        refused.is_empty(),
+        "{batch}: something to refuse"
+    );
+    crate::sync::queries::apply_sync_batch(
+        db,
+        ApplySyncBatchInput {
+            protocol_version: crate::sync::domain::SYNC_PROTOCOL_VERSION_V2.to_string(),
+            server_batch_id: batch.to_string(),
+            checkpoint_token: format!("cp-{batch}"),
+            acknowledged_items,
+            rejected_items,
+            inbound_items: vec![],
+            conflict_items: vec![],
+            policy_metadata_json: None,
+        },
+    )
+    .await
+    .expect("answer");
+}
+
+/// A planning site of a PC that synchronises, with nothing left to send, and its administrator.
+async fn synced_site() -> (DatabaseConnection, i64, i32) {
+    use crate::sync::test_support::{scalar_i64, started_device_db, RowFactory};
+    let db = started_device_db().await;
+    let site = RowFactory::for_device(1)
+        .create(&db, "org_nodes")
+        .await
+        .expect("site")
+        .rowid;
+    owns_work(&db, site).await;
+    exec(
+        &db,
+        "UPDATE org_nodes SET deleted_at = NULL WHERE id = ?",
+        vec![site.into()],
+    )
+    .await;
+    server_answers(&db, "b-start", &[]).await;
+    let admin = scalar_i64(&db, "SELECT id FROM user_accounts WHERE username = 'admin'", vec![]).await;
+    (db, site, i32::try_from(admin).expect("id"))
+}
+
+/// `actor` sets the rule at `site`, `hours` ago: the changes of a test are at different moments.
+async fn change_at(db: &DatabaseConnection, site: i64, key: &str, value: bool, actor: i32, hours: i64) {
+    let expected_row_version = view(db, site, key).await.row_version;
+    set_site_setting(
+        db,
+        &SetSiteSettingInput {
+            site_node_id: site,
+            key: key.into(),
+            value,
+            reason: "Un seul responsable sur ce site".into(),
+            expected_row_version,
+        },
+        actor,
+        true,
+    )
+    .await
+    .expect("changed here");
+    let at = stamp(Utc::now() - Duration::hours(hours));
+    exec(
+        db,
+        "UPDATE site_settings SET updated_at = ? WHERE site_node_id = ? AND setting_key = ?",
+        vec![at.clone().into(), site.into(), key.into()],
+    )
+    .await;
+    exec(
+        db,
+        "UPDATE site_setting_events SET changed_at = ? WHERE id = (SELECT MAX(id) FROM site_setting_events)",
+        vec![at.into()],
+    )
+    .await;
+}
+
+async fn view(db: &DatabaseConnection, site: i64, key: &str) -> super::site::SiteSettingView {
+    list_site_settings(db, key)
+        .await
+        .expect("rules")
+        .into_iter()
+        .find(|s| s.site_node_id == site)
+        .expect("site")
+}
+
+/// Whether the rule is on: now, for work done an hour ago, and on the Settings page.
+async fn on_everywhere(db: &DatabaseConnection, site: i64, key: &str) -> [bool; 3] {
+    [
+        site_setting(db, site, key).await.expect("read") == Some(true),
+        site_setting_was_on(db, site, key, Utc::now() - Duration::hours(1))
+            .await
+            .expect("read"),
+        view(db, site, key).await.value == Some(true),
+    ]
+}
+
+/// The server refused the rule, or its audited change alone: it does not count here, before and after
+/// it is sent again, until the server takes it.
+#[tokio::test]
+async fn a_rule_the_server_refused_is_off_until_it_is_accepted() {
+    for refused in [
+        &["site_settings", "site_setting_events"][..],
+        &["site_setting_events"][..],
+    ] {
+        let (db, site, admin) = synced_site().await;
+        let key = SELF_VERIFICATION_SETTING;
+        change_at(&db, site, key, true, admin, 5).await;
+        assert_eq!(
+            on_everywhere(&db, site, key).await,
+            [true; 3],
+            "in force until the server answers"
+        );
+        server_answers(&db, "b-refused", refused).await;
+        assert_eq!(on_everywhere(&db, site, key).await, [false; 3], "{refused:?}");
+        assert_eq!(view(&db, site, key).await.refused_value, Some(true));
+        let history = list_site_setting_events(&db, site, key, 10).await.expect("history");
+        assert!(history[0].refused && history[0].new_value, "{history:?}");
+
+        // The bell knows that the server refused it.
+        let notices = crate::notifications::watchers::candidates(&db, "sync_conflict", Utc::now(), None, true)
+            .await
+            .expect("notices");
+        assert_eq!(notices.len(), refused.len());
+        for notice in &notices {
+            assert_eq!(notice.params["source_scope"], "outbox");
+            assert_eq!(notice.params["conflict_type"], "site_rule_right_required");
+        }
+
+        // Sent again ("retry"): still refused while the server has not answered.
+        exec(
+            &db,
+            "UPDATE sync_outbox SET status = 'pending', rejection_code = NULL WHERE status = 'rejected'",
+            vec![],
+        )
+        .await;
+        assert_eq!(on_everywhere(&db, site, key).await, [false; 3], "sent again");
+        server_answers(&db, "b-accepted", &[]).await;
+        assert_eq!(on_everywhere(&db, site, key).await, [true; 3], "accepted");
+        assert_eq!(view(&db, site, key).await.refused_value, None);
+    }
+}
+
+/// "Keep mine" sends the same change again under a new outbox row: it does not switch the rule on.
+/// A new change that the server takes does.
+#[tokio::test]
+async fn keeping_a_refused_rule_does_not_switch_it_on() {
+    let (db, site, admin) = synced_site().await;
+    let key = SELF_VERIFICATION_SETTING;
+    change_at(&db, site, key, true, admin, 5).await;
+    server_answers(&db, "b-refused", &["site_settings", "site_setting_events"]).await;
+    let conflicts = crate::sync::queries::list_sync_conflicts(&db, Default::default())
+        .await
+        .expect("conflicts");
+    assert_eq!(conflicts.len(), 2, "{conflicts:?}");
+    for conflict in &conflicts {
+        crate::sync::conflicts::keep_local_version(&db, conflict)
+            .await
+            .expect("keep mine");
+    }
+    assert_eq!(on_everywhere(&db, site, key).await, [false; 3], "kept, not accepted");
+    server_answers(&db, "b-refused-again", &["site_settings", "site_setting_events"]).await;
+    assert_eq!(on_everywhere(&db, site, key).await, [false; 3], "refused again");
+
+    change_at(&db, site, key, true, admin, 3).await;
+    let history = list_site_setting_events(&db, site, key, 10).await.expect("history");
+    assert_eq!(history[0].old_value, Some(false), "it was not on");
+    server_answers(&db, "b-new", &[]).await;
+    assert_eq!(on_everywhere(&db, site, key).await, [true; 3], "a new change, taken");
+}
+
+/// A refused "off" is the strict side: it counts here, and the page says that the others keep it on.
+#[tokio::test]
+async fn a_refused_switch_off_stays_off_here() {
+    let (db, site, admin) = synced_site().await;
+    let key = SELF_VERIFICATION_SETTING;
+    change_at(&db, site, key, true, admin, 5).await;
+    server_answers(&db, "b-on", &[]).await;
+    change_at(&db, site, key, false, admin, 3).await;
+    server_answers(&db, "b-off", &["site_settings", "site_setting_events"]).await;
+    assert_eq!(on_everywhere(&db, site, key).await, [false; 3]);
+    assert_eq!(view(&db, site, key).await.refused_value, Some(false));
 }

@@ -385,6 +385,11 @@ const SiteSettingViewSchema = z.object({
   site_name: z.string(),
   /** `null`: never set at this site, or unreadable (the default applies). */
   value: z.boolean().nullable(),
+  /**
+   * The last change, made on this PC, was refused by the server: the value it set. On: it does not
+   * count (`value` is false). Off: it counts here, the other PCs keep the rule on.
+   */
+  refused_value: z.boolean().nullable().optional(),
   /** The stored value cannot be read: the default applies until the rule is set again. */
   value_unreadable: z.boolean(),
   default_value: z.boolean(),
@@ -404,6 +409,8 @@ const SiteSettingEventSchema = z.object({
   changed_by_name: z.string().nullable(),
   required_step_up: z.boolean(),
   changed_at: z.string(),
+  /** Made on this PC and refused by the server. */
+  refused: z.boolean().optional(),
 });
 export type SiteSettingEvent = z.infer<typeof SiteSettingEventSchema>;
 

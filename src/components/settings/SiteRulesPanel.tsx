@@ -194,6 +194,14 @@ export function SiteRulesPanel({
                     {site.self_decisions_this_month != null ? (
                       <span>{t("siteRules.thisMonth", { n: site.self_decisions_this_month })}</span>
                     ) : null}
+                    {site.refused_value != null ? (
+                      <StatusChip
+                        tone="danger"
+                        label={t(
+                          site.refused_value ? "siteRules.refusedOn" : "siteRules.refusedOff",
+                        )}
+                      />
+                    ) : null}
                     {!effective && !maySwitchOn ? <span>{t("siteRules.adminOnly")}</span> : null}
                   </p>
                 </div>
@@ -239,6 +247,7 @@ export function SiteRulesPanel({
                         {onOff(e.new_value)}
                         {" · "}
                         {e.reason}
+                        {e.refused ? ` · ${t("siteRules.refusedChange")}` : null}
                       </li>
                     ))}
                   </ul>

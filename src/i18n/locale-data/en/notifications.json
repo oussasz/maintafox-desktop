@@ -104,9 +104,9 @@
     "snoozedUntil": "Snoozed until {{when}}",
     "groupByObject": "Group by record",
     "syncGroup": {
-      "title_one": "{{count}} synchronisation conflict to review",
-      "title_other": "{{count}} synchronisation conflicts to review",
-      "body": "Two PCs changed the same information: choose the right version.",
+      "title_one": "{{count}} synchronisation item to review",
+      "title_other": "{{count}} synchronisation items to review",
+      "body": "Open synchronisation to see what happened and what to do.",
       "action": "Open synchronisation"
     },
     "groupCount_one": "({{count}} notification)",
@@ -607,5 +607,23 @@
     "showLess": "Show fewer",
     "showOthers_one": "Show the other notice",
     "showOthers_other": "Show the {{count}} other notices"
+  },
+  "syncKind": {
+    "twoPcs": {
+      "title": "Synchronisation conflict to review",
+      "body": "Two PCs changed the same information: choose the right version."
+    },
+    "refused": {
+      "title": "Change refused by the server",
+      "body": "The server refused a change made on this PC: the other PCs did not receive it. Open synchronisation to see why."
+    },
+    "ruleRefused": {
+      "title": "Working rule refused by the server",
+      "body": "The server refused a change of a working rule made on this PC. A rule switched on this way does not apply. See Settings › Working rules."
+    },
+    "notApplied": {
+      "title": "Change not synchronised, to review",
+      "body": "A change could not be sent or applied. Open synchronisation to see why."
+    }
   }
 }

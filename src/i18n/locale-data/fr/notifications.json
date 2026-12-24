@@ -104,9 +104,9 @@
     "snoozedUntil": "Reportée jusqu'au {{when}}",
     "groupByObject": "Regrouper par fiche",
     "syncGroup": {
-      "title_one": "{{count}} conflit de synchronisation à examiner",
-      "title_other": "{{count}} conflits de synchronisation à examiner",
-      "body": "Deux postes ont modifié la même information : choisissez la bonne version.",
+      "title_one": "{{count}} point de synchronisation à examiner",
+      "title_other": "{{count}} points de synchronisation à examiner",
+      "body": "Ouvrez la synchronisation pour voir ce qui s'est passé et quoi faire.",
       "action": "Ouvrir la synchronisation"
     },
     "groupCount_one": "({{count}} notification)",
@@ -607,5 +607,23 @@
     "showLess": "Réduire la liste",
     "showOthers_one": "Voir l’autre avis",
     "showOthers_other": "Voir les {{count}} autres avis"
+  },
+  "syncKind": {
+    "twoPcs": {
+      "title": "Conflit de synchronisation à examiner",
+      "body": "Deux postes ont modifié la même information : choisissez la bonne version."
+    },
+    "refused": {
+      "title": "Changement refusé par le serveur",
+      "body": "Le serveur a refusé un changement fait sur ce poste : les autres postes ne l'ont pas reçu. Ouvrez la synchronisation pour en voir la raison."
+    },
+    "ruleRefused": {
+      "title": "Règle de travail refusée par le serveur",
+      "body": "Le serveur a refusé un changement de règle de travail fait sur ce poste. Une règle activée ainsi ne s'applique pas. Voir Paramètres › Règles de travail."
+    },
+    "notApplied": {
+      "title": "Changement non synchronisé à examiner",
+      "body": "Un changement n'a pas pu être envoyé ou appliqué. Ouvrez la synchronisation pour en voir la raison."
+    }
   }
 }
