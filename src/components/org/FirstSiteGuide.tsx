@@ -89,7 +89,9 @@ export function FirstSiteGuide({ onAddSite, onLevelsChanged, onStepShown }: Firs
   const step = offered && snapshot ? last.current : null;
 
   // Before the screen is painted: the same command is never seen twice, even for an instant.
-  useLayoutEffect(() => onStepShown(step), [onStepShown, step]);
+  useLayoutEffect(() => {
+    onStepShown(step);
+  }, [onStepShown, step]);
 
   if (!snapshot || step === null) return null;
 

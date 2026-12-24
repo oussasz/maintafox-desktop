@@ -21,6 +21,7 @@ import { useOrgGovernanceStore } from "@/stores/org-governance-store";
 import { P } from "@shared/rbac/permissions.generated";
 
 import { AbandonOrgDraftDialog, OrgStructureDraftDialog } from "./OrgStructureDraftDialog";
+import type { FirstSiteStep } from "./first-site";
 
 function AbandonDraftButton({ onClick }: { onClick: () => void }) {
   const { t } = useTranslation("org");
@@ -101,11 +102,15 @@ function DraftPrimaryActions({
 }
 
 interface OrgDesignerLifecycleBarProps {
-  /** The first-site guide is shown above and gives the next click: it is not repeated here. */
-  guided?: boolean;
+  /**
+   * The step the first-site guide shows above, null without it: its command is not repeated here.
+   * At `done` the guide leads elsewhere, so the way to start a draft stays, as a quiet button.
+   */
+  guideStep?: FirstSiteStep | null;
 }
 
-export function OrgDesignerLifecycleBar({ guided = false }: OrgDesignerLifecycleBarProps) {
+export function OrgDesignerLifecycleBar({ guideStep = null }: OrgDesignerLifecycleBarProps) {
+  const guided = guideStep !== null;
   const { t } = useTranslation("org");
   const snapshot = useOrgDesignerStore((s) => s.snapshot);
   const workspaceMode = useOrgDesignerStore((s) => s.workspaceMode);
@@ -241,6 +246,22 @@ export function OrgDesignerLifecycleBar({ guided = false }: OrgDesignerLifecycle
             </Button>
           </PermissionGate>
         </div>
+      )}
+
+      {hasActive && !hasDraft && guideStep === "done" && (
+        <PermissionGate permission={P.ORG_ADMIN}>
+          <div className="flex justify-end pb-f8">
+            <Button
+              variant="outline"
+              className="gap-1.5"
+              onClick={() => setForkOpen(true)}
+              data-guide="org-draft"
+            >
+              <Plus aria-hidden />
+              {t("lifecycle.startVersionFromPublished")}
+            </Button>
+          </div>
+        </PermissionGate>
       )}
 
       <OrgStructureDraftDialog

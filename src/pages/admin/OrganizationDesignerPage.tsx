@@ -236,7 +236,7 @@ export function OrganizationDesignerPage() {
         onStepShown={setGuideStep}
       />
 
-      <OrgDesignerLifecycleBar guided={guideStep !== null} />
+      <OrgDesignerLifecycleBar guideStep={guideStep} />
 
       <DraftStatusBanner
         draftModelId={snapshot?.draft_model_id ?? null}

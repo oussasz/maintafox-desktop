@@ -10,6 +10,7 @@
 
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 
 // ── Service mocks ─────────────────────────────────────────────────────────────
@@ -45,6 +46,13 @@ vi.mock("@/services/org-node-service", () => ({
   getOrgNode: (...args: unknown[]) => mockGetOrgNode(...args),
   listOrgNodeResponsibilities: (...args: unknown[]) => mockListOrgNodeResponsibilities(...args),
   listOrgEntityBindings: (...args: unknown[]) => mockListOrgEntityBindings(...args),
+}));
+
+// The levels of the draft, read by the first-site guide.
+vi.mock("@/services/org-service", async (original) => ({
+  ...(await original<object>()),
+  listOrgNodeTypes: () => Promise.resolve([]),
+  listOrgRelationshipRules: () => Promise.resolve([]),
 }));
 
 // i18n pass-through: returns the key as text
@@ -367,7 +375,7 @@ describe("Supervisor Verification — Sprint S3 Governance UI", () => {
     ) => {
       mockGetOrgDesignerSnapshot.mockResolvedValue(snapshot);
       mockValidateOrgModelForPublish.mockResolvedValue(validation);
-      render(<OrganizationDesignerPage />);
+      render(<OrganizationDesignerPage />, { wrapper: MemoryRouter });
       await screen.findByTestId("first-site-guide");
       if (snapshot.draft_model_id !== null) {
         act(() => useOrgDesignerStore.setState({ workspaceMode: "draft" }));
@@ -392,6 +400,36 @@ describe("Supervisor Verification — Sprint S3 Governance UI", () => {
       close();
       expect(screen.getByText("lifecycle.draftModeBanner")).toBeInTheDocument();
       expect(screen.getAllByTestId("publish-button")).toHaveLength(1);
+    });
+
+    it("keeps a way to start a draft once the site is in service", async () => {
+      await open(publishStep);
+      const published = { ...activeSnapshot, draft_model_id: null, draft_model_version: null };
+      act(() =>
+        useOrgDesignerStore.setState({
+          snapshot: { ...published, nodes: [company, site] },
+          workspaceMode: "published",
+        }),
+      );
+      expect(screen.getByRole("button", { name: "firstSite.done.action" })).toBeInTheDocument();
+      expect(screen.queryByText("lifecycle.publishedNoDraft")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "lifecycle.startVersionFromPublished" }));
+      expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    });
+
+    it("keeps a warning in full, before the publication too", async () => {
+      await open(
+        { ...publishStep, nodes: [company] },
+        {
+          ...passValidation,
+          issue_count: 1,
+          issues: [
+            { code: "W", severity: "warning", message: "look at this", related_id: 5, params: {} },
+          ],
+        },
+      );
+      expect(await screen.findByTestId("draft-status-banner")).toHaveTextContent("look at this");
+      expect(screen.getByText("lifecycle.draftModeBanner")).toBeInTheDocument();
     });
 
     it("keeps what blocks the publication in full", async () => {
