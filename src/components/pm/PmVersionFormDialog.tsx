@@ -247,7 +247,7 @@ export function PmVersionFormDialog({
   const intervalWords = pmCalendarWords(t, trigger.intervalUnit, trigger.intervalValue);
 
   function meterSpecError(spec: PmMeterSpec): string | null {
-    if (spec.interval == null || spec.interval < 1) return t("errors.meterIntervalRequired");
+    if (spec.interval == null || spec.interval <= 0) return t("errors.meterIntervalRequired");
     if (planAssetId != null && spec.assetMeterId == null) return t("errors.meterRequired");
     if (planAssetId == null && !spec.meterType) return t("errors.meterTypeRequired");
     if (spec.startReading != null && spec.startReading < 0) return t("errors.startReadingRequired");

@@ -522,7 +522,7 @@
     "PM_PUBLISHER_IS_AUTHOR": "You wrote version {{version}} of plan {{plan}}: another person publishes it (four-eyes).",
     "PM_PUBLISH_AUTHOR_UNKNOWN": "Version {{version}} of plan {{plan}}: who wrote it is not recorded (written before the update). Edit it once, then another person publishes it.",
     "intervalRequired": "Enter the interval value: a whole number, 1 or more.",
-    "meterIntervalRequired": "Enter the meter interval: 1 or more.",
+    "meterIntervalRequired": "Enter the meter interval: a number above 0.",
     "toleranceRequired": "Enter the tolerance before and after: 0 or more.",
     "horizonRequired": "Enter a number of days between 1 and {{max}}."
   },
@@ -581,6 +581,7 @@
     "orMeter": "or every {{value}} on the meter",
     "meter": "Every {{value}} on the meter",
     "event": "On each {{code}} event",
-    "condition": "When condition {{code}} is met"
+    "condition": "When condition {{code}} is met",
+    "threshold": "Once, at reading {{value}}"
   }
 }

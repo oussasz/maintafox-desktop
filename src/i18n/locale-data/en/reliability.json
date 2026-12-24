@@ -2489,7 +2489,8 @@
         "beta": "β (%)",
         "betaHelp": "Share of failures due to a cause common to the whole group.",
         "text": "Text",
-        "law": "Law"
+        "law": "Law",
+        "voteKEmpty": "Enter a number, 1 or more. The value {{k}} is kept meanwhile."
       },
       "empty": {
         "body": "The diagram is empty. Place blocks with the palette, or start from the study’s equipment.",

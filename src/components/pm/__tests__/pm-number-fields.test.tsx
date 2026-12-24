@@ -160,6 +160,9 @@ describe("preventive number fields", () => {
     expect(words("fixed", '{"interval_unit":"week","interval_value":1}')).toBe("Every week");
     expect(words("fixed", '{"interval_unit":"week"}')).toBeNull();
     expect(words("meter", '{"interval_value":250}')).toBe("Every 250 on the meter");
+    expect(words("meter", '{"threshold_value":900,"interval_value":250}')).toBe(
+      "Once, at reading 900",
+    );
     expect(words("fixed", "not json")).toBeNull();
   });
 });

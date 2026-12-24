@@ -885,7 +885,9 @@ export function PmPlanDetailDialog({
                 data={occurrences}
                 isLoading={detailLoading === true && occurrences.length === 0}
                 emptyMessage={t(
-                  awaitingForecast ? "empty.noOccurrencesYet" : "empty.noOccurrences",
+                  awaitingForecast && createAction.show
+                    ? "empty.noOccurrencesYet"
+                    : "empty.noOccurrences",
                 )}
               />
               {awaitingForecast && createAction.show ? (

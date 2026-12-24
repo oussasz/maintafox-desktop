@@ -44,7 +44,7 @@ export function pmTriggerWords(
   const onMeter = (spec: unknown): number | null => {
     if (!spec || typeof spec !== "object") return null;
     const block = spec as Record<string, unknown>;
-    return positive(block["interval_value"] ?? block["threshold_value"]);
+    return positive(block["interval_value"]);
   };
   if (strategy === "fixed" || strategy === "floating") {
     const unit = typeof obj["interval_unit"] === "string" ? obj["interval_unit"] : "day";
@@ -54,6 +54,9 @@ export function pmTriggerWords(
     return `${calendar} ${t("cadence.orMeter", { value: formatNumber(meter) })}`;
   }
   if (strategy === "meter") {
+    // A single reading to reach (older plans): generation takes it over any interval.
+    const threshold = positive(obj["threshold_value"]);
+    if (threshold != null) return t("cadence.threshold", { value: formatNumber(threshold) });
     const meter = onMeter(obj);
     return meter == null ? null : t("cadence.meter", { value: formatNumber(meter) });
   }
