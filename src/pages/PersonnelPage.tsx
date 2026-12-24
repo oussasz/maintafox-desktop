@@ -113,7 +113,11 @@ export function PersonnelPage() {
       ? requestedTab
       : "directory",
   );
-  const [searchInput, setSearchInput] = useState("");
+  // The store keeps the search while the page is closed: the box starts from it, so a list that is
+  // still narrowed says so and can be reset.
+  const [searchInput, setSearchInput] = useState(
+    () => usePersonnelStore.getState().filter.search ?? "",
+  );
   const isDirectoryTab = activeTab === "directory";
   const isAvailabilityTab = activeTab === "availability";
   const isTeamsTab = activeTab === "teams";

@@ -140,7 +140,10 @@ export function WorkOrdersPage() {
 
   // ── Search / filters (SmartFilterBar) ─────────────────────────────────
 
-  const [searchInput, setSearchInput] = useState("");
+  // The store keeps the list's filters while the page is closed: every control starts from them,
+  // so a list that is still narrowed says so and can be reset.
+  const [kept] = useState(() => useWoStore.getState().filter);
+  const [searchInput, setSearchInput] = useState(kept.search ?? "");
   const [dashboardTick, setDashboardTick] = useState(0);
   const [integrityTick, setIntegrityTick] = useState(0);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -197,27 +200,67 @@ export function WorkOrdersPage() {
     [urgencyLevels, urgencyLabelOf],
   );
 
-  const [statusFilter, setStatusFilter] = useState<string | null>(null);
-  const [lifecycleFilter, setLifecycleFilter] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string | null>(kept.status_codes?.[0] ?? null);
+  const [lifecycleFilter, setLifecycleFilter] = useState<string | null>(
+    kept.lifecycle_states?.[0] ?? null,
+  );
   const [printError, setPrintError] = useState<string | null>(null);
-  const [typeFilter, setTypeFilter] = useState<string | null>(null);
-  const [priorityFilter, setPriorityFilter] = useState<string | null>(null);
+  const [typeFilter, setTypeFilter] = useState<string | null>(() =>
+    useWoStore.getState().filterMix ? null : (kept.type_codes?.[0] ?? null),
+  );
+  const [priorityFilter, setPriorityFilter] = useState<string | null>(kept.urgency_code ?? null);
   /** From a dashboard link: open work orders only (shown as a chip, clearable). */
-  const [scopeFilter, setScopeFilter] = useState<ListScope | null>(null);
+  const [scopeFilter, setScopeFilter] = useState<ListScope | null>(
+    kept.overdue_only
+      ? "overdue"
+      : kept.not_closed_only
+        ? "not_closed"
+        : kept.open_only
+          ? "open"
+          : null,
+  );
   // "Planificateur à désigner": the OTs without a planner, for those who may name one (CMMS
   // Advisor 2026-11-06, option b). The backend still limits the list to the user's sites.
-  const [plannerFilter, setPlannerFilter] = useState<string | null>(null);
+  const [plannerFilter, setPlannerFilter] = useState<string | null>(
+    kept.planner_unassigned ? PLANNER_TO_NAME : null,
+  );
   const mayNamePlanners = can(P.OT_APPROVE) || can(P.PLAN_CONFIRM);
   /** From a work-mix link (SMRP / home): every type of that nature group (chip, clearable). */
-  const [mixFilter, setMixFilter] = useState<WorkMix | null>(null);
+  const mixFilter = useWoStore((s) => s.filterMix);
+  const setMixFilter = useWoStore((s) => s.setFilterMix);
   /** With a work-mix link: the period the indicator counted (completed in it); chip, clearable. */
-  const [completedWindow, setCompletedWindow] = useState<{ from: string; to: string } | null>(null);
+  const [completedWindow, setCompletedWindow] = useState<{ from: string; to: string } | null>(
+    kept.completed_from && kept.completed_to
+      ? { from: kept.completed_from, to: kept.completed_to }
+      : null,
+  );
   /** From a RAMS failure figure: the OTs behind the failures it counts (chip, clearable). */
-  const [ramsFailures, setRamsFailures] = useState<RamsFailureLink | null>(null);
+  const [ramsFailures, setRamsFailures] = useState<RamsFailureLink | null>(
+    kept.rams_failures
+      ? {
+          from: kept.rams_failures.period_start,
+          to: kept.rams_failures.period_end,
+          classId: kept.rams_failures.equipment_class_id ?? null,
+          orgNodeId: kept.rams_failures.org_node_id ?? null,
+        }
+      : null,
+  );
   /** From an equipment link: one asset (chip shows its code). */
   const [equipmentFilter, setEquipmentFilter] = useState<{ id: number; label: string } | null>(
-    null,
+    kept.equipment_id != null ? { id: kept.equipment_id, label: `#${kept.equipment_id}` } : null,
   );
+
+  // Name the asset of a filter kept from an earlier visit (the chip holds only its number).
+  useEffect(() => {
+    const id = kept.equipment_id;
+    if (id == null) return;
+    void getAssetByIdSilent(id).then((asset) => {
+      if (!asset) return;
+      setEquipmentFilter((current) =>
+        current?.id === id ? { id, label: `${asset.asset_code} — ${asset.asset_name}` } : current,
+      );
+    });
+  }, [kept]);
 
   const onSearchChange = useCallback(
     (val: string) => {
@@ -253,6 +296,7 @@ export function WorkOrdersPage() {
   const handleTypeFilter = useCallback(
     (val: string | null) => {
       setTypeFilter(val);
+      setMixFilter(null);
       setFilter({ type_codes: val ? [val] : null });
       void loadWos();
     },
