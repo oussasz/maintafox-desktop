@@ -1,15 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { RailBrand } from "@/components/branding/RailBrand";
+import { SegmentedChoice } from "@/components/analytics/SegmentedChoice";
+import { RailBrand, hasNameRoom } from "@/components/branding/RailBrand";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Label } from "@/components/ui/label";
 import { SettingsPanel } from "@/components/ui/settings-panel";
 import { Switch } from "@/components/ui/switch";
 import { appErrorReason } from "@/lib/app-error";
-import { COMPANY_LOGO_TYPES, CompanyLogoError, prepareCompanyLogo } from "@/lib/company-logo-image";
-import { type CompanyLogo, setCompanyLogo } from "@/services/company-logo-service";
+import {
+  COMPANY_LOGO_TYPES,
+  CompanyLogoError,
+  prepareCompanyLogo,
+  prepareMenuLogo,
+} from "@/lib/company-logo-image";
+import {
+  type CompanyLogo,
+  type LogoMenuStyle,
+  setCompanyLogo,
+} from "@/services/company-logo-service";
 import { useCompanyLogoStore } from "@/store/company-logo-store";
 
 interface CompanyLogoSettingsPanelProps {
@@ -35,6 +45,7 @@ export function CompanyLogoSettingsPanel({ onToast }: CompanyLogoSettingsPanelPr
   const [busy, setBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const whiteFileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     void refresh();
@@ -43,11 +54,19 @@ export function CompanyLogoSettingsPanel({ onToast }: CompanyLogoSettingsPanelPr
 
   const shown = draft ?? stored ?? null;
 
-  const choose = async (file: File | undefined) => {
+  /** Only what can be shown: a white version when there is one, the name when it is known. */
+  const styles = (["original", "white", "name"] as LogoMenuStyle[]).filter(
+    (style) =>
+      (style !== "white" || shown?.white != null) && (style !== "name" || companyName !== null),
+  );
+  /** The name alone is asked, and the licence gives none: nothing of the company would show. */
+  const nothingToShow = shown?.menuStyle === "name" && companyName === null;
+
+  const prepare = async (file: File | undefined, read: (file: File) => Promise<CompanyLogo>) => {
     if (!file) return;
     setBusy(true);
     try {
-      setDraft(await prepareCompanyLogo(file));
+      setDraft(await read(file));
     } catch (err) {
       const reason = err instanceof CompanyLogoError ? err.reason : "unreadable";
       onToast({
@@ -92,25 +111,34 @@ export function CompanyLogoSettingsPanel({ onToast }: CompanyLogoSettingsPanelPr
           <RailBrand logo={shown} companyName={companyName} expanded />
         </div>
         {shown ? (
-          <div className="space-y-f13">
-            <div className="flex items-center gap-f13">
-              <Switch
-                id="company-logo-name"
-                checked={shown.showName && companyName !== null}
-                disabled={busy || companyName === null}
-                onCheckedChange={(showName) => setDraft({ ...shown, showName })}
-              />
-              <Label htmlFor="company-logo-name">{t("companyLogo.showName")}</Label>
-            </div>
-            <div className="flex items-center gap-f13">
-              <Switch
-                id="company-logo-plate"
-                checked={shown.whitePlate}
-                disabled={busy}
-                onCheckedChange={(whitePlate) => setDraft({ ...shown, whitePlate })}
-              />
-              <Label htmlFor="company-logo-plate">{t("companyLogo.whitePlate")}</Label>
-            </div>
+          <div className="min-w-0 flex-1 space-y-f13">
+            <SegmentedChoice
+              className="w-fit"
+              ariaLabel={t("companyLogo.menuStyle")}
+              value={shown.menuStyle}
+              options={styles.map((style) => ({
+                value: style,
+                label: t(`companyLogo.style.${style}`),
+              }))}
+              onChange={(menuStyle) => setDraft({ ...shown, menuStyle })}
+            />
+            {shown.menuStyle !== "name" ? (
+              <div className="flex items-center gap-f13">
+                <Switch
+                  id="company-logo-name"
+                  checked={shown.showName && companyName !== null && hasNameRoom(shown)}
+                  disabled={busy || companyName === null || !hasNameRoom(shown)}
+                  onCheckedChange={(showName) => setDraft({ ...shown, showName })}
+                />
+                <Label htmlFor="company-logo-name">{t("companyLogo.showName")}</Label>
+              </div>
+            ) : null}
+            {shown.white === null && shown.menuStyle === "name" ? (
+              <p className="max-w-prose text-sm text-text-secondary" role="status">
+                {t(nothingToShow ? "companyLogo.noWhiteNoName" : "companyLogo.noWhite")}
+              </p>
+            ) : null}
+            <p className="text-xs text-text-muted">{t("companyLogo.printed")}</p>
           </div>
         ) : null}
       </div>
@@ -126,7 +154,24 @@ export function CompanyLogoSettingsPanel({ onToast }: CompanyLogoSettingsPanelPr
             const file = e.target.files?.[0];
             // Emptied so that the same file can be chosen again.
             e.target.value = "";
-            void choose(file);
+            void prepare(file, prepareCompanyLogo);
+          }}
+        />
+        <input
+          ref={whiteFileRef}
+          type="file"
+          accept={COMPANY_LOGO_TYPES.join(",")}
+          className="hidden"
+          aria-label={t("companyLogo.ownWhite")}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (!shown) return;
+            void prepare(file, async (own) => ({
+              ...shown,
+              menuStyle: "white",
+              white: await prepareMenuLogo(own),
+            }));
           }}
         />
         <Button
@@ -137,9 +182,24 @@ export function CompanyLogoSettingsPanel({ onToast }: CompanyLogoSettingsPanelPr
         >
           {t(shown ? "companyLogo.replace" : "companyLogo.choose")}
         </Button>
+        {shown ? (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() => whiteFileRef.current?.click()}
+          >
+            {t("companyLogo.ownWhite")}
+          </Button>
+        ) : null}
         {draft ? (
           <>
-            <Button type="button" loading={busy} onClick={() => void save(draft)}>
+            <Button
+              type="button"
+              loading={busy}
+              disabled={nothingToShow}
+              onClick={() => void save(draft)}
+            >
               {t("companyLogo.save")}
             </Button>
             <Button type="button" variant="ghost" disabled={busy} onClick={() => setDraft(null)}>

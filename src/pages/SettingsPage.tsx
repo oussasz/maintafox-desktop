@@ -90,6 +90,7 @@ function isGeneratedSummary(summary: string): boolean {
   return (
     /^Setting '.+' updated via IPC$/.test(summary) ||
     summary === "Notification retention changed" ||
+    /^(Company|Document branding) logo (set|uploaded|cleared|removed)$/.test(summary) ||
     summary === "tenant activation bootstrap updated"
   );
 }

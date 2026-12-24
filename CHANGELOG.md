@@ -19,7 +19,8 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 ### Added
 
 - The company's own logo at the top of the side menu, on every PC (Settings › General): shown as it
-  is when it carries the name, with the company's name beside it when it is only an icon.
+  is when it carries the name, with the company's name beside it when it is only an icon. Colours
+  that would vanish on the navy menu give a white version, or an own one; prints keep the original.
 
 ### Changed
 
