@@ -1093,7 +1093,10 @@
         "approver": "Approbateur",
         "supplierSig": "Fournisseur",
         "signature": "Signature",
-        "date": "Date"
+        "date": "Date",
+        "articleRef": "Référence",
+        "quantity": "Quantité",
+        "lineTotal": "Total"
       },
       "currencyForeign": "{{code}} (converti en {{tenant}} à la réception)",
       "price": {
@@ -1931,8 +1934,9 @@
       "quantity": "Quantité",
       "unitCost": "Coût unitaire",
       "total": "Coût total",
-      "issuedBy": "Remis par (magasinier) — nom et signature",
-      "receivedBy": "Reçu par — nom et signature"
+      "issuedBy": "Remis par (magasinier)",
+      "receivedBy": "Reçu par",
+      "signature": "Signature"
     }
   },
   "valuation": {

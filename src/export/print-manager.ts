@@ -14,6 +14,8 @@
 export interface PrintHtmlOptions {
   /** Title of the printed document (print header, print dialog). */
   title?: string;
+  /** Lays the written document out before it is printed (`paginateDocument`). */
+  prepare?: (doc: Document) => Promise<void> | void;
 }
 
 /** The frame is removed when the print dialog reports it is finished, or after this long. */
@@ -127,6 +129,7 @@ async function printInFrame(html: string, options: PrintHtmlOptions): Promise<vo
   fallbackTimer = setTimeout(remove, PRINT_FRAME_FALLBACK_MS);
 
   try {
+    await options.prepare?.(frameDoc);
     await nextPaint(frameWindow);
     frameWindow.focus();
     frameWindow.print();

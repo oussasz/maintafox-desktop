@@ -19,7 +19,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { exportImage, isExportCancelled, printHtml, saveBlobWithDialog } from "@/export";
+import { exportImage, isExportCancelled, saveBlobWithDialog } from "@/export";
+import { printDocument } from "@/export/print-document";
+import { docTable, docTitle, esc } from "@/export/templates/document-page";
 import { useFormatters } from "@/hooks/use-formatters";
 import { describeAppError } from "@/lib/app-error";
 import { visibleOrgCode } from "@/lib/display";
@@ -41,20 +43,12 @@ function csvCell(value: string | number): string {
   return /[",;\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
 function fileStamp(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
 export function OrgExportMenu({ treeContainerId }: OrgExportMenuProps) {
-  const { t } = useTranslation("org");
+  const { t, i18n } = useTranslation("org");
   const { formatDateTime, formatNumber } = useFormatters();
   const snapshot = useOrgDesignerStore((s) => s.snapshot);
   const nodes = snapshot?.nodes ?? [];
@@ -81,49 +75,34 @@ export function OrgExportMenu({ treeContainerId }: OrgExportMenuProps) {
 
   const handlePrint = async () => {
     if (!hasNodes) return;
-    const rows = nodes
-      .map(
-        (n) => `<tr>
-  <td style="padding-left:${n.depth * PRINT_INDENT_PX + 4}px">${escapeHtml(n.name)}</td>
-  <td class="mono">${escapeHtml(visibleOrgCode(n.code))}</td>
-  <td>${escapeHtml(n.node_type_label)}</td>
-  <td>${escapeHtml(orgNodeStatusLabel(t, n.status))}</td>
-  <td class="num">${escapeHtml(formatNumber(n.child_count))}</td>
-  <td class="num">${escapeHtml(formatNumber(n.active_responsibility_count))}</td>
-</tr>`,
-      )
-      .join("\n");
     const title = t("export.printTitle");
-    const html = `<!doctype html>
-<html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
-<style>
-  body { font-family: system-ui, sans-serif; font-size: 11pt; color: #111; margin: 16mm; }
-  h1 { font-size: 15pt; margin: 0 0 4px; }
-  p { margin: 0 0 12px; color: #444; }
-  table { border-collapse: collapse; width: 100%; }
-  th, td { border-bottom: 1px solid #ccc; padding: 4px; text-align: left; vertical-align: top; }
-  th { font-size: 9pt; text-transform: uppercase; color: #444; }
-  .mono { font-family: ui-monospace, monospace; font-size: 9pt; }
-  .num { text-align: right; }
-</style></head>
-<body>
-<h1>${escapeHtml(title)}</h1>
-<p>${escapeHtml(t("export.printedAt", { date: formatDateTime(new Date()) }))}</p>
-<table>
-<thead><tr>
-  <th>${escapeHtml(t("export.columns.name"))}</th>
-  <th>${escapeHtml(t("export.columns.code"))}</th>
-  <th>${escapeHtml(t("export.columns.level"))}</th>
-  <th>${escapeHtml(t("export.columns.status"))}</th>
-  <th class="num">${escapeHtml(t("export.columns.subUnits"))}</th>
-  <th class="num">${escapeHtml(t("export.columns.responsibilities"))}</th>
-</tr></thead>
-<tbody>
-${rows}
-</tbody></table>
-</body></html>`;
+    const date = formatDateTime(new Date());
+    const table = docTable(
+      [
+        { label: t("export.columns.name") },
+        { label: t("export.columns.code"), width: "14%" },
+        { label: t("export.columns.level"), width: "16%" },
+        { label: t("export.columns.status"), width: "10%" },
+        { label: t("export.columns.subUnits"), kind: "num", width: "12%" },
+        { label: t("export.columns.responsibilities"), kind: "num", width: "15%" },
+      ],
+      nodes.map((n) => [
+        `<span style="display:block;padding-left:${n.depth * PRINT_INDENT_PX}px">${esc(n.name)}</span>`,
+        esc(visibleOrgCode(n.code)),
+        esc(n.node_type_label),
+        esc(orgNodeStatusLabel(t, n.status)),
+        esc(formatNumber(n.child_count)),
+        esc(formatNumber(n.active_responsibility_count)),
+      ]),
+    );
     try {
-      await printHtml(html, { title });
+      await printDocument({
+        lang: i18n.language,
+        title,
+        number: "",
+        date,
+        body: `${docTitle({ title, date })}${table}`,
+      });
     } catch (err) {
       reportFailure(err);
     }

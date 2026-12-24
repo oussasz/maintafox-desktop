@@ -1093,7 +1093,10 @@
         "approver": "Approver",
         "supplierSig": "Supplier",
         "signature": "Signature",
-        "date": "Date"
+        "date": "Date",
+        "articleRef": "Reference",
+        "quantity": "Quantity",
+        "lineTotal": "Total"
       },
       "currencyForeign": "{{code}} (converted into {{tenant}} at receipt)",
       "price": {
@@ -1931,8 +1934,9 @@
       "quantity": "Quantity",
       "unitCost": "Unit cost",
       "total": "Total cost",
-      "issuedBy": "Issued by (storekeeper) — name and signature",
-      "receivedBy": "Received by — name and signature"
+      "issuedBy": "Issued by (storekeeper)",
+      "receivedBy": "Received by",
+      "signature": "Signature"
     }
   },
   "valuation": {

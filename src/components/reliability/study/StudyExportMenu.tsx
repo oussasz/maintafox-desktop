@@ -16,9 +16,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { isExportCancelled, printHtml } from "@/export";
+import { isExportCancelled } from "@/export";
 import { saveCsvWithDialog } from "@/export/csv";
-import { loadDocumentHeaderHtml } from "@/export/templates/document-header";
+import { printDocument } from "@/export/print-document";
 import { useFormatters } from "@/hooks/use-formatters";
 import { describeAppError } from "@/lib/app-error";
 import {
@@ -39,7 +39,7 @@ import {
   type StudyReportScope,
   buildStudyReport,
   studyReportCsvRows,
-  studyReportHtml,
+  studyReportSheet,
 } from "./study-report";
 
 export function StudyExportMenu({
@@ -120,14 +120,8 @@ export function StudyExportMenu({
 
   const print = () =>
     run(async (report) => {
-      const letterhead = await loadDocumentHeaderHtml();
-      const html = studyReportHtml(
-        report,
-        letterhead,
-        t("rams.export.printedAt", { date: formatDateTime(new Date()) }),
-        i18n.language,
-      );
-      await printHtml(html, { title: report.title });
+      const printedAt = formatDateTime(new Date());
+      await printDocument(studyReportSheet(report, printedAt, i18n.language));
     });
 
   const csv = () =>

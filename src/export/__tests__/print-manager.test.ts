@@ -55,6 +55,22 @@ describe("printHtml", () => {
     expect(webviewWindowCtor).not.toHaveBeenCalled();
   });
 
+  it("lays the document out before printing, and prints nothing when that fails", async () => {
+    const { win, doc } = stubFrame();
+    const prepare = vi.fn(async () => {
+      expect(win.print).not.toHaveBeenCalled();
+    });
+    await printHtml("<p>x</p>", { prepare });
+    expect(prepare).toHaveBeenCalledWith(doc);
+    expect(win.print).toHaveBeenCalledTimes(1);
+
+    document.body.innerHTML = "";
+    const failing = printHtml("<p>y</p>", { prepare: () => Promise.reject(new Error("layout")) });
+    await expect(failing).rejects.toThrow("layout");
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(win.print).toHaveBeenCalledTimes(1);
+  });
+
   it("removes the frame after afterprint", async () => {
     const { win } = stubFrame();
     await printHtml("<p>x</p>");

@@ -65,6 +65,38 @@ describe("document header allow-list", () => {
   });
 });
 
+describe("sanitizeDocumentHeaderHtml", () => {
+  it("keeps the styles, zones and fields of the page editor", () => {
+    const html =
+      '<table class="doc-zones"><tbody><tr><td style="width: 20%"><p style="text-align: right">' +
+      '<span style="font-size: 14pt; color: rgb(29, 78, 216)"><span class="doc-field doc-field-company">A</span></span>' +
+      "</p></td></tr></tbody></table>";
+    const out = new DOMParser().parseFromString(sanitizeDocumentHeaderHtml(html), "text/html");
+    expect(out.querySelector("table")?.className).toBe("doc-zones");
+    expect(out.querySelector("td")?.style.width).toBe("20%");
+    expect(out.querySelector("p")?.style.textAlign).toBe("right");
+    expect(out.querySelector("span")?.style.fontSize).toBe("14pt");
+    expect(out.querySelector("span")?.style.color).toBe("rgb(29, 78, 216)");
+    expect(out.querySelector(".doc-field-company")?.textContent).toBe("A");
+  });
+
+  it("removes styles and classes that could cover or restyle the document", () => {
+    const out = sanitizeDocumentHeaderHtml(
+      '<p class="doc-page doc-keep x" style="position: fixed; top: 0; z-index: 9; ' +
+        'background-image: url(https://x.example/a.png); text-align: left">a</p>',
+    );
+    expect(out).toBe('<p style="text-align: left">a</p>');
+  });
+
+  it("keeps embedded pictures and drops a picture fetched from an address", () => {
+    const out = sanitizeDocumentHeaderHtml(
+      '<img src="data:image/png;base64,AA" alt="Logo"><img src="https://x.example/a.png" alt="b">',
+    );
+    expect(out).toContain('src="data:image/png;base64,AA"');
+    expect(out).not.toContain("x.example");
+  });
+});
+
 describe("documentHeaderIssue", () => {
   it("names the size and the limit of a header over the limit", () => {
     const big = `<p>${"a".repeat(340_000)}</p>`;
