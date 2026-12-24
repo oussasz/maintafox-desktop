@@ -70,7 +70,7 @@
     "templatePlaceholder": "Choisir un modèle de ronde",
     "when": "Prévue le",
     "assignee": "Technicien",
-    "assigneeSearch": "Rechercher une personne (nom ou matricule)",
+    "assigneeSearch": "Nom ou matricule",
     "assigneeNone": "Personne trouvée.",
     "assigneeSearchError": "La recherche a échoué : {{message}}",
     "clearAssignee": "Retirer",

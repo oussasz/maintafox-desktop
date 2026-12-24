@@ -406,7 +406,10 @@ export function PermitSafetyContentPanel({
             </ul>
           )}
           {canIssue && GAS_TEST_STATUSES.has(status) ? (
-            <form className="grid gap-2 sm:grid-cols-3" onSubmit={(e) => void handleGas(e)}>
+            <form
+              className="field-row grid gap-2 sm:grid-cols-3"
+              onSubmit={(e) => void handleGas(e)}
+            >
               {(
                 [
                   ["o2", "safety.gas.o2", true],

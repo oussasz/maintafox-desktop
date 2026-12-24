@@ -554,7 +554,7 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
           <p className="mb-3 text-xs text-text-secondary" data-testid="inv-cc-four-eyes-tolerance">
             {toleranceText}
           </p>
-          <div className="grid gap-2 md:grid-cols-3">
+          <div className="field-row grid gap-2 md:grid-cols-3">
             <div className="space-y-1">
               <Label htmlFor="inv-cc-warehouse" className="text-xs">
                 {t("controls.sessions.warehouse")}
@@ -602,7 +602,7 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex items-end">
+            <div className="field-action">
               <Button
                 disabled={saving || newWarehouseId <= 0}
                 title={newWarehouseId <= 0 ? t("controls.sessions.selectWarehouse") : undefined}
@@ -734,7 +734,7 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
           </p>
           {selectedSession.status === "draft" || selectedSession.status === "counting" ? (
             <PermissionGate permission={P.INV_COUNT}>
-              <div className="grid gap-2 md:grid-cols-5">
+              <div className="field-row grid gap-2 md:grid-cols-5">
                 <div className="space-y-1">
                   <Label htmlFor="inv-cl-article" className="text-xs">
                     {t("controls.lines.article")}
@@ -816,7 +816,7 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="flex items-end">
+                <div className="field-action">
                   <Button
                     aria-describedby={lineBlocker ? "inv-cl-blocker" : undefined}
                     disabled={saving || lineBlocker !== null}

@@ -446,7 +446,7 @@ export function ProcurementRulesPanel({ reloadToken = 0 }: { reloadToken?: numbe
               {t("rules.fx.form.description", { currency: currencyCode })}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="field-row grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="inv-fx-from">{t("rules.fx.form.from")}</Label>
               <Input

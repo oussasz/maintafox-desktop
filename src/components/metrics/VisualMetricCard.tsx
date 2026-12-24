@@ -42,6 +42,11 @@ export interface VisualMetricCardProps {
   layout?: "row" | "compact" | undefined;
   /** With layout "compact" and no micro-viz: a slimmer strip card (about half the height). */
   dense?: boolean | undefined;
+  /**
+   * With layout "compact": the figure stands at the bottom of the card, so the figures of a row line
+   * up when a title wraps. Only for a row where no card has a `context` line.
+   */
+  valueAtBottom?: boolean | undefined;
   onClick?: (() => void) | undefined;
   className?: string | undefined;
 }
@@ -68,6 +73,7 @@ export function VisualMetricCard(props: VisualMetricCardProps) {
     accent = OVERVIEW_KPI_ACCENTS.DEFAULT,
     layout = "row",
     dense = false,
+    valueAtBottom = false,
     onClick,
     className,
   } = props;
@@ -145,6 +151,7 @@ export function VisualMetricCard(props: VisualMetricCardProps) {
           className={cn(
             mfVisualMetric.bodyCompact,
             dense && "gap-0 py-f5",
+            valueAtBottom && "flex-1",
             onClick && "pointer-events-none relative",
           )}
         >
@@ -158,7 +165,13 @@ export function VisualMetricCard(props: VisualMetricCardProps) {
               </span>
             ) : null}
           </div>
-          <div className={cn(mfVisualMetric.valueLineCompact, dense && "min-h-0 [&>div]:mt-f3")}>
+          <div
+            className={cn(
+              mfVisualMetric.valueLineCompact,
+              dense && "min-h-0 [&>div]:mt-f3",
+              valueAtBottom && "mt-auto",
+            )}
+          >
             {valueNode}
             {vizNode ? (
               <div className={cn(mfVisualMetric.vizWrapCompact, accentTone)}>{vizNode}</div>

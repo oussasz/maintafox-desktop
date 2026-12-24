@@ -364,7 +364,11 @@ function SparePartDialog({
         />
       }
     >
-      <form id={formId} onSubmit={(e) => void submit(e)} className="grid gap-4 sm:grid-cols-2">
+      <form
+        id={formId}
+        onSubmit={(e) => void submit(e)}
+        className="field-row grid gap-4 sm:grid-cols-2"
+      >
         {!line ? (
           <div className="space-y-2 sm:col-span-2">
             <FormField name={`${formId}-search`} label={t("spares.article")} required>
