@@ -73,7 +73,7 @@ pub(super) async fn admin(db: &DatabaseConnection) -> i64 {
 }
 
 /// A rule of the plant's list (published set), as the editor would have saved it.
-async fn add_rule(db: &DatabaseConnection, code: &str, metadata: serde_json::Value) {
+pub(super) async fn add_rule(db: &DatabaseConnection, code: &str, metadata: serde_json::Value) {
     rules::add_published_rule(db, code, metadata).await;
 }
 

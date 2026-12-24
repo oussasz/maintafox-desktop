@@ -1011,14 +1011,21 @@ pub async fn resume_wo(db: &DatabaseConnection, input: WoResumeInput) -> AppResu
     // Each write moved the version the screen read; the resume below is checked against it.
     let expected_row_version = input.expected_row_version + moved;
     let txn = db.begin().await?;
-    // Permit gate in the same transaction as the status change (no window in between).
+    // A paper permit is confirmed for the work order the person sees: a stale screen is told so
+    // before any question, never asked about an order that changed elsewhere.
+    if crate::permit::paper::on_paper(&txn, input.wo_id).await?.is_some() {
+        let (_, _, row_version) = load_wo_status(&txn, input.wo_id).await?;
+        check_concurrency(u64::from(row_version == expected_row_version))?;
+    }
+    // Permit gate in the same transaction as the status change (no window in between). A permit
+    // type added just above was not in the question the person answered: it is asked again.
     let permit = pass_permit_gate(
         &txn,
         input.wo_id,
         input.actor_id,
         remaining,
         at,
-        input.paper_permit_confirmed,
+        input.paper_permit_confirmed && moved == 0,
     )
     .await?;
     // Then the qualifications of the person resuming their own work, as at the start.

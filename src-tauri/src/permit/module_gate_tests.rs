@@ -6,7 +6,7 @@
 use sea_orm::DatabaseConnection;
 
 use super::paper::{paper_permit_view, CODE_PAPER_PERMIT_TO_CONFIRM, PAPER_PERMIT_CONFIRMED};
-use super::requirement_rules_tests::{admin, code_of, convert_request, exec, scalar, setup};
+use super::requirement_rules_tests::{add_rule, admin, code_of, convert_request, exec, scalar, setup};
 use crate::commands::wo::{list_wo_labor_people_impl, start_wo_impl};
 use crate::errors::AppResult;
 use crate::wo::domain::WorkOrder;
@@ -178,6 +178,62 @@ async fn the_paper_permit_is_asked_again_when_the_work_resumes() {
     let err = resume(false).await.expect_err("asked first");
     assert_eq!(code_of(&err), CODE_PAPER_PERMIT_TO_CONFIRM, "{err:?}");
     let resumed = resume(true).await.expect("resumed");
+    assert_eq!(resumed.status_code.as_deref(), Some("in_progress"));
+    assert_eq!(confirmations(&db, wo_id).await, 2);
+}
+
+/// The answer counts for the permits the person was asked about, on the order they saw: an order
+/// changed elsewhere is not asked about, and a type the plant's rules add while the question is
+/// open is asked again.
+#[tokio::test]
+async fn a_confirmation_covers_only_the_permits_it_was_asked_for() {
+    let db = setup().await;
+    let actor = admin(&db).await;
+    licence(&db, "active", &["permits"]).await;
+    let wo_id = ready_order_from_a_safety_request(&db, actor).await;
+    start(&db, wo_id, actor, true).await.expect("started");
+    exec(
+        &db,
+        &format!(
+            "UPDATE work_orders SET status_id = (SELECT id FROM work_order_statuses WHERE code = 'on_hold') WHERE id = {wo_id}"
+        ),
+    )
+    .await;
+    let version = || async { scalar(&db, &format!("SELECT row_version FROM work_orders WHERE id = {wo_id}")).await };
+    let resume = |expected_row_version: i64, paper_permit_confirmed: bool| {
+        resume_wo(
+            &db,
+            WoResumeInput {
+                wo_id,
+                actor_id: actor,
+                expected_row_version,
+                estimated_remaining_hours: None,
+                paper_permit_confirmed,
+            },
+        )
+    };
+    let shown = version().await;
+    for confirmed in [false, true] {
+        let err = resume(shown - 1, confirmed).await.expect_err("a stale screen");
+        assert!(code_of(&err).contains("GATE_RECORD_CHANGED_ELSEWHERE"), "{err:?}");
+    }
+
+    let err = resume(shown, false).await.expect_err("asked");
+    assert_eq!(code_of(&err), CODE_PAPER_PERMIT_TO_CONFIRM, "{err:?}");
+    assert_eq!(version().await, shown, "nothing to add yet");
+    // Published while the question is open.
+    add_rule(
+        &db,
+        "PUMPS_COLD",
+        serde_json::json!({ "equipment_class_code": "PUMP", "permit_type_code": "cold_work" }),
+    )
+    .await;
+    let err = resume(shown, true).await.expect_err("asked again for the new type");
+    assert_eq!(code_of(&err), CODE_PAPER_PERMIT_TO_CONFIRM, "{err:?}");
+    assert!(format!("{err:?}").contains("cold_work"), "{err:?}");
+    assert_eq!(confirmations(&db, wo_id).await, 1, "the start only");
+
+    let resumed = resume(version().await, true).await.expect("resumed");
     assert_eq!(resumed.status_code.as_deref(), Some("in_progress"));
     assert_eq!(confirmations(&db, wo_id).await, 2);
 }
