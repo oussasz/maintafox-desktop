@@ -145,6 +145,7 @@ export function buildPermitLotoSheet(
     .sheet td.sig { width: 22%; }
     .sheet .forced { margin-top: 4px; color: #B54708; font-weight: 600; }
     `,
+    identifyPages: true,
     body: `
   <div class="sheet">
     <h1>${esc(t("card.title"))}</h1>

@@ -11,6 +11,7 @@ import { shippedPermitTypeNameKey } from "@/components/permits/permit-type-name"
 import { woTypeLabel } from "@/components/wo/use-wo-type-labels";
 import { hasWoAnalytics } from "@/components/wo/wo-recording-status";
 import { formatWoShift } from "@/components/wo/wo-shift-label";
+import { documentMoney } from "@/export/document-money";
 import { KEEP_CLASS, TEXT_CLASS } from "@/export/paginate";
 import { printDocument } from "@/export/print-document";
 import {
@@ -31,9 +32,8 @@ import {
 } from "@/services/wo-closeout-service";
 import { listLabor, listParts, listTasks } from "@/services/wo-execution-service";
 import { getWo } from "@/services/wo-service";
-import { useLocaleStore } from "@/stores/locale-store";
 import { useWorkOrderTypesCatalog } from "@/stores/work-order-types-catalog-store";
-import { formatCurrency, formatHours, formatNumber } from "@/utils/formatters";
+import { formatHours, formatNumber } from "@/utils/formatters";
 import {
   formatDate as formatLocalDate,
   formatDateTime as formatLocalDateTime,
@@ -124,16 +124,7 @@ interface WoSheetData {
 function buildSheet(data: WoSheetData, t: TFn, locale: string): PrintableSheet {
   const { wo, tasks, labor, parts, failureDetails, verifications, costTotals } = data;
   const now = formatLocalDate(new Date(), locale);
-  // Print HTML is built outside React: read the tenant currency from the locale store.
-  const loc = useLocaleStore.getState();
-  const money = (v: number) =>
-    formatCurrency(
-      v,
-      locale,
-      loc.activeCurrencyCode,
-      loc.activeCurrencySymbol,
-      loc.activeCurrencyMinorUnits,
-    );
+  const money = documentMoney(locale);
   // A planned line cancelled while the work order was prepared is not part of the job.
   const activeParts = parts.filter((p) => p.consumption_status !== "cancelled");
   const text = (v: string) => `<div class="${TEXT_CLASS}">${esc(v)}</div>`;

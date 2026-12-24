@@ -58,6 +58,21 @@ export function documentColumnsHtml(columns: { html: string; share: number }[]):
   return `<table class="doc-zones"><tbody><tr>${cells}</tr></tbody></table>`;
 }
 
+/** Width of the text on a portrait A4 page, in CSS pixels (210 mm less the margins). */
+export const PAGE_TEXT_WIDTH = 680;
+const PICTURE_GAP = 18;
+
+/** Share of the page for a column of pictures: as wide as they print, 40 % at most. */
+export function pictureColumnShare(picturesHtml: string): number {
+  const holder = new DOMParser().parseFromString(picturesHtml, "text/html");
+  const width = Array.from(holder.querySelectorAll("img")).reduce(
+    (sum, img) => sum + (Number.parseInt(img.getAttribute("width") ?? "", 10) || 0),
+    0,
+  );
+  if (width === 0) return 20;
+  return Math.min(40, Math.ceil(((width + PICTURE_GAP) / PAGE_TEXT_WIDTH) * 100));
+}
+
 /** The same content in another layout. `logoHtml` is used when it has no picture yet. */
 export function applyFrameLayout(
   html: string,
@@ -75,11 +90,13 @@ export function applyFrameLayout(
   switch (layout) {
     case "centre":
       return `${pictures("center")}${aligned(lines, "center")}${tables}`;
-    case "side":
+    case "side": {
+      const share = pictureColumnShare(pictures("left"));
       return `${documentColumnsHtml([
-        { html: pictures("left"), share: 20 },
-        { html: aligned(lines, "left"), share: 80 },
+        { html: pictures("left"), share },
+        { html: aligned(lines, "left"), share: 100 - share },
       ])}${tables}`;
+    }
     case "zones":
       return `${documentColumnsHtml([
         { html: pictures("left"), share: 25 },

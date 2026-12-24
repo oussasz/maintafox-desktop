@@ -31,6 +31,11 @@ export interface PrintableSheet {
   body: string;
   /** Rules of this document only. */
   css?: string;
+  /**
+   * Its pages must never be taken one for the other (isolation sheet): the number and "x / y"
+   * print on each page even when the company's header and footer do not carry them.
+   */
+  identifyPages?: boolean;
 }
 
 const PAPER: Record<DocumentPaper, { size: string; width: string; height: string; pad: string }> = {
@@ -105,6 +110,7 @@ const SHEET_CSS = `
   .doc-table .mid { text-align: center; }
   .doc-table .code { white-space: nowrap; font-weight: 600; }
   .doc-table .doc-total td { border-bottom: 0; border-top: 1px solid #1b2430; font-size: 13px; font-weight: 700; padding-top: 8px; }
+  .doc-tight td { overflow-wrap: anywhere; }
   .doc-check { display: inline-block; width: 12px; height: 12px; border: 1px solid #1b2430; border-radius: 2px; line-height: 10px; text-align: center; font-size: 10px; font-weight: 700; }
 
   .doc-signatures { display: flex; gap: 13px; margin-top: 21px; }
@@ -198,6 +204,18 @@ export function fillDocumentFields(
   return holder.body.innerHTML;
 }
 
+/** The line added to the footer of a sheet whose pages must be identified, when it is needed. */
+function pageIdentity(sheet: PrintableSheet, frame: DocumentFrame): string {
+  if (!sheet.identifyPages) return "";
+  const carried = `${frame.headerHtml}${frame.footerHtml}`;
+  const fields = ["number", "page", "pages"] as const;
+  if (fields.every((name) => new RegExp(`doc-field-${name}(?![a-z])`).test(carried))) return "";
+  const [number, page, pages] = fields.map(
+    (name) => `<span class="doc-field doc-field-${name}"></span>`,
+  );
+  return `<p>${number} · ${page} / ${pages}</p>`;
+}
+
 /** The complete HTML of a document, before it is laid out in pages (`paginateDocument`). */
 export function buildDocumentHtml(sheet: PrintableSheet, frame: DocumentFrame): string {
   const paper = PAPER[sheet.paper ?? "A4"];
@@ -225,7 +243,7 @@ export function buildDocumentHtml(sheet: PrintableSheet, frame: DocumentFrame): 
 <body>
   <div id="doc-head-source">${fillDocumentFields(frame.headerHtml, values)}</div>
   <div id="doc-source">${sheet.body}</div>
-  <div id="doc-foot-source">${fillDocumentFields(frame.footerHtml, values)}</div>
+  <div id="doc-foot-source">${fillDocumentFields(`${frame.footerHtml}${pageIdentity(sheet, frame)}`, values)}</div>
 </body>
 </html>`;
 }

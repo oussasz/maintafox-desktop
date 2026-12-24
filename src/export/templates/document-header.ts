@@ -1,11 +1,12 @@
 import { type DocumentFrame, esc } from "@/export/templates/document-page";
 import { i18n } from "@/i18n/config";
-import { documentColumnsHtml } from "@/lib/document-frame-layout";
+import { documentColumnsHtml, pictureColumnShare } from "@/lib/document-frame-layout";
 import { headerPicture, headerPictureHtml } from "@/lib/document-header-image";
 import {
   isDocumentHeaderHtmlEmpty,
   sanitizeDocumentHeaderHtml,
 } from "@/lib/document-header-sanitize";
+import { getCompanyLogo } from "@/services/company-logo-service";
 import { getActivationLicenseMetadata } from "@/services/product-license-service";
 import {
   DOCUMENT_HEADER_SETTING_KEY,
@@ -27,15 +28,21 @@ export function defaultDocumentHeaderHtml(company: string, logoHtml: string | nu
     ? `<p><strong><span style="font-size: 14pt">${documentFieldHtml("company", company)}</span></strong></p>`
     : "";
   if (!logoHtml) return name;
+  const share = pictureColumnShare(logoHtml);
   return documentColumnsHtml([
-    { html: `<p>${logoHtml}</p>`, share: 20 },
-    { html: name, share: 80 },
+    { html: `<p>${logoHtml}</p>`, share },
+    { html: name, share: 100 - share },
   ]);
 }
 
-/** The company logo (`data:` URL) of the settings; null when there is none or it is unreadable. */
+/**
+ * The company logo (`data:` URL): the one of the settings, else the one uploaded for documents
+ * by an earlier version. Null when there is none or it is unreadable.
+ */
 export async function loadCompanyLogo(): Promise<string | null> {
   try {
+    const shared = await getCompanyLogo().catch(() => null);
+    if (shared) return shared.dataUrl;
     const logo = await readDocumentBrandingLogoPreview();
     return logo ? `data:${logo.mime_type};base64,${logo.data_base64}` : null;
   } catch {
@@ -51,10 +58,14 @@ export async function loadDefaultHeaderHtml(company: string, logo: string | null
 }
 
 /**
- * The header that prints for a stored value. A blank one saved with a footer was emptied on
- * purpose (paper already printed with the company's name); before the footer existed, blank
- * only meant that nobody had written it.
+ * A blank header saved with a footer was emptied on purpose (paper already printed with the
+ * company's name); before the footer existed, blank only meant that nobody had written it.
  */
+function emptiedOnPurpose(stored: DocumentHeaderSettingValue | null): boolean {
+  return Boolean(stored?.html) && stored?.footer_html !== undefined;
+}
+
+/** The header that prints for a stored value: the company's own, else the default one. */
 export async function headerToPrint(
   stored: DocumentHeaderSettingValue | null,
   company: string,
@@ -62,7 +73,7 @@ export async function headerToPrint(
 ): Promise<string> {
   const own = sanitizeDocumentHeaderHtml(stored?.html ?? "");
   if (!isDocumentHeaderHtmlEmpty(own)) return own;
-  if (stored?.html && stored.footer_html !== undefined) return "";
+  if (emptiedOnPurpose(stored)) return "";
   return loadDefaultHeaderHtml(company, await loadLogo());
 }
 
@@ -107,7 +118,7 @@ export async function loadDocumentFrame(): Promise<DocumentFrame> {
     i18n.loadNamespaces("settings"),
   ]);
   const headerHtml = await headerToPrint(stored, company, loadCompanyLogo);
-  if (stored?.html === "" && !headerHtml) warnEmptyHeader();
+  if (!headerHtml && !emptiedOnPurpose(stored)) warnEmptyHeader();
   const footerHtml =
     stored?.footer_html == null
       ? defaultDocumentFooterHtml()

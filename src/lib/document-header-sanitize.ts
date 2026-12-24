@@ -87,9 +87,8 @@ function restrictAttributes(node: Element): void {
     setOrRemove(node, "class", kept.join(" "));
   }
   // Pictures are stored in the text; an address would be fetched each time a document prints.
-  if (node.hasAttribute("src") && !/^data:image\//i.test(node.getAttribute("src") ?? "")) {
-    node.removeAttribute("src");
-    node.removeAttribute("alt");
+  if (node.tagName === "IMG" && !/^data:image\//i.test(node.getAttribute("src") ?? "")) {
+    node.remove();
   }
 }
 

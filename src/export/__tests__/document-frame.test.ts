@@ -1,10 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { i18n, initI18n } from "@/i18n/config";
-import { applyFrameLayout } from "@/lib/document-frame-layout";
+import { applyFrameLayout, pictureColumnShare } from "@/lib/document-frame-layout";
 import { sanitizeDocumentHeaderHtml } from "@/lib/document-header-sanitize";
+import { useAppToastStore } from "@/store/app-toast-store";
 
-const { getSetting, licence, logo } = vi.hoisted(() => ({
+import { loadCompanyLogo, loadDocumentFrame } from "../templates/document-header";
+import { type DocumentFrame, buildDocumentHtml } from "../templates/document-page";
+
+const { getSetting, licence, logo, shared } = vi.hoisted(() => ({
+  shared: vi.fn(),
   getSetting: vi.fn(),
   licence: vi.fn(),
   logo: vi.fn(),
@@ -14,12 +19,8 @@ vi.mock("@/services/settings-service", async (original) => ({
   getSetting,
   readDocumentBrandingLogoPreview: logo,
 }));
+vi.mock("@/services/company-logo-service", () => ({ getCompanyLogo: shared }));
 vi.mock("@/services/product-license-service", () => ({ getActivationLicenseMetadata: licence }));
-
-import { useAppToastStore } from "@/store/app-toast-store";
-
-import { loadDocumentFrame } from "../templates/document-header";
-import { type DocumentFrame, buildDocumentHtml } from "../templates/document-page";
 
 const store = (value: object | null) =>
   getSetting.mockResolvedValue(value && { setting_value_json: JSON.stringify(value) });
@@ -38,6 +39,7 @@ beforeEach(async () => {
   useAppToastStore.setState({ items: [] });
   licence.mockResolvedValue({ company_display_name: "Conserverie Tizra & Fils" });
   logo.mockResolvedValue(null);
+  shared.mockResolvedValue(null);
   store(null);
 });
 
@@ -102,6 +104,19 @@ describe("the company header and footer of a print", () => {
     store({ version: 1, html: "" });
     await loadDocumentFrame();
     expect(useAppToastStore.getState().items).toHaveLength(1);
+    useAppToastStore.setState({ items: [] });
+    store(null);
+    await loadDocumentFrame();
+    expect(useAppToastStore.getState().items).toHaveLength(1);
+  });
+
+  it("uses the company logo of the settings, else the one uploaded for documents before", async () => {
+    logo.mockResolvedValue({ mime_type: "image/png", data_base64: "OLD", relative_path: "x" });
+    expect(await loadCompanyLogo()).toBe("data:image/png;base64,OLD");
+    shared.mockRejectedValueOnce(new Error("unreadable"));
+    expect(await loadCompanyLogo()).toBe("data:image/png;base64,OLD");
+    shared.mockResolvedValue({ dataUrl: "data:image/png;base64,NEW" });
+    expect(await loadCompanyLogo()).toBe("data:image/png;base64,NEW");
   });
 });
 
@@ -130,6 +145,14 @@ describe("ready layouts", () => {
     expect(centre.match(/<img/g)).toHaveLength(1);
     expect(centre.match(/ACME/g)).toHaveLength(1);
     expect(centre.match(/NIF/g)).toHaveLength(1);
+  });
+
+  it("gives the picture a column of its own width", () => {
+    const share = (width: number) => pictureColumnShare(`<img src="x" width="${width}">`);
+    expect(share(64)).toBe(13);
+    expect(share(220)).toBe(35);
+    expect(share(600)).toBe(40);
+    expect(pictureColumnShare("<p>ACME</p>")).toBe(20);
   });
 
   it("adds the company logo only when there is no picture yet", () => {

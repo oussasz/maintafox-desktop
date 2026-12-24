@@ -82,6 +82,56 @@ describe("paginateDocument", () => {
     expect(pages.map((p) => p.classList.contains("doc-page-long"))).toEqual([false, true, false]);
   });
 
+  it("prints a pasted text without spaces, longer than a page, and does not freeze", async () => {
+    const doc = document.implementation.createHTMLDocument("x");
+    doc.body.innerHTML = `<div id="doc-source"><div><h2>Description</h2><p class="doc-text">${"x".repeat(50)} fin</p></div><p>b</p></div>`;
+    // One line of title and ten characters of text: the long word fits nowhere.
+    await paginateDocument(doc, (body) => {
+      const text = Array.from(body.querySelectorAll(".doc-text"), (el) => el.textContent).join("");
+      return text.length <= 10 && body.querySelectorAll("h2, p").length <= 3;
+    });
+    const all = Array.from(doc.querySelectorAll(".doc-page"));
+    expect(all[0]?.textContent).toBe(`Description${"x".repeat(50)} fin`);
+    expect(all[0]?.classList.contains("doc-page-long")).toBe(true);
+    expect(all.at(-1)?.textContent).toBe("b");
+  });
+
+  it("adds no empty table after a last row taller than a page", async () => {
+    const pages = await pagesOf(
+      '<div class="sheet"><table><thead><tr><th>Point</th></tr></thead><tbody><tr><td>1</td></tr><tr class="tall"><td>2</td></tr></tbody></table></div>',
+      5,
+    );
+    expect(pages.map(cells)).toEqual([["1"], ["2"]]);
+  });
+
+  it("splits an isolation sheet by rows only: each once, in order, titles on each page", async () => {
+    const points = Array.from({ length: 24 }, (_, i) => `V-${i + 1}`);
+    const sheet = `<div class="sheet"><h1>Consignation</h1><div class="warning">Ne pas manœuvrer</div>
+      <table class="head"><tr><th>Permis</th><td>PTW-1</td></tr></table>
+      <table><thead><tr><th>Point</th></tr></thead><tbody>${points.map((p) => `<tr><td>${p}</td></tr>`).join("")}</tbody></table></div>`;
+    for (let lines = 3; lines <= 26; lines++) {
+      const pages = await pagesOf(sheet, lines);
+      expect(pages.flatMap(cells)).toEqual(["PTW-1", ...points]);
+      expect(pages[0]?.textContent).toContain("Ne pas manœuvrer");
+      for (const page of pages.slice(1)) {
+        expect(page.querySelector("thead")?.textContent).toBe("Point");
+      }
+    }
+  });
+
+  it("leaves a document written meanwhile to its own run", async () => {
+    const doc = document.implementation.createHTMLDocument("x");
+    const write = (name: string) => {
+      doc.body.innerHTML = `<div id="doc-head-source"><p>${name}</p></div><div id="doc-source"><p>${name}</p></div>`;
+    };
+    write("a");
+    const first = paginateDocument(doc, holds(5));
+    write("b");
+    await Promise.all([first, paginateDocument(doc, holds(5))]);
+    expect(doc.querySelectorAll(".doc-page")).toHaveLength(1);
+    expect(doc.body.textContent).toBe("bb");
+  });
+
   it("prints one page for an empty document and no band for an empty header", async () => {
     const pages = await pagesOf("", 5, "");
     expect(pages).toHaveLength(1);

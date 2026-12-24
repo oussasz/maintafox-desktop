@@ -41,7 +41,6 @@ import { DI_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { printDocument } from "@/export/print-document";
 import { useAccessAt } from "@/hooks/use-access-at";
 import { useSession } from "@/hooks/use-session";
-import { i18n } from "@/i18n";
 import { describeAppError } from "@/lib/app-error";
 import { formatAssetLabel, formatOrgNodeLabel, formatPersonLabel } from "@/lib/display";
 import { convertDiToWo } from "@/services/di-conversion-service";

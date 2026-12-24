@@ -5,7 +5,6 @@ import { buildPoSheet } from "@/components/inventory/PoPrintFiche";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { paginateDocument } from "@/export/paginate";
 import { type DocumentFrame, buildDocumentHtml } from "@/export/templates/document-page";
-import { useFormatters } from "@/hooks/use-formatters";
 
 /** Enough lines for a second page, so the repeated header and page number are seen. */
 const SAMPLE_LINES = 34;
@@ -42,7 +41,6 @@ export function DocumentPreviewDialog({ open, onOpenChange, frame }: DocumentPre
 function PreviewPages({ frame, title }: { frame: DocumentFrame; title: string }) {
   const { t, i18n } = useTranslation("inventory");
   const { t: ts } = useTranslation("settings");
-  const { currencyCode } = useFormatters();
   const ref = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
@@ -75,16 +73,15 @@ function PreviewPages({ frame, title }: { frame: DocumentFrame; title: string })
         grand_total: lines.reduce((sum, l) => sum + l.line_total, 0),
         grand_total_partial: false,
       },
-      t,
+      (key) => (t as (k: string) => string)(key),
       i18n.language,
-      currencyCode,
     );
     // Written, not loaded: the CSP of the app allows no other frame content.
     doc.open();
     doc.write(buildDocumentHtml({ ...sheet, css: `${sheet.css ?? ""}${PREVIEW_CSS}` }, frame));
     doc.close();
     void paginateDocument(doc);
-  }, [currencyCode, frame, i18n.language, t, ts]);
+  }, [frame, i18n.language, t, ts]);
 
   return (
     <iframe

@@ -1,18 +1,20 @@
 // DESIGN PREVIEW ONLY (documents-preview.html, `vite --config vite.mobile-preview.config.ts`):
 // prints every document of the app with sample data. `window.printed` receives the page the
 // print dialog would get, so a script can turn it into a PDF.
-import { printPoFiche } from "@/components/inventory/PoPrintFiche";
-import { buildApprovalSheet } from "@/components/di/di-approval-sheet";
 import { printDiFiche } from "@/components/di/DiPrintFiche";
+import { buildApprovalSheet } from "@/components/di/di-approval-sheet";
 import { printIssueSlip } from "@/components/inventory/IssueSlipPrint";
+import { printPoFiche } from "@/components/inventory/PoPrintFiche";
+import { buildOrgSheet } from "@/components/org/org-structure-sheet";
 import { printLotoCard, printPermitLotoSheet } from "@/components/permits/loto-card-print";
-import { printWoFiche } from "@/components/wo/WoPrintFiche";
 import { studyReportSheet } from "@/components/reliability/study/study-report";
+import { printWoFiche } from "@/components/wo/WoPrintFiche";
 import { printDocument } from "@/export/print-document";
 import { ALL_NAMESPACES, i18n, initI18n } from "@/i18n";
 import { installFakeEngine } from "@/mobile/preview/fake-engine";
-import { SETTINGS_TAB_ANSWERS } from "@/preview/operations/settings-data";
 import { OPERATIONS_ANSWERS } from "@/preview/operations/sample-data";
+import { SETTINGS_TAB_ANSWERS } from "@/preview/operations/settings-data";
+import { useLocaleStore } from "@/stores/locale-store";
 
 import {
   SAMPLE_CARDS,
@@ -93,6 +95,34 @@ function captureNextPrint(): Promise<string> {
 
 type Any = never;
 
+function sampleUnits() {
+  const unit = (name: string, code: string, level: string, depth: number, subUnits = 0) => ({
+    name,
+    code,
+    node_type_label: level,
+    depth,
+    status: "active",
+    child_count: subUnits,
+    active_responsibility_count: depth === 0 ? 1 : 2,
+  });
+  return [
+    unit("Conserverie Tizra", "TIZRA", "Entreprise", 0, 8),
+    ...[
+      "Réception",
+      "Lavage",
+      "Cuisson",
+      "Sertissage",
+      "Stérilisation",
+      "Étiquetage",
+      "Froid",
+    ].flatMap((name, i) => [
+      unit(name, `AT-0${i + 1}`, "Atelier", 1, 4),
+      ...[1, 2, 3, 4].map((n) => unit(`${name}, ligne ${n}`, `AT-0${i + 1}-L${n}`, "Ligne", 2)),
+    ]),
+    unit("Maintenance", "MNT", "Service", 1),
+  ];
+}
+
 window.printDocument = async (name) => {
   const captured = captureNextPrint();
   const lang = i18n.language;
@@ -121,10 +151,23 @@ window.printDocument = async (name) => {
           "Élevée",
         ),
       ),
+    // A code without spaces, longer than its column; a pasted text without a single space.
+    "sheet-wide": () =>
+      printPermitLotoSheet(
+        SAMPLE_CARDS.map((c) => ({
+          ...c,
+          isolation_point: "VANNE_ISOLEMENT_VAPEUR_HP_LIGNE_03_AMONT_POMPE_P101",
+        })) as Any,
+        t("permits"),
+        locale,
+      ),
+    "wo-word": () =>
+      printWoFiche({ ...SAMPLE_WO, description: "x".repeat(9000) } as Any, t("ot"), locale),
+    org: () => printDocument(buildOrgSheet(sampleUnits() as Any, t("org"), locale)),
     study: () => printDocument(studyReportSheet(SAMPLE_STUDY, "24/12/2026", lang)),
     di: () => printDiFiche(SAMPLE_DI as Any),
-    po: () => printPoFiche(SAMPLE_PO as Any, t("inventory"), locale, "DZD"),
-    slip: () => printIssueSlip(SAMPLE_SLIP as Any, t("inventory"), locale, "DZD"),
+    po: () => printPoFiche(SAMPLE_PO as Any, t("inventory"), locale),
+    slip: () => printIssueSlip(SAMPLE_SLIP as Any, t("inventory"), locale),
     tag: () => printLotoCard(SAMPLE_CARDS[0] as Any, t("permits"), locale),
     sheet: () => printPermitLotoSheet(SAMPLE_CARDS as Any, t("permits"), locale),
   };
@@ -138,5 +181,6 @@ void (async () => {
   initI18n();
   await i18n.changeLanguage(new URLSearchParams(location.search).get("lang") ?? "fr");
   await i18n.loadNamespaces([...ALL_NAMESPACES]);
+  useLocaleStore.setState({ activeCurrencyCode: "DZD", activeCurrencySymbol: "DA" });
   document.body.dataset["ready"] = "1";
 })();

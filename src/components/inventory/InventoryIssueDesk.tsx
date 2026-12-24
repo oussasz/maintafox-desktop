@@ -103,7 +103,7 @@ export interface InventoryIssueDeskProps {
 
 export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps) {
   const { t, i18n } = useTranslation("inventory");
-  const { formatNumber, formatCurrency, formatDate, currencyCode } = useFormatters();
+  const { formatNumber, formatCurrency, formatDate } = useFormatters();
   const qty = useCallback(
     (v: number) => formatNumber(v, { maximumFractionDigits: 3 }),
     [formatNumber],
@@ -989,7 +989,6 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                       },
                       (key) => (t as (k: string) => string)(key),
                       i18n.language,
-                      currencyCode,
                     )
                   }
                 >

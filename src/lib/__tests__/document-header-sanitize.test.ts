@@ -94,6 +94,7 @@ describe("sanitizeDocumentHeaderHtml", () => {
     );
     expect(out).toContain('src="data:image/png;base64,AA"');
     expect(out).not.toContain("x.example");
+    expect(out.match(/<img/g)).toHaveLength(1);
   });
 });
 

@@ -1,4 +1,3 @@
-import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import {
   addColumnAfter,
   addRowAfter,
@@ -7,6 +6,7 @@ import {
   deleteTable,
   isInTable,
 } from "@tiptap/pm/tables";
+import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import {
   AlignCenter,
   AlignLeft,

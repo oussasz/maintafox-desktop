@@ -3,6 +3,7 @@
  * order, at what cost, with signature boxes for the storekeeper and the receiver.
  */
 
+import { documentMoney } from "@/export/document-money";
 import { KEEP_WITH_PREVIOUS_CLASS } from "@/export/paginate";
 import { printDocument } from "@/export/print-document";
 import {
@@ -31,13 +32,11 @@ export function buildIssueSlipSheet(
   data: IssueSlipData,
   t: TFn,
   locale: string,
-  currency: string,
   now: Date = new Date(),
 ): PrintableSheet {
   const s = (key: string) => t(`issueDesk.slip.${key}`);
   const qty = (n: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(n);
-  const money = (n: number | null) =>
-    n == null ? "—" : new Intl.NumberFormat(locale, { style: "currency", currency }).format(n);
+  const money = documentMoney(locale);
   const when = formatDateTime(now, locale);
   const workOrder = data.outcome.work_order_code ?? "";
 
@@ -77,11 +76,6 @@ export function buildIssueSlipSheet(
   return { lang: locale, title: s("title"), number: workOrder, date: when, paper: "A5", body };
 }
 
-export async function printIssueSlip(
-  data: IssueSlipData,
-  t: TFn,
-  locale: string,
-  currency: string,
-): Promise<void> {
-  await printDocument(buildIssueSlipSheet(data, t, locale, currency));
+export async function printIssueSlip(data: IssueSlipData, t: TFn, locale: string): Promise<void> {
+  await printDocument(buildIssueSlipSheet(data, t, locale));
 }

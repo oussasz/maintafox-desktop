@@ -58,9 +58,9 @@ function shellOf(el: Element): Element {
   return shell;
 }
 
-/** Puts as many whole words as fit into `target`; returns the rest, or `el` when none fits. */
-function splitText(target: Element, el: Element, fits: () => boolean): Element {
-  const words = (el.textContent ?? "").match(/\s*\S+/g) ?? [];
+/** Moves as many whole words as fit from `el` to the end of `target`; false when none fits. */
+function splitText(target: Element, el: Element, fits: () => boolean): boolean {
+  const words = (el.textContent ?? "").trimStart().match(/\s*\S+/g) ?? [];
   const part = el.cloneNode(false) as Element;
   target.append(part);
   let low = 0;
@@ -73,15 +73,17 @@ function splitText(target: Element, el: Element, fits: () => boolean): Element {
   }
   if (low === 0) {
     part.remove();
-    return el;
+    return false;
   }
   part.textContent = words.slice(0, low).join("");
   el.textContent = words.slice(low).join("").trimStart();
-  return el;
+  return true;
 }
 
 /** Marks the page of a block taller than a whole page: it grows, the print engine continues it. */
 const LONG_PAGE_CLASS = "doc-page-long";
+/** A table wider than its place (a code without spaces): its words may break anywhere. */
+const TIGHT_CLASS = "doc-tight";
 
 const onlyHeadings = (el: Element) =>
   Array.from(el.children).every((child) => HEADINGS.has(child.tagName));
@@ -96,8 +98,7 @@ function place(target: Element, el: Element, fits: () => boolean, first: boolean
   if (fits()) return null;
   el.remove();
   if (el.classList.contains(TEXT_CLASS) && el.childElementCount === 0) {
-    const rest = splitText(target, el, fits);
-    if (target.lastElementChild || !first) return rest;
+    if (splitText(target, el, fits) || !first) return el;
   }
   if (!canSplit(el)) {
     if (!first) return el;
@@ -118,6 +119,7 @@ function place(target: Element, el: Element, fits: () => boolean, first: boolean
       break;
     }
   }
+  if (!from.firstElementChild) return null;
   // A title never stays alone at the bottom, and a total never starts a page alone.
   while (into.lastElementChild && HEADINGS.has(into.lastElementChild.tagName)) {
     from.prepend(into.lastElementChild);
@@ -147,6 +149,18 @@ async function picturesReady(doc: Document): Promise<void> {
   clearTimeout(timer);
 }
 
+/** A table never leaves the page on the right, where its last column would be cut. */
+function tightenTables(root: Element): void {
+  for (const table of root.querySelectorAll("table")) {
+    const parent = table.parentElement;
+    if (!parent) continue;
+    const { paddingLeft, paddingRight } = getComputedStyle(parent);
+    const room =
+      parent.clientWidth - Number.parseFloat(paddingLeft) - Number.parseFloat(paddingRight);
+    if (table.getBoundingClientRect().width > room + 0.5) table.classList.add(TIGHT_CLASS);
+  }
+}
+
 /** Draws a header or footer that would leave too little room for the document smaller. */
 function limitFrame(page: HTMLElement): void {
   const parts = Array.from(
@@ -165,9 +179,11 @@ function limitFrame(page: HTMLElement): void {
 export async function paginateDocument(doc: Document, fits: Fits = fitsOnPage): Promise<void> {
   const source = doc.getElementById("doc-source");
   if (!source) return;
-  await picturesReady(doc);
   const head = doc.getElementById("doc-head-source");
   const foot = doc.getElementById("doc-foot-source");
+  await picturesReady(doc);
+  // The preview wrote another document meanwhile: that one has its own run.
+  if (!source.isConnected) return;
   for (const el of [source, head, foot]) el?.remove();
 
   const pages: HTMLElement[] = [];
@@ -193,6 +209,10 @@ export async function paginateDocument(doc: Document, fits: Fits = fitsOnPage): 
   };
 
   let body = addPage();
+  // Measured at the width of the page, before anything is split.
+  body.append(source);
+  tightenTables(source);
+  source.remove();
   while (source.firstElementChild) {
     const el = source.firstElementChild;
     const page = body;
@@ -200,6 +220,12 @@ export async function paginateDocument(doc: Document, fits: Fits = fitsOnPage): 
     const room = () => !page.parentElement?.classList.contains(LONG_PAGE_CLASS) && fits(page);
     const rest = place(body, el, room, body.childElementCount === 0);
     if (!rest) continue;
+    if (body.childElementCount === 0) {
+      // Nothing could go on an empty page: print it whole rather than try the same page for ever.
+      body.append(rest);
+      page.parentElement?.classList.add(LONG_PAGE_CLASS);
+      continue;
+    }
     if (rest.parentElement !== source) source.prepend(rest);
     body = addPage();
   }
@@ -210,4 +236,12 @@ export async function paginateDocument(doc: Document, fits: Fits = fitsOnPage): 
       el.textContent = String(pages.length);
     }
   });
+
+  // A picture of the header that took its size late pushes the content down: such a page grows,
+  // so that no row is ever hidden under the footer.
+  await picturesReady(doc);
+  for (const page of pages) {
+    const content = page.querySelector<HTMLElement>(":scope > .doc-body");
+    if (content && !fits(content)) page.classList.add(LONG_PAGE_CLASS);
+  }
 }

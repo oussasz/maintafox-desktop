@@ -12,6 +12,7 @@ import { Download, FileImage, FileSpreadsheet, Printer } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { orgNodeStatusLabel } from "@/components/org/org-display";
+import { buildOrgSheet } from "@/components/org/org-structure-sheet";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -21,8 +22,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { exportImage, isExportCancelled, saveBlobWithDialog } from "@/export";
 import { printDocument } from "@/export/print-document";
-import { docTable, docTitle, esc } from "@/export/templates/document-page";
-import { useFormatters } from "@/hooks/use-formatters";
 import { describeAppError } from "@/lib/app-error";
 import { visibleOrgCode } from "@/lib/display";
 import { pushAppToast } from "@/store/app-toast-store";
@@ -31,8 +30,6 @@ import type { OrgDesignerNodeRow } from "@shared/ipc-types";
 
 /** UTF-8 byte-order mark so spreadsheet tools read accents correctly. */
 const CSV_BOM = "﻿";
-/** Indent per level in the printed structure, in px. */
-const PRINT_INDENT_PX = 16;
 
 interface OrgExportMenuProps {
   treeContainerId: string;
@@ -49,7 +46,6 @@ function fileStamp(): string {
 
 export function OrgExportMenu({ treeContainerId }: OrgExportMenuProps) {
   const { t, i18n } = useTranslation("org");
-  const { formatDateTime, formatNumber } = useFormatters();
   const snapshot = useOrgDesignerStore((s) => s.snapshot);
   const nodes = snapshot?.nodes ?? [];
   const hasNodes = nodes.length > 0;
@@ -75,34 +71,8 @@ export function OrgExportMenu({ treeContainerId }: OrgExportMenuProps) {
 
   const handlePrint = async () => {
     if (!hasNodes) return;
-    const title = t("export.printTitle");
-    const date = formatDateTime(new Date());
-    const table = docTable(
-      [
-        { label: t("export.columns.name") },
-        { label: t("export.columns.code"), width: "14%" },
-        { label: t("export.columns.level"), width: "16%" },
-        { label: t("export.columns.status"), width: "10%" },
-        { label: t("export.columns.subUnits"), kind: "num", width: "12%" },
-        { label: t("export.columns.responsibilities"), kind: "num", width: "15%" },
-      ],
-      nodes.map((n) => [
-        `<span style="display:block;padding-left:${n.depth * PRINT_INDENT_PX}px">${esc(n.name)}</span>`,
-        esc(visibleOrgCode(n.code)),
-        esc(n.node_type_label),
-        esc(orgNodeStatusLabel(t, n.status)),
-        esc(formatNumber(n.child_count)),
-        esc(formatNumber(n.active_responsibility_count)),
-      ]),
-    );
     try {
-      await printDocument({
-        lang: i18n.language,
-        title,
-        number: "",
-        date,
-        body: `${docTitle({ title, date })}${table}`,
-      });
+      await printDocument(buildOrgSheet(nodes, t, i18n.language));
     } catch (err) {
       reportFailure(err);
     }

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { buildDocumentHtml } from "@/export/templates/document-page";
 import type { LotoCardViewRecord } from "@/services/permit-service";
 
 import { buildLotoCardSheet, buildPermitLotoSheet } from "../loto-card-print";
@@ -96,6 +97,45 @@ describe("a lock another device recorded as taken off", () => {
     expect(sheetHtml([reported])).toContain(said);
     expect(cardHtml(card)).not.toContain(said);
     expect(sheetHtml([card])).not.toContain(said);
+  });
+});
+
+describe("the page around an isolation tag and sheet", () => {
+  const card = {
+    permit_code: "PTW-2026-000041",
+    equipment_label: "PMP-101",
+    energy_type: "electrical",
+    isolation_id: 300,
+    isolation_point: "MCC-1 breaker",
+    lock_number: "L-12",
+    verifier_signature: "Sara Sup",
+    zero_energy_note: null,
+    expires_at: null,
+    forced_removal: false,
+    forced_authorized_by: null,
+    forced_removed_at: null,
+    forced_reason: null,
+    removal_unsettled: false,
+  };
+  const foot = (frame: { headerHtml: string; footerHtml: string }) =>
+    new DOMParser()
+      .parseFromString(
+        buildDocumentHtml(buildPermitLotoSheet([card], t, "fr"), { company: "ACME", ...frame }),
+        "text/html",
+      )
+      .querySelector("#doc-foot-source")?.textContent;
+
+  it("carries the permit number", () => {
+    expect(buildLotoCardSheet(card, t, "fr").number).toBe("PTW-2026-000041");
+    expect(buildPermitLotoSheet([card], t, "fr").number).toBe("PTW-2026-000041");
+  });
+
+  it("says the permit and the page on each page, even when the company emptied its footer", () => {
+    expect(foot({ headerHtml: "", footerHtml: "" })).toBe("PTW-2026-000041 · 1 / 1");
+    expect(foot({ headerHtml: "", footerHtml: "<p>RC 00</p>" })).toContain("PTW-2026-000041 · 1");
+    const field = (name: string) => `<span class="doc-field doc-field-${name}">x</span>`;
+    const full = `<p>${field("number")} ${field("page")}/${field("pages")}</p>`;
+    expect(foot({ headerHtml: "", footerHtml: full })).toBe("PTW-2026-000041 1/1");
   });
 });
 

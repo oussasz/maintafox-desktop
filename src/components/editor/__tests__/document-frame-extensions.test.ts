@@ -2,10 +2,10 @@ import { Editor } from "@tiptap/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { DOCUMENT_FIELDS, type DocumentField } from "@/export/templates/document-page";
+import { PAGE_TEXT_WIDTH } from "@/lib/document-frame-layout";
 import { sanitizeDocumentHeaderHtml } from "@/lib/document-header-sanitize";
 
 import {
-  PAGE_TEXT_WIDTH,
   clampPictureWidth,
   documentFrameExtensions,
   fitColumns,

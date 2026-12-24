@@ -45,35 +45,25 @@ function nextPaint(frameWindow: Window): Promise<void> {
   });
 }
 
-/** The print request in progress; a second request made meanwhile (double click) joins it. */
-let inFlight: Promise<void> | null = null;
-let inFlightHtml: string | null = null;
+/** The last print requested and not finished yet. */
+let last: { html: string; run: Promise<void> } | null = null;
 
 /**
  * Print a dedicated HTML document through a hidden frame of the current window.
  * Rejects when the frame cannot be created or the runtime has no `print()` for it.
  *
- * Only one print runs at a time: while one is being prepared or its print dialog is open, a
- * further call returns that same pending promise (the second document is NOT printed) so a
- * double click never appends two frames or calls `print()` twice.
+ * Only one print runs at a time. The same document asked again meanwhile (double click) joins the
+ * print in progress; a different one waits for its turn. The promise is always about the document
+ * given here: callers record a print (isolation tag) once it resolves.
  */
 export function printHtml(html: string, options: PrintHtmlOptions = {}): Promise<void> {
-  if (inFlight) {
-    if (html !== inFlightHtml) {
-      console.warn(
-        "[PrintManager] A print is already open; this different document was not printed.",
-      );
-    }
-    return inFlight;
-  }
-  const run = printInFrame(html, options).finally(() => {
-    if (inFlight === run) {
-      inFlight = null;
-      inFlightHtml = null;
-    }
+  if (last?.html === html) return last.run;
+  const print = () => printInFrame(html, options);
+  // A print that failed was reported to its own caller; the next one still runs.
+  const run = (last ? last.run.then(print, print) : print()).finally(() => {
+    if (last?.run === run) last = null;
   });
-  inFlight = run;
-  inFlightHtml = html;
+  last = { html, run };
   return run;
 }
 

@@ -13,9 +13,8 @@ import { type Extensions, Mark, Node, mergeAttributes } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 
 import { DOCUMENT_FIELDS, type DocumentField } from "@/export/templates/document-page";
+import { PAGE_TEXT_WIDTH } from "@/lib/document-frame-layout";
 
-/** Width of the text on a portrait A4 page, in CSS pixels (210 mm less the margins). */
-export const PAGE_TEXT_WIDTH = 680;
 const PICTURE_MIN_WIDTH = 16;
 const COLUMN_MIN_WIDTH = 24;
 
