@@ -19,7 +19,7 @@ export const CONFIRMATION_WINDOW_MS = 30 * 60_000;
 export type PasswordConfirmation = "none" | "finishing" | "sign_in_again";
 
 /**
- * Looks until the server accepted the person; not while the session is locked or ended. `session`
+ * Looks until the server accepted the person; does not ask while the session is locked. `session`
  * names the sign-in the engine is trying for (null while the password must be changed): another one
  * starts afresh, an unlock goes on.
  */
@@ -34,7 +34,14 @@ export function usePasswordConfirmation(session: string | null): PasswordConfirm
       setState("none");
       return undefined;
     }
-    if (locked) return undefined;
+    if (locked) {
+      // Not asked meanwhile, but the engine's own time runs on.
+      const held = watched.current;
+      if (held === null || held.session !== session || held.confirmed) return undefined;
+      const left = held.since + CONFIRMATION_WINDOW_MS - Date.now();
+      const late = window.setTimeout(() => setState("sign_in_again"), Math.max(0, left));
+      return () => window.clearTimeout(late);
+    }
     if (watched.current?.session !== session) {
       watched.current = { session, since: Date.now(), confirmed: false };
     }
@@ -103,6 +110,11 @@ export function PasswordConfirmationBanner() {
       </Banner>
     </div>
   );
+}
+
+/** What is known of the confirmation, for the screens under the provider. */
+export function useConfirmationState(): PasswordConfirmation {
+  return useContext(PasswordConfirmationContext);
 }
 
 /** Before a sign-out: what waiting costs. Null when nothing is being confirmed. */

@@ -279,7 +279,7 @@
   },
   "setPassword": {
     "title": "Choose your password",
-    "text": "It replaces the temporary password. Only you should know it.",
+    "text": "It replaces your current password. Only you should know it.",
     "new": "New password",
     "repeat": "Repeat the password",
     "submit": "Save",
@@ -301,9 +301,11 @@
     "refused": {
       "weak": "This password does not follow all of your company's rules.",
       "mismatch": "The two passwords are not the same.",
-      "unchanged": "This is the same as the temporary password. Choose another one.",
-      "signInAgain": "Sign out, sign in again with the temporary password, then try again."
-    }
+      "unchanged": "This is the same as your current password. Choose another one.",
+      "signInAgain": "Sign out, sign in again with your current password, then try again.",
+      "notRequired": "This change is no longer asked for. Carry on with your current password."
+    },
+    "continue": "Continue"
   },
   "confirmation": {
     "finishingTitle": "Stay connected, finishing…",

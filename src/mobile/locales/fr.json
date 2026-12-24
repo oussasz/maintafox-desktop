@@ -279,7 +279,7 @@
   },
   "setPassword": {
     "title": "Choisissez votre mot de passe",
-    "text": "Il remplace le mot de passe provisoire. Vous seul devez le connaître.",
+    "text": "Il remplace votre mot de passe actuel. Vous seul devez le connaître.",
     "new": "Nouveau mot de passe",
     "repeat": "Répétez le mot de passe",
     "submit": "Enregistrer",
@@ -301,9 +301,11 @@
     "refused": {
       "weak": "Ce mot de passe ne respecte pas toutes les règles de votre entreprise.",
       "mismatch": "Les deux mots de passe ne sont pas identiques.",
-      "unchanged": "C'est le même que le mot de passe provisoire. Choisissez-en un autre.",
-      "signInAgain": "Déconnectez-vous, reconnectez-vous avec le mot de passe provisoire, puis recommencez."
-    }
+      "unchanged": "C'est le même que votre mot de passe actuel. Choisissez-en un autre.",
+      "signInAgain": "Déconnectez-vous, reconnectez-vous avec votre mot de passe actuel, puis recommencez.",
+      "notRequired": "Ce changement n'est plus demandé. Continuez avec votre mot de passe actuel."
+    },
+    "continue": "Continuer"
   },
   "confirmation": {
     "finishingTitle": "Restez connecté, finalisation…",

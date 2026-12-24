@@ -20,7 +20,10 @@ import { Actions, Banner, Button, Hero, Section, TextCell } from "../ui/kit";
 
 type Rule = { key: string; min?: number; met: (password: string) => boolean };
 
-/** The plant's rules, tested as the engine does (`validate_password_strength`), which decides. */
+/**
+ * The plant's rules, shown while typing. The engine decides (`validate_password_strength`): it counts
+ * the length in bytes, so an accented letter counts for more there than here.
+ */
 function rulesOf(r: PasswordRequirements): Rule[] {
   return [
     { key: "length", min: r.min_length, met: (p) => p.length >= r.min_length },
@@ -67,6 +70,7 @@ export function SetPasswordScreen({
   const [repeated, setRepeated] = useState("");
   const [step, setStep] = useState<Step>("idle");
   const [problem, setProblem] = useState<Problem | null>(null);
+  const [notRequired, setNotRequired] = useState(false);
   // Until they are read the screen checks nothing itself (no guessed minimum): the engine decides.
   const [requirements, setRequirements] = useState<PasswordRequirements | null>(null);
 
@@ -87,11 +91,11 @@ export function SetPasswordScreen({
   const rules = requirements ? rulesOf(requirements) : [];
   const busy = step !== "idle";
 
-  async function refused(err: unknown) {
+  function refused(err: unknown) {
     const codes = extractIpcValidationDetails(err).map((d) => d.code ?? "");
     if (codes.includes("GATE_AUTH_PASSWORD_CHANGE_NOT_REQUIRED")) {
-      // Changed on another device meanwhile: the session, read again, opens the app.
-      useSessionStore.getState().applySessionInfo(await getSessionInfo());
+      // Said before the app opens: what was typed is not the password.
+      setNotRequired(true);
       return;
     }
     const known = codes.map((code) => REFUSALS[code]).find(Boolean);
@@ -123,14 +127,13 @@ export function SetPasswordScreen({
       setStep("saving");
       useSessionStore.getState().applySessionInfo(await forceChangePassword(typed));
     } catch (err) {
-      await refused(err).catch((again: unknown) =>
-        setProblem({ kind: "error", error: toUserError(again, "password.session") }),
-      );
+      refused(err);
     } finally {
       setStep("idle");
     }
   }
 
+  if (notRequired) return <ChangeNotRequired />;
   return (
     <OnboardingScreen title={t("setPassword.title")} language>
       <Hero
@@ -195,6 +198,40 @@ export function SetPasswordScreen({
           </Button>
         </Actions>
       </form>
+    </OnboardingScreen>
+  );
+}
+
+/** The change is no longer asked for and was not made: said before the app opens. */
+function ChangeNotRequired() {
+  const { t } = useMobileT();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<UserError | null>(null);
+
+  async function onContinue() {
+    setBusy(true);
+    setError(null);
+    try {
+      useSessionStore.getState().applySessionInfo(await getSessionInfo());
+    } catch (err) {
+      setError(toUserError(err, "password.session"));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <OnboardingScreen title={t("setPassword.title")} language>
+      <Hero
+        icon={<KeyRound size={40} strokeWidth={2.2} aria-hidden />}
+        title={t("setPassword.notChanged")}
+        text={t("setPassword.refused.notRequired")}
+      />
+      {error ? <ErrorBanner error={error} /> : null}
+      <Actions>
+        <Button disabled={busy} onClick={() => void onContinue()}>
+          {t("setPassword.continue")}
+        </Button>
+      </Actions>
     </OnboardingScreen>
   );
 }

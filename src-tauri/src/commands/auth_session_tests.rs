@@ -1860,3 +1860,57 @@ async fn a_person_without_a_key_here_is_told_so() {
         OwnKeyState::Missing
     );
 }
+
+/// An expired password is asked again at sign-in and the account itself is not marked: the change must
+/// be made all the same. Before, the first command lowered the requirement and the change was
+/// refused as "no longer required", so the old password stayed in force.
+#[tokio::test]
+async fn an_expired_password_is_really_changed() {
+    static NO_UPDATE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let state = AppState::new(crate::sync::test_support::started_db().await);
+    crate::commands::product_license::record_activation_claim_for_tests(&state.db, "tenant-test", "fp-1", "token-1")
+        .await
+        .expect("activation claim");
+    let (id, _) = ready_to_sign_in(&state.db, "expired_tech").await;
+    state
+        .db
+        .execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE user_accounts SET password_changed_at = '2020-01-01T00:00:00Z' WHERE id = ?",
+            [id.into()],
+        ))
+        .await
+        .expect("old password");
+    login_impl(&state, login_request("expired_tech", PASSWORD), &NO_UPDATE)
+        .await
+        .expect("sign-in");
+    let held = |state: &AppState| {
+        let session = state.session.clone();
+        async move { session.read().await.session_info().force_password_change }
+    };
+    assert_eq!(held(&state).await, Some(true));
+
+    // Nothing else is done with it, and a refused command does not lower the requirement.
+    for _ in 0..2 {
+        let refused = protected_command(&state).await;
+        assert!(
+            matches!(refused, Err(AppError::PasswordChangeRequired(_))),
+            "{refused:?}"
+        );
+    }
+    assert_eq!(held(&state).await, Some(true));
+    let own = server_answering(200, OWN_ORGANISATION).await;
+    assert_eq!(
+        check_password_change_connection_impl(&state, &granted(), &own)
+            .await
+            .expect("answer"),
+        ServerReach::Reachable
+    );
+
+    change_own_password(&state, true).await;
+    let hash = stored_hash(&state.db, id).await;
+    assert!(password::verify_password(NEW_PASSWORD, &hash).expect("verify"));
+    assert_eq!(held(&state).await, Some(false));
+    protected_command(&state).await.expect("at work again");
+    crate::auth::signing_keys::release_session_keys();
+}

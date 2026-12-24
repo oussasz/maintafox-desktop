@@ -290,6 +290,7 @@ pub(crate) async fn login_impl(
 
     if let Some(current) = &mut session_guard.current {
         current.password_expires_in_days = password_expires_in_days;
+        current.password_expired = force_change_reason.is_some();
         current.pin_configured = pin_configured;
     }
 
@@ -1506,6 +1507,8 @@ pub(crate) async fn check_password_change_connection_impl(
     access: &dyn SyncAccessProvider,
     base_url: &str,
 ) -> AppResult<ServerReach> {
+    // Like the change it prepares; and the worker is not woken while an update is installing.
+    crate::updater::refuse_while_installing()?;
     let (_, session_db_id, stored) = signed_in_whatever_the_password(state).await?;
     if !stored.must_change_password {
         return Err(password_change_no_longer_required(state, &session_db_id).await);

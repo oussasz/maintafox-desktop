@@ -7,6 +7,7 @@ import { login, unlockSession } from "@/services/auth-service";
 import { useSessionStore } from "@/store/session-store";
 import type { SessionInfo } from "@shared/ipc-types";
 
+import { useConfirmationState } from "../components/PasswordConfirmation";
 import { signOut } from "../hooks/use-session-phase";
 import { useMobileT } from "../i18n";
 import { useBackBlocked } from "../lib/back-steps";
@@ -28,7 +29,9 @@ export function LockScreen({ person, ended }: { person: SessionInfo; ended: bool
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<UserError | null>(null);
   const [leaving, setLeaving] = useState(false);
-  const [unconfirmed, setUnconfirmed] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  // Once it took too long, signing out and in again is what is asked: no warning against it.
+  const unconfirmed = useConfirmationState() !== "sign_in_again" && waiting;
   const root = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useModalLock(root, true);
@@ -59,7 +62,7 @@ export function LockScreen({ person, ended }: { person: SessionInfo; ended: bool
     // An ended session answers nothing: its sign-out costs nothing more either.
     if (ended) return;
     getOwnKeyState()
-      .then((key) => setUnconfirmed(key === "waiting"))
+      .then((key) => setWaiting(key === "waiting"))
       .catch((err: unknown) => toUserError(err, "password.confirmation"));
   }
 

@@ -185,9 +185,9 @@ describe("choosing the password on the phone", () => {
   });
 
   it.each([
-    ["GATE_AUTH_PASSWORD_UNCHANGED", "le même que le mot de passe provisoire"],
+    ["GATE_AUTH_PASSWORD_UNCHANGED", "le même que votre mot de passe actuel"],
     ["GATE_PASSWORD_MIN_LENGTH", "ne respecte pas toutes les règles"],
-    ["GATE_AUTH_PASSWORD_CHANGE_SIGN_IN_AGAIN", "reconnectez-vous avec le mot de passe provisoire"],
+    ["GATE_AUTH_PASSWORD_CHANGE_SIGN_IN_AGAIN", "reconnectez-vous avec votre mot de passe actuel"],
   ])("says the engine's refusal %s in plain words", async (code, text) => {
     engine.refusal = refusal(code);
     await openChange();
@@ -198,11 +198,15 @@ describe("choosing the password on the phone", () => {
     expect(screen.getByRole("heading", { name: TITLE })).toBeInTheDocument();
   });
 
-  it("opens the app when the password was already changed on another device", async () => {
+  it("says that nothing was changed before it opens the app, when no change is asked any more", async () => {
     await openChange();
     engine.refusal = refusal("GATE_AUTH_PASSWORD_CHANGE_NOT_REQUIRED");
     engine.mustChange = false;
     fill(GOOD);
+    await screen.findByRole("heading", { name: "Mot de passe non changé" });
+    expect(screen.getByText(/Continuez avec votre mot de passe actuel/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Contrôle des courroies/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
     await screen.findByRole("button", { name: /Contrôle des courroies/ });
   });
 
@@ -266,6 +270,18 @@ describe("until the server confirmed the password", () => {
     await waitFor(() =>
       expect(lock.getByRole("alert")).toHaveTextContent("n'est pas encore confirmé"),
     );
+  });
+
+  it("no longer warns on the lock screen once signing in again is what is asked", async () => {
+    await openUnconfirmed();
+    engine.locked = true;
+    act(() => useSessionStore.getState().applySessionInfo(info() as never));
+    const lock = within(await screen.findByRole("dialog", { name: /Session verrouillée/ }));
+    await pass(CONFIRMATION_WINDOW_MS + CONFIRMATION_POLL_MS);
+    fireEvent.click(lock.getByRole("button", { name: "Se déconnecter" }));
+    await pass(1_000);
+    expect(lock.getByRole("alert")).toBeInTheDocument();
+    expect(lock.queryByText(/n'est pas encore confirmé/)).toBeNull();
   });
 
   it("asks to sign in again when it does not come, and starts afresh after that", async () => {
