@@ -14,7 +14,8 @@
     "toggle": "Afficher/masquer le menu",
     "expand": "Développer le menu",
     "collapse": "Réduire le menu",
-    "mainMenu": "Menu principal"
+    "mainMenu": "Menu principal",
+    "companyLogo": "Logo de l'entreprise"
   },
   "search": {
     "placeholder": "Recherche globale...",

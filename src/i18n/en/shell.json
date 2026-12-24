@@ -14,7 +14,8 @@
     "toggle": "Toggle sidebar",
     "expand": "Expand menu",
     "collapse": "Collapse menu",
-    "mainMenu": "Main menu"
+    "mainMenu": "Main menu",
+    "companyLogo": "Company logo"
   },
   "search": {
     "placeholder": "Global search...",

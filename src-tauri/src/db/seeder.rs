@@ -3180,8 +3180,9 @@ mod tests {
             // +inventory.count_four_eyes_percent_threshold (migration 259, not seeded),
             // +backup.external_dir (L7-03), +5 permit gas-test limits (L4-04, migration 290),
             // +permit.gas_test_validity_hours (L4-04 review, CMMS Advisor 2026-11-11),
-            // +reliability.repeat_failure_count, +reliability.repeat_failure_window_days (L2-09)
-            32,
+            // +reliability.repeat_failure_count, +reliability.repeat_failure_window_days (L2-09),
+            // +company.logo
+            33,
             "Default settings count changed; update migration and verification checks"
         );
     }

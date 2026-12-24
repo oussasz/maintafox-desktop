@@ -74,6 +74,7 @@
     "diagnostics.log_retention_days": "Rétention des logs (jours)",
     "ram.fmeca_rpn_critical_threshold": "Seuil RPN critique FMECA",
     "documents.default_header": "En-tête de document par défaut",
+    "company.logo": "Logo de l'entreprise",
     "wo.reopen_window_days": "Délai de réouverture après clôture (jours)",
     "inventory.count_four_eyes_value_threshold": "Tolérance de double validation d'un comptage : valeur de l'écart",
     "inventory.count_four_eyes_percent_threshold": "Tolérance de double validation d'un comptage : part de la quantité théorique",
@@ -87,6 +88,39 @@
     "permit.gas_test_validity_hours": "Test atmosphérique : durée de validité (h)",
     "reliability.repeat_failure_count": "Pannes répétitives : nombre de défaillances",
     "reliability.repeat_failure_window_days": "Pannes répétitives : période (jours)"
+  },
+  "companyLogo": {
+    "title": "Logo de l'entreprise",
+    "description": "Il remplace celui de Maintafox en haut du menu, sur tous les postes.",
+    "choose": "Choisir un logo",
+    "replace": "Remplacer",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "remove": "Retirer le logo",
+    "formats": "PNG, JPEG, WebP ou SVG, 5 Mo au maximum",
+    "showName": "Nom de l'entreprise à côté",
+    "menuStyle": "Dans le menu",
+    "style": {
+      "original": "Couleurs d'origine",
+      "white": "Blanc",
+      "name": "Nom seul"
+    },
+    "ownWhite": "Ajouter ma version blanche",
+    "noWhite": "Ce logo ne donne pas une version blanche propre. Ajoutez la vôtre ou affichez le nom de l'entreprise seul.",
+    "noWhiteNoName": "Ce logo ne se lit pas bien sur le bleu du menu et ne donne pas une version blanche propre. Ajoutez votre version blanche.",
+    "printed": "Les documents imprimés gardent les couleurs d'origine.",
+    "saved": "Logo enregistré",
+    "removed": "Logo retiré",
+    "saveError": "Le logo n'a pas été enregistré",
+    "refusedTitle": "Logo non utilisable",
+    "refused": {
+      "type": "Choisissez une image PNG, JPEG, WebP ou SVG.",
+      "tooLarge": "L'image est trop lourde. Choisissez-en une plus simple ou plus petite.",
+      "unreadable": "L'image est vide ou ne peut pas être lue.",
+      "notWhite": "Cette version ne se lit pas sur le bleu du menu. Choisissez un logo blanc ou clair, sur fond transparent ou uni."
+    },
+    "removeConfirmTitle": "Retirer le logo ?",
+    "removeConfirmBody": "Le logo Maintafox revient en haut du menu, sur tous les postes. Un logo placé dans votre propre en-tête de documents y reste."
   },
   "documentHeader": {
     "emptyPrintWarning": "Document imprimé sans en-tête d'entreprise",

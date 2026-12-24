@@ -74,6 +74,7 @@
     "diagnostics.log_retention_days": "Log Retention (days)",
     "ram.fmeca_rpn_critical_threshold": "FMECA RPN critical threshold",
     "documents.default_header": "Default document header",
+    "company.logo": "Company logo",
     "wo.reopen_window_days": "Reopen window after closure (days)",
     "inventory.count_four_eyes_value_threshold": "Four-eyes tolerance of a count: value of the variance",
     "inventory.count_four_eyes_percent_threshold": "Four-eyes tolerance of a count: share of the system quantity",
@@ -87,6 +88,39 @@
     "permit.gas_test_validity_hours": "Atmospheric test: validity (h)",
     "reliability.repeat_failure_count": "Repeat failures: number of failures",
     "reliability.repeat_failure_window_days": "Repeat failures: period (days)"
+  },
+  "companyLogo": {
+    "title": "Company logo",
+    "description": "It replaces the Maintafox logo at the top of the menu, on every PC.",
+    "choose": "Choose a logo",
+    "replace": "Replace",
+    "save": "Save",
+    "cancel": "Cancel",
+    "remove": "Remove the logo",
+    "formats": "PNG, JPEG, WebP or SVG, 5 MB at most",
+    "showName": "Company name beside it",
+    "menuStyle": "In the menu",
+    "style": {
+      "original": "Original colours",
+      "white": "White",
+      "name": "Name only"
+    },
+    "ownWhite": "Add my white version",
+    "noWhite": "This logo gives no clean white version. Add your own, or show the company name only.",
+    "noWhiteNoName": "This logo is hard to read on the navy menu and gives no clean white version. Add your own white version.",
+    "printed": "Printed documents keep the original colours.",
+    "saved": "Logo saved",
+    "removed": "Logo removed",
+    "saveError": "The logo was not saved",
+    "refusedTitle": "This logo cannot be used",
+    "refused": {
+      "type": "Choose a PNG, JPEG, WebP or SVG picture.",
+      "tooLarge": "The picture is too heavy. Choose a simpler or smaller one.",
+      "unreadable": "The picture is empty or cannot be read.",
+      "notWhite": "This version cannot be read on the navy menu. Choose a white or light logo on a transparent or plain background."
+    },
+    "removeConfirmTitle": "Remove the logo?",
+    "removeConfirmBody": "The Maintafox logo comes back at the top of the menu, on every PC. A logo placed in your own document header stays there."
   },
   "documentHeader": {
     "emptyPrintWarning": "Document printed without a company header",
