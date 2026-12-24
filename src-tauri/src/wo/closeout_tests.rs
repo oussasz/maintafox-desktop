@@ -838,7 +838,13 @@ pub(crate) mod tests {
             .await
             .expect("reopen within window");
         assert_eq!(reopened.status_code.as_deref(), Some("in_progress"));
-        assert!(reopened.technically_verified_at.is_some(), "verification kept");
+        // The verification stays as history; the reopened work order is no longer verified.
+        assert_eq!(
+            closeout::get_verifications(&db, wo_id).await.expect("history").len(),
+            1,
+            "verification kept"
+        );
+        assert_eq!(reopened.technically_verified_at, None, "to be verified again");
         assert!(reopened.mechanically_completed_at.is_some(), "completion evidence kept");
         assert!(reopened.closed_at.is_none());
         assert!(reopened.last_closed_at.is_some());

@@ -84,6 +84,8 @@ mod post_close_coding_tests;
 #[cfg(test)]
 mod refused_start_tests;
 #[cfg(test)]
+mod reopen_verification_tests;
+#[cfg(test)]
 mod retired_equipment_review_tests;
 #[cfg(test)]
 mod retired_equipment_tests;
