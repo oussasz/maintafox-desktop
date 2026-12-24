@@ -78,6 +78,8 @@ export interface WoVerification {
   notes: string | null;
   /** Made by the person who did the work, as the site allowed (Settings › Working rules). */
   self_verified?: boolean;
+  /** Still counts: not made void by a reopening. */
+  counts?: boolean;
 }
 
 // -- Close / Reopen --

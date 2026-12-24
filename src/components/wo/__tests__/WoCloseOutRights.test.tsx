@@ -220,3 +220,29 @@ describe("WoCloseOutPanel actions by right and state (L5-08)", () => {
     expect(saveButton()).toBeDisabled();
   });
 });
+
+// N1: after a reopening the earlier verification stays as history; it marks nothing any more.
+describe("WoCloseOutPanel self-verified mark", () => {
+  const closed = { ...WO, status_code: "closed" } as WorkOrder;
+  const verification = (self_verified: boolean, counts: boolean) => ({ self_verified, counts });
+  const snapshot = (...verifications: ReturnType<typeof verification>[]) =>
+    closeout.getWoAnalyticsSnapshot.mockResolvedValue({ permits: [], verifications });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rights.held = new Set([P.OT_VIEW]);
+  });
+
+  it("shows it for a self-verification that still counts", async () => {
+    snapshot(verification(true, true));
+    show(closed, false);
+    expect(await screen.findByText(enOt.audit.selfVerified)).toBeInTheDocument();
+  });
+
+  it("does not show it for one a reopening made void", async () => {
+    snapshot(verification(false, true), verification(true, false));
+    show(closed, false);
+    await waitFor(() => expect(closeout.getWoAnalyticsSnapshot).toHaveBeenCalledWith(42));
+    expect(screen.queryByText(enOt.audit.selfVerified)).toBeNull();
+  });
+});
