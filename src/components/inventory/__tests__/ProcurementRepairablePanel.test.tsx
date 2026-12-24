@@ -291,7 +291,7 @@ describe("ProcurementRepairablePanel", () => {
 
     fireEvent.click(within(dialog).getByLabelText("Article"));
     fireEvent.click(await screen.findByText("A-11 - Bearing"));
-    fireEvent.click(within(dialog).getByLabelText("Delivery location"));
+    fireEvent.click(within(dialog).getByLabelText("Deliver to"));
     fireEvent.click(await screen.findByText("MAIN/BIN"));
     fireEvent.change(within(dialog).getByLabelText("Quantity"), {
       target: { value: "5" },
@@ -339,7 +339,7 @@ describe("ProcurementRepairablePanel", () => {
     await waitFor(() =>
       expect(within(dialog).getByLabelText("Article")).toHaveTextContent("A-11 - Bearing"),
     );
-    expect(within(dialog).getByLabelText("Delivery location")).toHaveTextContent("MAIN/BIN");
+    expect(within(dialog).getByLabelText("Deliver to")).toHaveTextContent("MAIN/BIN");
     fireEvent.change(within(dialog).getByLabelText("Quantity"), {
       target: { value: "2" },
     });

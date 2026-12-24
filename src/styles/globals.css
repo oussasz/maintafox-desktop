@@ -1020,17 +1020,22 @@ svg.lucide {
 }
 
 /* ── Fields side by side ─────────────────────────────────────────────────────
-   Put `field-row` on a grid that holds several fields. Every cell then takes the
-   same four lines (label, field, help, error), so a label on two lines, a help
-   text or an error never moves one field away from its neighbours. Labels sit on
-   the line just above the field. A cell without a label (an icon button, a single
-   checkbox) takes `field-action` and is centred on the fields.
-   Cells with more than four children must group the extra texts. */
+   Put `field-row` on a grid that holds several fields. Every field (a cell with
+   a label of its own) then takes the same four lines: label, field, help, error.
+   So a label on two lines, a help text or an error never moves one field away
+   from its neighbours; labels sit on the line just above their field.
+   Anything else standing beside fields (an icon button, a checkbox) goes in one
+   wrapper with `field-action` and is centred on the fields. Other children must
+   span the whole width. A field with more than four children must group them. */
 .field-row.field-row {
   row-gap: 4px;
   align-items: stretch;
 }
-.field-row.field-row > :not(.hidden):not([hidden]):not(.sr-only):not(p):not(legend) {
+.field-row.field-row
+  > :is(:has(> label), label:has(> span:first-child)):not(.items-center):not(.field-action):not(
+    .hidden
+  ):not([hidden]),
+.field-row.field-row > .field-action {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: subgrid;
@@ -1038,10 +1043,12 @@ svg.lucide {
   align-content: start;
   min-width: 0;
 }
-.field-row.field-row > * > * {
+.field-row.field-row > :is(:has(> label), label:has(> span:first-child)):not(.items-center) > * {
   margin-block: 0 !important;
 }
-.field-row.field-row > :not(.field-action) > :first-child {
+.field-row.field-row
+  > :is(:has(> label), label:has(> span:first-child)):not(.items-center)
+  > :first-child {
   align-self: end;
 }
 .field-row label {
@@ -1052,8 +1059,7 @@ svg.lucide {
   align-self: center;
   justify-self: start;
 }
-/* A note across the whole row, under the fields. */
+/* A note across the whole row. */
 .field-row.field-row > p {
-  grid-column: 1 / -1;
   margin-bottom: 8px;
 }

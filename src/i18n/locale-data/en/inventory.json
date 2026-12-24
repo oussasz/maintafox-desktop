@@ -1206,7 +1206,7 @@
       "article": "Article",
       "selectArticle": "Select an article",
       "stockHint": "Available {{available}} {{unit}} · reorder point {{reorderPoint}}",
-      "location": "Delivery location",
+      "location": "Deliver to",
       "noLocation": "No preference",
       "quantity": "Quantity",
       "source": "Reason for the request",
