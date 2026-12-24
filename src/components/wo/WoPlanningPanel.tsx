@@ -1695,76 +1695,78 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
                       : "field-row grid gap-2 rounded-tile border p-3 md:grid-cols-[2fr_2fr_120px_140px_auto_auto]"
                   }
                 >
-                  <div className="relative space-y-1">
+                  <div className="space-y-1">
                     <Label>{t("planning.partReference")}</Label>
-                    <Input
-                      placeholder={t("planning.partReference")}
-                      value={part.article_query}
-                      onFocus={() => setActiveArticleField(part.localId)}
-                      onBlur={() => {
-                        setTimeout(() => {
-                          setActiveArticleField((current) =>
-                            current === part.localId ? null : current,
-                          );
-                        }, 100);
-                      }}
-                      onChange={(e) =>
-                        updatePartRow(part.localId, {
-                          article_query: e.target.value,
-                          article_id: null,
-                          article_ref: "",
-                        })
-                      }
-                      disabled={tasksPartsDisabled || part.persisted}
-                    />
-                    {activeArticleField === part.localId &&
-                      !tasksPartsDisabled &&
-                      !part.persisted && (
-                        <div className="absolute left-0 z-20 mt-1 max-h-56 w-max min-w-[max(100%,20rem)] max-w-[min(30rem,calc(100vw-6rem))] overflow-auto rounded-card border bg-popover p-1 shadow-md">
-                          {filteredArticles.length === 0 ? (
-                            <div className="px-2 py-1.5 text-sm text-muted-foreground">
-                              {t("planning.parts.noMatch")}
-                            </div>
-                          ) : (
-                            filteredArticles.map((article) => (
-                              <button
-                                key={article.id}
-                                type="button"
-                                className="w-full rounded-control px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
-                                onMouseDown={(event) => event.preventDefault()}
-                                onClick={() => {
-                                  const articleLabel = `${article.article_code} - ${article.article_name}`;
-                                  updatePartRow(part.localId, {
-                                    article_id: article.id,
-                                    article_ref: articleLabel,
-                                    article_query: articleLabel,
-                                    unit_symbol: article.unit_symbol || null,
-                                  });
-                                  setActiveArticleField(null);
-                                }}
-                              >
-                                <span className="flex items-baseline justify-between gap-3">
-                                  <span className="min-w-0 break-words">
-                                    {article.article_code} - {article.article_name}
+                    <div className="relative">
+                      <Input
+                        placeholder={t("planning.partReference")}
+                        value={part.article_query}
+                        onFocus={() => setActiveArticleField(part.localId)}
+                        onBlur={() => {
+                          setTimeout(() => {
+                            setActiveArticleField((current) =>
+                              current === part.localId ? null : current,
+                            );
+                          }, 100);
+                        }}
+                        onChange={(e) =>
+                          updatePartRow(part.localId, {
+                            article_query: e.target.value,
+                            article_id: null,
+                            article_ref: "",
+                          })
+                        }
+                        disabled={tasksPartsDisabled || part.persisted}
+                      />
+                      {activeArticleField === part.localId &&
+                        !tasksPartsDisabled &&
+                        !part.persisted && (
+                          <div className="absolute left-0 z-20 mt-1 max-h-56 w-max min-w-[max(100%,20rem)] max-w-[min(30rem,calc(100vw-6rem))] overflow-auto rounded-card border bg-popover p-1 shadow-md">
+                            {filteredArticles.length === 0 ? (
+                              <div className="px-2 py-1.5 text-sm text-muted-foreground">
+                                {t("planning.parts.noMatch")}
+                              </div>
+                            ) : (
+                              filteredArticles.map((article) => (
+                                <button
+                                  key={article.id}
+                                  type="button"
+                                  className="w-full rounded-control px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+                                  onMouseDown={(event) => event.preventDefault()}
+                                  onClick={() => {
+                                    const articleLabel = `${article.article_code} - ${article.article_name}`;
+                                    updatePartRow(part.localId, {
+                                      article_id: article.id,
+                                      article_ref: articleLabel,
+                                      article_query: articleLabel,
+                                      unit_symbol: article.unit_symbol || null,
+                                    });
+                                    setActiveArticleField(null);
+                                  }}
+                                >
+                                  <span className="flex items-baseline justify-between gap-3">
+                                    <span className="min-w-0 break-words">
+                                      {article.article_code} - {article.article_name}
+                                    </span>
+                                    <span
+                                      className={
+                                        article.available_qty > 0
+                                          ? "shrink-0 whitespace-nowrap text-xs text-muted-foreground"
+                                          : "shrink-0 whitespace-nowrap text-xs text-tone-warning-fg"
+                                      }
+                                    >
+                                      {t("planning.parts.available", {
+                                        qty: article.available_qty,
+                                        unit: article.unit_symbol ?? "",
+                                      })}
+                                    </span>
                                   </span>
-                                  <span
-                                    className={
-                                      article.available_qty > 0
-                                        ? "shrink-0 whitespace-nowrap text-xs text-muted-foreground"
-                                        : "shrink-0 whitespace-nowrap text-xs text-tone-warning-fg"
-                                    }
-                                  >
-                                    {t("planning.parts.available", {
-                                      qty: article.available_qty,
-                                      unit: article.unit_symbol ?? "",
-                                    })}
-                                  </span>
-                                </span>
-                              </button>
-                            ))
-                          )}
-                        </div>
-                      )}
+                                </button>
+                              ))
+                            )}
+                          </div>
+                        )}
+                    </div>
                   </div>
                   <div className="space-y-1">
                     <Label>{t("planning.parts.stockLocation")}</Label>

@@ -190,6 +190,7 @@ export function AssetPicker({
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestGen = useRef(0);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<AssetSearchResult[]>([]);
@@ -265,6 +266,11 @@ export function AssetPicker({
       if (gen === requestGen.current) setLoading(false);
     }
   }, []);
+
+  // The list grows when the results arrive: show all of it again then, not only when it opens.
+  useEffect(() => {
+    if (open) revealPopup(listRef.current);
+  }, [open, loading, items]);
 
   const openAndLoad = useCallback(() => {
     if (disabled) return;
@@ -536,7 +542,7 @@ export function AssetPicker({
 
       {open && (
         <div
-          ref={revealPopup}
+          ref={listRef}
           id={listId}
           role="listbox"
           className="scroll-mb-24 absolute z-50 left-0 right-0 mt-1 rounded-card border border-surface-border bg-surface-0 shadow-lg max-h-72 overflow-y-auto"
