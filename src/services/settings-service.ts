@@ -377,7 +377,7 @@ export async function readDocumentBrandingLogoPreview(): Promise<DocumentBrandin
   return DocumentBrandingLogoPreviewSchema.parse(raw);
 }
 
-// ── Per-site rules (Settings › Général › Règles par site) ─────────────────────────────────
+// ── Per-site rules (Settings › Règles de travail) ─────────────────────────────────
 
 const SiteSettingViewSchema = z.object({
   site_node_id: z.number(),
@@ -391,6 +391,8 @@ const SiteSettingViewSchema = z.object({
   updated_by_name: z.string().nullable(),
   updated_at: z.string().nullable(),
   row_version: z.number().nullable(),
+  /** This month's decisions made by the person the rule normally excludes; absent: not counted. */
+  self_decisions_this_month: z.number().nullable().optional(),
 });
 export type SiteSettingView = z.infer<typeof SiteSettingViewSchema>;
 

@@ -30,6 +30,7 @@ pub mod queries;
 pub mod refused_start;
 pub mod retired_equipment_review;
 pub(crate) mod reverification;
+pub mod self_verification;
 pub mod shifts;
 pub mod stats;
 pub mod statuses;

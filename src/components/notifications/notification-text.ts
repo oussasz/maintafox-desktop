@@ -54,6 +54,10 @@ export const MESSAGE_KEYS = [
   // A safety rule changed on another PC, applied here (settings administrators).
   "site_rule_received_on",
   "site_rule_received_off",
+  "declarer_rule_received_on",
+  "declarer_rule_received_off",
+  "self_verification_rule_received_on",
+  "self_verification_rule_received_off",
   "three_person_received_on",
   "three_person_received_off",
   // A lock taken off by a forced removal (permit close-right holders of the site).

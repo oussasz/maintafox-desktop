@@ -22,6 +22,8 @@ mod access_tests;
 #[cfg(test)]
 mod lock_removal_tests;
 #[cfg(test)]
+mod locked_rules_tests;
+#[cfg(test)]
 pub(crate) mod module_gate_tests;
 #[cfg(test)]
 mod requirement_rules_tests;

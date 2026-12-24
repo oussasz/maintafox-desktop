@@ -294,7 +294,7 @@ pub(crate) async fn before_upsert_checked(
             )
             .await?,
         ),
-        "site_setting_events" => Some(crate::settings::site::inbound_site_setting_event_check(payload).await?),
+        "site_setting_events" => Some(crate::settings::site::inbound_site_setting_event_check(conn, payload).await?),
         "permit_types" => {
             Some(crate::permit::sync_check::inbound_permit_type_check(conn, entity_sync_id, payload).await?)
         }

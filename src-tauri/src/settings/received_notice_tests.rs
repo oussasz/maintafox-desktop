@@ -1665,3 +1665,58 @@ fn the_sql_list_of_safety_notice_categories_matches_the_constants() {
         );
     }
 }
+
+/// The two rules of a plant with one manager (owner decision 2026-12-24) are announced like
+/// four-eyes, each under its own notice, with its own reason.
+#[tokio::test]
+async fn own_requests_and_own_verification_switched_on_another_pc_are_announced() {
+    let mut server = TestServer::new();
+    let a = started_device_db().await;
+    let b = started_device_db().await;
+    let site = planning_site(&a).await;
+    for (value, suffix) in [(true, "on"), (false, "off")] {
+        for (key, notice) in [
+            (crate::di::access::DECLARER_DECISION_SETTING, "declarer_rule_received"),
+            (
+                crate::wo::self_verification::SELF_VERIFICATION_SETTING,
+                "self_verification_rule_received",
+            ),
+        ] {
+            let version = crate::settings::site::list_site_settings(&a, key)
+                .await
+                .expect("rules")
+                .iter()
+                .find(|s| s.site_node_id == site)
+                .expect("site")
+                .row_version;
+            crate::settings::site::set_site_setting(
+                &a,
+                &crate::settings::site::SetSiteSettingInput {
+                    site_node_id: site,
+                    key: key.into(),
+                    value,
+                    reason: format!("Raison {notice} {suffix}"),
+                    expected_row_version: version,
+                },
+                i32::try_from(admin(&a).await).expect("id"),
+                true,
+            )
+            .await
+            .expect("site rule");
+            server.exchange("A", &a).await;
+            let report = server.exchange("B", &b).await;
+            assert_eq!(report.materialized.conflicts, 0, "{report:?}");
+            assert_eq!(notices(&b, &format!("{notice}_{suffix}")).await, 1, "{notice} {suffix}");
+            let params = scalar_opt_text(
+                &b,
+                "SELECT message_params_json FROM notification_events WHERE category_code = ? ORDER BY id DESC LIMIT 1",
+                vec![RECEIVED_RULE_CATEGORY.into()],
+            )
+            .await
+            .expect("params");
+            assert!(params.contains(&format!("Raison {notice} {suffix}")), "{params}");
+        }
+    }
+    assert_eq!(all_notices(&b).await, 4);
+    assert_eq!(all_notices(&a).await, 0);
+}

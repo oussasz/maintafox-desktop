@@ -349,11 +349,27 @@
     },
     "site_rule_received_on": {
       "title": "Four-eyes lifted at {{site}} on another PC",
-      "body": "{{changed_by}} allowed self-approval of reliability decisions, work permits and maintenance plans at {{site}} (and of stock counts if it is the only planning site) on {{changed_at}} — reason: {{reason}}. Check that this change was intended (Settings › Rules per site)."
+      "body": "{{changed_by}} allowed self-approval of reliability decisions, work permits and maintenance plans at {{site}} (and of stock counts if it is the only planning site) on {{changed_at}} — reason: {{reason}}. Check that this change was intended (Settings › Working rules)."
     },
     "site_rule_received_off": {
       "title": "Four-eyes restored at {{site}} on another PC",
       "body": "{{changed_by}} restored four-eyes at {{site}} on {{changed_at}} — reason: {{reason}}."
+    },
+    "declarer_rule_received_on": {
+      "title": "Requesters may approve their own request at {{site}} (changed on another PC)",
+      "body": "{{changed_by}} allowed requesters at {{site}} to approve and convert their own request on {{changed_at}} — reason: {{reason}}. Check that this change was intended (Settings › Working rules)."
+    },
+    "declarer_rule_received_off": {
+      "title": "Each request at {{site}} is again approved by another person",
+      "body": "{{changed_by}} withdrew at {{site}} the permission to approve one's own request on {{changed_at}} — reason: {{reason}}."
+    },
+    "self_verification_rule_received_on": {
+      "title": "The responsible may verify their own work at {{site}} (changed on another PC)",
+      "body": "{{changed_by}} allowed the responsible of a work order at {{site}} to verify their own work on {{changed_at}} — reason: {{reason}}. Check that this change was intended (Settings › Working rules)."
+    },
+    "self_verification_rule_received_off": {
+      "title": "Each work order at {{site}} is again verified by another person",
+      "body": "{{changed_by}} withdrew at {{site}} the permission to verify one's own work on {{changed_at}} — reason: {{reason}}."
     },
     "three_person_received_on": {
       "title": "Three-person lock removal turned on for {{permit_type}} on another PC",

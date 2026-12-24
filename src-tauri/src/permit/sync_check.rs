@@ -1473,6 +1473,23 @@ pub(crate) async fn site_rule_change_waiting(
     site_id: i64,
     relaxing: bool,
 ) -> AppResult<bool> {
+    site_rule_change_waiting_for(
+        conn,
+        site_id,
+        crate::reliability::study::decisions::SELF_APPROVAL_SETTING,
+        relaxing,
+    )
+    .await
+}
+
+/// [`site_rule_change_waiting`] for the site rule `key`: its value, or the audited change that
+/// carries when it was made (a rule switched on, then off, leaves only its last value).
+pub(crate) async fn site_rule_change_waiting_for(
+    conn: &impl ConnectionTrait,
+    site_id: i64,
+    key: &str,
+    relaxing: bool,
+) -> AppResult<bool> {
     let Some(site_sync) = conn
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -1490,17 +1507,15 @@ pub(crate) async fn site_rule_change_waiting(
     Ok(conn
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT 1 AS w FROM sync_inbox WHERE entity_type = 'site_settings' \
+            "SELECT 1 AS w FROM sync_inbox WHERE entity_type IN ('site_settings', 'site_setting_events') \
                AND apply_status IN ('pending', 'deferred') AND operation NOT IN ('delete', 'archive') \
                AND json_extract(payload_json, '$.site_node_sync_id') = ? \
                AND json_extract(payload_json, '$.setting_key') = ? \
-               AND (TRIM(COALESCE(json_extract(payload_json, '$.value_json'), '')) = 'true') = ? \
+               AND (TRIM(COALESCE(json_extract(payload_json, \
+                    CASE entity_type WHEN 'site_settings' THEN '$.value_json' ELSE '$.new_value_json' END), '')) \
+                    = 'true') = ? \
              LIMIT 1",
-            [
-                site_sync.into(),
-                crate::reliability::study::decisions::SELF_APPROVAL_SETTING.into(),
-                relaxing.into(),
-            ],
+            [site_sync.into(), key.into(), relaxing.into()],
         ))
         .await?
         .is_some())

@@ -273,6 +273,8 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   );
   const [returnToServiceConfirmed, setReturnToServiceConfirmed] = useState(false);
   const [verificationNotes, setVerificationNotes] = useState("");
+  /** A verification was made by the person who did the work, as the site allows. */
+  const [selfVerified, setSelfVerified] = useState(false);
   const [savingVerification, setSavingVerification] = useState(false);
   const [verificationError, setVerificationError] = useState<string | null>(null);
 
@@ -372,6 +374,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
           pm_due_at: snap.pm_due_at,
           permits: snap.permits,
         });
+        setSelfVerified(snap.verifications.some((v) => v.self_verified === true));
       })
       .catch(() => {
         /* no links to show */
@@ -647,7 +650,8 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
       notes: verificationNotes.trim() || null,
       expected_row_version: currentWo.row_version,
     })
-      .then(async ([, updatedWo]) => {
+      .then(async ([verification, updatedWo]) => {
+        setSelfVerified((was) => was || verification.self_verified === true);
         setCurrentWo(updatedWo);
         followOwnWrite(currentWo.row_version, updatedWo.row_version);
         setBlockingReasons((r) =>
@@ -1243,6 +1247,10 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
           icon={<ShieldCheck className="h-4 w-4" />}
           title={t("closeout.sectionReturn")}
         />
+
+        {selfVerified ? (
+          <StatusChip label={t("audit.selfVerified")} tone="warning" size="md" />
+        ) : null}
 
         {/* 4b — Technical verification form */}
         {VERIFIABLE_STATUSES.has(statusCode) && (

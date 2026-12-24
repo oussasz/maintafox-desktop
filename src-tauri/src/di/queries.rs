@@ -492,10 +492,11 @@ pub async fn list_intervention_requests_in_scope(
         .query_all(Statement::from_sql_and_values(DbBackend::Sqlite, &data_sql, binds))
         .await?;
 
-    let items: Vec<InterventionRequest> = rows
+    let mut items: Vec<InterventionRequest> = rows
         .iter()
         .map(map_intervention_request)
         .collect::<AppResult<Vec<_>>>()?;
+    super::access::mark_declarer_decisions(db, &mut items).await?;
 
     Ok(DiListPage {
         items,
@@ -524,7 +525,12 @@ pub async fn get_intervention_request(db: &impl ConnectionTrait, id: i64) -> App
         .await?;
 
     match row {
-        Some(r) => Ok(Some(map_intervention_request(&r)?)),
+        Some(r) => {
+            let mut di = [map_intervention_request(&r)?];
+            super::access::mark_declarer_decisions(db, &mut di).await?;
+            let [di] = di;
+            Ok(Some(di))
+        }
         None => Ok(None),
     }
 }

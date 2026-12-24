@@ -628,6 +628,13 @@ async fn nobody_overrides_their_own_qualification_gap() {
         .expect_err("self override");
     assert_eq!(codes(refused), vec!["QUALIFICATION_OVERRIDE_SELF".to_string()]);
     assert_eq!(audit_overrides(&db).await, 0);
+    // Whatever the site switched on in Paramètres › Règles de travail (owner decision 2026-12-24).
+    crate::settings::site_rule_tests::every_rule_on(&db).await;
+    let refused = enforce_work_order_assignment(&db, tech, wo.id, Some(&own))
+        .await
+        .expect_err("self override, every rule on");
+    assert_eq!(codes(refused), vec!["QUALIFICATION_OVERRIDE_SELF".to_string()]);
+    assert_eq!(audit_overrides(&db).await, 0);
     override_on_wo(&db, tech, wo.id).await;
     assert_eq!(audit_overrides(&db).await, 1);
 }

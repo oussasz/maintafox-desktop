@@ -39,6 +39,9 @@ export function diActions(
   can: Can,
 ): DiActions {
   const isOwner = userId != null && userId === di.submitter_id;
+  // L1-34: the declarer of a request neither approves nor converts it (GATE_DI_SELF_*), unless
+  // the site allows it (Settings › Working rules).
+  const mayDecide = !isOwner || di.declarer_may_decide === true;
   const screener = can(P.DI_SCREEN) || can(P.DI_REVIEW);
   const editable = di.status === "submitted" || di.status === "returned_for_clarification";
   return {
@@ -47,12 +50,11 @@ export function diActions(
     screen: di.status === "in_review" && screener,
     returnForInfo: di.status === "in_review" && can(P.DI_REVIEW),
     resubmit: di.status === "returned_for_clarification" && isOwner && can(P.DI_CREATE_OWN),
-    // L1-34: the declarer of a request neither approves nor converts it (GATE_DI_SELF_*).
-    approve: di.status === "awaiting_approval" && !isOwner && can(P.DI_APPROVE),
+    approve: di.status === "awaiting_approval" && mayDecide && can(P.DI_APPROVE),
     // The work order is created where the request is: the work-order create right is needed too.
     convert:
       di.status === "approved" &&
-      !isOwner &&
+      mayDecide &&
       di.converted_to_wo_id == null &&
       can(P.DI_CONVERT) &&
       can(P.OT_CREATE),

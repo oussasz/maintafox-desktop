@@ -20,6 +20,7 @@ use crate::reliability::advanced_rams::queries as advanced_rams_queries;
 use crate::reliability::domain::RefreshReliabilityKpiSnapshotInput;
 use crate::reliability::queries as reliability_queries;
 use crate::wo::queries;
+use crate::wo::self_verification::{judge_verifier, SiteRule, VerifiedAt, VerifierVerdict};
 use crate::wo::time::{now_utc_z, parse_utc_timestamp};
 use crate::wo::workflow::state_machine::status_i18n_key;
 use chrono::Duration;
@@ -86,6 +87,10 @@ pub struct WoVerification {
     pub return_to_service_confirmed: bool,
     pub recurrence_risk_level: Option<String>,
     pub notes: Option<String>,
+    /// Made by the person who did the work, as the site allowed (`wo::self_verification`); filled
+    /// by [`mark_self_verified`].
+    #[serde(default)]
+    pub self_verified: bool,
 }
 
 /// Input for upserting a failure detail record.
@@ -394,7 +399,19 @@ fn map_verification(row: &sea_orm::QueryResult) -> AppResult<WoVerification> {
         notes: row
             .try_get::<Option<String>>("", "notes")
             .map_err(|e| decode_err("notes", e))?,
+        self_verified: false,
     })
+}
+
+/// Marks the verifications made by the person who did the work (shown on the record, its history
+/// and its print).
+async fn mark_self_verified(conn: &impl ConnectionTrait, verifications: &mut [WoVerification]) -> AppResult<()> {
+    for v in verifications {
+        v.self_verified = verifier_conflict(conn, v.work_order_id, v.verified_by_id)
+            .await?
+            .is_some();
+    }
+    Ok(())
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -1087,15 +1104,30 @@ pub async fn save_verification(
         .map_err(|e| AppError::ValidationFailed(vec![e]))?;
 
     // ── No self-verification (D7: without a responsible, nobody who recorded labour) ──
-    match verifier_conflict(&txn, input.wo_id, input.verified_by_id).await? {
-        Some(VERIFIER_IS_RESPONSIBLE) => {
+    // Lifted only where the site allows it, never on a safety order (`wo::self_verification`).
+    match judge_verifier(&txn, input.wo_id, input.verified_by_id, VerifiedAt::Now).await? {
+        VerifierVerdict::Refused {
+            rule: SiteRule::NeverLifted,
+            ..
+        } => {
+            return Err(AppError::ValidationFailed(vec![
+                "GATE_CLOSEOUT_VERIFIER_ALWAYS_OTHER: Cet OT a un permis ou vient d'une demande « sécurité » : une autre \
+                 personne que celle qui a fait le travail doit toujours le vérifier. (This work order has a permit or \
+                 comes from a safety request: someone else must always verify it.)"
+                    .to_string(),
+            ]));
+        }
+        VerifierVerdict::Refused {
+            code: VERIFIER_IS_RESPONSIBLE,
+            ..
+        } => {
             return Err(AppError::ValidationFailed(vec![
                 "GATE_CLOSEOUT_SELF_VERIFICATION: L'auto-verification n'est pas autorisee : le verificateur doit etre different \
                  du responsable principal. (Self-verification is not allowed.)"
                     .to_string(),
             ]));
         }
-        Some(_) => {
+        VerifierVerdict::Refused { .. } => {
             return Err(AppError::ValidationFailed(vec![
                 "GATE_CLOSEOUT_VERIFIER_RECORDED_LABOUR: Sans responsable principal, le vérificateur doit être différent \
                  de chaque personne qui a saisi de la main-d'œuvre sur l'OT. \
@@ -1103,7 +1135,7 @@ pub async fn save_verification(
                     .to_string(),
             ]));
         }
-        None => {}
+        VerifierVerdict::Independent | VerifierVerdict::SelfAllowed { .. } => {}
     }
 
     // ── Insert verification record ────────────────────────────────────────
@@ -1185,7 +1217,8 @@ pub async fn save_verification(
         ))
         .await?
         .ok_or_else(|| AppError::Internal(anyhow::anyhow!("Failed to re-fetch verification after insert")))?;
-    let verification = map_verification(&ver_row)?;
+    let mut verification = map_verification(&ver_row)?;
+    mark_self_verified(&txn, std::slice::from_mut(&mut verification)).await?;
 
     let wo = queries::get_work_order(&txn, input.wo_id)
         .await?
@@ -1581,13 +1614,13 @@ pub(crate) async fn close_preflight(
             DbBackend::Sqlite,
             if rts_required {
                 concat!(
-                    "SELECT v.verified_by_id FROM work_order_verifications v JOIN work_orders wo ON wo.id = v.work_order_id \
+                    "SELECT v.verified_by_id, v.verified_at FROM work_order_verifications v JOIN work_orders wo ON wo.id = v.work_order_id \
                      WHERE v.work_order_id = ? AND v.result = 'pass' AND v.return_to_service_confirmed = 1 AND ",
                     crate::verification_counts_sql!("v.verified_at", "wo")
                 )
             } else {
                 concat!(
-                    "SELECT v.verified_by_id FROM work_order_verifications v JOIN work_orders wo ON wo.id = v.work_order_id \
+                    "SELECT v.verified_by_id, v.verified_at FROM work_order_verifications v JOIN work_orders wo ON wo.id = v.work_order_id \
                      WHERE v.work_order_id = ? AND v.result IN ('pass', 'monitor') AND ",
                     crate::verification_counts_sql!("v.verified_at", "wo")
                 )
@@ -1603,7 +1636,9 @@ pub(crate) async fn close_preflight(
         let Some(verifier) = verifier else {
             continue;
         };
-        if verifier_conflict(conn, wo_id, verifier).await?.is_none() {
+        let verified_at: String = r.try_get("", "verified_at").map_err(|e| decode_err("verified_at", e))?;
+        let verdict = judge_verifier(conn, wo_id, verifier, VerifiedAt::Recorded(&verified_at)).await?;
+        if !matches!(verdict, VerifierVerdict::Refused { .. }) {
             accepted += 1;
         }
     }
@@ -2255,7 +2290,9 @@ pub async fn get_verifications(db: &impl ConnectionTrait, wo_id: i64) -> AppResu
         ))
         .await?;
 
-    rows.iter().map(map_verification).collect()
+    let mut verifications = rows.iter().map(map_verification).collect::<AppResult<Vec<_>>>()?;
+    mark_self_verified(db, &mut verifications).await?;
+    Ok(verifications)
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════

@@ -278,6 +278,7 @@
     "profile": "My Profile",
     "notifications": "Notifications",
     "general": "General",
+    "rules": "Working rules",
     "security": "Security",
     "backup": "Backup & Ops",
     "integrations": "System & Sync",
@@ -286,6 +287,7 @@
     "profileHint": "Account details, password, PIN, trusted devices, and session history.",
     "notificationsHint": "Inbox, acknowledgements, snoozes, and per-category preferences.",
     "generalHint": "Language, currency and fiscal year, work orders, reliability, printed document header. Each setting shows its shipped value, who may change it and its history.",
+    "rulesHint": "Who may decide alone, site by site. Each change asks for a reason and your identity, and is kept in the history.",
     "securityHint": "Password and session policy.",
     "integrationsHint": "Sync status, license, connections, and diagnostics.",
     "activityHint": "What was done in the application, by whom and when, and the audit log.",
@@ -585,8 +587,7 @@
     "authNote": "The sign-in, lock and activation screens always stay light."
   },
   "siteRules": {
-    "title": "Rules per site",
-    "hint": "A planning site may relax a rule for itself only. A site without a rule keeps the strict default. Each change asks for a reason and your identity, and is kept in the history.",
+    "title": "Approval by a second person",
     "loadError": "The sites could not be loaded",
     "noSites": "No planning site",
     "noSitesHint": "A site is an organisation node whose type can own work (Organisation).",
@@ -601,6 +602,26 @@
     "history": "History",
     "historyError": "The history could not be loaded",
     "noHistory": "No change at this site.",
+    "updateFirst": "Before relaxing a rule, update every PC and every phone: an older device would refuse the work done under that rule.",
+    "alwaysTwo": "Always two people, whatever the rule: verifying an isolation and its removal, forcing a lock off, lifting a missing qualification, and verifying a work order with a permit or from a \"safety\" request.",
+    "thisMonth": "Decisions made alone this month: {{n}}",
+    "allSites": "Apply to all sites ({{n}})",
+    "declarerDecision": {
+      "title": "Intervention requests",
+      "label": "Let requesters approve and convert their own request",
+      "help": "Useful if you enter the requests you receive by phone yourself. These requests are marked \"Self-approved\".",
+      "active": "Requesters may decide alone at this site",
+      "confirmOnBody": "At {{site}}, the person who declares a request will be able to approve it and convert it into a work order themselves. Other sites do not change.",
+      "confirmOffBody": "At {{site}}, another person must again approve and convert each request."
+    },
+    "selfVerification": {
+      "title": "Verification of the work",
+      "label": "Let the responsible verify their own work",
+      "help": "The verification is still required; it is marked \"Self-verified\". Never for a work order with a permit or from a \"safety\" request.",
+      "active": "The responsible may verify their own work at this site",
+      "confirmOnBody": "At {{site}}, the responsible of a work order will be able to verify their own work, except on a work order with a permit or from a \"safety\" request. Other sites do not change.",
+      "confirmOffBody": "At {{site}}, another person must again verify each work order before its close."
+    },
     "depannageValidation": {
       "title": "Breakdown validation",
       "label": "Approve breakdowns automatically at their close",

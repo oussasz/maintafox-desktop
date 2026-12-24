@@ -159,7 +159,7 @@ pub(crate) async fn holds(conn: &impl ConnectionTrait, user_id: i64, permission:
 
 /// Rows that would make `user_sync_id` a plant administrator still wait in the inbox: an account row
 /// with the bootstrap flag, or a plant-wide permanent assignment to an administrator role.
-async fn admin_rights_may_still_arrive(conn: &impl ConnectionTrait, user_sync_id: &str) -> AppResult<bool> {
+pub(crate) async fn admin_rights_may_still_arrive(conn: &impl ConnectionTrait, user_sync_id: &str) -> AppResult<bool> {
     const WAITING: &str = "apply_status IN ('pending', 'deferred') AND operation NOT IN ('delete', 'archive')";
     let placeholders = vec!["?"; ADMIN_ROLE_NAMES.len()].join(", ");
     let mut values: Vec<sea_orm::Value> = vec![user_sync_id.into(), user_sync_id.into()];

@@ -3,8 +3,9 @@
 //!
 //! Two received changes are announced, in-app, to the users holding `adm.settings` (and the
 //! elevated administrators), category [`RECEIVED_RULE_CATEGORY`] (migration 246):
-//! - a site's four-eyes opt-out (`site_settings`, `reliability.decisions.allow_self_approval`)
-//!   whose value changes here (a site that had no rule here counts as the strict default, off);
+//! - a site rule that lifts a second person (`site_settings`, [`AnnouncedRule`]: four-eyes, own
+//!   requests, verification of one's own work) whose value changes here (a site that had no rule
+//!   here counts as the strict default, off);
 //! - a permit type's three-person lock-removal setting (`permit_types.requires_three_person_removal`)
 //!   that changes here, or a new type received with it on.
 //!
@@ -54,9 +55,12 @@
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde_json::{json, Map, Value};
 
+use crate::di::access::DECLARER_DECISION_SETTING;
 use crate::errors::{AppError, AppResult};
 use crate::notifications::emitter::{emit, Arrival, NotificationEventInput, NotificationMessage};
+use crate::reliability::study::decisions::SELF_APPROVAL_SETTING;
 use crate::settings::site::InboundVerdict;
+use crate::wo::self_verification::SELF_VERIFICATION_SETTING;
 
 type Payload = Map<String, Value>;
 
@@ -196,15 +200,70 @@ pub(crate) async fn notify_received_rule_change(
     }
 }
 
+/// A site rule whose received change is announced, and its notices.
+struct AnnouncedRule {
+    setting: &'static str,
+    key_on: &'static str,
+    key_off: &'static str,
+}
+
+impl AnnouncedRule {
+    fn of(setting: &str) -> Option<Self> {
+        let (setting, key_on, key_off) = match setting {
+            SELF_APPROVAL_SETTING => (SELF_APPROVAL_SETTING, "site_rule_received_on", "site_rule_received_off"),
+            DECLARER_DECISION_SETTING => (
+                DECLARER_DECISION_SETTING,
+                "declarer_rule_received_on",
+                "declarer_rule_received_off",
+            ),
+            SELF_VERIFICATION_SETTING => (
+                SELF_VERIFICATION_SETTING,
+                "self_verification_rule_received_on",
+                "self_verification_rule_received_off",
+            ),
+            _ => return None,
+        };
+        Some(Self {
+            setting,
+            key_on,
+            key_off,
+        })
+    }
+
+    /// The stored French and English text of a change (the screens show the notice key's text).
+    fn stored_text(&self, on: bool) -> (&'static str, &'static str) {
+        match (self.setting, on) {
+            (DECLARER_DECISION_SETTING, true) => (
+                "Un demandeur peut approuver et convertir sa propre demande",
+                "Requesters may approve and convert their own request",
+            ),
+            (DECLARER_DECISION_SETTING, false) => (
+                "Une autre personne doit de nouveau approuver chaque demande",
+                "Another person must again approve each request",
+            ),
+            (SELF_VERIFICATION_SETTING, true) => (
+                "Le responsable peut vérifier son propre travail",
+                "The responsible may verify their own work",
+            ),
+            (SELF_VERIFICATION_SETTING, false) => (
+                "Une autre personne doit de nouveau vérifier chaque travail",
+                "Another person must again verify each work order",
+            ),
+            (_, true) => ("Règle des quatre yeux désactivée", "Four-eyes lifted"),
+            (_, false) => ("Règle des quatre yeux réactivée", "Four-eyes restored"),
+        }
+    }
+}
+
 async fn site_rule(conn: &impl ConnectionTrait, entity_sync_id: &str, received: &Payload) -> AppResult<()> {
     let local = crate::permit::sync_check::local_wire(conn, "site_settings", entity_sync_id).await?;
     let row = crate::permit::sync_check::overlay(local.as_ref(), received);
-    if text(&row, "setting_key") != Some(crate::reliability::study::decisions::SELF_APPROVAL_SETTING) {
+    let Some(rule) = text(&row, "setting_key").and_then(AnnouncedRule::of) else {
         return Ok(());
-    }
+    };
     let value = |p: &Payload| text(p, "value_json").map(|v| v == "true").unwrap_or(false);
     let new_value = value(&row);
-    // No rule here: the strict default (four-eyes) was in force.
+    // No rule here: the strict default was in force.
     if local.as_ref().is_some_and(value) == new_value {
         return Ok(());
     }
@@ -226,41 +285,20 @@ async fn site_rule(conn: &impl ConnectionTrait, entity_sync_id: &str, received: 
     let site_label = site_name.or(site_code).unwrap_or_else(|| site_sync.to_string());
     let changed_at = text(&row, "updated_at").unwrap_or_default().to_string();
     let by = person(conn, text(&row, "updated_by_sync_id")).await?;
-    let reason = change_reason(conn, site_sync, new_value, &changed_at).await?;
-    let key = if new_value {
-        "site_rule_received_on"
-    } else {
-        "site_rule_received_off"
-    };
+    let reason = change_reason(conn, rule.setting, site_sync, new_value, &changed_at).await?;
+    let key = if new_value { rule.key_on } else { rule.key_off };
     let who = by.clone().unwrap_or_else(|| "?".to_string());
-    let (title, body) = if new_value {
-        (
-            format!(
-                "Règle des quatre yeux désactivée à {site_label} (autre poste) / Four-eyes lifted at {site_label} \
-                 (another PC)"
-            ),
-            format!(
-                "Reçu par synchronisation : {who} a autorisé l'auto-approbation à {site_label} le {changed_at}. \
-                 / Received by sync: {who} allowed self-approval at {site_label} on {changed_at}."
-            ),
-        )
-    } else {
-        (
-            format!(
-                "Règle des quatre yeux réactivée à {site_label} (autre poste) / Four-eyes restored at {site_label} \
-                 (another PC)"
-            ),
-            format!(
-                "Reçu par synchronisation : {who} a réactivé la règle des quatre yeux à {site_label} le {changed_at}. \
-                 / Received by sync: {who} restored four-eyes at {site_label} on {changed_at}."
-            ),
-        )
-    };
+    let (fr, en) = rule.stored_text(new_value);
+    let title = format!("{fr} à {site_label} (autre poste) / {en} at {site_label} (another PC)");
+    let body = format!(
+        "Reçu par synchronisation : {fr} à {site_label} par {who} le {changed_at}. \
+         / Received by sync: {en} at {site_label} by {who} on {changed_at}."
+    );
     send(
         conn,
         "site_settings",
         entity_sync_id,
-        // Back to four-eyes is the stricter direction.
+        // Back to two people is the stricter direction.
         !new_value,
         title,
         body,
@@ -278,6 +316,7 @@ async fn site_rule(conn: &impl ConnectionTrait, entity_sync_id: &str, received: 
 /// "off" change may arrive before its event, `settings::site`): no reason, never an older one.
 async fn change_reason(
     conn: &impl ConnectionTrait,
+    setting: &'static str,
     site_sync: &str,
     new_value: bool,
     changed_at: &str,
@@ -293,7 +332,7 @@ async fn change_reason(
               WHERE n.entity_sync_id = ? AND e.setting_key = ? AND TRIM(e.new_value_json) = ?",
             [
                 site_sync.into(),
-                crate::reliability::study::decisions::SELF_APPROVAL_SETTING.into(),
+                setting.into(),
                 (if new_value { "true" } else { "false" }).into(),
             ],
         ))

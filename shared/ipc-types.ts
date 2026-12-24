@@ -4656,6 +4656,10 @@ export interface InterventionRequest {
   sla_paused_hours?: number;
   /** Paused hours before screening. */
   sla_paused_response_hours?: number;
+  /** The site lets the declarer approve and convert this request (Settings › Working rules). */
+  declarer_may_decide?: boolean;
+  /** Approved by the person who declared it, as the site allowed. */
+  approved_by_declarer?: boolean;
 }
 
 /** SLA state of a request (`di::sla::DiSlaLifecycleStatus`). */

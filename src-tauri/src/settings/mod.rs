@@ -13,7 +13,10 @@ pub mod catalog;
 pub(crate) mod received_notice;
 #[cfg(test)]
 mod received_notice_tests;
+pub(crate) mod self_decisions;
 pub mod site;
+#[cfg(test)]
+pub(crate) mod site_rule_tests;
 #[cfg(test)]
 mod sync_tests;
 

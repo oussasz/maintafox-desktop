@@ -1268,6 +1268,22 @@ pub async fn update_wo_draft_fields(
             entity: "WorkOrder".into(),
             id: input.id.to_string(),
         })?;
+    // Ticked or unticked here: kept in the order's history, as after the draft
+    // (`permit_requirement::set_permit_requirement`). A requirement removed by hand still counts
+    // (`wo::self_verification`).
+    if input.requires_permit.is_some() && wo.requires_permit != current.requires_permit {
+        let payload = serde_json::json!({ "requires_permit": wo.requires_permit }).to_string();
+        crate::wo::workflow::events::emit_action_event(
+            &txn,
+            input.id,
+            "permit_requirement_changed",
+            actor_id,
+            Some(status_code),
+            Some(status_code),
+            Some(&payload),
+        )
+        .await?;
+    }
     txn.commit().await?;
     Ok(wo)
 }

@@ -350,6 +350,11 @@ const READ_BY_ORDERS: &[(&str, &str, &str)] = &[
     ("wo/parts.rs", "stock_", "the lines of a part taken from the store"),
     ("wo/parts.rs", "warehouses", "the lines of a part taken from the store"),
     ("wo/types.rs", "failure_events", "a type already used is not deleted"),
+    (
+        "wo/self_verification.rs",
+        "work_permits",
+        "work done under a permit is verified by someone else",
+    ),
     // Whose work it is: read when a person or a crew is on the order, empty without one.
     ("wo/delay.rs", "personnel", "the name of a person"),
     ("wo/labor.rs", "personnel", "the person whose hours are booked"),

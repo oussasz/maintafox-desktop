@@ -52,8 +52,23 @@ describe("DiReviewTimeline", () => {
       makeEvent({ id: 1 }),
       makeEvent({ id: 2, event_type: "sla_initialized", actor_id: null, actor_display_name: null }),
     ]);
-    render(<DiReviewTimeline diId={1} />);
+    render(<DiReviewTimeline diId={1} submitterId={3} />);
     expect(await screen.findByText(/Awa Diallo/)).toBeInTheDocument();
     expect(screen.getByText(/reviewTimeline\.systemActor/)).toBeInTheDocument();
+  });
+
+  it("marks only the decisions the declarer took on their own request", async () => {
+    vi.mocked(getDiReviewEvents).mockResolvedValue([
+      makeEvent({ id: 1, event_type: "approved", actor_id: 7 }),
+      makeEvent({
+        id: 2,
+        event_type: "converted",
+        actor_id: 3,
+        actor_display_name: "Samir Benali",
+      }),
+    ]);
+    render(<DiReviewTimeline diId={1} submitterId={3} />);
+    expect(await screen.findByText(/review\.selfConverted/)).toBeInTheDocument();
+    expect(screen.queryByText(/review\.selfApproved/)).toBeNull();
   });
 });

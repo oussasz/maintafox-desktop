@@ -349,11 +349,27 @@
     },
     "site_rule_received_on": {
       "title": "Règle des quatre yeux désactivée à {{site}} sur un autre poste",
-      "body": "{{changed_by}} a autorisé à {{site}} l’auto-approbation des décisions de fiabilité, des permis de travail et des plans de maintenance (et des inventaires s’il s’agit du seul site de planification), le {{changed_at}} — motif : {{reason}}. Vérifiez que ce changement était voulu (Paramètres › Règles par site)."
+      "body": "{{changed_by}} a autorisé à {{site}} l’auto-approbation des décisions de fiabilité, des permis de travail et des plans de maintenance (et des inventaires s’il s’agit du seul site de planification), le {{changed_at}} — motif : {{reason}}. Vérifiez que ce changement était voulu (Paramètres › Règles de travail)."
     },
     "site_rule_received_off": {
       "title": "Règle des quatre yeux réactivée à {{site}} sur un autre poste",
       "body": "{{changed_by}} a réactivé la règle des quatre yeux à {{site}} le {{changed_at}} — motif : {{reason}}."
+    },
+    "declarer_rule_received_on": {
+      "title": "Un demandeur peut approuver sa propre demande à {{site}} (changé sur un autre poste)",
+      "body": "{{changed_by}} a autorisé à {{site}} le demandeur à approuver et convertir sa propre demande, le {{changed_at}} — motif : {{reason}}. Vérifiez que ce changement était voulu (Paramètres › Règles de travail)."
+    },
+    "declarer_rule_received_off": {
+      "title": "Chaque demande de {{site}} est de nouveau approuvée par une autre personne",
+      "body": "{{changed_by}} a retiré à {{site}} l'autorisation d'approuver sa propre demande, le {{changed_at}} — motif : {{reason}}."
+    },
+    "self_verification_rule_received_on": {
+      "title": "Le responsable peut vérifier son propre travail à {{site}} (changé sur un autre poste)",
+      "body": "{{changed_by}} a autorisé à {{site}} le responsable d'un OT à vérifier son propre travail, le {{changed_at}} — motif : {{reason}}. Vérifiez que ce changement était voulu (Paramètres › Règles de travail)."
+    },
+    "self_verification_rule_received_off": {
+      "title": "Chaque OT de {{site}} est de nouveau vérifié par une autre personne",
+      "body": "{{changed_by}} a retiré à {{site}} l'autorisation de vérifier son propre travail, le {{changed_at}} — motif : {{reason}}."
     },
     "three_person_received_on": {
       "title": "Retrait des cadenas à trois personnes activé pour {{permit_type}} sur un autre poste",

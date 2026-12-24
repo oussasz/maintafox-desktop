@@ -9,6 +9,7 @@ import {
   Search,
   Shield,
   User,
+  Users,
   Wrench,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -24,6 +25,7 @@ export type SettingsTabId =
   | "profile"
   | "notifications"
   | "general"
+  | "rules"
   | "security"
   | "backup"
   | "integrations"
@@ -44,6 +46,8 @@ export const SETTINGS_TABS: SettingsNavItem[] = [
   { id: "profile", icon: User },
   { id: "notifications", icon: Bell },
   { id: "general", icon: Palette, requiresAdmSettings: true },
+  // Who may decide alone, per site.
+  { id: "rules", icon: Users, requiresAdmSettings: true },
   { id: "security", icon: Shield, requiresAdmSettings: true },
   { id: "backup", icon: Wrench, requiresAdmSettings: true },
   { id: "integrations", icon: Link2, requiresAdmSettings: true },

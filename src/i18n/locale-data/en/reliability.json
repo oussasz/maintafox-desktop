@@ -3366,7 +3366,7 @@
     "STUDY_REPORT_TOO_LARGE": "The study report is too large to be validated and synchronised. Split the analysis into several studies, for example by equipment or by system, then validate each one.",
     "SYSTEM_MISSION_INVALID": "The mission time must be a positive number.",
     "SYSTEM_MODEL_INCOMPLETE": "The system model is incomplete: fix the blocks flagged in the diagram.",
-    "DECISION_NO_SECOND_APPROVER": "Nobody else can approve this decision, and its site requires a second person (four-eyes). Ask an administrator to give the reliability approve right (ram.manage) to another person, or to allow self-approval for this site in Settings › General › Rules per site.",
+    "DECISION_NO_SECOND_APPROVER": "Nobody else can approve this decision, and its site requires a second person (four-eyes). Ask an administrator to give the reliability approve right (ram.manage) to another person, or to allow self-approval for this site in Settings › Working rules.",
     "DECISION_SELF_APPROVAL_SITE_UNKNOWN": "Four-eyes applies: the site of this decision cannot be determined (an equipment has no planning site, or the study spans several sites). Another person must approve it.",
     "RATING_SCALE_SCORES": "Each grid must rate every score from 1 to 10 exactly once.",
     "RATING_SCALE_LABEL": "Every rating needs a definition in French and in English.",

@@ -58,6 +58,9 @@ pub async fn set_permit_requirement(
         assert_not_rule_flagged(&txn, input.wo_id).await?;
     }
 
+    let required_before = queries::get_work_order(&txn, input.wo_id)
+        .await?
+        .is_some_and(|wo| wo.requires_permit);
     let now = now_utc_z();
     let result = txn
         .execute(Statement::from_sql_and_values(
@@ -77,17 +80,20 @@ pub async fn set_permit_requirement(
         .await?;
     check_concurrency(result.rows_affected())?;
 
-    let payload = serde_json::json!({ "requires_permit": input.requires_permit }).to_string();
-    emit_action_event(
-        &txn,
-        input.wo_id,
-        "permit_requirement_changed",
-        Some(actor_id),
-        Some(&from_code),
-        Some(&from_code),
-        Some(&payload),
-    )
-    .await?;
+    // Only a real change: this row means the order once required a permit (`wo::self_verification`).
+    if input.requires_permit != required_before {
+        let payload = serde_json::json!({ "requires_permit": input.requires_permit }).to_string();
+        emit_action_event(
+            &txn,
+            input.wo_id,
+            "permit_requirement_changed",
+            Some(actor_id),
+            Some(&from_code),
+            Some(&from_code),
+            Some(&payload),
+        )
+        .await?;
+    }
 
     let wo = queries::get_work_order(&txn, input.wo_id)
         .await?

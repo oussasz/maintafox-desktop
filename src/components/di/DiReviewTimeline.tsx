@@ -20,6 +20,8 @@ import type { DiReviewEvent } from "@shared/ipc-types";
 
 interface DiReviewTimelineProps {
   diId: number;
+  /** Who declared the request: their own decisions are marked. */
+  submitterId: number;
 }
 
 function isPastDeadline(deadline: string | null, actedAt: string): boolean {
@@ -27,7 +29,13 @@ function isPastDeadline(deadline: string | null, actedAt: string): boolean {
   return actedAt > deadline;
 }
 
-export function DiReviewTimeline({ diId }: DiReviewTimelineProps) {
+/** Decisions the declarer takes on their own request where the site allows it. */
+const OWN_DECISION = {
+  approved: "review.selfApproved",
+  converted: "review.selfConverted",
+} as const;
+
+export function DiReviewTimeline({ diId, submitterId }: DiReviewTimelineProps) {
   const { t, i18n } = useTranslation("di");
   const dateLocale = intlLocaleForLanguage(i18n.language);
   const [events, setEvents] = useState<DiReviewEvent[]>([]);
@@ -95,6 +103,15 @@ export function DiReviewTimeline({ diId }: DiReviewTimelineProps) {
               ? formatPersonLabel(ev.actor_display_name)
               : t("reviewTimeline.systemActor")
           }`,
+          badges:
+            ev.actor_id != null && ev.actor_id === submitterId && ev.event_type in OWN_DECISION
+              ? [
+                  {
+                    label: t(OWN_DECISION[ev.event_type as keyof typeof OWN_DECISION]),
+                    tone: "warning" as const,
+                  },
+                ]
+              : [],
           tone: breached ? ("danger" as const) : undefined,
           details: hasSla ? (
             <div className="grid grid-cols-2 gap-2 text-xs">
@@ -132,7 +149,7 @@ export function DiReviewTimeline({ diId }: DiReviewTimelineProps) {
           detailsLabel: t("reviewTimeline.slaDetails"),
         };
       }),
-    [events, t, dateLocale, returnReasonLabel, deferralReasonLabel],
+    [events, submitterId, t, dateLocale, returnReasonLabel, deferralReasonLabel],
   );
 
   return (

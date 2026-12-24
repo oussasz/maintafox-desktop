@@ -318,7 +318,9 @@ function buildHtml(
       ${verifications
         .map(
           (v) => `
-        <tr><th style="width:35%">${esc(t("print.verificationResult"))}</th><td>${esc(v.result)}</td></tr>
+        <tr><th style="width:35%">${esc(t("print.verificationResult"))}</th><td>${esc(v.result)}${
+          v.self_verified ? ` — ${esc(t("audit.selfVerified"))}` : ""
+        }</td></tr>
         <tr><th>${esc(t("print.returnToService"))}</th><td>${v.return_to_service_confirmed ? "✓" : "✗"}</td></tr>
         ${v.notes ? `<tr><th>${esc(t("print.notes"))}</th><td>${esc(v.notes)}</td></tr>` : ""}
       `,
