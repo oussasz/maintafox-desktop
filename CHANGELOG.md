@@ -55,6 +55,8 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
   « Commit to schedule » refuses it when opened, in plain words.
 - Dashboard « Failure modes » and the reliability report name the failure mode of each failure (every
   one showed as « no mode »).
+- Work order checklist: « crew qualified » no longer ticks when a member of the assigned team would be
+  refused at the start; it blocks only when nobody who does the work could start.
 - Phone: a work order photo taken or refused is kept until the app is closed, another person signs
   in, the phone is erased or it is deleted, and photos are never attached or shown under another
   person; the phone stays open while it is used and is unlocked in place; a session that reaches its

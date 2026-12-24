@@ -1123,3 +1123,65 @@ async fn a_missing_permit_is_said_before_the_qualification() {
         .expect_err("no permit, no qualification");
     assert_eq!(codes(refused), vec!["PERMIT_REQUIRED_TO_START".to_string()]);
 }
+
+async fn crew_check(db: &DatabaseConnection, wo: i64) -> (String, bool, String) {
+    let report = crate::wo::workflow::readiness::evaluate_wo_readiness(db, wo)
+        .await
+        .expect("readiness");
+    let crew = report
+        .checks
+        .into_iter()
+        .find(|c| c.code == "crew_qualified")
+        .expect("rule");
+    (crew.outcome, crew.blocking, crew.message.unwrap_or_default())
+}
+
+/// A crew member is judged when they start, so the pre-start check judges them too: nobody able to
+/// start blocks it; otherwise it does not tick, names who would be refused and does not block.
+#[tokio::test]
+async fn the_readiness_check_judges_the_crew_the_start_judges() {
+    let db = setup().await;
+    let hab = cert(&db, "HAB-T").await;
+    let team = crew_of_the_technician(&db).await;
+    let wo = ready_work_order(&db, &format!("assigned_team_id = {team}")).await;
+    require_on_wo(&db, wo, hab).await;
+
+    let (outcome, blocking, message) = crew_check(&db, wo).await;
+    assert_eq!((outcome.as_str(), blocking), ("fail", true), "{message}");
+    assert!(
+        message.contains("Nadia Technicienne") && message.contains("Habilitation BR"),
+        "{message}"
+    );
+
+    // A second member who may do the work (by override): it can start, the first still cannot.
+    let other = person(&db, "EXT-9").await;
+    exec(
+        &db,
+        &format!(
+            "INSERT INTO user_accounts (id, entity_sync_id, username, display_name, identity_mode, is_active, \
+             is_admin, force_password_change, personnel_id, created_at, updated_at) \
+             VALUES (3, 'hook-user-3', 'yacine', 'Yacine', 'local', 1, 0, 0, {other}, datetime('now'), datetime('now'))"
+        ),
+    )
+    .await;
+    exec(
+        &db,
+        &format!(
+            "INSERT INTO personnel_team_assignments (personnel_id, team_id, valid_from) \
+             VALUES ({other}, {team}, '2020-01-01')"
+        ),
+    )
+    .await;
+    override_on_wo(&db, other, wo).await;
+
+    let (outcome, blocking, message) = crew_check(&db, wo).await;
+    assert_eq!((outcome.as_str(), blocking), ("fail", false), "{message}");
+    assert!(
+        message.contains("Nadia Technicienne") && !message.contains("Yacine"),
+        "{message}"
+    );
+    start(&db, wo, TECH_USER).await.expect_err("as the check says");
+
+    set_certificate(&db, hab, 30).await;
+    assert_eq!(crew_check(&db, wo).await.0, "pass");
+}
