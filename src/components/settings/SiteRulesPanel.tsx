@@ -1,8 +1,8 @@
 /**
- * Per-site rules (Settings › Général › Règles par site): a planning site may lift four-eyes on
- * its reliability decisions and its work-permit approvals (one rule, owner decision 2026-10-17).
+ * One rule of Settings › Règles de travail (`WorkingRulesSection`): a planning site may relax it for
+ * itself, or every site at once.
  * Changed under step-up with a reason; every change is listed with who, when, old → new and why. A
- * site without a rule keeps four-eyes.
+ * site without a rule keeps the strict default.
  */
 import { History, ShieldAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -43,6 +43,10 @@ export const SELF_APPROVAL_SITE_RULE = "reliability.decisions.allow_self_approva
  * validator (`wo::depannage_validation`, CMMS Advisor decision 2026-11-04).
  */
 export const DEPANNAGE_AUTO_VALIDATION_SITE_RULE = "wo.depannage.auto_validation";
+/** Per-site rule: requesters may approve and convert their own request (`di::access`). */
+export const DECLARER_DECISION_SITE_RULE = "di.allow_declarer_decision";
+/** Per-site rule: the responsible may verify their own work (`wo::self_verification`). */
+export const SELF_VERIFICATION_SITE_RULE = "wo.allow_self_verification";
 /** Shortest reason accepted (same rule as the server). */
 const MIN_REASON_CHARS = 10;
 
@@ -55,7 +59,7 @@ export function SiteRulesPanel({
   /** The site rule shown (a key of the backend's site settings). */
   rule?: string;
   /** Its texts under `siteRules.<textKey>` (label, help, active, title). */
-  textKey?: "selfApproval" | "depannageValidation";
+  textKey?: "selfApproval" | "depannageValidation" | "declarerDecision" | "selfVerification";
 }) {
   const { t } = useTranslation("settings");
   const { formatDateTime } = useFormatters();
@@ -68,12 +72,16 @@ export function SiteRulesPanel({
   const [eventsError, setEventsError] = useState<unknown>(null);
   const [pending, setPending] = useState<boolean | null>(null);
   const [reason, setReason] = useState("");
+  const [allSites, setAllSites] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      setSites(await listSiteSettings(rule));
+      const read = await listSiteSettings(rule);
+      setSites(read);
+      // A plant with one site has nothing to choose.
+      if (read.length === 1) setSiteId(read[0]?.site_node_id ?? null);
     } catch (e) {
       setError(e);
     } finally {
@@ -112,7 +120,6 @@ export function SiteRulesPanel({
   return (
     <SettingsPanel
       title={textKey === "selfApproval" ? t("siteRules.title") : t(`siteRules.${textKey}.title`)}
-      description={t("siteRules.hint")}
     >
       {error != null ? (
         <ErrorState
@@ -179,6 +186,9 @@ export function SiteRulesPanel({
                         label={t(`siteRules.${textKey}.active`)}
                       />
                     ) : null}
+                    {site.self_decisions_this_month != null ? (
+                      <span>{t("siteRules.thisMonth", { n: site.self_decisions_this_month })}</span>
+                    ) : null}
                   </p>
                 </div>
                 <div className="flex items-center gap-f8">
@@ -187,6 +197,7 @@ export function SiteRulesPanel({
                     checked={effective}
                     onCheckedChange={(checked) => {
                       setReason("");
+                      setAllSites(false);
                       setPending(checked);
                     }}
                   />
@@ -248,17 +259,22 @@ export function SiteRulesPanel({
         destructive={pending === true}
         confirmDisabled={reason.trim().length < MIN_REASON_CHARS}
         onConfirm={async () => {
-          if (pending == null || site == null) return;
+          if (pending == null || site == null || sites == null) return;
+          const changed = allSites
+            ? sites.filter((s) => s.value !== pending || s.value_unreadable)
+            : [site];
           try {
-            await withStepUp(() =>
-              setSiteSetting({
-                site_node_id: site.site_node_id,
-                key: rule,
-                value: pending,
-                reason: reason.trim(),
-                expected_row_version: site.row_version,
-              }),
-            );
+            for (const s of changed) {
+              await withStepUp(() =>
+                setSiteSetting({
+                  site_node_id: s.site_node_id,
+                  key: rule,
+                  value: pending,
+                  reason: reason.trim(),
+                  expected_row_version: s.row_version,
+                }),
+              );
+            }
           } catch (err) {
             // The rule may have changed meanwhile (SITE_SETTING_STALE asks to reload): read the
             // sites and the history again so a retry is sent with the current version. The
@@ -279,6 +295,16 @@ export function SiteRulesPanel({
             {t("siteRules.reasonHint", { min: MIN_REASON_CHARS })}
           </span>
         </label>
+        {sites != null && sites.length > 1 ? (
+          <label className="mt-f8 flex items-center gap-f8 text-sm text-text-primary">
+            <input
+              type="checkbox"
+              checked={allSites}
+              onChange={(e) => setAllSites(e.target.checked)}
+            />
+            {t("siteRules.allSites", { n: sites.length })}
+          </label>
+        ) : null}
       </ConfirmDialog>
       {StepUpDialogElement}
     </SettingsPanel>

@@ -1041,6 +1041,7 @@
     "title": "Historique de l’ordre de travail",
     "permitRequired": "Permis / consignation désormais exigé",
     "permitNotRequired": "Permis / consignation plus exigé",
+    "selfVerified": "Auto-vérifié",
     "originDepannage": "Origine : dépannage",
     "actions": {
       "task_reopened": "Tâche rouverte",

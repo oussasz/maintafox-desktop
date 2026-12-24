@@ -133,3 +133,16 @@ describe("slaPauseReasonKey", () => {
     expect(slaPauseReasonKey("in_review")).toBeNull();
   });
 });
+
+describe("the declarer's own request", () => {
+  const can = roles(P.DI_APPROVE, P.DI_CONVERT, P.OT_CREATE);
+  it.each([
+    ["another person decides by default", {}, false],
+    ["the site lets the declarer decide", { declarer_may_decide: true }, true],
+  ])("%s", (_name, rule, allowed) => {
+    const own = (status: InterventionRequest["status"]) =>
+      diActions(di({ status, ...rule }), 42, can);
+    expect(own("awaiting_approval").approve).toBe(allowed);
+    expect(own("approved").convert).toBe(allowed);
+  });
+});

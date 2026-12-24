@@ -371,6 +371,9 @@ export function DiDetailDialog({
                 status={slaStatus?.status ?? di.sla_state ?? null}
                 requestStatus={di.status}
               />
+              {di.approved_by_declarer ? (
+                <StatusChip label={t("review.selfApproved")} tone="warning" size="md" />
+              ) : null}
               <DiNoSiteBadge di={di} size="md" />
               {di.safety_flag && (
                 <StatusChip label={t("detail.safety")} tone="danger" icon={Shield} size="md" />

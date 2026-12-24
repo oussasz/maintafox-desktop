@@ -112,7 +112,7 @@
     "cancelReason": "Motif : {{reason}}",
     "cancelReasonNotRecorded": "Motif non enregistré (annulé avant que l’application ne le demande)",
     "selfApproved": "auto-approbation (site sans 4 yeux)",
-    "selfApprovedHint": "Approuvé sans deuxième personne : le site de ce permis a levé les quatre yeux (Paramètres › Règles par site).",
+    "selfApprovedHint": "Approuvé sans deuxième personne : le site de ce permis a levé les quatre yeux (Paramètres › Règles de travail).",
     "none": "—",
     "dialogDescription": "Statut, isolations LOTO, suspensions et passations du permis.",
     "linkError": "Ce permis n’a pas pu être ouvert"

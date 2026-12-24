@@ -114,8 +114,8 @@ Légende : FR = quoi cliquer ; EN = same in English ; Attendu = résultat attend
 
 ### 9. Site sans quatre yeux : auto-approbation signalée
 
-- **FR :** Paramètres › Général › « Règles par site » : choisissez un site, mettez « Autoriser l'auto-approbation des décisions de fiabilité, des permis de travail, des plans de maintenance et des inventaires » sur « Activé » (mot de passe et motif de 10 caractères au moins). La personne A rédige, soumet et approuve un permis de ce site. Remettez ensuite la règle sur « Désactivé » et relisez l'« Historique ».
-- **EN :** Settings › General › “Règles par site”: set the self-approval rule On for a site (password and reason). Person A writes, submits and approves a permit of that site. Put the rule back Off and read the History.
+- **FR :** Paramètres › « Règles de travail » : choisissez un site, mettez « Autoriser l'auto-approbation des décisions de fiabilité, des permis de travail, des plans de maintenance et des inventaires » sur « Activé » (mot de passe et motif de 10 caractères au moins). La personne A rédige, soumet et approuve un permis de ce site. Remettez ensuite la règle sur « Désactivé » et relisez l'« Historique ».
+- **EN :** Settings › “Règles de travail”: set the self-approval rule On for a site (password and reason). Person A writes, submits and approves a permit of that site. Put the rule back Off and read the History.
 - **Attendu :** L'approbation est acceptée et la fiche porte « auto-approbation (site sans 4 yeux) ». Remise à « Désactivé », A est de nouveau refusé. L'Historique donne qui, quand, avant et après, motif, en français correct.
 - **Expected:** The self-approval is accepted and flagged “auto-approbation (site sans 4 yeux)”. After switching Off, A is refused again. The History line gives who, when, before/after, reason.
 - **Rôle :** Administrateur (droit paramètres) pour la règle ; Technicien pour le permis.
@@ -602,8 +602,8 @@ Légende : FR = quoi cliquer ; EN = same in English ; Attendu = résultat attend
 
 ### 56. Règle par site et avis aux administrateurs
 
-- **FR :** PC 1 : Paramètres › Général › « Règles par site », site S1 › « Activé » (mot de passe, motif). Synchronisez. PC 2 : connectez-vous avec un administrateur : un avis « Règle des quatre yeux désactivée à S1 sur un autre poste » est affiché en haut ; essayez de le masquer, puis cliquez « J'ai pris connaissance ». Relisez l'« Historique » de la règle.
-- **EN :** PC 1: Settings › General › Rules per site, S1 › On (password, reason). Sync. PC 2: sign in as an administrator: a notice “Règle des quatre yeux désactivée à S1 sur un autre poste” is shown; try to hide it, then acknowledge it.
+- **FR :** PC 1 : Paramètres › « Règles de travail », site S1 › « Activé » (mot de passe, motif). Synchronisez. PC 2 : connectez-vous avec un administrateur : un avis « Règle des quatre yeux désactivée à S1 sur un autre poste » est affiché en haut ; essayez de le masquer, puis cliquez « J'ai pris connaissance ». Relisez l'« Historique » de la règle.
+- **EN :** PC 1: Settings › Working rules, S1 › On (password, reason). Sync. PC 2: sign in as an administrator: a notice “Règle des quatre yeux désactivée à S1 sur un autre poste” is shown; try to hide it, then acknowledge it.
 - **Attendu :** Sur PC 2, S1 est « Activé » et le changement de PC 1 est dans l'Historique, sans conflit. Quand la règle « retrait des cadenas à trois personnes » d'un type de permis est activée ou désactivée sur un autre PC, un avis du même genre arrive (« Retrait des cadenas à trois personnes activé pour … sur un autre poste » / « désactivé »). Chaque avis reste affiché à chaque connexion jusqu'à la confirmation (impossible à archiver ou reporter avant) ; il est aussi dans la boîte de réception de Notifications. Il n'est jamais envoyé par e-mail. Remettez ensuite la règle sur « Désactivé » (un second avis « réactivée » arrive).
 - **Expected:** On PC 2, S1 is On and PC 1's change is in the History, no conflict. The notice stays on every sign-in until acknowledged, cannot be archived or snoozed before, and is never emailed. Switch it Off again: a second notice (re-enabled) arrives.
 - **Rôle :** Administrateur (droit paramètres) sur les deux PC.

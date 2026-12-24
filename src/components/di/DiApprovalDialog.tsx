@@ -194,8 +194,10 @@ export function DiApprovalDialog() {
   const loadDis = useDiStore((s) => s.loadDis);
 
   const open = di !== null;
-  // L1-34: the declarer of a request neither approves nor converts it (GATE_DI_SELF_*).
+  // L1-34: the declarer of a request neither approves nor converts it (GATE_DI_SELF_*), unless the
+  // site allows it (Settings › Working rules).
   const isDeclarer = info?.user_id != null && di != null && info.user_id === di.submitter_id;
+  const mayDecide = !isDeclarer || di?.declarer_may_decide === true;
   const canConvertHere = can(P.DI_CONVERT) && can(P.OT_CREATE);
   const approverName = info?.display_name ?? info?.username ?? "";
 
@@ -417,7 +419,7 @@ export function DiApprovalDialog() {
                 role="note"
                 className="rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
               >
-                {t("review.selfDecision")}
+                {t(mayDecide ? "review.selfAllowed" : "review.selfDecision")}
               </p>
             ) : (
               <div className="rounded-tile bg-tone-success-bg border border-tone-success-border py-3 px-4 space-y-1">
@@ -588,7 +590,7 @@ export function DiApprovalDialog() {
               <Button variant="outline" size="sm" onClick={handleClose}>
                 {t("form.cancel")}
               </Button>
-              {di.status === "awaiting_approval" && !isDeclarer && canConvertHere && (
+              {di.status === "awaiting_approval" && mayDecide && canConvertHere && (
                 <>
                   <Button
                     size="sm"
@@ -609,7 +611,7 @@ export function DiApprovalDialog() {
                   </Button>
                 </>
               )}
-              {di.status === "awaiting_approval" && !isDeclarer && !canConvertHere && (
+              {di.status === "awaiting_approval" && mayDecide && !canConvertHere && (
                 <Button
                   size="sm"
                   onClick={handleApproveClick}
@@ -621,7 +623,7 @@ export function DiApprovalDialog() {
                 </Button>
               )}
               {di.status === "approved" &&
-                !isDeclarer &&
+                mayDecide &&
                 canConvertHere &&
                 di.converted_to_wo_id == null && (
                   <Button

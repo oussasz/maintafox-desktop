@@ -1041,6 +1041,7 @@
     "title": "Work order history",
     "permitRequired": "Permit / lockout now required",
     "permitNotRequired": "Permit / lockout no longer required",
+    "selfVerified": "Self-verified",
     "originDepannage": "Origin: breakdown",
     "actions": {
       "task_reopened": "Task reopened",

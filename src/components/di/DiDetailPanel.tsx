@@ -56,7 +56,7 @@ export function DiDetailPanel({
       </TabsContent>
 
       <TabsContent value="review" className="mt-4">
-        <DiReviewTimeline diId={di.id} />
+        <DiReviewTimeline diId={di.id} submitterId={di.submitter_id} />
       </TabsContent>
 
       <TabsContent value="activity" className="mt-4">

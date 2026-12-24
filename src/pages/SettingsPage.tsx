@@ -31,10 +31,7 @@ import {
   SettingsCategorySidebar,
   type SettingsTabId,
 } from "@/components/settings/SettingsCategorySidebar";
-import {
-  DEPANNAGE_AUTO_VALIDATION_SITE_RULE,
-  SiteRulesPanel,
-} from "@/components/settings/SiteRulesPanel";
+import { WorkingRulesSection } from "@/components/settings/WorkingRulesSection";
 import { SyncFeedbackPanel } from "@/components/sync/SyncFeedbackPanel";
 import { Timeline } from "@/components/timeline";
 import { Button } from "@/components/ui/button";
@@ -411,13 +408,11 @@ export function SettingsPage() {
                     ) : (
                       emptyState
                     )}
-                    <SiteRulesPanel onToast={onToast} />
-                    <SiteRulesPanel
-                      onToast={onToast}
-                      rule={DEPANNAGE_AUTO_VALIDATION_SITE_RULE}
-                      textKey="depannageValidation"
-                    />
                   </section>
+                ) : null}
+
+                {activeTab === "rules" && canManageSettings ? (
+                  <WorkingRulesSection onToast={onToast} />
                 ) : null}
 
                 {activeTab === "security" && canManageSettings ? (

@@ -3444,3 +3444,40 @@ Status:
 Planned (fields persisted and queryable since migration 308; not computed yet)
 
 ---
+
+# KPI-084
+
+Nom:
+Decisions made alone (Décisions prises seul)
+
+Module:
+Requests and work orders — Settings, "Règles de travail"
+
+Description:
+Per site and for the current month: requests approved or converted by the person who declared them, and work orders verified by the person who did the work. Possible only where the site's rule allows it (`di.allow_declarer_decision`, `wo.allow_self_verification`), or before this version for older requests; 0 is expected elsewhere. A request or a work order counts once. Same reading as the permit, stock-count and PM self-approvals (KPI-076, KPI-080, KPI-083).
+
+Formula:
+Requests: COUNT DISTINCT intervention_requests with an "approved" or "converted" review event of the month whose actor is the declarer.
+Work orders: COUNT DISTINCT work_orders with a verification of the month made by the responsible or, without a responsible, by someone who recorded labour (`wo::closeout::verifier_conflict`).
+The month starts at local midnight on this PC. Computed in Rust (`settings::self_decisions::this_month`); IPC `list_site_settings` (`self_decisions_this_month`).
+
+Inputs:
+- Request review events, work order verifications
+
+Required fields:
+- `di_review_events.event_type`, `actor_id`, `acted_at`; `intervention_requests.submitter_id`, `org_node_id`
+- `work_order_verifications.verified_by_id`, `verified_at`; `work_orders.primary_responsible_id`, `entity_id`
+
+Permission:
+`adm.settings`
+
+Trend sense:
+neutral where the rule is on (one manager alone is the intended use), up-bad elsewhere
+
+Displayed:
+- Settings › Règles de travail, next to each of the two rules
+
+Status:
+Implemented (0.9.5)
+
+---
