@@ -91,8 +91,9 @@ pub(crate) async fn apply_at_start(conn: &impl ConnectionTrait) -> AppResult<()>
 
 /// Whether the sync server accepts from `user_id` what the plant-wide `permission` allows: an active
 /// account that is the plant's first administrator (`is_admin`), or that holds the permission
-/// through a grant the server received. A delivered grant (no author) is never sent, so it does not
-/// count there (`holdsTenantRight` in the server's `authority.ts`).
+/// through a grant and a role the server received. A delivered grant (no author) or role is never
+/// sent, so it does not count there, not even with a grant added here (`holdsTenantRight` and
+/// `roleRights` in the server's `authority.ts`).
 async fn server_accepts(conn: &impl ConnectionTrait, user_id: i64, permission: &str) -> AppResult<bool> {
     use crate::rbac::resolver::{assignment_clock, permanent_binds, PERMANENT_ASSIGNMENT_IN_FORCE_SQL};
     let mut values: Vec<sea_orm::Value> = permanent_binds(&assignment_clock()).into();
@@ -107,6 +108,8 @@ async fn server_accepts(conn: &impl ConnectionTrait, user_id: i64, permission: &
                         SELECT 1 FROM user_scope_assignments usa
                           JOIN role_permissions rp ON rp.role_id = usa.role_id AND rp.granted_by_id IS NOT NULL
                           JOIN permissions p ON p.id = rp.permission_id
+                          JOIN roles r ON r.id = usa.role_id AND r.deleted_at IS NULL
+                          JOIN sync_entity_state s ON s.entity_type = 'roles' AND s.entity_sync_id = r.entity_sync_id
                          WHERE usa.user_id = ua.id AND usa.scope_type = 'tenant'
                            AND {PERMANENT_ASSIGNMENT_IN_FORCE_SQL} AND p.name = ?))
                     AND ua.id = ?"

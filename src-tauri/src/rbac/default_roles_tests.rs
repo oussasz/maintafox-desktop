@@ -11,6 +11,7 @@ use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 
 use crate::auth::rbac::{check_permission, PermissionScope};
 use crate::auth::session_manager::AuthenticatedUser;
+use crate::auth::signing_keys;
 use crate::commands::admin_users::{update_role_impl, UpdateRoleInput};
 use crate::commands::auth::{login_impl, LoginRequest};
 use crate::commands::product_license::{
@@ -132,6 +133,17 @@ async fn first_administrator(db: &DatabaseConnection, username: &str) {
     .await;
 }
 
+/// The server holds the role: a device never sends the delivered ones.
+async fn known_to_the_server(db: &DatabaseConnection, role_sync_id: &str) {
+    exec(
+        db,
+        "INSERT INTO sync_entity_state (entity_type, entity_sync_id, synced_row_version, synced_payload_hash, source) \
+         VALUES ('roles', ?, 1, 'hash', 'outbox_ack')",
+        vec![role_sync_id.into()],
+    )
+    .await;
+}
+
 async fn records(db: &DatabaseConnection) -> i64 {
     scalar_i64(
         db,
@@ -150,7 +162,7 @@ async fn pending(db: &DatabaseConnection) -> i64 {
     .await
 }
 
-/// The first administrator creates the plant on this PC, then signs in.
+/// The first administrator creates the plant on this PC, then signs in; the server knows their key.
 async fn found_plant(db: &DatabaseConnection) {
     create_plant(db).await;
     login_impl(
@@ -163,6 +175,11 @@ async fn found_plant(db: &DatabaseConnection) {
     )
     .await
     .expect("first sign-in");
+    let key = signing_keys::current_local_key(db, account_id(db, "chef").await)
+        .await
+        .expect("read")
+        .expect("a key since the sign-in");
+    signing_keys::mark_enrolled(db, &key.key_id).await.expect("enrolled");
 }
 
 async fn create_plant(db: &DatabaseConnection) {
@@ -500,12 +517,14 @@ async fn an_editor_without_the_settings_right_records_nothing_the_server_would_r
     .await;
     exec(
         &db,
-        "INSERT INTO role_permissions (role_id, permission_id, granted_at) \
-         SELECT (SELECT id FROM roles WHERE entity_sync_id = 'role-editor'), id, '2026-01-01T00:00:00Z' \
+        "INSERT INTO role_permissions (role_id, permission_id, granted_at, granted_by_id) \
+         SELECT (SELECT id FROM roles WHERE entity_sync_id = 'role-editor'), id, '2026-01-01T00:00:00Z', \
+                (SELECT id FROM user_accounts WHERE username = 'admin') \
            FROM permissions WHERE name = ?",
         vec![p::ADM_ROLES.into()],
     )
     .await;
+    known_to_the_server(&db, "role-editor").await;
     account_with_role(&db, "role.editor", "Role editor").await;
 
     change_role(&db, "role.editor", OPERATOR, &[], &[p::EQ_MANAGE]).await;
@@ -564,7 +583,23 @@ async fn another_administrators_removal_stays_on_their_pc_unless_the_server_know
     )
     .await;
     change_role(&db, "second.admin", OPERATOR, &[], &[p::OT_CLOSE]).await;
+    assert_eq!(records(&db).await, 0, "the role has not reached the server yet");
+    known_to_the_server(&db, "role-plant").await;
+    change_role(&db, "second.admin", OPERATOR, &[], &[p::OT_EMERGENCY_ASSIGN]).await;
     assert_eq!(records(&db).await, 1);
+}
+
+/// `adm.settings` added by the first administrator to a delivered role: the server never received
+/// that role, so it gives none of its rights there and would refuse the record.
+#[tokio::test]
+async fn a_right_added_to_a_delivered_role_does_not_make_its_holder_known_to_the_server() {
+    let db = started_device_db().await;
+    first_administrator(&db, "plant.admin").await;
+    change_role(&db, "plant.admin", OPERATOR, &[p::ADM_SETTINGS, p::ADM_ROLES], &[]).await;
+    account_with_role(&db, "technician", OPERATOR).await;
+    change_role(&db, "technician", OPERATOR, &[], &[p::EQ_MANAGE]).await;
+    assert!(!holds(&db, OPERATOR, p::EQ_MANAGE).await);
+    assert_eq!(records(&db).await, 0);
 }
 
 /// The first administrator did not sign in yet on the PC that created the plant: another
