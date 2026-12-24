@@ -43,6 +43,21 @@ describe("user errors (plain words, never the engine text)", () => {
     });
   });
 
+  it("never calls a sign-in refused without a network a wrong password", () => {
+    for (const [code, kind] of [
+      ["OFFLINE_FIRST_SIGN_IN", "offlineFirstSignIn"],
+      ["OFFLINE_DEVICE_REFUSED", "offlineDevice"],
+      ["OFFLINE_LICENCE_UNCONFIRMED", "offlineLicence"],
+      ["OFFLINE_LICENCE_REVOKED", "offlineLicenceRevoked"],
+      ["OFFLINE_LICENCE_EXPIRED", "offlineLicenceExpired"],
+      ["OFFLINE_LICENCE_REFUSED", "offlineLicence"],
+      ["OFFLINE_PERIOD_ENDED", "offlinePeriodEnded"],
+      ["OFFLINE_CLOCK_BACK", "offlineClockBack"],
+    ]) {
+      expect(classifyError({ code, message: `${code}: x` }, "signin")).toEqual({ kind });
+    }
+  });
+
   it("maps licence server codes, including the mobile ones", () => {
     expect(classifyError({ code: "mobile_not_licensed", status: 403, message: "x" })).toEqual({
       kind: "mobileNotLicensed",

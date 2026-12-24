@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { GlobalStepUpHost } from "@/components/auth/GlobalStepUpHost";
+import { OfflineRefusalAlert } from "@/components/auth/OfflineRefusalAlert";
 import { ActivationTechnicalDetails } from "@/components/auth/activation/ActivationTechnicalDetails";
 import { AuthField } from "@/components/auth/shell/AuthField";
 import { AuthAlert, AuthButton } from "@/components/auth/shell/AuthPrimitives";
@@ -12,6 +13,7 @@ import { MaintafoxWordmark } from "@/components/branding/MaintafoxWordmark";
 import { mfAuth } from "@/design-system/tokens";
 import { useModalLock } from "@/hooks/use-modal-lock";
 import { useSession } from "@/hooks/use-session";
+import { offlineRefusalKey } from "@/lib/offline-refusal";
 import { cn } from "@/lib/utils";
 import { useAuthInterceptorStore } from "@/store/auth-interceptor-store";
 import { sessionErrorText } from "@/store/session-store";
@@ -153,7 +155,9 @@ function AuthLockSurface() {
           </div>
         </div>
 
-        {sessionErrorText(session) ? (
+        {session.error && offlineRefusalKey(session.errorCode) ? (
+          <OfflineRefusalAlert code={session.errorCode ?? ""} className="mb-f13" />
+        ) : sessionErrorText(session) ? (
           <AuthAlert tone="danger" className="mb-f13">
             <p>{sessionErrorText(session)}</p>
           </AuthAlert>

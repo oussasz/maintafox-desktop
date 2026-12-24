@@ -58,6 +58,16 @@ pub(crate) async fn login_impl(
     payload: LoginRequest,
     barrier: &std::sync::atomic::AtomicBool,
 ) -> AppResult<LoginResponse> {
+    login_on_network(state, payload, barrier, crate::auth::device::is_network_available).await
+}
+
+/// [`login_impl`], asking `network_available` whether this device has a network.
+async fn login_on_network(
+    state: &AppState,
+    payload: LoginRequest,
+    barrier: &std::sync::atomic::AtomicBool,
+    network_available: fn() -> bool,
+) -> AppResult<LoginResponse> {
     // From the pre-update backup until the restart nobody signs in (AU-109): a session opened now
     // would write after the backup. Checked first: no lockout count, audit row or session.
     crate::updater::refuse_sign_in_while_installing_on(barrier)?;
@@ -168,7 +178,7 @@ pub(crate) async fn login_impl(
     let fingerprint =
         crate::auth::device::derive_device_fingerprint().unwrap_or_else(|_| "unknown-fingerprint".to_string());
 
-    let is_online = crate::auth::device::is_network_available();
+    let is_online = network_available();
 
     // Get existing trust record for this user+device
     let trust = crate::auth::device::get_device_trust(&state.db, user_id, &fingerprint).await?;
@@ -176,12 +186,10 @@ pub(crate) async fn login_impl(
     let mut device_trusted_now = false;
 
     match (&trust, is_online) {
-        // First login: device not yet trusted. Requires connectivity.
-        (None, false) => {
-            warn!(username = %username, "login::first_login_requires_online");
-            return Err(AppError::Auth(
-                "La premi\u{00e8}re connexion sur cet appareil n\u{00e9}cessite une connexion r\u{00e9}seau.".into(),
-            ));
+        // No network: a known device within the licence's offline period, and nothing else.
+        (_, false) => {
+            allow_offline_sign_in(state, user_id, &fingerprint).await?;
+            tracing::info!(username = %username, "login::offline_access_granted");
         }
         // First login (online): the device is trusted once the signing session has started
         // (below), together with its audit, so a sign-in refused before never leaves a trust
@@ -189,27 +197,8 @@ pub(crate) async fn login_impl(
         (None, true) => {
             device_trusted_now = true;
         }
-        // Known device but revoked: allow online login only
-        (Some(t), _) if t.is_revoked => {
-            if !is_online {
-                return Err(AppError::Auth(
-                    "Cet appareil a \u{00e9}t\u{00e9} r\u{00e9}voqu\u{00e9}. Connexion en ligne requise.".into(),
-                ));
-            }
-            // Online + revoked: allow login but do not re-register trust
-        }
-        // Known device, offline: apply strict activation/offline eligibility checks.
-        (Some(_), false) => {
-            let decision =
-                crate::activation::queries::evaluate_offline_activation_policy(&state.db, user_id, &fingerprint)
-                    .await?;
-            if !decision.allowed {
-                return Err(AppError::Auth(decision.denial_message.unwrap_or_else(|| {
-                    "Connexion hors ligne refus\u{00e9}e par la politique d'activation.".to_string()
-                })));
-            }
-            tracing::info!(username = %username, "login::offline_access_granted");
-        }
+        // Known device but revoked: online login only, and the trust is not registered again.
+        (Some(t), true) if t.is_revoked => {}
         // Known device, online: apply reconnect revocation and refresh trust heartbeat.
         (Some(_), true) => {
             if let Some(reason) = crate::activation::queries::process_reconnect_revocation(&state.db).await? {
@@ -389,6 +378,32 @@ pub(crate) async fn login_impl(
 
     let info = state.session.read().await.session_info();
     Ok(LoginResponse { session_info: info })
+}
+
+/// Refuses a sign-in without a network that the rule of `auth::offline_sign_in` does not accept. The
+/// attempt is recorded as a use of the app at this instant either way, so that a clock set back after
+/// a refusal is seen; if it cannot be recorded, the sign-in is refused.
+async fn allow_offline_sign_in(state: &AppState, user_id: i32, fingerprint: &str) -> AppResult<()> {
+    use crate::auth::offline_sign_in;
+    let now = chrono::Utc::now();
+    let decision = offline_sign_in::check(&state.db, user_id, fingerprint, now).await?;
+    offline_sign_in::record_use(&state.db, now).await?;
+    let Err(refusal) = decision else {
+        return Ok(());
+    };
+    warn!(user_id, reason = refusal.code(), "login::offline_access_refused");
+    crate::audit::emit(
+        &state.db,
+        crate::audit::AuditEvent {
+            event_type: crate::audit::event_type::LOGIN_FAILURE,
+            actor_id: Some(user_id),
+            summary: "Failed login attempt — refused without a network",
+            detail_json: Some(serde_json::json!({ "offline": true, "reason": refusal.code() }).to_string()),
+            ..Default::default()
+        },
+    )
+    .await;
+    Err(AppError::OfflineSignInRefused(refusal))
 }
 
 /// A sign-in without a sign-out before it: the session still open here ends first, with its last work
@@ -658,13 +673,16 @@ pub(crate) async fn touch_session_impl(state: &AppState) -> AppResult<session_ma
         (current.session_db_id.clone(), guard.session_info())
     };
 
-    let now = chrono::Utc::now().to_rfc3339();
+    let now = chrono::Utc::now();
+    if let Err(e) = crate::auth::offline_sign_in::record_use(&state.db, now).await {
+        warn!(error = %e, "touch_session::last_use_not_written");
+    }
     if let Err(e) = state
         .db
         .execute(sea_orm::Statement::from_sql_and_values(
             sea_orm::DbBackend::Sqlite,
             "UPDATE app_sessions SET last_activity_at = ? WHERE id = ?",
-            [now.into(), session_db_id.into()],
+            [now.to_rfc3339().into(), session_db_id.into()],
         ))
         .await
     {
@@ -688,7 +706,6 @@ pub async fn get_device_trust_status(state: State<'_, AppState>) -> AppResult<de
     let fingerprint = device::derive_device_fingerprint().unwrap_or_else(|_| "unknown".to_string());
 
     let trust = device::get_device_trust(&state.db, user.user_id, &fingerprint).await?;
-    let (offline_allowed, offline_hours) = device::check_offline_access(&state.db, user.user_id, &fingerprint).await?;
     let decision =
         crate::activation::queries::evaluate_offline_activation_policy(&state.db, user.user_id, &fingerprint).await?;
 
@@ -697,8 +714,8 @@ pub async fn get_device_trust_status(state: State<'_, AppState>) -> AppResult<de
         is_trusted: trust.is_some() && !trust.as_ref().is_some_and(|t| t.is_revoked),
         is_revoked: trust.as_ref().is_some_and(|t| t.is_revoked),
         trust_state: device::trust_state_label(trust.as_ref()).to_string(),
-        offline_allowed,
-        offline_hours_remaining: offline_hours,
+        offline_allowed: decision.allowed,
+        offline_hours_remaining: decision.grace_hours_remaining,
         device_label: trust.as_ref().and_then(|t| t.device_label.clone()),
         trusted_at: trust.as_ref().map(|t| t.trusted_at.clone()),
         offline_denial_code: decision.denial_code,

@@ -21,8 +21,6 @@ const ALLOWLIST: &[(&str, &str)] = &[
     ("activation/queries.rs", "Failed to decode activation field"),
     ("activation/queries.rs", "Invalid policy_snapshot_json"),
     ("activation/queries.rs", "Invalid anchor_hashes_json"),
-    ("activation/queries.rs", "offline_grace_until missing"),
-    ("activation/queries.rs", "Invalid offline_grace_until"),
     ("entitlements/queries.rs", "Failed to decode entitlement field"),
     (
         "entitlements/queries.rs",

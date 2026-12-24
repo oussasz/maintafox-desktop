@@ -12,7 +12,6 @@ use crate::activation::domain::{
 };
 use crate::audit;
 use crate::build_identity::KEYRING_SERVICE;
-use crate::entitlements;
 use crate::errors::{AppError, AppResult};
 use crate::license::security::{append_license_trace, register_api_exchange, LicenseTraceInput};
 
@@ -584,105 +583,59 @@ pub async fn get_machine_activation_status(db: &DatabaseConnection) -> AppResult
     })
 }
 
+/// The offline sign-in rule (`auth::offline_sign_in`) for the signed-in user, as the screens read it.
 pub async fn evaluate_offline_activation_policy(
     db: &DatabaseConnection,
     user_id: i32,
     fingerprint: &str,
 ) -> AppResult<OfflineActivationDecision> {
-    let trust = crate::auth::device::get_device_trust(db, user_id, fingerprint).await?;
-    if trust.is_none() {
-        return Ok(OfflineActivationDecision {
-            allowed: false,
-            denial_code: Some("bootstrap_required".to_string()),
-            denial_message: Some(
-                "Offline login denied: this device has no prior online bootstrap activation.".to_string(),
-            ),
-            requires_online_reconnect: true,
-            grace_hours_remaining: None,
-        });
-    }
-    if trust.as_ref().is_some_and(|t| t.is_revoked) {
-        return Ok(OfflineActivationDecision {
-            allowed: false,
-            denial_code: Some("device_revoked".to_string()),
-            denial_message: Some("Offline login denied: trusted device binding has been revoked.".to_string()),
-            requires_online_reconnect: true,
-            grace_hours_remaining: None,
-        });
-    }
+    let now = Utc::now();
+    Ok(
+        match crate::auth::offline_sign_in::check(db, user_id, fingerprint, now).await? {
+            Ok(access) => OfflineActivationDecision {
+                allowed: true,
+                denial_code: None,
+                denial_message: None,
+                requires_online_reconnect: false,
+                grace_hours_remaining: Some((access.until - now).num_hours().max(0)),
+            },
+            Err(refusal) => OfflineActivationDecision {
+                allowed: false,
+                denial_code: Some(refusal.code().to_string()),
+                denial_message: Some(refusal.to_string()),
+                requires_online_reconnect: true,
+                grace_hours_remaining: None,
+            },
+        },
+    )
+}
 
+/// Whether this machine's activation contract refuses an offline sign-in at `now`: revoked, a device
+/// that is no longer the one it was given to, its own period over or unreadable, or a rebind asked
+/// for. A device without a contract is not refused: the licence decides (`auth::offline_sign_in`).
+pub(crate) async fn contract_refuses_offline(db: &DatabaseConnection, now: chrono::DateTime<Utc>) -> AppResult<bool> {
     let status = get_machine_activation_status(db).await?;
     if status.contract_id.is_none() {
-        return Ok(OfflineActivationDecision {
-            allowed: false,
-            denial_code: Some("activation_missing".to_string()),
-            denial_message: Some("Offline login denied: machine activation contract is missing.".to_string()),
-            requires_online_reconnect: true,
-            grace_hours_remaining: None,
-        });
+        let rebind_asked = db
+            .query_one(Statement::from_sql_and_values(
+                DatabaseBackend::Sqlite,
+                "SELECT 1 AS asked FROM machine_activation_state
+                 WHERE id = 1 AND last_offline_denial_code = 'rebind_required'",
+                [],
+            ))
+            .await?;
+        return Ok(rebind_asked.is_some());
     }
-    if matches!(status.revocation_state.as_str(), "pending_revocation" | "revoked") {
-        return Ok(OfflineActivationDecision {
-            allowed: false,
-            denial_code: Some("activation_revoked".to_string()),
-            denial_message: Some("Offline login denied: machine activation has been revoked by policy.".to_string()),
-            requires_online_reconnect: true,
-            grace_hours_remaining: None,
-        });
-    }
-    if !status.drift_within_tolerance {
-        return Ok(OfflineActivationDecision {
-            allowed: false,
-            denial_code: Some("fingerprint_drift_exceeded".to_string()),
-            denial_message: Some(
-                "Offline login denied: device fingerprint drift exceeds tolerance policy.".to_string(),
-            ),
-            requires_online_reconnect: true,
-            grace_hours_remaining: None,
-        });
-    }
-
-    let entitlement = entitlements::queries::get_entitlement_summary(db).await?;
-    if !matches!(entitlement.effective_state.as_str(), "active" | "grace") {
-        return Ok(OfflineActivationDecision {
-            allowed: false,
-            denial_code: Some("entitlement_state_blocked".to_string()),
-            denial_message: Some(format!(
-                "Offline login denied: entitlement state '{}' requires reconnect.",
-                entitlement.effective_state
-            )),
-            requires_online_reconnect: true,
-            grace_hours_remaining: None,
-        });
-    }
-
-    let now = Utc::now();
-    let grace_until = status.offline_grace_until.as_deref().ok_or_else(|| {
-        AppError::ValidationFailed(vec!["offline_grace_until missing in activation state".to_string()])
-    })?;
-    let grace_until_dt = chrono::DateTime::parse_from_rfc3339(grace_until)
-        .map_err(|e| AppError::ValidationFailed(vec![format!("Invalid offline_grace_until: {e}")]))?
-        .with_timezone(&Utc);
-    if now > grace_until_dt {
-        return Ok(OfflineActivationDecision {
-            allowed: false,
-            denial_code: Some("grace_window_expired".to_string()),
-            denial_message: Some(
-                "Offline login denied: machine activation grace window expired; online reconnect required.".to_string(),
-            ),
-            requires_online_reconnect: true,
-            grace_hours_remaining: Some(0),
-        });
-    }
-    let remaining = (grace_until_dt - now).num_hours().max(0);
-
-    Ok(OfflineActivationDecision {
-        allowed: true,
-        denial_code: None,
-        denial_message: None,
-        requires_online_reconnect: false,
-        grace_hours_remaining: Some(remaining),
-    })
+    let within_period = status
+        .offline_grace_until
+        .as_deref()
+        .and_then(|until| chrono::DateTime::parse_from_rfc3339(until).ok())
+        .is_some_and(|until| now <= until);
+    Ok(
+        matches!(status.revocation_state.as_str(), "pending_revocation" | "revoked")
+            || !status.drift_within_tolerance
+            || !within_period,
+    )
 }
 
 pub async fn process_reconnect_revocation(db: &DatabaseConnection) -> AppResult<Option<String>> {

@@ -502,6 +502,39 @@ async fn extended_terms_do_not_stop_the_renewal_and_a_renewed_licence_reaches_th
     assert!(chrono::DateTime::parse_from_rfc3339(&contact).expect("date") >= started);
 }
 
+/// A phone that cannot be signed in to without a network until it gets a new signed licence asks for
+/// it as soon as it has a network, not a day after its last refresh: enrolled while its clock was
+/// behind (nothing signed was stored), or used while its clock was ahead.
+#[tokio::test]
+async fn a_phone_in_need_of_a_signed_licence_does_not_wait_for_the_daily_refresh() {
+    use crate::auth::offline_sign_in::{needs_signed_licence, record_use};
+    for clock_was_ahead in [false, true] {
+        let token = device_token(3600);
+        let db = phone_with(&token, 0).await;
+        let used_at = if clock_was_ahead {
+            apply(&db, envelope("active", 60, EXPIRES)).await;
+            chrono::Utc::now() + chrono::Duration::days(30)
+        } else {
+            chrono::Utc::now()
+        };
+        record_use(&db, used_at).await.expect("used");
+        assert!(needs_signed_licence(&db, chrono::Utc::now()).await.expect("read"));
+
+        let server = server_with(&token);
+        let stub = start_server(&server).await;
+        let (worker, _) = licensed_worker(&db, &stub.base_url, test_timing(), true);
+        worker.cycle_once().await;
+        assert_eq!(stub.requests_to(REFRESH).len(), 1, "clock ahead: {clock_was_ahead}");
+        assert!(!needs_signed_licence(&db, chrono::Utc::now()).await.expect("read"));
+
+        // Then the daily rhythm again, while the app is used and after a restart.
+        record_use(&db, chrono::Utc::now()).await.expect("used");
+        let (restarted, _) = licensed_worker(&db, &stub.base_url, test_timing(), true);
+        restarted.cycle_once().await;
+        assert_eq!(stub.requests_to(REFRESH).len(), 1, "clock ahead: {clock_was_ahead}");
+    }
+}
+
 /// Reduced terms are taken, one by one; a forced update never locks the phone.
 #[tokio::test]
 async fn reduced_terms_are_taken_and_a_forced_update_does_not_lock_the_phone() {

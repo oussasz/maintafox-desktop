@@ -13,6 +13,7 @@ pub mod builtin_admin;
 pub mod device;
 pub mod last_admin;
 pub mod lockout;
+pub mod offline_sign_in;
 pub mod password;
 pub mod password_policy;
 pub mod phone_binding;
