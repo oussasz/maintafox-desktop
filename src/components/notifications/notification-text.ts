@@ -237,11 +237,12 @@ export function categoryLabel(code: string, t: TFunction<"notifications">): stri
 export function notificationReason(
   row: Pick<NotificationSummary, "reason_code" | "reason_ref">,
   t: TFunction<"notifications">,
+  permissionName: (code: string) => string = (code) => code,
 ): string | null {
   const code = row.reason_code;
   if (!code) return null;
   if (code === "permission") {
-    return t("reason.permission", { permission: row.reason_ref ?? "" });
+    return t("reason.permission", { permission: permissionName(row.reason_ref ?? "") });
   }
   if (code === "escalation") {
     const [level, minutes] = (row.reason_ref ?? "").split(":");

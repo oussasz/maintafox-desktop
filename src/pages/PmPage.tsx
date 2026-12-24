@@ -476,11 +476,7 @@ export function PmPage() {
             </Button>
           </PermissionGate>
           <PermissionGate permission={P.PM_CREATE}>
-            <Button
-              variant="secondary"
-              onClick={() => setRefreshOpen(true)}
-              data-guide="pm-forecast"
-            >
+            <Button variant="outline" onClick={() => setRefreshOpen(true)} data-guide="pm-forecast">
               {t("actions.refreshForecast")}
             </Button>
           </PermissionGate>
@@ -490,6 +486,10 @@ export function PmPage() {
               {t("actions.recordReading")}
             </Button>
           </PermissionGate>
+        </>
+      }
+      toolbar={
+        <>
           <ViewToggle value={view} options={viewOptions} onChange={setViewMode} guide="pm-views" />
           <FilterToggleButton
             open={showFilters}

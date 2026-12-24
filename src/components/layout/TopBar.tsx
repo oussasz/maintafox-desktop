@@ -313,7 +313,7 @@ function SyncIndicator({
     return (
       <span
         className="flex items-center gap-f5 rounded-control px-f8 py-f5 text-xs
-                   bg-status-warning/10 text-status-warning"
+                   bg-status-warning/10 text-text-warning"
         title={t("sync.offlineChangesSaved")}
       >
         <AlertCircle className="h-f13 w-f13" />
@@ -339,7 +339,7 @@ function SyncIndicator({
     return (
       <span
         className="flex items-center gap-f5 rounded-control px-f8 py-f5 text-xs
-                   bg-status-warning/10 text-status-warning"
+                   bg-status-warning/10 text-text-warning"
         title={t("sync.indicator.degradedTitle")}
       >
         <AlertCircle className="h-f13 w-f13" />
@@ -352,7 +352,7 @@ function SyncIndicator({
     return (
       <span
         className="flex items-center gap-f5 rounded-control px-f8 py-f5 text-xs
-                   bg-status-warning/10 text-status-warning"
+                   bg-status-warning/10 text-text-warning"
         title={
           state === "paused" ? t("sync.indicator.pausedTitle") : t("sync.indicator.blockedTitle")
         }
