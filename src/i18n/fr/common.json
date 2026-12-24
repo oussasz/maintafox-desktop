@@ -424,5 +424,8 @@
     "target": "Objectif {{value}}",
     "up": "Hausse",
     "down": "Baisse"
+  },
+  "warehouse": {
+    "delivered": "Magasin principal"
   }
 }

@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/select";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
+import { warehouseName } from "@/lib/display";
 import { useCanReadList } from "@/lib/list-access";
 import { cn } from "@/lib/utils";
 import {
@@ -354,7 +355,8 @@ export function WoAddExecutionPartDialog({
                       {balances.map((b) => (
                         <SelectItem key={b.location_id} value={String(b.location_id)}>
                           {t("execution.parts.add.locationOption", {
-                            warehouse: b.warehouse_name ?? b.warehouse_code,
+                            warehouse:
+                              warehouseName(b.warehouse_code, b.warehouse_name) || b.warehouse_code,
                             location: b.location_name ?? b.location_code,
                             available: formatNumber(b.available_qty),
                             unit: selectedArticle.unit_label,

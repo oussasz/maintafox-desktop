@@ -645,5 +645,9 @@
       "title": "Changement non synchronisé à examiner",
       "body": "Un changement n'a pas pu être envoyé ou appliqué. Ouvrez la synchronisation pour en voir la raison."
     }
+  },
+  "weekUnapproved": {
+    "title": "Semaine gelée sans approbation — {{site}}",
+    "body": "La semaine du {{week}} ({{site}}) a été gelée automatiquement sans approbation : approuvez-la."
   }
 }

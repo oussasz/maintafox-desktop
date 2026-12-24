@@ -1,3 +1,4 @@
+import { warehouseName } from "@/lib/display";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -133,7 +134,7 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
   const warehouseLabel = useCallback(
     (warehouseId: number) => {
       const w = warehouses.find((row) => row.id === warehouseId);
-      return w ? `${w.code} — ${w.name}` : "—";
+      return w ? `${w.code} — ${warehouseName(w.code, w.name)}` : "—";
     },
     [warehouses],
   );
@@ -573,7 +574,7 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
                   <SelectItem value="0">{t("controls.sessions.selectWarehouse")}</SelectItem>
                   {warehouses.map((w) => (
                     <SelectItem key={w.id} value={String(w.id)}>
-                      {w.code} - {w.name}
+                      {w.code} - {warehouseName(w.code, w.name)}
                     </SelectItem>
                   ))}
                 </SelectContent>

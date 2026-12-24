@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { NON_STOCK_TYPE_CODE } from "@/components/wo/NonStockPartStatus";
+import { warehouseName } from "@/lib/display";
 import {
   type InventoryArticleRow,
   listInventoryArticles,
@@ -187,7 +188,7 @@ export function AddPartSheet({
               placeholder={t("common.choose")}
               options={(balances ?? []).map((b) => ({
                 value: String(b.location_id),
-                label: `${b.warehouse_name ?? b.warehouse_code} · ${b.location_name ?? b.location_code}`,
+                label: `${warehouseName(b.warehouse_code, b.warehouse_name) || b.warehouse_code} · ${b.location_name ?? b.location_code}`,
                 hint: t("parts.available", {
                   qty: isolate(
                     `${formatQuantity(b.available_qty, language)} ${article.unit_symbol}`,
