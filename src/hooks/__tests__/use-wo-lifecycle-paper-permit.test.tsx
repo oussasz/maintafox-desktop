@@ -15,10 +15,15 @@ vi.mock("@/services/wo-service", async (original) => ({
   ...service,
 }));
 
-const refreshActiveWo = vi.hoisted(() => vi.fn(async () => {}));
+const store = vi.hoisted(() => ({
+  refreshActiveWo: vi.fn(async () => {}),
+  activeWo: null as { wo: { id: number; row_version: number } } | null,
+}));
+const { refreshActiveWo } = store;
 vi.mock("@/stores/wo-store", () => ({
-  useWoStore: (sel: (s: { refreshActiveWo: () => Promise<void> }) => unknown) =>
-    sel({ refreshActiveWo }),
+  useWoStore: Object.assign((sel: (s: typeof store) => unknown) => sel(store), {
+    getState: () => store,
+  }),
 }));
 
 const ASKED = {
@@ -46,7 +51,9 @@ beforeEach(async () => {
   if (!i18n.isInitialized) initI18n();
   await i18n.changeLanguage("fr");
   await i18n.loadNamespaces(["ot", "permits"]);
-  refreshActiveWo.mockClear();
+  refreshActiveWo.mockReset();
+  refreshActiveWo.mockImplementation(async () => {});
+  store.activeWo = null;
   for (const call of Object.values(service)) {
     call.mockReset();
     call.mockImplementation(async (input: { paper_permit_confirmed: boolean }) => {
@@ -72,12 +79,29 @@ describe("the paper permit of the order on screen", () => {
     ]);
   });
 
+  it("a resume whose check changed the order is confirmed on its new version", async () => {
+    store.activeWo = { wo: { id: 1, row_version: 3 } };
+    refreshActiveWo.mockImplementation(async () => {
+      store.activeWo = { wo: { id: 1, row_version: 4 } };
+    });
+    render(<Detail wo={order(1)} />);
+    fireEvent.click(screen.getByText("resume"));
+    fireEvent.click(await screen.findByRole("button", { name: "Oui, permis en place" }));
+    await waitFor(() => expect(service.resumeWo).toHaveBeenCalledTimes(2));
+    expect(
+      service.resumeWo.mock.calls.map(([i]) => [i.expected_row_version, i.paper_permit_confirmed]),
+    ).toEqual([
+      [3, false],
+      [4, true],
+    ]);
+  });
+
   it.each([
-    ["start", service.startWo],
-    ["resume", service.resumeWo],
+    ["start", service.startWo, 1],
+    ["resume", service.resumeWo, 2],
   ])(
     "%s refused after the yes: says why and reads the order again for the next try",
-    async (label, call) => {
+    async (label, call, reads) => {
       call.mockReset();
       call.mockRejectedValueOnce(ASKED).mockRejectedValueOnce({
         code: "VALIDATION_FAILED",
@@ -88,7 +112,7 @@ describe("the paper permit of the order on screen", () => {
       fireEvent.click(screen.getByText(label));
       fireEvent.click(await screen.findByRole("button", { name: "Oui, permis en place" }));
       expect(await screen.findByRole("alert")).toBeInTheDocument();
-      await waitFor(() => expect(refreshActiveWo).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(refreshActiveWo).toHaveBeenCalledTimes(reads));
       expect(call).toHaveBeenCalledTimes(2);
     },
   );

@@ -30,6 +30,12 @@ export function needsPlanningApproval(checks: WoReadinessCheck[]): boolean {
   return checks.some((c) => c.code === "approval_required" && c.blocking && c.outcome === "fail");
 }
 
+/** The version of the order as last read for the screen. */
+function shownVersion(wo: WorkOrder): number {
+  const active = useWoStore.getState().activeWo?.wo;
+  return active?.id === wo.id ? active.row_version : wo.row_version;
+}
+
 export type MarkReadyResult = { ok: true } | { ok: false; blocking: string[] };
 
 export function useWoLifecycleActions(wo: WorkOrder | null) {
@@ -169,8 +175,7 @@ export function useWoLifecycleActions(wo: WorkOrder | null) {
       await refreshActiveWo();
     } catch (e) {
       setError(appErrorReason(e));
-      // The order may have changed since it was shown (the check itself can add a permit the
-      // plant's rules ask for): read again, so that the next try is made on what it is now.
+      // The order may have changed since it was shown: the next try is made on what it is now.
       await refreshActiveWo();
     } finally {
       setBusy(false);
@@ -184,14 +189,18 @@ export function useWoLifecycleActions(wo: WorkOrder | null) {
       setBusy(true);
       setError(null);
       try {
-        await withPaperPermit((confirmed) =>
-          resumeWo({
-            wo_id: wo.id,
-            actor_id: actorId,
-            expected_row_version: wo.row_version,
-            estimated_remaining_hours: remainingHours,
-            paper_permit_confirmed: confirmed,
-          }),
+        // The refused attempt can itself change the order (a permit type the plant's rules add): it
+        // is read again before the question, so that the answer goes with the version it is about.
+        await withPaperPermit(
+          (confirmed) =>
+            resumeWo({
+              wo_id: wo.id,
+              actor_id: actorId,
+              expected_row_version: confirmed ? shownVersion(wo) : wo.row_version,
+              estimated_remaining_hours: remainingHours,
+              paper_permit_confirmed: confirmed,
+            }),
+          refreshActiveWo,
         );
         await refreshActiveWo();
       } catch (e) {

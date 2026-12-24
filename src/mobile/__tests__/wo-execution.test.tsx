@@ -338,7 +338,7 @@ describe("executing a work order", () => {
         }),
       );
       fireEvent.click(await screen.findByRole("button", { name: /Démarrer l'intervention/ }));
-      expect(await screen.findByText(/Permis papier · /)).toBeTruthy();
+      expect(await screen.findByText(`Permis papier · ${order({}).code}`)).toBeTruthy();
       fireEvent.click(await screen.findByRole("button", { name: "Oui, permis en place" }));
       expect(await screen.findByText("Action refusée")).toBeTruthy();
       expect(calls("start_wo")).toHaveLength(2);

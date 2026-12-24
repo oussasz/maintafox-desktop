@@ -196,6 +196,7 @@ describe("ending a running labour entry on the PC", () => {
     expect(starts()).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: frOt.paperPermit.inPlace }));
     await waitFor(() => expect(starts()).toHaveLength(2));
+    expect(starts()[1]?.[1]).toMatchObject({ input: { paper_permit_confirmed: true } });
   });
 
   it("says who must correct a start recorded in the future", async () => {

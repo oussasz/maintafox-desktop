@@ -42,8 +42,14 @@ export interface PaperPermitAsk {
   /**
    * Runs `attempt(false)` and, when the engine asks for the paper permit and the person confirms
    * it, `attempt(true)`. Null when it was not confirmed: nothing was done.
+   *
+   * `beforeAsk` runs once the engine has asked and before the person sees the question: reads the
+   * order again where the refused attempt may itself have changed it.
    */
-  withPaperPermit: <T>(attempt: (confirmed: boolean) => Promise<T>) => Promise<T | null>;
+  withPaperPermit: <T>(
+    attempt: (confirmed: boolean) => Promise<T>,
+    beforeAsk?: () => Promise<void>,
+  ) => Promise<T | null>;
   /** To render once in the screen. */
   dialog: ReactElement;
 }
@@ -89,13 +95,17 @@ export function usePaperPermitQuestion(
     [],
   );
   const withPaperPermit = useCallback(
-    async <T,>(attempt: (confirmed: boolean) => Promise<T>): Promise<T | null> => {
+    async <T,>(
+      attempt: (confirmed: boolean) => Promise<T>,
+      beforeAsk?: () => Promise<void>,
+    ): Promise<T | null> => {
       const askedFor = shown.current;
       try {
         return await attempt(false);
       } catch (err) {
         const question = paperPermitQuestion(err);
         if (!question) throw err;
+        await beforeAsk?.();
         if (askedFor === undefined || shown.current !== askedFor) return null;
         return (await ask(question)) === "in_place" ? await attempt(true) : null;
       }
