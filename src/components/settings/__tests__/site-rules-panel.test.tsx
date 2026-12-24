@@ -2,7 +2,7 @@
  * Rules per site: a site's four-eyes opt-out changes only with a reason, under step-up; a site
  * without a rule shows the default; failures to load are shown with a retry.
  */
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -11,6 +11,7 @@ import {
   SELF_VERIFICATION_SITE_RULE,
   SiteRulesPanel,
 } from "@/components/settings/SiteRulesPanel";
+import { useAppStore } from "@/store/app-store";
 import { P } from "@shared/rbac/permissions.generated";
 
 vi.mock("react-i18next", () => ({
@@ -179,6 +180,15 @@ describe("SiteRulesPanel", () => {
     expect(svc.setSiteSetting).toHaveBeenLastCalledWith(
       expect.objectContaining({ site_node_id: 7, value: true, expected_row_version: 4 }),
     );
+  });
+
+  it("reads the rule and its history again after a synchronisation", async () => {
+    svc.listSiteSettings.mockResolvedValue([SITES[0]]);
+    render(<SiteRulesPanel onToast={() => undefined} />);
+    await waitFor(() => expect(svc.listSiteSettingEvents).toHaveBeenCalledTimes(1));
+    act(() => useAppStore.getState().setSyncStatus({ lastSyncAt: "2026-12-24T10:00:00Z" }));
+    await waitFor(() => expect(svc.listSiteSettings).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(svc.listSiteSettingEvents).toHaveBeenCalledTimes(2));
   });
 
   it("says when the stored rule cannot be read (the default applies)", async () => {
