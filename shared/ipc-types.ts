@@ -3331,6 +3331,10 @@ export interface ProcurementRequisition {
   posting_state: string;
   posting_error: string | null;
   requested_by_id: number | null;
+  /** Approved by its author, as the sites allowed (Settings › Working rules). */
+  self_approved?: boolean | undefined;
+  /** The sites let the author approve it now. */
+  author_may_approve?: boolean | undefined;
   row_version: number;
   created_at: string;
   updated_at: string;
@@ -3390,6 +3394,10 @@ export interface PurchaseOrder {
   ordered_at: string | null;
   approved_by_id: number | null;
   approved_at: string | null;
+  /** Approved by its author, as the sites allowed (Settings › Working rules). */
+  self_approved?: boolean | undefined;
+  /** The sites let the author approve it now. */
+  author_may_approve?: boolean | undefined;
   expected_delivery_date: string | null;
   row_version: number;
   created_at: string;

@@ -107,7 +107,7 @@
       "validate": "Validate the breakdown",
       "validated": "Breakdown validated on {{date}}",
       "autoApproved": "Approved automatically at the close (site rule), with no validator.",
-      "notStarter": "You started this breakdown: another approver must validate it."
+      "notStarter": "You started this breakdown: another approver must validate it, unless the site rule approves it automatically at the close."
     },
     "times": {
       "response": "Response time",

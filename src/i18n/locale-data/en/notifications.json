@@ -349,7 +349,7 @@
     },
     "site_rule_received_on": {
       "title": "Four-eyes lifted at {{site}} on another PC",
-      "body": "{{changed_by}} allowed self-approval of reliability decisions, work permits and maintenance plans at {{site}} (and of stock counts if it is the only planning site) on {{changed_at}} — reason: {{reason}}. Check that this change was intended (Settings › Working rules)."
+      "body": "{{changed_by}} allowed self-approval of reliability decisions and work permits at {{site}} (of plans too if their own rule is not set, and of stock counts if it is the only planning site) on {{changed_at}} — reason: {{reason}}. Check that this change was intended (Settings › Working rules)."
     },
     "site_rule_received_off": {
       "title": "Four-eyes restored at {{site}} on another PC",
@@ -370,6 +370,22 @@
     "self_verification_rule_received_off": {
       "title": "Each work order at {{site}} is again verified by another person",
       "body": "{{changed_by}} withdrew at {{site}} the permission to verify one's own work on {{changed_at}} — reason: {{reason}}."
+    },
+    "plan_rule_received_on": {
+      "title": "The author of a plan may approve it at {{site}} (changed on another PC)",
+      "body": "{{changed_by}} allowed the author of a maintenance plan at {{site}} to approve and publish it on {{changed_at}} — reason: {{reason}}. Check that this change was intended (Settings › Working rules)."
+    },
+    "plan_rule_received_off": {
+      "title": "Each plan at {{site}} is again approved by another person",
+      "body": "{{changed_by}} withdrew at {{site}} the permission to approve and publish one's own maintenance plan on {{changed_at}} — reason: {{reason}}."
+    },
+    "purchase_rule_received_on": {
+      "title": "Purchases: {{site}} lets the author approve (changed on another PC)",
+      "body": "{{changed_by}} allowed the author of a purchase at {{site}} to approve it on {{changed_at}} — reason: {{reason}}. The rule counts once every site has it on. Check that this change was intended (Settings › Working rules)."
+    },
+    "purchase_rule_received_off": {
+      "title": "Each purchase is again approved by another person",
+      "body": "{{changed_by}} withdrew at {{site}} the permission to approve one's own purchase on {{changed_at}} — reason: {{reason}}."
     },
     "three_person_received_on": {
       "title": "Three-person lock removal turned on for {{permit_type}} on another PC",

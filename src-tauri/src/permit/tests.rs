@@ -362,7 +362,7 @@ pub(super) async fn add_handover_role(db: &DatabaseConnection, code: &str) {
     .expect("role");
 }
 
-fn refusal_code(err: AppError) -> String {
+pub(super) fn refusal_code(err: AppError) -> String {
     match err {
         AppError::OrgValidationFailed(issues) => issues.first().map(|i| i.code.clone()).unwrap_or_default(),
         other => format!("{other:?}"),

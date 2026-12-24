@@ -8,6 +8,7 @@ import { initReactI18next } from "react-i18next";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  ApprovalBlockerNote,
   ApproverRolesLine,
   useApprovalBlocker,
   useApprovalBlockerFor,
@@ -31,6 +32,11 @@ vi.mock("@/hooks/use-permissions", () => ({
     canAny: (...ps: string[]) => ps.some((p) => held.includes(p)),
     isLoading: false,
   }),
+}));
+
+// The way out itself is tested in `working-rules-link.test.tsx`.
+vi.mock("@/components/settings/WorkingRulesLink", () => ({
+  WorkingRulesLink: () => <button type="button">workingRulesLink</button>,
 }));
 
 let sessionUserId: number | null = 7;
@@ -63,19 +69,22 @@ describe("purchase approval visibility", () => {
 
   it("greys out approval for a buyer without the approval right", () => {
     held = [P.INV_VIEW, P.INV_PROCURE];
-    const { result } = renderHook(() => useApprovalBlocker(3));
-    expect(result.current).toBe('You do not have the "Approve purchasing" right.');
+    const { result } = renderHook(() => useApprovalBlocker(3, false));
+    expect(result.current.reason).toBe('You do not have the "Approve purchasing" right.');
   });
 
   it("greys out approval for the person who created the document", () => {
-    const { result } = renderHook(() => useApprovalBlocker(7));
-    expect(result.current).toBe("You created this document: another person must approve it.");
+    const { result } = renderHook(() => useApprovalBlocker(7, false));
+    expect(result.current).toEqual({
+      reason: "You created this document: another person must approve it.",
+      ownDocument: true,
+    });
   });
 
   it("greys out approval without the purchasing right the commands need first", () => {
     held = [P.INV_VIEW, P.INV_APPROVE];
-    const { result } = renderHook(() => useApprovalBlocker(3));
-    expect(result.current).toMatch(/"Manage purchasing" right/);
+    const { result } = renderHook(() => useApprovalBlocker(3, false));
+    expect(result.current.reason).toMatch(/"Manage purchasing" right/);
   });
 
   it("row menus: rejecting one's own document needs only the rights", () => {
@@ -89,8 +98,29 @@ describe("purchase approval visibility", () => {
   });
 
   it("lets another approver try (limits are checked by the backend)", () => {
-    const { result } = renderHook(() => useApprovalBlocker(3));
-    expect(result.current).toBeNull();
+    const { result } = renderHook(() => useApprovalBlocker(3, false));
+    expect(result.current.reason).toBeNull();
+  });
+
+  it("lets the author approve where the sites allow it, the rights still being needed", () => {
+    const own = () => renderHook(() => useApprovalBlocker(7, true)).result.current;
+    expect(own()).toEqual({ reason: null, ownDocument: false });
+    held = [P.INV_VIEW, P.INV_PROCURE];
+    // No rule lifts a missing right: the way out is not offered.
+    expect(own().reason).toMatch(/"Approve purchasing" right/);
+    expect(own().ownDocument).toBe(false);
+  });
+
+  it("offers the rules page only when the author alone is in the way", () => {
+    const { rerender } = render(
+      <ApprovalBlockerNote id="why" blocker={{ reason: "Own document", ownDocument: true }} />,
+    );
+    expect(screen.getByText("Own document")).toHaveAttribute("id", "why");
+    expect(screen.getByText("workingRulesLink")).toBeInTheDocument();
+    rerender(<ApprovalBlockerNote id="why" blocker={{ reason: "No right", ownDocument: false }} />);
+    expect(screen.queryByText("workingRulesLink")).toBeNull();
+    rerender(<ApprovalBlockerNote id="why" blocker={{ reason: null, ownDocument: false }} />);
+    expect(document.getElementById("why")).toBeNull();
   });
 
   it("names the roles that may approve the document", async () => {

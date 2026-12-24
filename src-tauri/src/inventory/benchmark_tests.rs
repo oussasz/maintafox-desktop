@@ -1521,3 +1521,196 @@ async fn a_serial_tracked_article_refuses_an_entered_unit_giving_a_fraction() {
         0.666_667
     );
 }
+
+/// A requisition for 70 by `author`, submitted.
+async fn submitted_requisition(db: &DatabaseConnection, article_id: i64, author: i64) -> ProcurementRequisition {
+    let location_id = main_location_id(db).await;
+    let req = procurement::create_multi_line_requisition(
+        db,
+        CreateMultiLineRequisitionInput {
+            lines: vec![RequisitionLineInput {
+                article_id,
+                preferred_location_id: Some(location_id),
+                requested_qty: 7.0,
+                estimated_unit_cost: Some(10.0),
+            }],
+            demand_source_type: "MANUAL".to_string(),
+            demand_source_ref: None,
+            purchase_priority: None,
+            reason: Some("one manager alone".to_string()),
+            actor_id: Some(author),
+        },
+    )
+    .await
+    .expect("requisition");
+    transition_req(db, &req, "SUBMITTED", Some(author))
+        .await
+        .expect("submit")
+}
+
+/// One manager alone (owner decision 2026-12-24). Their own requisition and their own order stay
+/// refused until every planning site has the purchase rule on; no other rule helps; the amount limit
+/// of their role still applies; both are marked and counted; switched off, the refusal is back.
+#[tokio::test]
+async fn the_author_approves_their_purchase_only_with_the_rule_on_at_every_site() {
+    use crate::settings::site_rule_tests::set_rule;
+    let rule = approvals::PURCHASE_SELF_APPROVAL_SETTING;
+    let db = setup_db().await;
+    crate::wo::closeout_tests::tests::seed_test_equipment(&db).await;
+    let manager = user(&db, "inv_alone").await;
+    let role = role_for(&db, "inv_alone_role", manager).await;
+    grant(&db, role, crate::rbac::permissions::INV_APPROVE).await;
+    let limit = |document_type: &'static str, max_amount: f64| {
+        let db = &db;
+        async move {
+            approvals::upsert_limit(
+                db,
+                ProcurementApprovalLimitInput {
+                    role_id: role,
+                    document_type: document_type.to_string(),
+                    max_amount: Some(max_amount),
+                    is_active: Some(true),
+                    actor_id: None,
+                },
+            )
+            .await
+            .expect("limit");
+        }
+    };
+    limit(approvals::DOC_REQUISITION, 100.0).await;
+    limit(approvals::DOC_PURCHASE_ORDER, 100.0).await;
+    let a = article(&db, "INV-ALONE", Tracking::default(), None).await;
+    let req = submitted_requisition(&db, a, manager).await;
+    assert!(!req.author_may_approve && !req.self_approved);
+
+    let refused = |gate: &'static str| {
+        let (db, req) = (&db, &req);
+        async move {
+            let err = transition_req(db, req, "APPROVED", Some(manager))
+                .await
+                .expect_err(gate);
+            assert!(message(&err).contains(gate), "{gate}: {err:?}");
+        }
+    };
+    refused("GATE_PROC_SELF_APPROVAL").await;
+
+    // Two planning sites. Every other rule on, then the purchase rule at the first one only.
+    set_rule(&db, 1, rule, false).await;
+    exec(
+        &db,
+        "INSERT INTO org_nodes (id, entity_sync_id, code, name, node_type_id, status, created_at, updated_at,
+             structure_model_id)
+         SELECT 902, 'inv-alone-site', 'SITE-902', 'Second site', node_type_id, 'active',
+                strftime('%Y-%m-%dT%H:%M:%SZ','now'), strftime('%Y-%m-%dT%H:%M:%SZ','now'), structure_model_id
+           FROM org_nodes WHERE id = 1",
+        vec![],
+    )
+    .await;
+    let sites = crate::settings::site::planning_sites(&db).await.expect("sites");
+    assert!(sites.contains(&1) && sites.contains(&902), "{sites:?}");
+    for site in &sites {
+        for other in crate::settings::site::SITE_SETTINGS {
+            set_rule(&db, *site, other.key, other.key != rule).await;
+        }
+    }
+    refused("GATE_PROC_SELF_APPROVAL").await;
+    for site in sites.iter().filter(|site| **site != 902) {
+        set_rule(&db, *site, rule, true).await;
+    }
+    refused("GATE_PROC_SELF_APPROVAL").await;
+
+    // On everywhere: the limit of the role still counts, then the waiting request is approved.
+    set_rule(&db, 902, rule, true).await;
+    let read = procurement::get_procurement_requisition(&db, req.id)
+        .await
+        .expect("read");
+    assert!(
+        read.author_may_approve && !read.self_approved,
+        "nothing approves itself"
+    );
+    assert_eq!(read.status, "SUBMITTED");
+    limit(approvals::DOC_REQUISITION, 50.0).await;
+    refused("GATE_PROC_APPROVAL_LIMIT").await;
+    limit(approvals::DOC_REQUISITION, 100.0).await;
+    let approved = transition_req(&db, &req, "APPROVED", Some(manager))
+        .await
+        .expect("approve");
+    assert!(approved.self_approved, "marked");
+
+    let po = procurement::create_purchase_order_from_requisition(
+        &db,
+        CreatePurchaseOrderFromRequisitionInput {
+            requisition_id: approved.id,
+            supplier_id: None,
+            supplier_company_id: None,
+            actor_id: Some(manager),
+            currency_code: None,
+        },
+    )
+    .await
+    .expect("order");
+    let po = transition_po(&db, &po, "SUBMITTED", Some(manager))
+        .await
+        .expect("submit order");
+    assert!(po.author_may_approve && !po.self_approved);
+    let po = transition_po(&db, &po, "APPROVED", Some(manager))
+        .await
+        .expect("approve order");
+    assert!(po.self_approved, "marked");
+    for view in crate::settings::site::list_site_settings(&db, rule)
+        .await
+        .expect("rules")
+    {
+        assert_eq!(
+            view.self_decisions_this_month,
+            Some(2),
+            "a request and an order, shown at each site"
+        );
+    }
+
+    // A second person's approval is not marked, and not counted.
+    let admin = administrator(&db, "inv_alone_admin").await;
+    let other = submitted_requisition(&db, a, manager).await;
+    let other = transition_req(&db, &other, "APPROVED", Some(admin))
+        .await
+        .expect("approve");
+    assert!(!other.self_approved);
+
+    // Switched off at one site: refused again. What was approved stays approved and marked.
+    let next = submitted_requisition(&db, a, manager).await;
+    set_rule(&db, 902, rule, false).await;
+    let err = transition_req(&db, &next, "APPROVED", Some(manager))
+        .await
+        .expect_err("switched off");
+    assert!(message(&err).contains("GATE_PROC_SELF_APPROVAL"), "{err:?}");
+    let kept = procurement::list_procurement_requisitions(&db).await.expect("list");
+    assert!(kept
+        .iter()
+        .any(|r| r.id == approved.id && r.self_approved && r.status == "APPROVED"));
+
+    // An approval received before history kept its own ids holds another PC's: it names nobody here.
+    exec(
+        &db,
+        "UPDATE inventory_state_events SET entity_sync_id = COALESCE(entity_sync_id, 'inv-alone-foreign') \
+          WHERE entity_type = 'requisition' AND entity_id = ? AND to_status = 'APPROVED'",
+        vec![approved.id.into()],
+    )
+    .await;
+    exec(
+        &db,
+        "INSERT INTO sync_history_foreign_rows (entity_type, entity_sync_id) \
+         SELECT 'inventory_state_events', entity_sync_id FROM inventory_state_events \
+          WHERE entity_type = 'requisition' AND entity_id = ? AND to_status = 'APPROVED'",
+        vec![approved.id.into()],
+    )
+    .await;
+    let kept = procurement::list_procurement_requisitions(&db).await.expect("list");
+    assert!(kept.iter().any(|r| r.id == approved.id && !r.self_approved));
+    let views = crate::settings::site::list_site_settings(&db, rule)
+        .await
+        .expect("rules");
+    assert!(
+        views.iter().all(|v| v.self_decisions_this_month == Some(1)),
+        "the order only"
+    );
+}

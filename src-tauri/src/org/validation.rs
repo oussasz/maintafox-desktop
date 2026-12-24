@@ -962,7 +962,8 @@ pub(crate) async fn node_copy_awaits_activation(
 /// same code and node-type code: a code dropped by one publish and reused by a later one for
 /// another site does not take over the history of the node it once named. A PC that missed a
 /// structure entirely (none of its rows here) sees the chain stop there: it fails closed (no
-/// replacement), never wider.
+/// replacement), never wider. A caller that puts a column in place of the `?` names it by an alias
+/// this text does not use itself (`n.id` would be read as the node of the text, for every node).
 pub(crate) const NODES_REPLACED_BY_SQL: &str = "WITH RECURSIVE replaced(model_id, code, type_code, start) AS ( \
        SELECT n.structure_model_id, n.code, nt.code, 1 FROM org_nodes n \
          JOIN org_node_types nt ON nt.id = n.node_type_id \

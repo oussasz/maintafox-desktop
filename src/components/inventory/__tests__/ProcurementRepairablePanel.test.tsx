@@ -70,6 +70,11 @@ vi.mock("@/hooks/use-permissions", () => ({
   }),
 }));
 
+// The way out itself is tested in `working-rules-link.test.tsx`.
+vi.mock("@/components/settings/WorkingRulesLink", () => ({
+  WorkingRulesLink: () => <button type="button">workingRulesLink</button>,
+}));
+
 vi.mock("@/services/inventory-service", () => mocks);
 // Reference-data lists (demand sources, priorities, document purposes) come from the lookup
 // service; labels used in assertions come from the i18n resources.
@@ -512,6 +517,43 @@ describe("ProcurementRepairablePanel", () => {
       expect(approve).toHaveTextContent(reason);
       fireEvent.click(approve);
       expect(mocks.transitionInventoryProcurementRequisition).not.toHaveBeenCalled();
+    } finally {
+      useSessionStore.setState({ info: null });
+    }
+  });
+
+  it("lets the author approve their own request once every site has the purchase rule on", async () => {
+    useSessionStore.setState({ info: { user_id: 7 } as never });
+    try {
+      mocks.listInventoryProcurementRequisitions.mockResolvedValue([
+        {
+          id: 505,
+          req_number: "REQ-5",
+          demand_source_type: "MANUAL",
+          demand_source_id: null,
+          demand_source_ref: null,
+          purchase_priority: "NORMAL",
+          status: "SUBMITTED",
+          posting_state: "PENDING_POSTING",
+          posting_error: null,
+          requested_by_id: 7,
+          requested_by_name: "Amina Haddad",
+          author_may_approve: true,
+          row_version: 1,
+          created_at: "2026-01-01T00:00:00Z",
+          updated_at: "2026-01-01T00:00:00Z",
+        },
+      ]);
+      render(<ProcurementRepairablePanel />);
+      await screen.findByText("REQ-5");
+      const trigger = screen.getAllByRole("button", {
+        name: enInventory.procurement.requisitions.actions.menu,
+      })[0] as HTMLElement;
+      fireEvent.keyDown(trigger, { key: "Enter" });
+      const approve = await screen.findByRole("menuitem", {
+        name: new RegExp(`^${enInventory.procurement.requisitions.actions.approve}`),
+      });
+      expect(approve).not.toHaveAttribute("data-disabled");
     } finally {
       useSessionStore.setState({ info: null });
     }

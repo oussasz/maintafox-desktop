@@ -19,6 +19,7 @@ import type { SmartFilterDef } from "@/components/filters/smart-filter-types";
 import { GoodsReturnDialog } from "@/components/inventory/GoodsReturnDialog";
 import { ProcurementAlertCards } from "@/components/inventory/ProcurementAlertCards";
 import {
+  ApprovalBlockerNote,
   ApproverRolesLine,
   useApprovalBlocker,
   useApprovalBlockerFor,
@@ -1074,7 +1075,7 @@ export const ProcurementRepairablePanel = forwardRef<
         });
       }
       if (row.status === "SUBMITTED") {
-        const approveBlocker = approvalBlockerFor(row.requested_by_id);
+        const approveBlocker = approvalBlockerFor(row.requested_by_id, !row.author_may_approve);
         const rejectBlocker = approvalBlockerFor(row.requested_by_id, false);
         actions.push({
           id: "approve",
@@ -1150,7 +1151,7 @@ export const ProcurementRepairablePanel = forwardRef<
         });
       }
       if (row.status === "SUBMITTED") {
-        const approveBlocker = approvalBlockerFor(row.ordered_by_id);
+        const approveBlocker = approvalBlockerFor(row.ordered_by_id, !row.author_may_approve);
         actions.push({
           id: "approve",
           label: t("procurement.purchaseOrders.actions.approve"),
@@ -2162,9 +2163,11 @@ export const ProcurementRepairablePanel = forwardRef<
   };
 
   /** Why the signed-in user cannot approve / reject the open requisition (null: they may try). */
-  const requisitionApprovalBlocker = useApprovalBlocker(
+  const requisitionApproval = useApprovalBlocker(
     selectedRequisition?.requested_by_id ?? null,
+    selectedRequisition?.author_may_approve === true,
   );
+  const requisitionApprovalBlocker = requisitionApproval.reason;
 
   /** Next step of the open requisition, shown next to its lifecycle buttons. */
   const requisitionStepHint = selectedRequisition
@@ -2268,14 +2271,17 @@ export const ProcurementRepairablePanel = forwardRef<
                         columns={reqKanbanColumns}
                         cards={reqKanbanCards}
                         enableDrag={canProcure}
-                        canDrop={(card, from, to) =>
-                          isBoardOneClickMove(from, to) &&
-                          (to !== "APPROVED" ||
-                            approvalBlockerFor(
-                              requisitions.find((r) => String(r.id) === card.id)?.requested_by_id ??
-                                null,
-                            ) === null)
-                        }
+                        canDrop={(card, from, to) => {
+                          const row = requisitions.find((r) => String(r.id) === card.id);
+                          return (
+                            isBoardOneClickMove(from, to) &&
+                            (to !== "APPROVED" ||
+                              approvalBlockerFor(
+                                row?.requested_by_id ?? null,
+                                !row?.author_may_approve,
+                              ) === null)
+                          );
+                        }}
                         onDrop={async (card, _from, to) => {
                           const row = requisitions.find((r) => String(r.id) === card.id);
                           if (!row) return false;
@@ -2353,14 +2359,17 @@ export const ProcurementRepairablePanel = forwardRef<
                         columns={poKanbanColumns}
                         cards={poKanbanCards}
                         enableDrag={canProcure}
-                        canDrop={(card, from, to) =>
-                          isBoardOneClickMove(from, to) &&
-                          (to !== "APPROVED" ||
-                            approvalBlockerFor(
-                              purchaseOrders.find((r) => String(r.id) === card.id)?.ordered_by_id ??
-                                null,
-                            ) === null)
-                        }
+                        canDrop={(card, from, to) => {
+                          const row = purchaseOrders.find((r) => String(r.id) === card.id);
+                          return (
+                            isBoardOneClickMove(from, to) &&
+                            (to !== "APPROVED" ||
+                              approvalBlockerFor(
+                                row?.ordered_by_id ?? null,
+                                !row?.author_may_approve,
+                              ) === null)
+                          );
+                        }}
                         onDrop={async (card, _from, to) => {
                           const row = purchaseOrders.find((r) => String(r.id) === card.id);
                           if (!row) return false;
@@ -2935,6 +2944,9 @@ export const ProcurementRepairablePanel = forwardRef<
                 <>
                   <span className="font-mono">{selectedRequisition.req_number}</span>
                   {procurementStatusChip(selectedRequisition.status)}
+                  {selectedRequisition.self_approved ? (
+                    <StatusChip label={t("procurement.approval.selfApproved")} tone="warning" />
+                  ) : null}
                 </>
               ) : (
                 t("procurement.requisitions.detailTitle")
@@ -3061,10 +3073,8 @@ export const ProcurementRepairablePanel = forwardRef<
                   {requisitionStepHint}
                 </p>
               ) : null}
-              {selectedRequisition.status === "SUBMITTED" && requisitionApprovalBlocker ? (
-                <p id="inv-req-approval-blocker" className="text-xs text-text-muted">
-                  {requisitionApprovalBlocker}
-                </p>
+              {selectedRequisition.status === "SUBMITTED" ? (
+                <ApprovalBlockerNote id="inv-req-approval-blocker" blocker={requisitionApproval} />
               ) : null}
             </div>
           ) : (

@@ -10,6 +10,10 @@ const i18nMock = vi.hoisted(() => ({
   i18n: { language: "fr" },
 }));
 vi.mock("react-i18next", () => ({ useTranslation: () => i18nMock }));
+// The way out itself is tested in `working-rules-link.test.tsx`.
+vi.mock("@/components/settings/WorkingRulesLink", () => ({
+  WorkingRulesLink: () => <button type="button">workingRulesLink</button>,
+}));
 const svc = vi.hoisted(() => ({
   getDepannageTimes: vi.fn(),
   setWoBreakdownAt: vi.fn(),
@@ -61,6 +65,7 @@ describe("WoDepannageFacts", () => {
     render(<WoDepannageFacts wo={base} canEdit canApprove userId={1} onChanged={vi.fn()} />);
     expect(screen.queryByTestId("wo-depannage-validate")).not.toBeInTheDocument();
     expect(screen.getByText("depannage.validation.notStarter")).toBeInTheDocument();
+    expect(screen.getByText("workingRulesLink")).toBeInTheDocument();
   });
 
   it("offers nothing without the approval right", () => {
