@@ -1018,3 +1018,42 @@ svg.lucide {
 .mf-level > i[data-on] {
   background: var(--mark, var(--lamp-neutral));
 }
+
+/* ── Fields side by side ─────────────────────────────────────────────────────
+   Put `field-row` on a grid that holds several fields. Every cell then takes the
+   same four lines (label, field, help, error), so a label on two lines, a help
+   text or an error never moves one field away from its neighbours. Labels sit on
+   the line just above the field. A cell without a label (an icon button, a single
+   checkbox) takes `field-action` and is centred on the fields.
+   Cells with more than four children must group the extra texts. */
+.field-row.field-row {
+  row-gap: 4px;
+  align-items: stretch;
+}
+.field-row.field-row > :not(.hidden):not([hidden]):not(.sr-only):not(p):not(legend) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
+  grid-row: span 4;
+  align-content: start;
+  min-width: 0;
+}
+.field-row.field-row > * > * {
+  margin-block: 0 !important;
+}
+.field-row.field-row > :not(.field-action) > :first-child {
+  align-self: end;
+}
+.field-row label {
+  line-height: 1.25;
+}
+.field-row.field-row > .field-action > * {
+  grid-row: 2;
+  align-self: center;
+  justify-self: start;
+}
+/* A note across the whole row, under the fields. */
+.field-row.field-row > p {
+  grid-column: 1 / -1;
+  margin-bottom: 8px;
+}

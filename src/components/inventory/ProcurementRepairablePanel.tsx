@@ -1913,7 +1913,7 @@ export const ProcurementRepairablePanel = forwardRef<
   );
 
   const requisitionForm = (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className="field-row grid gap-3 md:grid-cols-2">
       <div className="md:col-span-2">{requisitionLinesEditor}</div>
       <div className="space-y-1">
         <Label htmlFor="inv-req-priority">{t("procurement.requisition.priority")}</Label>
@@ -3262,7 +3262,7 @@ export const ProcurementRepairablePanel = forwardRef<
         }}
       >
         <DialogContent
-          className="max-h-[90vh] max-w-2xl overflow-y-auto"
+          className="max-h-[90vh] max-w-3xl overflow-y-auto"
           onPointerDownOutside={(e) => e.preventDefault()}
         >
           <DialogHeader>

@@ -293,7 +293,7 @@ describe("ProcurementRepairablePanel", () => {
     fireEvent.click(await screen.findByText("A-11 - Bearing"));
     fireEvent.click(within(dialog).getByLabelText("Delivery location"));
     fireEvent.click(await screen.findByText("MAIN/BIN"));
-    fireEvent.change(within(dialog).getByLabelText("Requested quantity"), {
+    fireEvent.change(within(dialog).getByLabelText("Quantity"), {
       target: { value: "5" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Create requisition" }));
@@ -320,7 +320,7 @@ describe("ProcurementRepairablePanel", () => {
     // Opening the form again starts from an empty requisition.
     act(() => ref.current?.openCreateRequisition());
     const again = await screen.findByRole("dialog", { name: "New purchase requisition" });
-    expect(within(again).getByLabelText("Requested quantity")).toHaveValue("0");
+    expect(within(again).getByLabelText("Quantity")).toHaveValue("0");
     expect(within(again).getByRole("button", { name: "Create requisition" })).toBeDisabled();
     expect(within(again).getByText("Choose the article to purchase.")).toBeInTheDocument();
   });
@@ -340,7 +340,7 @@ describe("ProcurementRepairablePanel", () => {
       expect(within(dialog).getByLabelText("Article")).toHaveTextContent("A-11 - Bearing"),
     );
     expect(within(dialog).getByLabelText("Delivery location")).toHaveTextContent("MAIN/BIN");
-    fireEvent.change(within(dialog).getByLabelText("Requested quantity"), {
+    fireEvent.change(within(dialog).getByLabelText("Quantity"), {
       target: { value: "2" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Create requisition" }));
@@ -587,20 +587,20 @@ describe("ProcurementRepairablePanel", () => {
     // Line 1: the article's average cost is proposed as the estimate.
     fireEvent.click(within(dialog).getByLabelText("Article"));
     fireEvent.click(await screen.findByText("A-11 - Bearing"));
-    fireEvent.change(within(dialog).getByLabelText("Requested quantity"), {
+    fireEvent.change(within(dialog).getByLabelText("Quantity"), {
       target: { value: "2" },
     });
-    expect(within(dialog).getByLabelText(/Estimated unit cost/)).toHaveValue("12,00");
+    expect(within(dialog).getByLabelText(/Unit cost/)).toHaveValue("12,00");
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Add a line" }));
     const line2 = within(dialog).getByRole("group", { name: "Line 2" });
     fireEvent.click(within(line2).getByLabelText("Article"));
     fireEvent.click(await screen.findByText("A-12 - Seal kit"));
-    fireEvent.change(within(line2).getByLabelText("Requested quantity"), {
+    fireEvent.change(within(line2).getByLabelText("Quantity"), {
       target: { value: "3" },
     });
     expect(within(dialog).getByText(/some lines have no estimate/)).toBeInTheDocument();
-    fireEvent.change(within(line2).getByLabelText(/Estimated unit cost/), {
+    fireEvent.change(within(line2).getByLabelText(/Unit cost/), {
       target: { value: "4,5" },
     });
     expect(within(dialog).queryByText(/some lines have no estimate/)).toBeNull();
