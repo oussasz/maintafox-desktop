@@ -2094,6 +2094,7 @@ pub async fn create_schedule_commitment(
     let mut password_checked = None;
     let tx = db.begin().await?;
     let in_tx = async {
+        super::queries::enforce_still_to_schedule(&tx, input.schedule_candidate_id).await?;
         let gate = run_commitment_gates(
             &tx,
             input.schedule_candidate_id,
@@ -2588,7 +2589,7 @@ pub async fn freeze_schedule_period(
 
 /// OTs planned on their form (start and end) in a period that no commitment holds: drawn on the
 /// board as "to commit". Same statuses as the backlog; a cancelled OT is left out; an OT whose
-/// commitment is held or done is already a bar. `team_id` keeps the OTs assigned to that crew.
+/// commitment is held is already a bar (as in the backlog, a closed one does not hide it). `team_id` keeps the OTs assigned to that crew.
 pub(crate) async fn list_proposed_work_orders(
     db: &DatabaseConnection,
     period_start: &str,
@@ -2613,8 +2614,7 @@ pub(crate) async fn list_proposed_work_orders(
                  JOIN work_order_statuses wos ON wos.id = wo.status_id
                  LEFT JOIN teams t ON t.id = wo.assigned_team_id AND t.deleted_at IS NULL
                  LEFT JOIN equipment ar ON ar.id = wo.equipment_id
-                 WHERE wos.code IN ({})
-                   AND wo.cancelled_at IS NULL
+                 WHERE {}
                    AND wo.planned_start IS NOT NULL
                    AND wo.planned_end IS NOT NULL
                    AND julianday(wo.planned_start) <= julianday(?)
@@ -2624,9 +2624,9 @@ pub(crate) async fn list_proposed_work_orders(
                        SELECT 1 FROM schedule_commitments sc
                        WHERE sc.source_type = 'work_order'
                          AND sc.source_id = wo.id
-                         AND sc.status IN ('committed', 'closed'))
+                         AND sc.status = 'committed')
                  ORDER BY wo.planned_start ASC, wo.id ASC",
-                super::queries::WO_SCHEDULE_CANDIDATE_STATUS_SQL
+                super::queries::wo_to_schedule_sql()
             ),
             values,
         ))

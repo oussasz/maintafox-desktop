@@ -85,20 +85,27 @@ pub async fn get_failure_mode_pareto(
             })?;
         }
     }
-    let rows = db
-        .query_all(Statement::from_sql_and_values(
-            DbBackend::Sqlite,
-            "SELECT fe.failure_mode_id, fc.code, fc.label, COUNT(*) AS n, \
+    // A failure mode is a value of the governed list (`reference_values`). An old id that exists only
+    // in `failure_codes` carries the same kind of number as an unrelated list value: it counts with
+    // the failures without a mode, never under that value's name.
+    let sql = format!(
+        "SELECT rv_mode.id AS failure_mode_id, rv_mode.code, rv_mode.label, COUNT(*) AS n, \
              COALESCE(SUM(fe.downtime_duration_hours), 0.0) AS dt, \
              COALESCE(SUM(CASE WHEN fe.source_type = 'work_order' THEN wo.total_cost                                WHEN fe.source_type = 'history_record'                                THEN COALESCE(h.labor_cost, 0) + COALESCE(h.parts_cost, 0) + COALESCE(h.service_cost, 0)                           END), 0.0) AS cost \
              FROM failure_events fe \
-             LEFT JOIN failure_codes fc ON fc.id = fe.failure_mode_id \
+             LEFT JOIN reference_values rv_mode ON rv_mode.id = fe.failure_mode_id AND {governed} \
              LEFT JOIN work_orders wo ON fe.source_type = 'work_order' AND wo.id = fe.source_id              LEFT JOIN wo_history_records h ON fe.source_type = 'history_record' AND h.id = fe.source_id \
              WHERE fe.is_planned = 0 \
                AND (? IS NULL OR COALESCE(fe.failed_at, fe.detected_at, fe.created_at) >= ?) \
                AND (? IS NULL OR COALESCE(fe.failed_at, fe.detected_at, fe.created_at) <= ?) \
                AND (? IS NULL OR fe.equipment_id = ?) \
-             GROUP BY fe.failure_mode_id, fc.code, fc.label",
+             GROUP BY rv_mode.id, rv_mode.code, rv_mode.label",
+        governed = crate::data_integrity::detectors::governed_failure_mode_sql("fe.failure_mode_id")
+    );
+    let rows = db
+        .query_all(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            sql,
             [
                 input.period_start.clone().into(),
                 input.period_start.clone().into(),

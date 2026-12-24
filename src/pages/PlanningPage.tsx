@@ -240,6 +240,27 @@ export function PlanningPage() {
   const proposedCount = ganttSnapshot?.proposed_work_orders?.length ?? 0;
 
   /**
+   * Opens the commit dialog on the backlog as it is now: work started, closed or cancelled since
+   * the list was read is refused here, before anything is typed.
+   */
+  const openCommit = useCallback(
+    async (candidate: ScheduleCandidate) => {
+      await loadBacklog();
+      const current = usePlanningStore
+        .getState()
+        .backlog?.candidates.find((c) => c.id === candidate.id);
+      if (!current) {
+        setSelectedCandidate(null);
+        toast({ title: t("commitment.notToSchedule") });
+        return;
+      }
+      setSelectedCandidate(current);
+      setCommitOpen(true);
+    },
+    [loadBacklog, toast, t],
+  );
+
+  /**
    * A "to commit" bar was clicked: open the commit dialog of that OT, as a click on its backlog
    * card does. An OT that is not a ready backlog candidate cannot be committed: say so (the
    * notice also offers to open the OT).
@@ -258,10 +279,9 @@ export function PlanningPage() {
         return;
       }
       setDeepLinkMissWoId(null);
-      setSelectedCandidate(candidate);
-      setCommitOpen(true);
+      void openCommit(candidate);
     },
-    [backlog, can, toast, t],
+    [backlog, can, toast, t, openCommit],
   );
 
   /** Deep-link from WO Plan tab: `/planning?woId=<id>` */
@@ -296,13 +316,13 @@ export function PlanningPage() {
 
     setSelectedCandidate(match);
     if (match.readiness_status === "ready" && can(P.PLAN_CONFIRM)) {
-      setCommitOpen(true);
+      void openCommit(match);
     }
 
     const next = new URLSearchParams(searchParams);
     next.delete("woId");
     setSearchParams(next, { replace: true });
-  }, [backlog, loading, searchParams, setSearchParams, can]);
+  }, [backlog, loading, searchParams, setSearchParams, can, openCommit]);
 
   useEffect(() => {
     // While the rights load (page opening, after an unlock, after a role change) nothing is
@@ -903,10 +923,7 @@ export function PlanningPage() {
             blocked={filteredBlocked}
             conflictSummary={backlog?.conflict_summary ?? []}
             selectedCandidateId={selectedCandidate?.id ?? null}
-            onSelectReady={(candidate) => {
-              setSelectedCandidate(candidate);
-              setCommitOpen(true);
-            }}
+            onSelectReady={(candidate) => void openCommit(candidate)}
             onOpenWindows={() => setWindowOpen(true)}
           />
           <div className="flex min-h-0 min-w-0 flex-1 flex-col p-3">

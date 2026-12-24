@@ -398,6 +398,7 @@ permit is handled on paper; the confirmation is kept in the order's history.
 | The work mix link (planned / reactive / emergency) finds the matching work-order types on the screen with the same nature rule the figures use; a work-order type with no nature set appears in no mix, in the figure or the list; the types concerned are listed in Données de référence for review. | Data | Release (a plant's review list must be empty before go-live) |
 | "My rounds" counts rounds assigned to me personally, not to my team; "My PM" means PM whose work order is mine. | Data | Accepted |
 | The planning backlog panel reads at most 2,000 jobs, with a notice. | UX | Accepted |
+| The backlog is worked out on each PC when a person who may modify the planning on every site opens the planning page or the home page (the home page uses again a calculation under a minute old). Anyone else sees, on both, the figures of the last such calculation on that PC. | Data | After pilot |
 | Equipment whose criticality comes only from the old criticality list is read through the standard correspondence (CRITIQUE→A, IMPORTANT→B, STANDARD→C, NON-CRITIQUE→D) and flagged "à revoir"; a plant's own old code is read as no criticality until a planner sets one. Nothing stored is rewritten. | Data | Release (review flagged equipment) |
 
 ## Reliability decisions (four-eyes, owner decision 2026-10-17)

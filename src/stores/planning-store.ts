@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 import { appErrorText } from "@/lib/app-error";
+import { BACKLOG_READ_LIMIT } from "@/services/planning-backlog";
 import {
   createCapacityRule,
   createPlanningWindow,
@@ -114,7 +115,7 @@ export const usePlanningStore = create<PlanningStoreState>()((set, get) => ({
     try {
       // Include candidates with open conflicts so Ready + Blocked rails stay populated.
       const backlog = await getScheduleBacklogSnapshot({
-        limit: 300,
+        limit: BACKLOG_READ_LIMIT,
         include_resolved_conflicts: true,
       });
       set({ backlog });

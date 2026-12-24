@@ -44,6 +44,74 @@ const CONFLICT_COLS: &str =
 pub(crate) const WO_SCHEDULE_CANDIDATE_STATUS_SQL: &str =
     "'planning','ready','planned','ready_to_schedule','assigned','waiting_for_prerequisite','awaiting_approval'";
 
+// ── "Still to be scheduled": one rule ─────────────────────────────────────────
+// Used when candidates are made (refresh), whenever the backlog is READ (the planning page, every
+// home count), for the "to commit" bars and when a commitment is asked for. It is judged on the
+// source as it is now: a candidate left in the table by an earlier refresh is neither shown nor
+// counted once its source has moved on, and comes back if the source returns (reopened order).
+
+/// Work order still to be scheduled (aliases `wo` = `work_orders`, `wos` = its status).
+pub(crate) fn wo_to_schedule_sql() -> String {
+    format!("wos.code IN ({WO_SCHEDULE_CANDIDATE_STATUS_SQL}) AND wo.cancelled_at IS NULL")
+}
+
+/// Occurrence statuses the refresh makes candidates of.
+const PM_TO_SCHEDULE_STATUS_SQL: &str = "'generated','ready_for_scheduling','deferred'";
+/// Occurrence statuses that end the wait for a slot.
+const PM_SLOT_NO_LONGER_AWAITED_SQL: &str = "'scheduled','in_progress','completed','cancelled','missed'";
+/// Work order statuses under which the occurrence it carries is started or done. A cancelled
+/// order is not one: the preventive work is still due.
+const WO_STARTED_OR_DONE_SQL: &str = "'in_progress','on_hold','completed','closed'";
+/// Approved request not turned into a work order yet (alias `ir`).
+const DI_TO_SCHEDULE_SQL: &str = "ir.status = 'approved' AND ir.converted_to_wo_id IS NULL";
+
+/// The rule over a candidate (alias `sc`).
+fn still_to_schedule_sql() -> String {
+    let work_order = wo_to_schedule_sql();
+    format!(
+        "CASE sc.source_type \
+             WHEN 'work_order' THEN EXISTS (SELECT 1 FROM work_orders wo \
+                 JOIN work_order_statuses wos ON wos.id = wo.status_id \
+                 WHERE wo.id = sc.source_id AND {work_order}) \
+             WHEN 'pm_occurrence' THEN NOT EXISTS (SELECT 1 FROM pm_occurrences po \
+                 LEFT JOIN work_orders wo ON wo.id = po.linked_work_order_id \
+                 LEFT JOIN work_order_statuses wos ON wos.id = wo.status_id \
+                 WHERE po.id = sc.source_id AND (po.status IN ({PM_SLOT_NO_LONGER_AWAITED_SQL}) \
+                     OR wos.code IN ({WO_STARTED_OR_DONE_SQL}))) \
+             WHEN 'inspection_follow_up' THEN NOT EXISTS (SELECT 1 FROM intervention_requests ir \
+                 WHERE ir.id = sc.source_id AND NOT ({DI_TO_SCHEDULE_SQL})) \
+             ELSE 1 \
+         END"
+    )
+}
+
+/// Refuses a commitment at its start when the work behind the candidate is no longer to be
+/// scheduled, before anything else is judged. An unknown candidate is left to the gates.
+pub(crate) async fn enforce_still_to_schedule(db: &impl ConnectionTrait, candidate_id: i64) -> AppResult<()> {
+    let row = db
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!(
+                "SELECT ({}) AS still_open FROM schedule_candidates sc WHERE sc.id = ?",
+                still_to_schedule_sql()
+            ),
+            [candidate_id.into()],
+        ))
+        .await?;
+    let Some(row) = row else {
+        return Ok(());
+    };
+    let open: i64 = row.try_get("", "still_open").map_err(|e| decode_err("still_open", e))?;
+    if open == 1 {
+        return Ok(());
+    }
+    Err(crate::errors::org_validation_failed(
+        "PLANNING_NOT_TO_SCHEDULE",
+        "This work is not to be scheduled: it was started, closed or cancelled, or is not ready for planning.",
+        HashMap::new(),
+    ))
+}
+
 /// OTs counted as concurrent assignee load during readiness evaluation: the shared "Open (work to
 /// do)" rule (`wo::backlog::OPEN_STATUS_SQL`), the same as the person's workload and availability.
 const WO_OPEN_ASSIGNMENT_STATUS_SQL: &str = crate::wo::backlog::OPEN_STATUS_SQL;
@@ -269,6 +337,7 @@ pub async fn list_schedule_candidates(
     }
 
     let limit = filter.limit.unwrap_or(400).clamp(1, 2_000);
+    where_sql.push(still_to_schedule_sql());
     // Blocked work (a blocking conflict; warnings do not hide a job) is listed only when the caller
     // asks (the planning board does, explicitly).
     // A job holding a slot is on the schedule, not in the backlog (released or cancelled ones
@@ -363,9 +432,10 @@ async fn refresh_from_work_orders(db: &impl ConnectionTrait, limit: i64) -> AppR
                     wos.code AS status_code
                  FROM work_orders wo
                  JOIN work_order_statuses wos ON wos.id = wo.status_id
-                 WHERE wos.code IN ({WO_SCHEDULE_CANDIDATE_STATUS_SQL})
+                 WHERE {to_schedule}
                  ORDER BY wo.updated_at DESC
-                 LIMIT ?"
+                 LIMIT ?",
+                to_schedule = wo_to_schedule_sql()
             ),
             [limit.into()],
         ))
@@ -460,7 +530,8 @@ async fn refresh_from_pm_occurrences(db: &impl ConnectionTrait, limit: i64) -> A
     let rows = db
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT
+            format!(
+                "SELECT
                 po.id AS source_id,
                 po.due_at AS window_start,
                 -- No default duration: a PM version without an estimate is not estimated.
@@ -493,9 +564,10 @@ async fn refresh_from_pm_occurrences(db: &impl ConnectionTrait, limit: i64) -> A
              JOIN pm_plan_versions pv ON pv.id = po.plan_version_id
              JOIN pm_plans pp ON pp.id = po.pm_plan_id
              LEFT JOIN work_orders wo ON wo.id = po.linked_work_order_id
-             WHERE po.status IN ('generated','ready_for_scheduling','deferred')
+             WHERE po.status IN ({PM_TO_SCHEDULE_STATUS_SQL})
              ORDER BY po.updated_at DESC
-             LIMIT ?",
+             LIMIT ?"
+            ),
             [limit.into()],
         ))
         .await?;
@@ -604,7 +676,8 @@ async fn refresh_from_approved_di(db: &impl ConnectionTrait, limit: i64) -> AppR
     let rows = db
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT
+            format!(
+                "SELECT
                 ir.id AS source_id,
                 ir.submitted_at AS window_start,
                 COALESCE(ir.validated_urgency, ir.reported_urgency) AS urgency_code,
@@ -613,10 +686,10 @@ async fn refresh_from_approved_di(db: &impl ConnectionTrait, limit: i64) -> AppR
                 ir.deferred_until
              FROM intervention_requests ir
              -- Approved and not converted yet (`approved_for_planning` became `approved`, migration 139).
-             WHERE ir.status = 'approved'
-               AND ir.converted_to_wo_id IS NULL
+             WHERE {DI_TO_SCHEDULE_SQL}
              ORDER BY ir.updated_at DESC
-             LIMIT ?",
+             LIMIT ?"
+            ),
             [limit.into()],
         ))
         .await?;

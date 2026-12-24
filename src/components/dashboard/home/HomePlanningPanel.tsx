@@ -3,12 +3,15 @@
  * load against the crews' capacity, and SMRP schedule compliance — the planning module's figures.
  */
 import { CalendarRange } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useFormatters } from "@/hooks/use-formatters";
+import { usePermissions } from "@/hooks/use-permissions";
 import { type HomePeriod, getHomePlanning } from "@/services/home-service";
+import { refreshBacklogBeforeReading } from "@/services/planning-backlog";
 import type { HomePlanning } from "@shared/ipc-types";
+import { P } from "@shared/rbac/permissions.generated";
 
 import {
   HomeFigure,
@@ -26,7 +29,19 @@ const BLOCKER_DIMENSIONS = ["parts", "skills", "permits", "windows", "prerequisi
 export function HomePlanningPanel({ refreshSignal = 0 }: { refreshSignal?: number }) {
   const { t } = useTranslation("dashboard");
   const [period, setPeriod] = useState<HomePeriod>(7);
-  const load = useCallback(() => getHomePlanning(period), [period]);
+  const { can } = usePermissions();
+  const canRefreshBacklog = can(P.PLAN_EDIT);
+  // One recalculation per load of the page: a change of period only reads again.
+  const recalculation = useRef<{ signal: number; done: Promise<void> } | null>(null);
+  const load = useCallback(async () => {
+    if (canRefreshBacklog) {
+      if (recalculation.current?.signal !== refreshSignal) {
+        recalculation.current = { signal: refreshSignal, done: refreshBacklogBeforeReading() };
+      }
+      await recalculation.current.done;
+    }
+    return getHomePlanning(period);
+  }, [period, canRefreshBacklog, refreshSignal]);
   const state = usePanelLoad<HomePlanning>(load, refreshSignal);
   return (
     <HomePanel

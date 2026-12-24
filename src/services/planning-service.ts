@@ -1,6 +1,6 @@
 import { ZodError, z } from "zod";
 
-import { invoke } from "@/lib/ipc-invoke";
+import { invoke, type InvokeOptions } from "@/lib/ipc-invoke";
 import { ipcErrorDetails } from "@/utils/errors";
 import type { PlanningKpiFilter, PlanningKpis } from "@shared/ipc-types";
 import type {
@@ -338,9 +338,12 @@ async function invokeParsed<T>(
   command: string,
   args: Record<string, unknown> | undefined,
   schema: z.ZodType<T>,
+  options?: InvokeOptions,
 ): Promise<T> {
   try {
-    const raw = await invoke<unknown>(command, args);
+    const raw = options
+      ? await invoke<unknown>(command, args, options)
+      : await invoke<unknown>(command, args);
     return schema.parse(raw);
   } catch (err) {
     if (err instanceof ZodError) throw new PlanningIpcError("VALIDATION_FAILED", err.message);
@@ -350,11 +353,13 @@ async function invokeParsed<T>(
 
 export function refreshScheduleCandidates(
   input: RefreshScheduleCandidatesInput,
+  options?: InvokeOptions,
 ): Promise<RefreshScheduleCandidatesResult> {
   return invokeParsed(
     "refresh_schedule_candidates",
     { input },
     RefreshScheduleCandidatesResultSchema,
+    options,
   );
 }
 
