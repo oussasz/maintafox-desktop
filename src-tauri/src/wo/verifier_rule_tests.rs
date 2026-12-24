@@ -59,6 +59,21 @@ async fn hours_of(db: &DatabaseConnection, wo_id: i64, who: i64) -> i64 {
     .id
 }
 
+/// Gives the rows of an order the sync identity that the capture gives them on an activated PC.
+async fn identified(db: &DatabaseConnection, wo_id: i64) {
+    for (table, col) in [
+        ("work_order_verifications", "work_order_id"),
+        ("wo_state_transition_log", "wo_id"),
+    ] {
+        exec(
+            db,
+            &format!("UPDATE {table} SET entity_sync_id = '{table}-' || id WHERE entity_sync_id IS NULL AND {col} = ?"),
+            vec![wo_id.into()],
+        )
+        .await;
+    }
+}
+
 /// The administrator presses "finish".
 async fn finish(db: &DatabaseConnection, wo_id: i64) {
     crate::wo::execution::complete_wo_mechanically(
@@ -409,7 +424,7 @@ async fn the_earlier_responsible_is_recognised_on_another_pc() {
         &target,
         "work_order_verifications",
         "ver-first",
-        &verification_row(&sync, "user-nadia"),
+        &verified_at(&sync, "user-nadia", chrono::Utc::now() + chrono::Duration::minutes(2)),
     )
     .await;
     assert_eq!(code(&outcome), Some(codes::SELF_VERIFICATION), "{outcome:?}");
@@ -452,6 +467,7 @@ async fn late_history_changes_nothing_stored_on_a_closed_order() {
     let (wo_id, sync) = finished(&db, nadia, karim).await;
     verify_here(&db, wo_id).await;
     close_here(&db, wo_id).await.expect("closed");
+    identified(&db, wo_id).await;
     let verification = text(
         &db,
         "SELECT entity_sync_id FROM work_order_verifications WHERE work_order_id = ?",
@@ -485,6 +501,22 @@ async fn late_history_changes_nothing_stored_on_a_closed_order() {
     assert!(shown[0].self_verified);
 }
 
+/// Two hours of `who`, as their phone sends them.
+fn hours_from_a_phone(wo_sync: &str, who: &str) -> Payload {
+    let Value::Object(hours) = json!({
+        "_sync_format": "row.v1",
+        "work_order_sync_id": wo_sync,
+        "intervener_sync_id": who,
+        "started_at": "2026-04-10T08:00:00Z",
+        "ended_at": "2026-04-10T10:00:00Z",
+        "hours_worked": 2.0,
+        "changed_by_sync_id": who,
+    }) else {
+        unreachable!()
+    };
+    hours
+}
+
 /// Hours entered on a phone that was offline arrive once the order is finished: they wait in the
 /// inbox, and count there already, for the verification and for the close.
 #[tokio::test]
@@ -492,17 +524,7 @@ async fn hours_still_waiting_exclude_the_verifier() {
     let db = setup().await;
     let (nadia, karim) = (person(&db, "nadia").await, person(&db, "karim").await);
     let (wo_id, sync) = finished(&db, nadia, nadia).await;
-    let Value::Object(hours) = json!({
-        "_sync_format": "row.v1",
-        "work_order_sync_id": sync,
-        "intervener_sync_id": user_sync_of(&db, karim).await,
-        "started_at": "2026-04-10T08:00:00Z",
-        "ended_at": "2026-04-10T10:00:00Z",
-        "hours_worked": 2.0,
-        "changed_by_sync_id": user_sync_of(&db, karim).await,
-    }) else {
-        unreachable!()
-    };
+    let hours = hours_from_a_phone(&sync, &user_sync_of(&db, karim).await);
     let verified = verification_row(&sync, &user_sync_of(&db, karim).await);
     let outcome = apply(&db, "work_order_verifications", "ver-before-hours", &verified).await;
     assert!(matches!(outcome, ApplyOutcome::Applied), "{outcome:?}");
@@ -548,6 +570,7 @@ async fn the_verifier_of_an_earlier_cycle_may_work_in_the_next() {
     renamed_and_finished_again(&db, wo_id, nadia).await;
     let by = user_sync_of(&db, nadia).await;
     let history = with(verification_row(&sync, &by), &[("verified_at", json!(first))]);
+    identified(&db, wo_id).await;
     let reopening = text(
         &db,
         "SELECT entity_sync_id FROM wo_state_transition_log WHERE wo_id = ? AND action = 'reopen'",
@@ -584,4 +607,24 @@ async fn the_verifier_of_an_earlier_cycle_may_work_in_the_next() {
     let outcome = apply(&db, "work_order_verifications", "ver-after", &after).await;
     assert_eq!(code(&outcome), Some(codes::SELF_VERIFICATION), "{outcome:?}");
     assert!(close_here(&db, wo_id).await.is_err(), "nobody verified this cycle");
+}
+
+/// Hours that arrive once the order is closed are a conflict; the order is then reopened and finished
+/// without them: they still count.
+#[tokio::test]
+async fn hours_refused_after_the_close_exclude_the_verifier_of_the_next_cycle() {
+    let db = setup().await;
+    let (nadia, karim) = (person(&db, "nadia").await, person(&db, "karim").await);
+    let (wo_id, sync) = finished(&db, nadia, nadia).await;
+    mark_safety(&db, wo_id, "a lifted permit").await;
+    verify_here(&db, wo_id).await;
+    close_here(&db, wo_id).await.expect("closed");
+    let hours = hours_from_a_phone(&sync, &user_sync_of(&db, karim).await);
+    inbox(&db, "b-too-late", "work_order_interveners", "too-late", 1, &hours).await;
+    materialize(&db).await;
+    assert_eq!(conflict_codes(&db).await, [codes::LABOUR_AFTER_CLOSE]);
+    renamed_and_finished_again(&db, wo_id, nadia).await;
+    let refused = refusal(&db, wo_id, karim, "worked in the first cycle").await;
+    assert!(refused.contains(ALWAYS_OTHER), "{refused}");
+    verify_here(&db, wo_id).await;
 }

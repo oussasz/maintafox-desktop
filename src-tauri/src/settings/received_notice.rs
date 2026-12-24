@@ -242,8 +242,8 @@ impl AnnouncedRule {
                 "Another person must again approve each request",
             ),
             (SELF_VERIFICATION_SETTING, true) => (
-                "Le responsable peut vérifier son propre travail",
-                "The responsible may verify their own work",
+                "La personne qui a fait le travail peut le vérifier",
+                "The person who did the work may verify it",
             ),
             (SELF_VERIFICATION_SETTING, false) => (
                 "Une autre personne doit de nouveau vérifier chaque travail",

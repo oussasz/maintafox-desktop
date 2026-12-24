@@ -1082,21 +1082,27 @@ async fn has_labour(conn: &impl ConnectionTrait, wo_id: i64, user_id: i64) -> Ap
 
 /// Hours of this person received from another device and not applied yet: hours that arrive once the
 /// work order is completed wait for its next status change (`wo::closeout_sync`), so they are not in
-/// its lines while it is verified and closed.
+/// its lines while it is verified and closed. Hours refused because it was closed count too: the work
+/// was done, and it may be reopened.
 async fn has_labour_waiting(conn: &impl ConnectionTrait, wo_id: i64, user_id: i64) -> AppResult<bool> {
     Ok(conn
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "SELECT 1 AS w FROM sync_inbox i, user_accounts ua \
               WHERE ua.id = ?2 AND i.entity_type = 'work_order_interveners' AND i.operation <> 'delete' \
-                AND i.apply_status IN ('pending', 'deferred') \
+                AND (i.apply_status IN ('pending', 'deferred') \
+                     OR (i.apply_status = 'conflict' AND i.rejection_code = ?3)) \
                 AND json_extract(i.payload_json, '$.work_order_sync_id') = \
                     (SELECT wo.entity_sync_id FROM work_orders wo WHERE wo.id = ?1) \
                 AND (json_extract(i.payload_json, '$.intervener_sync_id') = ua.entity_sync_id \
                      OR json_extract(i.payload_json, '$.personnel_sync_id') = \
                         (SELECT p.entity_sync_id FROM personnel p WHERE p.id = ua.personnel_id)) \
               LIMIT 1",
-            [wo_id.into(), user_id.into()],
+            [
+                wo_id.into(),
+                user_id.into(),
+                crate::wo::closeout_sync::codes::LABOUR_AFTER_CLOSE.into(),
+            ],
         ))
         .await?
         .is_some())
