@@ -560,9 +560,8 @@ export function lookAtLogo(p: Pixels, reach: number, cards = 0): LogoLook | null
   // Looked for in the picture itself: removing the background thins what is near the letters.
   const paper = bg === "none" ? null : bg;
   const cut = paper ? withoutPaperAround(source, paper) : source;
-  // Then deeper: past a border drawn around it.
-  let card: Rgba | null = null;
-  for (const depth of cards < MAX_CARDS ? [1, 3, 6] : []) card ??= cardOf(cut, depth * reach);
+  // Then deeper, past a border drawn around it; not deeper still: heavy white letters start there.
+  const card = cards < MAX_CARDS ? (cardOf(cut, reach) ?? cardOf(cut, 3 * reach)) : null;
   // Of the paper's own colour, it is only the paper inside a frame.
   if (card && !(paper && distance(card, paper) < NOISE)) {
     const look = lookAtLogo(onCard(cut, card, paper, reach), reach, cards + 1);

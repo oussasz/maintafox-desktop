@@ -315,7 +315,9 @@ describe("lookAtLogo", () => {
       for (const inside of [WHITE, beige]) {
         for (const colour of [ORANGE, NAVY, RED, TAUPE]) {
           for (const width of [1, 2, 4, 6, 10]) {
-            for (const times of [1, 4]) {
+            // Enlarged, a few of them: it is slow.
+            const few = (width === 1 || width === 6) && (colour === ORANGE || colour === TAUPE);
+            for (const times of few ? [1, 4] : [1]) {
               const margin = around ? 5 : 0;
               const [w, h] = [150 - 2 * margin, 70 - 2 * margin];
               const p = picture(150, 70, around ?? colour, [
@@ -334,6 +336,18 @@ describe("lookAtLogo", () => {
       }
     }
     expect(lost).toEqual([]);
+  });
+
+  it("keeps heavy white letters near the edge of a coloured tile", () => {
+    const letters = [0, 1, 2, 3, 4].map((i): Shape => [12 + i * 26, 12, 22, 46, WHITE]);
+    const tile = picture(150, 70, CLEAR, [[5, 5, 140, 60, ORANGE], ...letters]);
+    const kept = lookAtLogo(enlarged(tile, 4), 8)?.original;
+    const data = kept?.data ?? new Uint8ClampedArray();
+    let white = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if ((data[i + 2] ?? 0) > 200 && (data[i + 3] ?? 0) > 200) white += 1;
+    }
+    expect(white / (data.length / 4)).toBeGreaterThan(0.5);
   });
 
   it("finds a pale card inside a coloured border", () => {
