@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 
 use super::required_set::{from_query_row, RequiredSet, SELECT_COLUMNS, SELECT_JOIN};
 use super::requirement_rules::{
-    equipment_class_code, equipment_criticality_code, evaluate_with, matching_types_with, PublishedRules, WorkFacts,
-    DOMAIN,
+    equipment_class_code, equipment_criticality_code, evaluate_with, matching_types_with, received_rule_once_saved,
+    PublishedRules, WorkFacts, DOMAIN,
 };
 use crate::errors::{AppError, AppResult};
 use crate::wo::types::{
@@ -62,7 +62,8 @@ fn given(code: Option<&str>) -> Option<String> {
 }
 
 /// Every permit type the order would require once saved: the plant's rules (in the list's order)
-/// and, for a draft being edited, what it already holds. Empty when none is required.
+/// and, for a draft being edited, what it already holds. Empty when no rule asks for one; the
+/// requirement of a safety request never lifted is not repeated here (the form shows it itself).
 pub async fn preview(db: &impl ConnectionTrait, input: PermitPreviewInput) -> AppResult<Vec<PermitPreviewItem>> {
     let rules = PublishedRules::load(db).await?;
     let draft = match input.wo_id {
@@ -117,6 +118,7 @@ pub async fn preview(db: &impl ConnectionTrait, input: PermitPreviewInput) -> Ap
 
 /// What a draft carries that decides what it requires once saved.
 struct Draft {
+    id: i64,
     equipment_id: Option<i64>,
     type_id: i64,
     site: Option<i64>,
@@ -145,6 +147,7 @@ impl Draft {
                 id: wo_id.to_string(),
             })?;
         Ok(Self {
+            id: wo_id,
             equipment_id: row.try_get("", "equipment_id")?,
             type_id: row.try_get("", "type_id")?,
             site: row.try_get("", "entity_id")?,
@@ -180,7 +183,7 @@ impl Draft {
     }
 
     /// The set not lifted once saved, in the order of the save: liftings void at another site, then
-    /// the matching rules, which only add.
+    /// the matching rules, which only add, then a rule received from another PC judged again here.
     async fn once_saved(
         mut self,
         db: &impl ConnectionTrait,
@@ -205,11 +208,17 @@ impl Draft {
         for (permit_type, rule) in matches {
             self.set.add(permit_type, rule);
         }
+        let replaced = received_rule_once_saved(db, rules, self.id, equipment_id, type_id).await?;
         let mut items = Vec::new();
         for required in self.set.items() {
-            let first = first_rule_type.as_deref() == Some(required.permit_type_code.as_str());
-            if required.clearing.is_none() || first {
-                items.push(item(db, &required.rule_code, &required.permit_type_code).await?);
+            let permit_type = required.permit_type_code.as_str();
+            let first = first_rule_type.as_deref() == Some(permit_type);
+            let new_rule = replaced
+                .as_ref()
+                .filter(|(_, given)| given.as_deref() == Some(permit_type))
+                .map(|(rule, _)| rule);
+            if required.clearing.is_none() || first || new_rule.is_some() {
+                items.push(item(db, new_rule.unwrap_or(&required.rule_code), permit_type).await?);
             }
         }
         if items.is_empty() && moved && self.lifted && (self.rule_code.is_some() || self.from_safety_request) {

@@ -141,8 +141,7 @@ async fn two_more_pumps(db: &DatabaseConnection) {
     }
 }
 
-/// The order put back to draft, its only required permit lifted with a reason.
-async fn lifted_draft(db: &DatabaseConnection, wo_id: i64, actor: i64) -> WorkOrder {
+async fn back_to_draft(db: &DatabaseConnection, wo_id: i64) -> WorkOrder {
     exec(
         db,
         &format!(
@@ -151,10 +150,15 @@ async fn lifted_draft(db: &DatabaseConnection, wo_id: i64, actor: i64) -> WorkOr
         ),
     )
     .await;
-    let wo = crate::wo::queries::get_work_order(db, wo_id)
+    crate::wo::queries::get_work_order(db, wo_id)
         .await
         .expect("read")
-        .expect("order");
+        .expect("order")
+}
+
+/// The order put back to draft, its only required permit lifted with a reason.
+async fn lifted_draft(db: &DatabaseConnection, wo_id: i64, actor: i64) -> WorkOrder {
+    let wo = back_to_draft(db, wo_id).await;
     let lifted = clear_permit_rule_flag(
         db,
         WoPermitRuleClearInput {
@@ -171,20 +175,35 @@ async fn lifted_draft(db: &DatabaseConnection, wo_id: i64, actor: i64) -> WorkOr
     lifted
 }
 
-/// Told for the draft with this equipment, then saved with it: the save requires a permit exactly
-/// when one was told, of the types told. Returns the rules told.
+/// Told for the draft with this equipment, then saved with it. See [`told_then_saved_as`].
 async fn told_then_saved(db: &DatabaseConnection, wo: &WorkOrder, equipment: Option<i64>, actor: i64) -> Vec<String> {
+    told_then_saved_as(db, wo, equipment, None, actor).await
+}
+
+/// Told for the draft with this equipment and work type, then saved with them (and its title, which
+/// the form always sends): the save requires a permit exactly when one was told, of the types told.
+/// Returns the rules told.
+async fn told_then_saved_as(
+    db: &DatabaseConnection,
+    wo: &WorkOrder,
+    equipment: Option<i64>,
+    work_type: Option<&str>,
+    actor: i64,
+) -> Vec<String> {
     let items = told(
         db,
         PermitPreviewInput {
             wo_id: Some(wo.id),
             equipment_id: equipment,
+            work_type_code: work_type.map(str::to_string),
             ..PermitPreviewInput::default()
         },
     )
     .await;
     let mut edit = draft_edit(wo);
+    edit.title = Some(wo.title.clone());
     edit.equipment_id = equipment;
+    edit.type_code = work_type.map(str::to_string);
     let saved = crate::wo::queries::update_wo_draft_fields(db, edit, Some(actor))
         .await
         .expect("saved");
@@ -263,7 +282,7 @@ async fn a_lifted_safety_requirement_is_told_again_when_the_draft_leaves_its_sit
     );
 }
 
-/// A draft edited with no equipment in hand is told for the one it keeps, and for its new type.
+/// A draft edited with no equipment in hand is told for the one it keeps.
 #[tokio::test]
 async fn an_edited_draft_is_told_for_the_equipment_it_keeps() {
     let db = setup().await;
@@ -283,6 +302,80 @@ async fn an_edited_draft_is_told_for_the_equipment_it_keeps() {
     .await;
     assert_eq!(
         told_then_saved(&db, &wo, None, actor).await,
+        vec![CRITICAL_ASSET_RULE_CODE.to_string()]
+    );
+}
+
+/// A draft given another work type is told for the new one.
+#[tokio::test]
+async fn an_edited_draft_is_told_for_its_new_work_type() {
+    let db = setup().await;
+    let actor = admin(&db).await;
+    add_rule(
+        &db,
+        "INSPECTIONS_HOT",
+        serde_json::json!({ "work_type_code": "inspection", "permit_type_code": "hot_work" }),
+    )
+    .await;
+    let created = crate::wo::queries::create_work_order(&db, direct_input(actor, None))
+        .await
+        .expect("create");
+    assert!(!created.requires_permit);
+    let wo = back_to_draft(&db, created.id).await;
+    assert_eq!(
+        told_then_saved_as(&db, &wo, None, Some("inspection"), actor).await,
+        vec!["INSPECTIONS_HOT".to_string()]
+    );
+}
+
+/// A rule received from another PC, that nothing here gave, is judged again by the save: when the
+/// list here gives another rule for the new equipment, what was lifted for the first is required
+/// again, and told.
+#[tokio::test]
+async fn a_received_rule_replaced_by_the_save_is_told_even_if_it_was_lifted() {
+    let db = setup().await;
+    let actor = admin(&db).await;
+    two_more_pumps(&db).await;
+    add_rule(
+        &db,
+        "PUMPS_LOTO",
+        serde_json::json!({ "equipment_class_code": "PUMP", "permit_type_code": "loto" }),
+    )
+    .await;
+    let wo = crate::wo::queries::create_work_order(&db, direct_input(actor, None))
+        .await
+        .expect("create");
+    assert_eq!(wo.permit_rule_code.as_deref(), Some("PUMPS_LOTO"));
+    // As if it came from another PC whose list has a rule this one does not have.
+    exec(
+        &db,
+        "UPDATE reference_values SET is_active = 0 WHERE code = 'PUMPS_LOTO'",
+    )
+    .await;
+    let received = serde_json::json!({
+        "cause": "rule_received_unmatched", "rule_code": "PUMPS_LOTO", "permit_type_code": "loto"
+    });
+    crate::wo::workflow::events::emit_action_event(
+        &db,
+        wo.id,
+        "permit_rule_applied",
+        None,
+        None,
+        None,
+        Some(&received.to_string()),
+    )
+    .await
+    .expect("mark");
+    let wo = lifted_draft(&db, wo.id, actor).await;
+    let edited = |equipment| PermitPreviewInput {
+        wo_id: Some(wo.id),
+        equipment_id: Some(equipment),
+        ..PermitPreviewInput::default()
+    };
+    assert_eq!(told(&db, edited(2)).await, vec![], "no rule here: the lifting stands");
+    make_critical(&db, 2).await;
+    assert_eq!(
+        told_then_saved(&db, &wo, Some(2), actor).await,
         vec![CRITICAL_ASSET_RULE_CODE.to_string()]
     );
 }

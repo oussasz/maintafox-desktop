@@ -2053,7 +2053,8 @@ Count of criticality-A (or equivalent) assets in the filtered scope that are dow
 
 Formula:
 COUNT distinct equipment WHERE criticality IN (A, critical, CRITICAL)
-  AND (status is down/out-of-service OR EXISTS open DI OR EXISTS open WO)
+  AND (status is down/out-of-service OR a breakdown order keeps the machine stopped
+       OR EXISTS open DI OR EXISTS open WO)
 
 Inputs:
 - criticality reference
