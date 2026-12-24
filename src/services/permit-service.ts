@@ -272,6 +272,8 @@ export type PermitComplianceKpi30dRecord = z.infer<typeof PermitComplianceKpi30d
 
 /** What is being prepared, for {@link previewPermitRequirement}. */
 export interface PermitPreviewInput {
+  /** The draft being edited: its own equipment and type stand for those not given. */
+  wo_id?: number | null;
   /** The equipment of the order; its own class and criticality are read. */
   equipment_id?: number | null;
   work_type_code?: string | null;
@@ -282,15 +284,16 @@ export interface PermitPreviewInput {
   criticality_code?: string | null;
 }
 
+/** Without a rule and a type: the requirement of a request flagged "sécurité". */
 const PermitPreviewItemSchema = z.object({
-  rule_code: z.string(),
-  rule_label: z.string(),
-  permit_type_code: z.string(),
-  permit_type_name: z.string(),
+  rule_code: z.string().nullable(),
+  rule_label: z.string().nullable(),
+  permit_type_code: z.string().nullable(),
+  permit_type_name: z.string().nullable(),
 });
 export type PermitPreviewItem = z.infer<typeof PermitPreviewItemSchema>;
 
-/** The permits the plant's rules would require, told before anything is saved (read only). */
+/** The permits that would be required once saved, told before anything is saved (read only). */
 export async function previewPermitRequirement(
   input: PermitPreviewInput,
 ): Promise<PermitPreviewItem[]> {

@@ -36,7 +36,9 @@ export function PermitPreviewNote({
   }
   if (preview.items.length === 0) return null;
   const onPaper = !loading && !includes(P.PTW_VIEW);
-  const rules = [...new Set(preview.items.map((i) => i.rule_label))].join(" ; ");
+  const rules = [
+    ...new Set(preview.items.map((i) => i.rule_label ?? t("permitPreview.safetyRequest"))),
+  ].join(" ; ");
   return (
     <p
       role="note"

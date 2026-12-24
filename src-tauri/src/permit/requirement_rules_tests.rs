@@ -393,7 +393,7 @@ async fn site_holder(db: &DatabaseConnection, username: &str, site: i64, permiss
     user
 }
 
-async fn add_second_site(db: &DatabaseConnection) {
+pub(super) async fn add_second_site(db: &DatabaseConnection) {
     exec(
         db,
         "INSERT OR IGNORE INTO org_nodes (id, entity_sync_id, code, name, node_type_id, status, created_at, \
@@ -1380,7 +1380,7 @@ async fn a_manual_work_order_from_a_safety_request_gets_the_rule_too() {
 // ── Review of AU-04: draft edits (B1) and unreadable rules (S1) ───────────────────────────────
 
 /// A draft edit that changes nothing but what `change` sets.
-fn draft_edit(wo: &crate::wo::domain::WorkOrder) -> crate::wo::domain::WoDraftUpdateInput {
+pub(super) fn draft_edit(wo: &crate::wo::domain::WorkOrder) -> crate::wo::domain::WoDraftUpdateInput {
     crate::wo::domain::WoDraftUpdateInput {
         id: wo.id,
         expected_row_version: wo.row_version,

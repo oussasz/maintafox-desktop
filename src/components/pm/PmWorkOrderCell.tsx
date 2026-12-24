@@ -18,7 +18,7 @@ export function PmWorkOrderCell({
   onCreate,
 }: {
   occurrence: PmOccurrenceRow;
-  saving: boolean;
+  saving: boolean | undefined;
   onCreate: (occurrence: PmOccurrenceRow) => void;
 }) {
   const { t } = useTranslation("pm");

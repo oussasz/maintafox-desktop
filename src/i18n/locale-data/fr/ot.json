@@ -1452,6 +1452,7 @@
     "machine": "Permis obligatoire pour chaque ordre de travail (règle : {{rules}})",
     "machinePaper": "Permis papier obligatoire pour chaque ordre de travail (règle : {{rules}})",
     "unread": "Les règles de permis n'ont pas pu être lues : l'OT dira si un permis est obligatoire.",
-    "boxLocked": "Exigé par une règle de l'usine, indiquée sous l'équipement."
+    "boxLocked": "Permis obligatoire : la raison est indiquée sous l'équipement.",
+    "safetyRequest": "demande signalée « sécurité »"
   }
 }

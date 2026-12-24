@@ -1452,6 +1452,7 @@
     "machine": "Permit required for every work order (rule: {{rules}})",
     "machinePaper": "Paper permit required for every work order (rule: {{rules}})",
     "unread": "The permit rules could not be read: the work order will say whether a permit is required.",
-    "boxLocked": "Required by a plant rule, shown under the equipment."
+    "boxLocked": "Permit required: the reason is shown under the equipment.",
+    "safetyRequest": "request flagged as a safety concern"
   }
 }
