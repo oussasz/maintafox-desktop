@@ -1050,6 +1050,12 @@ svg.lucide {
   > :is(:has(> label), label:has(> span:first-child)):not(.items-center)
   > :first-child {
   align-self: end;
+  /* Air for the ring of the active field: it must not touch its label. */
+  margin-bottom: 2px !important;
+}
+/* Buttons used as fields (searchable lists) draw the same close ring as the fields. */
+.field-row.field-row :focus {
+  --tw-ring-offset-width: 1px;
 }
 .field-row label {
   line-height: 1.25;

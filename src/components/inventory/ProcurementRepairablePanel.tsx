@@ -2927,7 +2927,7 @@ export const ProcurementRepairablePanel = forwardRef<
       {/* ── DIALOGS ── */}
       {/* Requisition detail dialog */}
       <Dialog open={reqDetailOpen} onOpenChange={setReqDetailOpen}>
-        <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto">
+        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex flex-wrap items-center gap-2">
               {selectedRequisition ? (
