@@ -27,7 +27,7 @@ Rules:
 |------|-------------|---------------|
 | Administrator | Full system access including admin operations | No |
 | Supervisor | All operational access; no admin permissions | No |
-| Operator | Create/edit day-to-day operational records; no delete or approval | No |
+| Operator | Create/edit day-to-day operational records; no delete or approval. A plant created from 0.9.5 on starts without `eq.manage`, `ot.close` and `ot.emergency_assign` (`rbac/withdrawn_rights.rs`); an administrator may give each back | No |
 | Readonly | View-only access to all operational modules | No |
 
 System roles are seeded on first launch. Tenants can clone them as role templates

@@ -15,6 +15,7 @@ pub mod model;
 pub mod permissions_generated;
 pub mod resolver;
 pub mod scope_chain;
+pub(crate) mod withdrawn_rights;
 
 /// Canonical permission constants and catalog metadata (generated).
 pub mod permissions {

@@ -343,3 +343,168 @@ async fn a_delivered_right_removed_by_the_administrator_is_removed_on_every_devi
         assert!(holds(db, OPERATOR, p::EQ_MANAGE).await, "given back everywhere");
     }
 }
+
+/// What the first PC tells the others is the first administrator's own change (the sync server
+/// refuses it otherwise), written once, with a line in the history of administration changes.
+#[tokio::test]
+async fn the_new_plant_record_is_the_first_administrators_change_and_written_once() {
+    let db = started_device_db().await;
+    found_plant(&db).await;
+    let recorded = "SELECT COUNT(*) FROM sync_capture_journal j \
+                      JOIN user_accounts u ON u.entity_sync_id = j.captured_session_user_sync_id \
+                     WHERE j.entity_type = 'rbac_settings' AND u.username = 'chef'";
+    assert_eq!(scalar_i64(&db, recorded, vec![]).await, 3);
+    assert_eq!(
+        scalar_i64(
+            &db,
+            "SELECT COUNT(*) FROM sync_capture_journal WHERE entity_type = 'role_permissions'",
+            vec![]
+        )
+        .await,
+        0,
+        "the delivered rights themselves are never sent"
+    );
+    let events = "SELECT COUNT(*) FROM admin_change_events e JOIN roles r ON r.id = e.target_role_id \
+                   WHERE e.action = 'role_updated' AND r.name = 'Operator'";
+    assert_eq!(scalar_i64(&db, events, vec![]).await, 1);
+
+    let chef = account_id(&db, "chef").await;
+    crate::rbac::withdrawn_rights::record_new_plant(&db, chef)
+        .await
+        .expect("next sign-in");
+    assert_eq!(scalar_i64(&db, events, vec![]).await, 1, "once");
+}
+
+/// A plant installed before this version keeps its technician role as it is after the update.
+#[tokio::test]
+async fn an_installed_plant_is_not_changed_by_the_update() {
+    use crate::migrations::m20261224_000312_technician_model_phone_rights::{ADDED, MODEL};
+    use sea_orm_migration::MigratorTrait;
+    let db =
+        crate::sync::test_support::started_db_before_migration("m20261224_000312_technician_model_phone_rights").await;
+    account_with_role(&db, "plant.admin", "Administrator").await;
+    let operator = rights(&db, OPERATOR).await;
+    let locked = rights(&db, LOCKED_TECHNICIAN).await;
+    assert!(WITHDRAWN.iter().all(|right| operator.contains(*right)));
+    // The model as the earlier version stored it, and a role made from it.
+    let stored = "SELECT module_set_json AS v FROM role_templates WHERE name = ?";
+    let model = |raw: Option<String>| -> Vec<String> { serde_json::from_str(&raw.expect("model")).expect("list") };
+    let earlier: Vec<String> = model(crate::sync::test_support::scalar_opt_text(&db, stored, vec![MODEL.into()]).await)
+        .into_iter()
+        .filter(|right| !ADDED.contains(&right.as_str()))
+        .collect();
+    exec(
+        &db,
+        "UPDATE role_templates SET module_set_json = ? WHERE name = ?",
+        vec![serde_json::to_string(&earlier).expect("json").into(), MODEL.into()],
+    )
+    .await;
+
+    crate::migrations::Migrator::up(&db, None).await.expect("update");
+    restart(&db).await;
+
+    assert_eq!(rights(&db, OPERATOR).await, operator);
+    assert_eq!(rights(&db, LOCKED_TECHNICIAN).await, locked);
+    let updated = model(crate::sync::test_support::scalar_opt_text(&db, stored, vec![MODEL.into()]).await);
+    assert_eq!(updated.len(), earlier.len() + ADDED.len());
+    assert!(earlier.iter().all(|right| updated.contains(right)));
+    assert!(ADDED.iter().all(|right| updated.iter().any(|held| held == right)));
+}
+
+/// The record of a withdrawn right takes away a delivered right only: never one an administrator
+/// gave, never one of a locked role; and it is gone with the plant after a local reset.
+#[tokio::test]
+async fn a_withdrawal_touches_neither_a_locked_role_nor_a_right_an_administrator_gave() {
+    let db = started_device_db().await;
+    account_with_role(&db, "plant.admin", "Administrator").await;
+    let withdraw = "INSERT INTO rbac_settings (key, value) \
+                    SELECT 'role_right_withdrawn:' || entity_sync_id || ':' || ?, '1' FROM roles WHERE name = ?";
+    exec(&db, withdraw, vec![p::EQ_MANAGE.into(), LOCKED_TECHNICIAN.into()]).await;
+    exec(&db, withdraw, vec![p::EQ_MANAGE.into(), OPERATOR.into()]).await;
+    exec(&db, withdraw, vec![p::OT_CLOSE.into(), OPERATOR.into()]).await;
+    exec(
+        &db,
+        "UPDATE role_permissions SET granted_by_id = (SELECT id FROM user_accounts WHERE username = 'plant.admin') \
+          WHERE role_id = (SELECT id FROM roles WHERE name = ?) \
+            AND permission_id = (SELECT id FROM permissions WHERE name = ?)",
+        vec![OPERATOR.into(), p::OT_CLOSE.into()],
+    )
+    .await;
+
+    restart(&db).await;
+    assert!(holds(&db, LOCKED_TECHNICIAN, p::EQ_MANAGE).await, "locked role");
+    assert!(holds(&db, OPERATOR, p::OT_CLOSE).await, "given by an administrator");
+    assert!(!holds(&db, OPERATOR, p::EQ_MANAGE).await, "delivered right withdrawn");
+
+    reset_local_tenant_runtime_data_impl(&db).await.expect("reset");
+    assert!(
+        holds(&db, OPERATOR, p::EQ_MANAGE).await,
+        "another plant starts as delivered"
+    );
+}
+
+/// Someone who may edit the roles but not the plant settings: the sync server would refuse the
+/// record from them, so none is written; the removal holds on their PC, as before.
+#[tokio::test]
+async fn an_editor_without_the_settings_right_records_nothing_the_server_would_refuse() {
+    let db = started_device_db().await;
+    exec(
+        &db,
+        "INSERT INTO roles (entity_sync_id, name, role_type, status, is_system, created_at, updated_at, row_version) \
+         VALUES ('role-editor', 'Role editor', 'custom', 'active', 0, \
+                 '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', 1)",
+        vec![],
+    )
+    .await;
+    exec(
+        &db,
+        "INSERT INTO role_permissions (role_id, permission_id, granted_at) \
+         SELECT (SELECT id FROM roles WHERE entity_sync_id = 'role-editor'), id, '2026-01-01T00:00:00Z' \
+           FROM permissions WHERE name = ?",
+        vec![p::ADM_ROLES.into()],
+    )
+    .await;
+    account_with_role(&db, "role.editor", "Role editor").await;
+
+    change_role(&db, "role.editor", OPERATOR, &[], &[p::EQ_MANAGE]).await;
+    restart(&db).await;
+    assert!(!holds(&db, OPERATOR, p::EQ_MANAGE).await);
+    assert_eq!(
+        scalar_i64(
+            &db,
+            "SELECT COUNT(*) FROM rbac_settings WHERE key LIKE 'role_right_withdrawn:%'",
+            vec![]
+        )
+        .await,
+        0
+    );
+}
+
+/// A right removed by the earlier version (on that PC only): given back, then removed again, it
+/// leaves every device, the one that joins later included.
+#[tokio::test]
+async fn a_right_removed_before_the_update_is_given_back_then_removed_everywhere() {
+    let mut server = TestServer::new();
+    let first = started_device_db().await;
+    account_with_role(&first, "plant.admin", "Administrator").await;
+    receive(&mut server, "first", &first).await;
+    let connected = join(&mut server, "connected").await;
+    exec(
+        &first,
+        "DELETE FROM role_permissions WHERE role_id = (SELECT id FROM roles WHERE name = ?) \
+            AND permission_id = (SELECT id FROM permissions WHERE name = ?)",
+        vec![OPERATOR.into(), p::EQ_MANAGE.into()],
+    )
+    .await;
+
+    change_role(&first, "plant.admin", OPERATOR, &[p::EQ_MANAGE], &[]).await;
+    receive(&mut server, "first", &first).await;
+    change_role(&first, "plant.admin", OPERATOR, &[], &[p::EQ_MANAGE]).await;
+    receive(&mut server, "first", &first).await;
+    receive(&mut server, "connected", &connected).await;
+    let late = join(&mut server, "late").await;
+    for (device, db) in [("first", &first), ("connected", &connected), ("late", &late)] {
+        restart(db).await;
+        assert!(!holds(db, OPERATOR, p::EQ_MANAGE).await, "{device}");
+    }
+}

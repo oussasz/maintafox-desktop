@@ -513,6 +513,11 @@ async fn start_signing_session(
         crate::sync::signing::end_signing_session_logged(db, None, "sign_in_actor_switch_failed").await;
         return Err(e);
     }
+    // The first sign-in on a new plant tells the other devices which delivered rights it started
+    // without. A failure never blocks the sign-in: done again at the next one.
+    if let Err(e) = crate::rbac::withdrawn_rights::record_new_plant(db, i64::from(user_id)).await {
+        tracing::warn!(error = %e, "auth::new plant role rights not recorded for the other devices");
+    }
     Ok(())
 }
 

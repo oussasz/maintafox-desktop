@@ -880,6 +880,8 @@ pub(crate) async fn after_upsert(
                 .ok_or_else(|| hook_err(layout.table(), "movement not found after insert"))?;
             apply_movement_to_balance(conn, id).await
         }
+        // A delivered right withdrawn from an editable role elsewhere leaves the role here too.
+        "rbac_settings" => crate::rbac::withdrawn_rights::apply(conn).await.map(|_| ()),
         "org_nodes" => {
             let id = located_row_id(conn, layout, row)
                 .await?
