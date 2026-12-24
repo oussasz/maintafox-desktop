@@ -19,6 +19,7 @@ This document is the human-readable companion to migrations/mod.rs.
 | 283 | m20261106_000283_permit_isolation_zero_energy | permit_isolations (zero_energy_note: the zero-energy test recorded when an isolation is verified) | ux-fix | L4-13 |
 | 303 | m20261209_000303_messaging | msg_threads, msg_groups, msg_group_members, msg_thread_participants, msg_messages, msg_message_links, msg_settings, msg_user_marks (internal messaging: conversations, groups, links to records, per-person marks, retention setting; synced; permissions `msg.use`, `msg.manage`) | feature | Messaging |
 | 304 | m20261210_000304_work_order_real_failure | work_orders (is_failure: "vraie panne", the equipment really failed; NULL until decided and on non-corrective work; undecided closed corrective work orders back-filled 1, capture suppressed; v_ram_data_quality_issues recreated: real failures only) | feature | F4 |
+| 311 | m20261224_000311_new_request_notice | notification_categories, notification_rules (`di_new`: every new request told once to the di.review holders of its site; its rows stay on each PC) | feature | Notifications |
 
 ## Upcoming (reserved for Phase 2)
 

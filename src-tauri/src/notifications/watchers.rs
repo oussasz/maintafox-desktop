@@ -14,6 +14,7 @@
 //! | `stock_to_reconcile`      | a location below zero, or counted twice (two PCs)      | article + location (+ counts)      |
 //! | `retired_equipment_work`  | an open work order on retired equipment                | work order                         |
 //! | `retired_equipment_request` | an open request on retired equipment (module `di`)   | request                            |
+//! | `di_new`                  | a request waits to be looked at (not flagged safety)   | request (its submission)           |
 //! | `ptw_expiring`            | an open permit expires within the rule's lead time     | permit + expiry (expiry − lead)    |
 //! | `ptw_critical`            | an open permit is past its expiry                      | permit + expiry                    |
 //! | `sync_conflict`           | a synchronisation conflict waits for review            | conflict (creation)                |
@@ -29,6 +30,12 @@
 //!   is unknown — is still created, with the same ids as everywhere, but as read and marked
 //!   `already_true`: it is in the inbox without ringing the bell, and one that must be acknowledged
 //!   still waits for its acknowledgement. Nothing is swallowed, nothing floods.
+//! - **New request** (`di_new`): told once, never reopened, and not to the person who entered it
+//!   (`catalog::NOT_TOLD_TO_SUBMITTER`). A request flagged safety is left out: its reviewers get the
+//!   safety alert at once (`settings::received_notice::announce_di_safety_alert`). The requests
+//!   received while this PC joins its plant are history: during the join they are listed as read,
+//!   and the watch starts again when the join is complete ([`restart_new_request_watch`]). Its rows
+//!   stay on this PC (`local_notice_categories_sql`).
 
 use std::collections::HashSet;
 
@@ -37,6 +44,7 @@ use sea_orm::{ConnectionTrait, DatabaseTransaction, DbBackend, QueryResult, Stat
 use serde_json::json;
 
 use crate::errors::AppError;
+use crate::notifications::catalog::DI_NEW_CATEGORY;
 use crate::notifications::emitter::{self, Arrival, NotificationEventInput, NotificationMessage};
 use crate::notifications::Result;
 use crate::sync::identity::seeded_entity_sync_id;
@@ -50,6 +58,7 @@ pub const WATCHERS: &[&str] = &[
     "stock_to_reconcile",
     "retired_equipment_work",
     "retired_equipment_request",
+    DI_NEW_CATEGORY,
     "ptw_expiring",
     "ptw_critical",
     "sync_conflict",
@@ -608,6 +617,64 @@ async fn candidates_of(
         "retired_equipment_work" | "retired_equipment_request" => {
             out.extend(crate::wo::retired_equipment_review::notice_candidates(conn, watcher, &severity, fr).await?);
         }
+        DI_NEW_CATEGORY => {
+            // Until this PC has completed the first pull of its plant, a request it received (its
+            // inbox keeps every received row) is the plant's history: when it began is not told, so
+            // it is listed as read. Requests entered here are not in the inbox.
+            let joining = crate::commands::product_license::get_activation_claim_tenant_id(conn)
+                .await?
+                .is_some()
+                && !crate::sync::plant_join::complete_pull_done(conn).await?;
+            let rows = conn
+                .query_all(Statement::from_sql_and_values(
+                    DbBackend::Sqlite,
+                    "SELECT ir.id, ir.entity_sync_id AS sid, ir.code, ir.title, ir.submitted_at, \
+                            COALESCE(ir.validated_urgency, ir.reported_urgency) AS urgency, \
+                            COALESCE(e.name, e.asset_id_code) AS equipment, \
+                            COALESCE(ua.display_name, ua.username) AS requester, \
+                            CASE WHEN ? = 1 THEN EXISTS (SELECT 1 FROM sync_inbox x \
+                                 WHERE x.entity_type = 'intervention_requests' AND x.entity_sync_id = ir.entity_sync_id) \
+                                 ELSE 0 END AS history \
+                     FROM intervention_requests ir \
+                     LEFT JOIN equipment e ON e.id = ir.equipment_id \
+                     LEFT JOIN user_accounts ua ON ua.id = ir.submitter_id \
+                     WHERE ir.status = 'submitted' AND COALESCE(ir.safety_flag, 0) = 0 \
+                       AND ir.entity_sync_id IS NOT NULL ORDER BY ir.id",
+                    [i64::from(joining).into()],
+                ))
+                .await?;
+            let or_dash = |v: String| if v.trim().is_empty() { "—".to_string() } else { v };
+            for r in &rows {
+                let id = i(r, "id")?;
+                let code = s(r, "code")?;
+                let title = s(r, "title")?;
+                let equipment = or_dash(s(r, "equipment")?);
+                let requester = or_dash(s(r, "requester")?);
+                let history = i(r, "history")?.unwrap_or(0) == 1;
+                out.push(Candidate {
+                    record_id: id,
+                    record_key: s(r, "sid")?,
+                    since: if history {
+                        None
+                    } else {
+                        parse_time(&s(r, "submitted_at")?)
+                    },
+                    source_module: "di",
+                    message_key: DI_NEW_CATEGORY,
+                    params: json!({ "code": code, "title": title, "equipment": equipment, "requester": requester }),
+                    urgency: crate::reference::urgency_scale::legacy_urgency_code(&s(r, "urgency")?)
+                        .map(|u| u.as_str().to_string()),
+                    action_url: format!("/requests?openDi={}", id.unwrap_or_default()),
+                    severity: severity.clone(),
+                    title: text(fr, format!("Nouvelle demande {code}"), format!("New request {code}")),
+                    body: text(
+                        fr,
+                        format!("{title} · {equipment} · demandé par {requester}"),
+                        format!("{title} · {equipment} · requested by {requester}"),
+                    ),
+                });
+            }
+        }
         other => {
             return Err(AppError::Internal(anyhow::anyhow!(
                 "unknown notification watcher '{other}'"
@@ -666,6 +733,18 @@ async fn watching_since(
         .ok_or_else(|| AppError::Internal(anyhow::anyhow!("watch state of {watcher} missing")))?
         .try_get("", "watching_since")?;
     Ok(Some(parse_time(&raw).unwrap_or(now)))
+}
+
+/// This PC has just completed the first pull of its plant: every request it holds is history, so
+/// the watch of new requests starts at `now`. Nothing to do when that watch has not started.
+pub(crate) async fn restart_new_request_watch(conn: &impl ConnectionTrait, now: DateTime<Utc>) -> Result<()> {
+    conn.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "UPDATE notification_watch_state SET watching_since = ? WHERE watcher_code = ?",
+        [ts(now).into(), DI_NEW_CATEGORY.into()],
+    ))
+    .await?;
+    Ok(())
 }
 
 /// Raises the event of one occurrence, with the identity every device gives it. Returns whether it
@@ -807,18 +886,33 @@ pub async fn run_watcher(
             DbBackend::Sqlite,
             "SELECT dedupe_key FROM notification_events \
              WHERE dedupe_key >= ? AND dedupe_key < ? AND resolved_at IS NULL",
-            [from.clone().into(), to.into()],
+            [from.clone().into(), to.clone().into()],
         ))
         .await?
         .iter()
         .filter_map(|r| r.try_get::<Option<String>>("", "dedupe_key").ok().flatten())
         .collect();
+    // A request is new once: a notice of it that was resolved is not raised again.
+    let told: HashSet<String> = if watcher == DI_NEW_CATEGORY {
+        conn.query_all(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT dedupe_key FROM notification_events \
+             WHERE dedupe_key >= ? AND dedupe_key < ? AND resolved_at IS NOT NULL",
+            [from.clone().into(), to.into()],
+        ))
+        .await?
+        .iter()
+        .filter_map(|r| r.try_get::<Option<String>>("", "dedupe_key").ok().flatten())
+        .collect()
+    } else {
+        HashSet::new()
+    };
 
     let mut seen = HashSet::new();
     for c in &current {
         let dedupe_key = format!("{from}{}", c.record_key);
         seen.insert(dedupe_key.clone());
-        if open.contains(&dedupe_key) {
+        if open.contains(&dedupe_key) || told.contains(&dedupe_key) {
             continue;
         }
         let already_true = raise(conn, watcher, c, dedupe_key, since_watch).await?;

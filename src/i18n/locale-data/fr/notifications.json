@@ -190,6 +190,7 @@
     "di_closed": "Demande clôturée",
     "di_converted": "Demande convertie en OT",
     "di_deferred": "Demande différée",
+    "di_new": "Nouvelle demande",
     "di_pending_review": "Demande à examiner",
     "di_returned": "Demande renvoyée pour précisions",
     "di_sla_breach": "Délai de demande dépassé",
@@ -274,6 +275,10 @@
     "sync_conflict": {
       "title": "Conflit de synchronisation à examiner",
       "body": "Deux postes ont modifié la même information : ouvrez la synchronisation pour choisir la bonne version. Depuis le {{created_at}}."
+    },
+    "di_new": {
+      "title": "Nouvelle demande {{code}}",
+      "body": "{{title}} · {{equipment}} · demandé par {{requester}}"
     },
     "di_pending_review": {
       "title": "Demande {{code}} à examiner",

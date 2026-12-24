@@ -7,14 +7,19 @@
 //! summary), the backend shows it through the OS (`tauri-plugin-notification`, no webview
 //! permission) and records one `notification_deliveries` row per notification (`channel = 'os'`,
 //! `delivered` or `failed` with the reason). Each device toasts its own copy once.
+//!
+//! While the session is locked the window asks for nothing; after the unlock it asks with the same
+//! `since_id`, so what arrived meanwhile is shown then, as one summary. What was dealt with in the
+//! meantime (`resolved_at`) is left out, a safety notice excepted.
 
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde::Serialize;
 
 use crate::errors::{AppError, AppResult};
 
-/// Notifications offered per call (the window shows a summary for several).
-pub const MAX_TOASTS_PER_CALL: i64 = 20;
+/// Notifications offered per call. The window shows one summary for all of them: the limit is far
+/// above what arrives while a session is locked, so an unlock shows one summary, not several.
+pub const MAX_TOASTS_PER_CALL: i64 = 500;
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct OsToastCandidate {
@@ -81,6 +86,7 @@ pub async fn pending_os_toasts(
                        AND (e.category_code IN ",
                     crate::safety_notice_categories_sql!(),
                     " OR (COALESCE(p.os_enabled, 1) = 1 \
+                   AND n.resolved_at IS NULL \
                    AND {} \
                    AND (p.muted_until IS NULL OR p.muted_until <= strftime('%Y-%m-%dT%H:%M:%SZ','now')))) \
                    AND NOT EXISTS (SELECT 1 FROM notification_deliveries d \
