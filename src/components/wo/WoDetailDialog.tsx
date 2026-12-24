@@ -348,7 +348,7 @@ export function WoDetailDialog({
               </div>
             )}
 
-            <WoNoTechnicianWarning wo={wo} />
+            <WoNoTechnicianWarning wo={wo} canEdit={canEditWo} />
 
             {wo.description?.trim() ? (
               <section aria-labelledby="wo-detail-description" className="space-y-1">

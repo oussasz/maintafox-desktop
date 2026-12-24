@@ -5,13 +5,22 @@ import type { WorkOrder } from "@shared/ipc-types";
 /** The statuses of "Open (work to do)" (`wo::backlog::OPEN_STATUS_SQL`). */
 const WORK_TO_DO = new Set(["draft", "planning", "ready", "in_progress", "on_hold"]);
 
+/** When the sheet lets the technician be named; a started order can no longer take one. */
+function namingHint(status: string): "chooseNow" | "chooseLater" | null {
+  if (status === "planning" || status === "ready") return "chooseNow";
+  return status === "draft" ? "chooseLater" : null;
+}
+
 /**
- * The phone lists a work order only to its primary responsible (`WorkOrdersScreen`): an open order
- * without one, a crew-only order included, shows on no phone. Says so on the order's sheet.
+ * The phone's "My work orders" lists a work order only to its primary responsible
+ * (`WorkOrdersScreen`): an open order without one, a crew-only order included, is on no
+ * technician's list (scanning the equipment still shows it). Says so on the order's sheet.
  */
-export function WoNoTechnicianWarning({ wo }: { wo: WorkOrder }) {
+export function WoNoTechnicianWarning({ wo, canEdit }: { wo: WorkOrder; canEdit: boolean }) {
   const { t } = useTranslation("ot");
-  if (wo.primary_responsible_id != null || !WORK_TO_DO.has(wo.status_code ?? "")) return null;
+  const status = wo.status_code ?? "";
+  if (wo.primary_responsible_id != null || !WORK_TO_DO.has(status)) return null;
+  const hint = canEdit ? namingHint(status) : null;
   return (
     <div
       role="status"
@@ -21,6 +30,7 @@ export function WoNoTechnicianWarning({ wo }: { wo: WorkOrder }) {
       {wo.assigned_team_id != null ? (
         <p className="mt-1 text-xs">{t("detail.noTechnician.teamOnly")}</p>
       ) : null}
+      {hint ? <p className="mt-1 text-xs">{t(`detail.noTechnician.${hint}`)}</p> : null}
     </div>
   );
 }

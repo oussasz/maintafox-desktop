@@ -1095,8 +1095,10 @@
   "detail": {
     "close": "Close",
     "noTechnician": {
-      "message": "No technician named: this work order will not appear on any phone.",
-      "teamOnly": "A crew alone is not enough: name a responsible person."
+      "message": "No technician named: this work order will not appear in “My work orders” on any phone.",
+      "teamOnly": "A crew alone is not enough.",
+      "chooseNow": "Choose the technician on the Planning tab.",
+      "chooseLater": "The technician is chosen once the work order is in planning."
     },
     "loading": "Loading work order…",
     "backToOrigin": "Back",

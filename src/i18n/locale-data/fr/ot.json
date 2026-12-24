@@ -1095,8 +1095,10 @@
   "detail": {
     "close": "Fermer",
     "noTechnician": {
-      "message": "Aucun technicien nommé : cet OT n'apparaîtra sur aucun téléphone.",
-      "teamOnly": "Une équipe seule ne suffit pas : nommez un responsable."
+      "message": "Aucun technicien nommé : cet OT n'apparaîtra dans « Mes OT » sur aucun téléphone.",
+      "teamOnly": "Une équipe seule ne suffit pas.",
+      "chooseNow": "Choisissez le technicien dans l'onglet Planification.",
+      "chooseLater": "Le technicien se choisit quand l'OT est en planification."
     },
     "loading": "Chargement de l'OT…",
     "backToOrigin": "Retour",
