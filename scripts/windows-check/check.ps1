@@ -1,6 +1,8 @@
 # Checks a built Maintafox installer on a clean Windows machine (see windows-check.yml).
 # Expects installer/*-setup.exe (and previous/*-setup.exe with -Upgrade). Writes to -Out.
-param([Parameter(Mandatory)][string]$Out, [switch]$Upgrade)
+# -Seed: a throwaway build of the previous version that fills its database with the invented demo
+# plant and users before the published previous version is installed (never shipped).
+param([Parameter(Mandatory)][string]$Out, [switch]$Upgrade, [string]$Seed = "")
 
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -16,6 +18,13 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Namespace Win -Name User -MemberDefinition @"
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr window);
 [DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr window, uint message, System.IntPtr w, System.IntPtr l);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)]
+public static extern System.IntPtr FindWindowEx(System.IntPtr parent, System.IntPtr after, string className, string title);
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr window, out uint process);
+[DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr window, out RECT rect);
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, System.UIntPtr extra);
+public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
 "@
 
 function Note($text) {
@@ -106,11 +115,70 @@ function Check-Database($label) {
   Note "OK: $label : database present ($([math]::Round($size / 1KB)) KB)"
 }
 
+# A window of the given class that belongs to the app, or zero.
+function AppWindow($className) {
+  $ids = @(Running | ForEach-Object { $_.Id })
+  $window = [IntPtr]::Zero
+  do {
+    $window = [Win.User]::FindWindowEx([IntPtr]::Zero, $window, $className, [NullString]::Value)
+    if ($window -ne [IntPtr]::Zero) {
+      [uint32]$owner = 0
+      [void][Win.User]::GetWindowThreadProcessId($window, [ref]$owner)
+      if ($ids -contains [int]$owner) { return $window }
+    }
+  } while ($window -ne [IntPtr]::Zero)
+  return [IntPtr]::Zero
+}
+
+# Opens the tray icon's menu (the message the icon sends on a right click) and clicks its last item,
+# "Quitter", with the mouse.
+function Quit-FromTray($label) {
+  $tray = AppWindow "tray_icon_app"
+  if ($tray -eq [IntPtr]::Zero) { Fail "no tray icon window" }
+  [void][Win.User]::SetCursorPos(500, 400)
+  [void][Win.User]::PostMessage($tray, 6002, [IntPtr]::Zero, [IntPtr]0x0205)
+  if (-not (Wait-Until { (AppWindow "#32768") -ne [IntPtr]::Zero } 20)) { Fail "the tray menu did not open" }
+  Start-Sleep -Seconds 1
+  DesktopShot "tray-menu"
+  $rect = New-Object Win.User+RECT
+  [void][Win.User]::GetWindowRect((AppWindow "#32768"), [ref]$rect)
+  [void][Win.User]::SetCursorPos([int](($rect.Left + $rect.Right) / 2), $rect.Bottom - 14)
+  Start-Sleep -Milliseconds 500
+  [Win.User]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero) # left button down
+  [Win.User]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero) # left button up
+  if (-not (Wait-Until { (Running).Count -eq 0 } 30)) { Fail "the app still runs after Quitter" }
+  if (-not (Select-String -Path "$Out/$label.log" -Pattern "Quit requested from tray" -Quiet)) {
+    Fail "the app ended without Quitter being received"
+  }
+  Note "OK: Quitter in the tray menu ends the app"
+  Start-Sleep -Seconds 3
+}
+
 # The end of the process: the window's close button only sends the app to the tray.
 function Stop-App {
   Running | Stop-Process -Force
   if (-not (Wait-Until { (Running).Count -eq 0 } 30)) { Fail "the app did not stop" }
   Start-Sleep -Seconds 3
+}
+
+# The invented plant and users, written by the previous version's own demo seeder.
+function Seed-Data {
+  $env:MAINTAFOX_SEED_DEMO = "1"
+  $env:NO_COLOR = "1"
+  $log = "$Out/seed.log"
+  $p = Start-Process -FilePath (Resolve-Path $Seed).Path -PassThru `
+    -RedirectStandardOutput $log -RedirectStandardError "$Out/seed.err.log"
+  $done = Wait-Until {
+    $p.HasExited -or (Select-String -Path $log -Pattern "startup::complete|COLD_START_BUDGET_EXCEEDED" -Quiet)
+  } 300
+  $env:MAINTAFOX_SEED_DEMO = $null
+  if ($p.HasExited -or -not $done) { Fail "the seeding build did not finish its startup" }
+  if (-not (Select-String -Path $log -Pattern "seeding developer demo plant" -Quiet)) { Fail "nothing was seeded" }
+  $failed = @(Select-String -Path $log -Pattern "seed returned error")
+  $failed | ForEach-Object { Note "    $($_.Line)" }
+  if ($failed.Count -gt 0) { Fail "$($failed.Count) demo seeder(s) failed" }
+  Stop-App
+  Check-Database "seeded"
 }
 
 # The runner is elevated, so the web view takes its debugging port only from the machine policy.
@@ -121,6 +189,7 @@ New-ItemProperty -Path $policy -Name "maintafox.exe" -Value "--remote-debugging-
 if (Test-Path $db) { Fail "a database is there before the install: the machine is not clean" }
 
 if ($Upgrade) {
+  if ($Seed) { Seed-Data }
   Install "previous" "install 0.9.3"
   Start-App "old-version"
   Check-Database "old-version"
@@ -128,8 +197,16 @@ if ($Upgrade) {
   Install "installer" "install over it"
   Start-App "upgraded"
   Check-Database "upgraded"
+  if (-not (Select-String -Path "$Out/upgraded.log" -Pattern "Migrations complete" -Quiet)) {
+    Fail "the upgrade did not complete its migrations"
+  }
+  Note "OK: upgraded : migrations complete"
   Stop-App
-  Note "RESULT: upgrade check passed (on a database with no plant and no user data)"
+  if ($Seed) {
+    Note "RESULT: upgrade check passed on a database with the invented demo plant and users (their content was not read back after the upgrade)"
+  } else {
+    Note "RESULT: upgrade check passed (on a database with no plant and no user data)"
+  }
   exit 0
 }
 
@@ -155,8 +232,8 @@ if ((Running).Count -gt 0) {
   Note "OK: opening it again shows the same window"
 }
 
-# A new process on the database of the first start.
-Stop-App
+# Quitter, then a new process on the database of the first start.
+if ((Running).Count -gt 0) { Quit-FromTray "first-start" }
 Start-App "second-start"
 Check-Database "second-start"
 Stop-App
@@ -167,5 +244,5 @@ Start-Process -FilePath $uninstaller -ArgumentList "/S" -Wait
 if (-not (Wait-Until { -not (Test-Path $script:exe) } 120)) { Fail "the program is still there after uninstall" }
 Note "OK: uninstalled (silent)"
 Note "  data folder kept after uninstall: $(Test-Path $db)"
-Note "RESULT: fresh install check passed (the tray menu's Quitter was not used)"
+Note "RESULT: fresh install check passed"
 exit 0

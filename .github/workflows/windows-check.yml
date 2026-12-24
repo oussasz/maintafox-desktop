@@ -1,9 +1,11 @@
 name: Windows installer check
 
 # Runs an already built test installer on a GitHub Windows machine: silent install, start,
-# screenshot, database, close, start again, uninstall; then the same installer over 0.9.3.
-# It builds nothing and uses no licence, account or data. Which build: scripts/windows-check/run-id.txt
-# (the "Test installer (Windows)" run that produced the installer).
+# screenshot, database, close, start again, Quitter, uninstall; then the same installer over 0.9.3,
+# empty and with an invented demo plant. It uses no licence, account or real data. The only build is
+# a throwaway 0.9.3 with its demo seeder switched on, to make that data; it is never shipped.
+# Which build is checked: scripts/windows-check/run-id.txt (the "Test installer (Windows)" run that
+# produced the installer).
 
 on:
   push:
@@ -18,13 +20,14 @@ jobs:
   check:
     name: ${{ matrix.name }}
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: "Fresh install", key: "fresh", previous: "" }
-          - { name: "Upgrade over 0.9.3", key: "upgrade", previous: "v0.9.3" }
+          - { name: "Fresh install", key: "fresh", previous: "", seed: false }
+          - { name: "Upgrade over 0.9.3", key: "upgrade", previous: "v0.9.3", seed: false }
+          - { name: "Upgrade over 0.9.3 with data", key: "upgrade-data", previous: "v0.9.3", seed: true }
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -55,9 +58,52 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release download ${{ matrix.previous }} --pattern "*-setup.exe" --dir previous
 
+      - name: Reuse the seeding build
+        if: matrix.seed
+        id: seed
+        uses: actions/cache@v4
+        with:
+          path: seed/maintafox.exe
+          key: seed-build-v0.9.3-1
+
+      - name: Get the 0.9.3 sources
+        if: matrix.seed && steps.seed.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.previous }}
+          path: seed-src
+          persist-credentials: false
+
+      - name: Setup pnpm
+        if: matrix.seed && steps.seed.outputs.cache-hit != 'true'
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          package_json_file: seed-src/package.json
+
+      - name: Build 0.9.3 with its demo seeder switched on
+        if: matrix.seed && steps.seed.outputs.cache-hit != 'true'
+        shell: pwsh
+        working-directory: seed-src
+        env:
+          SQLX_OFFLINE: "true"
+        run: |
+          $file = "src-tauri/src/startup.rs"
+          $code = Get-Content -Raw $file
+          $gates = '#\[cfg\(debug_assertions\)\]\r?\n(?=\s*(if std::env::var\("MAINTAFOX_SEED_DEMO"\)|async fn seed_developer_demo_plant))'
+          $found = [regex]::Matches($code, $gates).Count
+          if ($found -ne 2) { Write-Host "::error::expected 2 debug gates around the demo seed, found $found"; exit 1 }
+          Set-Content -Path $file -Value ([regex]::Replace($code, $gates, "")) -NoNewline
+          pnpm install --frozen-lockfile
+          pnpm tauri build --no-bundle
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::tauri build failed."; exit 1 }
+          New-Item -ItemType Directory -Force ../seed | Out-Null
+          Copy-Item src-tauri/target/release/maintafox.exe ../seed/
+
       - name: Check
         shell: pwsh
-        run: ./scripts/windows-check/check.ps1 -Out check -Upgrade:$${{ matrix.previous != '' }}
+        run: |
+          $seed = if ("${{ matrix.seed }}" -eq "true") { "seed/maintafox.exe" } else { "" }
+          ./scripts/windows-check/check.ps1 -Out check -Upgrade:$${{ matrix.previous != '' }} -Seed $seed
 
       - name: Keep the screenshots and logs
         if: always()
