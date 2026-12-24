@@ -1511,8 +1511,8 @@
       "code": "Code",
       "name": "Name",
       "active": "Warehouse active",
-      "locationCode": "Location code",
-      "locationName": "Location name",
+      "locationCode": "Code",
+      "locationName": "Name",
       "defaultBin": "Default location"
     },
     "actions": {
@@ -1527,7 +1527,7 @@
       "warehouseCode": "e.g. MAG-01",
       "warehouseName": "e.g. Main store",
       "locationCode": "e.g. A-01-02",
-      "locationName": "e.g. Aisle A, rack 1, shelf 2"
+      "locationName": "e.g. Aisle A"
     }
   },
   "nonStock": {

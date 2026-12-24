@@ -132,6 +132,8 @@ const DialogOpening = React.forwardRef<
           "mf-dialog fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%]",
           mfModal.content,
           "max-h-[calc(100dvh-2rem)] overflow-y-auto",
+          // One long unbroken line must not widen the whole window (buttons past its edge).
+          "[&>*]:min-w-0",
           STICKY_FOOTER,
           className,
         )}
