@@ -296,6 +296,13 @@ pub struct InterventionRequest {
     /// Paused hours before screening (they extend the response deadline).
     #[serde(default)]
     pub sla_paused_response_hours: f64,
+    /// The site of the request lets its declarer approve and convert it
+    /// (`di::access::DECLARER_DECISION_SETTING`); filled by the reads of `di::queries`.
+    #[serde(default)]
+    pub declarer_may_decide: bool,
+    /// Approved by the person who declared it, as the site allowed; filled the same way.
+    #[serde(default)]
+    pub approved_by_declarer: bool,
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -608,6 +615,8 @@ fn map_columns(row: &QueryResult) -> AppResult<InterventionRequest> {
             .ok()
             .flatten()
             .unwrap_or(0.0),
+        declarer_may_decide: false,
+        approved_by_declarer: false,
     })
 }
 

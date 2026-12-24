@@ -294,20 +294,26 @@ pub async fn check_convert(db: &impl ConnectionTrait, map: &AccessMap, di_id: i6
     Ok(anchor)
 }
 
+/// Site rule: the person who declared a request may approve it and convert it.
+pub const DECLARER_DECISION_SETTING: &str = "di.allow_declarer_decision";
+
 /// Separation of duties on requests (L1-34, owner decision 2026-11-12): the person who declared a
 /// request (`submitter_id`) cannot approve it nor convert it into a work order; another person
 /// must, as for purchases (`GATE_PROC_SELF_APPROVAL`). Checked by the approve and convert
 /// commands after the rights.
+///
+/// The site of the request may lift it ([`DECLARER_DECISION_SETTING`], owner decision 2026-12-24).
+/// Returns whether the declarer decides here themself under that rule, for the audit trail.
 pub async fn check_not_declarer(
     db: &impl ConnectionTrait,
     di_id: i64,
     user_id: i64,
     step: DiDecision,
-) -> AppResult<()> {
+) -> AppResult<bool> {
     let row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT submitter_id FROM intervention_requests WHERE id = ?",
+            "SELECT submitter_id, org_node_id FROM intervention_requests WHERE id = ?",
             [di_id.into()],
         ))
         .await?
@@ -317,6 +323,12 @@ pub async fn check_not_declarer(
         })?;
     let submitter: Option<i64> = row.try_get("", "submitter_id").ok();
     if submitter == Some(user_id) {
+        let node: Option<i64> = row.try_get("", "org_node_id").ok();
+        if let Some(node) = node {
+            if declarer_may_decide_at(db, node).await? {
+                return Ok(true);
+            }
+        }
         return Err(AppError::ValidationFailed(vec![match step {
             DiDecision::Approve => {
                 "GATE_DI_SELF_APPROVAL: you declared this request; another person must approve it.".to_string()
@@ -326,6 +338,53 @@ pub async fn check_not_declarer(
                     .to_string()
             }
         }]));
+    }
+    Ok(false)
+}
+
+/// Whether the site of `node` lets declarers decide on their own requests.
+async fn declarer_may_decide_at(db: &impl ConnectionTrait, node: i64) -> AppResult<bool> {
+    let Some(site) = crate::planning::weekly_schedule::planning_site_of_node(db, node).await? else {
+        return Ok(false);
+    };
+    Ok(crate::settings::site::site_setting(db, site, DECLARER_DECISION_SETTING).await? == Some(true))
+}
+
+/// Fills `declarer_may_decide` and `approved_by_declarer` of requests read for a screen or a print.
+pub(crate) async fn mark_declarer_decisions(
+    db: &impl ConnectionTrait,
+    requests: &mut [super::domain::InterventionRequest],
+) -> AppResult<()> {
+    if requests.is_empty() {
+        return Ok(());
+    }
+    let ids = requests.iter().map(|r| r.id.to_string()).collect::<Vec<_>>().join(",");
+    let approved: std::collections::HashSet<i64> = db
+        .query_all(Statement::from_string(
+            DbBackend::Sqlite,
+            format!(
+                "SELECT DISTINCT r.id AS id FROM di_review_events e \
+                   JOIN intervention_requests r ON r.id = e.di_id \
+                  WHERE r.id IN ({ids}) AND e.event_type = 'approved' AND e.actor_id = r.submitter_id"
+            ),
+        ))
+        .await?
+        .iter()
+        .map(|row| row.try_get::<i64>("", "id"))
+        .collect::<Result<_, _>>()?;
+    let mut by_node = std::collections::HashMap::<i64, bool>::new();
+    for request in requests {
+        let node = request.org_node_id;
+        let allowed = match by_node.get(&node) {
+            Some(allowed) => *allowed,
+            None => {
+                let allowed = declarer_may_decide_at(db, node).await?;
+                by_node.insert(node, allowed);
+                allowed
+            }
+        };
+        request.declarer_may_decide = allowed;
+        request.approved_by_declarer = approved.contains(&request.id);
     }
     Ok(())
 }

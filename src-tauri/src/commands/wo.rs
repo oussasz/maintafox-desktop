@@ -2327,8 +2327,18 @@ pub async fn save_verification(
             wo_id: Some(result.1.id),
             action: "verification_saved".into(),
             actor_id: Some(i64::from(user.user_id)),
-            summary: Some("Technical verification recorded".into()),
-            details_json: None,
+            summary: Some(
+                if result.0.self_verified {
+                    "Technical verification recorded by the person who did the work (site rule)"
+                } else {
+                    "Technical verification recorded"
+                }
+                .into(),
+            ),
+            details_json: result
+                .0
+                .self_verified
+                .then(|| serde_json::json!({ "self_verified": true }).to_string()),
             requires_step_up: false,
             apply_result: "applied".into(),
         },

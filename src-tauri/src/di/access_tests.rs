@@ -698,8 +698,36 @@ async fn the_declarer_of_a_request_neither_approves_nor_converts_it() {
             }
             other => panic!("{step:?}: the declarer must be refused, got {other:?}"),
         }
-        access::check_not_declarer(&f.db, di, i64::from(f.plant), step)
+        let alone = access::check_not_declarer(&f.db, di, i64::from(f.plant), step)
             .await
             .expect("another person decides");
+        assert!(!alone);
     }
+}
+
+/// Owner decision 2026-12-24: a site may let the declarer decide on their own request; it is told
+/// apart for the audit trail, and another site keeps two people.
+#[tokio::test]
+async fn a_site_may_let_the_declarer_decide_on_their_own_request() {
+    use crate::settings::site_rule_tests::set_rule;
+    let f = fixture().await;
+    let here = create(&f.db, f.eq_a, f.t.site_a, f.site, "Declared after a phone call").await;
+    let elsewhere = create(&f.db, f.eq_b, f.t.site_b, f.site, "Declared for the other site").await;
+    set_rule(&f.db, f.t.site_a, access::DECLARER_DECISION_SETTING, true).await;
+    for step in [access::DiDecision::Approve, access::DiDecision::Convert] {
+        let decide = |di: i64, user: i32| access::check_not_declarer(&f.db, di, i64::from(user), step);
+        assert!(decide(here, f.site).await.expect("allowed at this site"), "{step:?}");
+        assert!(!decide(here, f.plant).await.expect("someone else"), "{step:?}");
+        assert!(
+            decide(elsewhere, f.site).await.is_err(),
+            "{step:?}: the other site is strict"
+        );
+    }
+    set_rule(&f.db, f.t.site_a, access::DECLARER_DECISION_SETTING, false).await;
+    assert!(
+        access::check_not_declarer(&f.db, here, i64::from(f.site), access::DiDecision::Approve)
+            .await
+            .is_err(),
+        "switched off again"
+    );
 }

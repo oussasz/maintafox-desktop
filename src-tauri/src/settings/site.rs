@@ -41,6 +41,16 @@ pub const SITE_SETTINGS: &[SiteSettingDefinition] = &[
         key: crate::wo::depannage_validation::AUTO_VALIDATION_SETTING,
         default: false,
     },
+    // The declarer of a request may approve and convert it (`di::access::check_not_declarer`).
+    SiteSettingDefinition {
+        key: crate::di::access::DECLARER_DECISION_SETTING,
+        default: false,
+    },
+    // The person who did the work may verify it (`wo::self_verification`).
+    SiteSettingDefinition {
+        key: crate::wo::self_verification::SELF_VERIFICATION_SETTING,
+        default: false,
+    },
 ];
 
 pub fn site_definition(key: &str) -> Option<&'static SiteSettingDefinition> {
@@ -80,6 +90,61 @@ pub async fn site_setting<C: ConnectionTrait>(db: &C, site_node_id: i64, key: &s
     })
 }
 
+/// Whether the rule `key` was on at `site` when something was done at `at`, from its audited changes
+/// (including those made at the nodes the site replaced, as [`list_site_setting_events`]). The two
+/// clocks may differ by [`MAX_CLOCK_SKEW_MINUTES`], so a value in force within that margin counts.
+///
+/// Strict when it is not known: no change recorded, or one whose time cannot be read. A stored
+/// "off" whose own change has not arrived yet counts from its time.
+pub(crate) async fn site_setting_was_on<C: ConnectionTrait>(
+    db: &C,
+    site_node_id: i64,
+    key: &str,
+    at: chrono::DateTime<Utc>,
+) -> AppResult<bool> {
+    let rows = db
+        .query_all(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!(
+                "SELECT e.changed_at AS at, e.new_value_json AS value, 0 AS stored, e.id AS seq \
+                   FROM site_setting_events e \
+                  WHERE (e.site_node_id = ? OR e.site_node_id IN ({})) AND e.setting_key = ? \
+                 UNION ALL \
+                 SELECT s.updated_at, s.value_json, 1, 0 FROM site_settings s \
+                  WHERE s.site_node_id = ? AND s.setting_key = ?",
+                crate::org::validation::NODES_REPLACED_BY_SQL
+            ),
+            [
+                site_node_id.into(),
+                site_node_id.into(),
+                key.into(),
+                site_node_id.into(),
+                key.into(),
+            ],
+        ))
+        .await?;
+    let mut changes = Vec::with_capacity(rows.len());
+    for r in &rows {
+        let value = bool_of(get::<Option<String>>(r, "value")?.as_deref()).unwrap_or(false);
+        let stored = get::<i64>(r, "stored")? != 0;
+        if stored && value {
+            // A rule switched on counts through its audited change only.
+            continue;
+        }
+        let Some(changed) = get::<Option<String>>(r, "at")?.as_deref().and_then(instant) else {
+            return Ok(false);
+        };
+        changes.push((changed, get::<i64>(r, "seq")?, value));
+    }
+    changes.sort_unstable();
+    let margin = chrono::Duration::minutes(MAX_CLOCK_SKEW_MINUTES);
+    let before = changes.iter().rev().find(|(t, _, _)| *t <= at - margin);
+    let around = changes
+        .iter()
+        .any(|(t, _, on)| *on && *t > at - margin && *t <= at + margin);
+    Ok(around || before.is_some_and(|(_, _, on)| *on))
+}
+
 /// A rule at one planning site, for the Settings screen.
 #[derive(Debug, Clone, Serialize)]
 pub struct SiteSettingView {
@@ -94,6 +159,9 @@ pub struct SiteSettingView {
     pub updated_by_name: Option<String>,
     pub updated_at: Option<String>,
     pub row_version: Option<i64>,
+    /// This month's decisions made at the site by the person the rule normally excludes; `None`
+    /// for a rule that is not counted (`settings::self_decisions`).
+    pub self_decisions_this_month: Option<i64>,
 }
 
 /// Nodes of a draft organisation structure are not sites yet: a rule set on one would be in force
@@ -122,14 +190,17 @@ pub async fn list_site_settings(db: &DatabaseConnection, key: &str) -> AppResult
             [key.into()],
         ))
         .await?;
+    let counts = super::self_decisions::this_month(db, key).await?;
     rows.iter()
         .map(|r| {
+            let site: i64 = get(r, "site_node_id")?;
             let value_json: Option<String> = get(r, "value_json")?;
             let parsed = value_json
                 .as_deref()
                 .map(|v| serde_json::from_str::<bool>(v.trim()).ok());
             Ok(SiteSettingView {
-                site_node_id: get(r, "site_node_id")?,
+                site_node_id: site,
+                self_decisions_this_month: counts.as_ref().map(|c| c.get(&site).copied().unwrap_or(0)),
                 site_code: get(r, "site_code")?,
                 site_name: get(r, "site_name")?,
                 value: parsed.flatten(),

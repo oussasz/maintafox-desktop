@@ -21,6 +21,8 @@ mod access_tests;
 #[cfg(test)]
 mod lock_removal_tests;
 #[cfg(test)]
+mod locked_rules_tests;
+#[cfg(test)]
 mod requirement_rules_tests;
 #[cfg(test)]
 mod safety_content_tests;

@@ -612,7 +612,7 @@ pub async fn approve_di(
     let user = require_session!(state);
     require_on_di(&state, user.user_id, crate::rbac::permissions::DI_APPROVE, input.di_id).await?;
     // L1-34: the declarer of the request does not approve it.
-    access::check_not_declarer(
+    let by_declarer = access::check_not_declarer(
         &state.db,
         input.di_id,
         i64::from(user.user_id),
@@ -628,8 +628,15 @@ pub async fn approve_di(
             di_id: Some(di.id),
             action: "approved".into(),
             actor_id: Some(i64::from(user.user_id)),
-            summary: Some("DI approuvée.".into()),
-            details_json: None,
+            summary: Some(
+                if by_declarer {
+                    "DI approuvée par son demandeur (règle du site)."
+                } else {
+                    "DI approuvée."
+                }
+                .into(),
+            ),
+            details_json: by_declarer.then(|| serde_json::json!({ "self_approved": true }).to_string()),
             requires_step_up: false,
             apply_result: "applied".into(),
         },
@@ -899,7 +906,7 @@ pub async fn convert_di_to_wo(
     // anchored (`conversion` copies the request's org node into `work_orders.entity_id`).
     access::require_convert(&state.db, &state.permission_cache, user.user_id, input.di_id).await?;
     // L1-34: the declarer of the request does not convert it.
-    access::check_not_declarer(
+    let by_declarer = access::check_not_declarer(
         &state.db,
         input.di_id,
         i64::from(user.user_id),
@@ -919,7 +926,8 @@ pub async fn convert_di_to_wo(
             details_json: Some(
                 serde_json::json!({
                     "wo_id": result.wo_id,
-                    "wo_code": result.wo_code
+                    "wo_code": result.wo_code,
+                    "self_converted": by_declarer
                 })
                 .to_string(),
             ),
