@@ -1541,7 +1541,7 @@ pub async fn add_personnel_labor(
 
 /// Whether the user may see people other than himself (training or personnel view right).
 async fn can_see_staff_register(
-    state: &State<'_, AppState>,
+    state: &AppState,
     user: &crate::auth::session_manager::AuthenticatedUser,
 ) -> AppResult<bool> {
     match crate::commands::qualification::require_any_permission(
@@ -1562,10 +1562,15 @@ async fn can_see_staff_register(
 /// technician can always book his hours.
 #[tauri::command]
 pub async fn list_wo_labor_people(state: State<'_, AppState>) -> AppResult<Vec<labor::WoLaborPerson>> {
+    list_wo_labor_people_impl(state.inner()).await
+}
+
+/// The command body, callable with an `AppState` (command-level tests).
+pub(crate) async fn list_wo_labor_people_impl(state: &AppState) -> AppResult<Vec<labor::WoLaborPerson>> {
     let user = require_session!(state);
     require_permission!(state, &user, crate::rbac::permissions::OT_VIEW, PermissionScope::Global);
-    let own = crate::commands::qualification::linked_personnel_id(&state, user.user_id).await?;
-    if can_see_staff_register(&state, &user).await? {
+    let own = crate::commands::qualification::linked_personnel_id(state, user.user_id).await?;
+    if can_see_staff_register(state, &user).await? {
         labor::list_labor_people(&state.db, None, own).await
     } else {
         match own {

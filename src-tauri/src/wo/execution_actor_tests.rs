@@ -570,7 +570,7 @@ async fn the_creator_cancels_their_own_draft_but_not_once_it_is_released() {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 /// An application state signed in as `user_id` (a session row stored, as at sign-in).
-pub(super) async fn state_for(db: &DatabaseConnection, user_id: i32) -> crate::state::AppState {
+pub(crate) async fn state_for(db: &DatabaseConnection, user_id: i32) -> crate::state::AppState {
     let state = crate::state::AppState::new(db.clone());
     let (session_id, expires) = {
         let mut guard = state.session.write().await;

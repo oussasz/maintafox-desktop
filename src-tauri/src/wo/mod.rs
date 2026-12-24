@@ -61,7 +61,7 @@ mod depannage_validation_tests;
 #[cfg(test)]
 mod execution_actor_sync_tests;
 #[cfg(test)]
-mod execution_actor_tests;
+pub(crate) mod execution_actor_tests;
 #[cfg(test)]
 mod execution_tests;
 #[cfg(test)]

@@ -9,13 +9,13 @@ use crate::errors::AppError;
 use crate::permit::requirement_rules::{self as rules, reasons};
 use crate::wo::workflow::actions::permit_requirement::{self as req, WoPermitRequirementInput, WoPermitRuleClearInput};
 
-async fn exec(db: &DatabaseConnection, sql: &str) {
+pub(super) async fn exec(db: &DatabaseConnection, sql: &str) {
     db.execute(Statement::from_string(DbBackend::Sqlite, sql.to_string()))
         .await
         .unwrap_or_else(|e| panic!("{sql}: {e}"));
 }
 
-async fn scalar(db: &DatabaseConnection, sql: &str) -> i64 {
+pub(super) async fn scalar(db: &DatabaseConnection, sql: &str) -> i64 {
     db.query_one(Statement::from_string(DbBackend::Sqlite, sql.to_string()))
         .await
         .unwrap_or_else(|e| panic!("{sql}: {e}"))
@@ -24,7 +24,7 @@ async fn scalar(db: &DatabaseConnection, sql: &str) -> i64 {
         .unwrap_or_else(|e| panic!("{sql}: {e}"))
 }
 
-fn code_of(err: &AppError) -> String {
+pub(super) fn code_of(err: &AppError) -> String {
     match err {
         AppError::OrgValidationFailed(issues) => issues.first().map(|i| i.code.clone()).unwrap_or_default(),
         other => format!("{other:?}"),
@@ -32,7 +32,7 @@ fn code_of(err: &AppError) -> String {
 }
 
 /// Seeded database with a pump (class PUMP, installed on a site) and a classification for requests.
-async fn setup() -> DatabaseConnection {
+pub(super) async fn setup() -> DatabaseConnection {
     let db = crate::db::test_db::seeded().await;
     crate::assets::taxonomy_reference::ensure_equipment_taxonomy_reference_integrity(&db)
         .await
@@ -68,7 +68,7 @@ async fn setup() -> DatabaseConnection {
     db
 }
 
-async fn admin(db: &DatabaseConnection) -> i64 {
+pub(super) async fn admin(db: &DatabaseConnection) -> i64 {
     scalar(db, "SELECT id FROM user_accounts WHERE username = 'admin'").await
 }
 
@@ -83,7 +83,7 @@ async fn convert(db: &DatabaseConnection, actor: i64) -> crate::di::conversion::
 }
 
 /// An approved request on the pump (flagged "sécurité" when `safety`), converted to a work order.
-async fn convert_request(
+pub(super) async fn convert_request(
     db: &DatabaseConnection,
     actor: i64,
     safety: bool,

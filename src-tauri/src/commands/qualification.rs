@@ -71,7 +71,7 @@ pub(crate) async fn first_held_permission<'p>(
 /// Training or personnel view: who holds what.
 pub(crate) const PEOPLE_VIEW: &[&str] = &[crate::rbac::permissions::TRN_VIEW, crate::rbac::permissions::PER_VIEW];
 
-pub(crate) async fn linked_personnel_id(state: &State<'_, AppState>, user_id: i32) -> AppResult<Option<i64>> {
+pub(crate) async fn linked_personnel_id(state: &AppState, user_id: i32) -> AppResult<Option<i64>> {
     let row = state
         .db
         .query_one(Statement::from_sql_and_values(
