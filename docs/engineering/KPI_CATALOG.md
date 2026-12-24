@@ -3477,3 +3477,36 @@ Displayed:
 
 Status:
 Implemented
+
+KPI Name:
+Failure modes Pareto
+
+Module:
+Reliability
+
+Level:
+Tactical
+
+Purpose:
+Which failure modes cause the most failures, cost or downtime.
+
+Formula:
+Unplanned `failure_events` of the period grouped by failure mode; count, sum of work order / history cost, or sum of downtime hours. The mode is the value of the governed list `WORK.FAILURE_MODES` (`reference_values`); a failure without a mode, or holding an old id that is not in that list, counts as « no mode » and takes no other name.
+
+Inputs:
+- `failure_events`, `reference_values`, `work_orders.total_cost`, `wo_history_records` costs
+
+Required fields:
+- `failure_events.failure_mode_id`, `is_planned`
+
+Permission:
+As the failure mode Pareto read (reliability view)
+
+Trend sense:
+up-bad
+
+Displayed:
+- Role dashboards « Failure modes », reliability report (PDF, Excel)
+
+Status:
+Implemented

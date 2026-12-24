@@ -53,6 +53,8 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 - Planning: a work order closed, started or cancelled (and a preventive occurrence or request no
   longer waiting) leaves the backlog and every count at once, comes back if reopened to planning, and
   « Commit to schedule » refuses it when opened, in plain words.
+- Dashboard « Failure modes » and the reliability report name the failure mode of each failure (every
+  one showed as « no mode »).
 - Phone: a work order photo taken or refused is kept until the app is closed, another person signs
   in, the phone is erased or it is deleted, and photos are never attached or shown under another
   person; the phone stays open while it is used and is unlocked in place; a session that reaches its
