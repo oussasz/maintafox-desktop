@@ -1187,7 +1187,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
             <h3 className="text-sm font-semibold">
               {delayIntent === "pause" ? t("execution.pauseTitle") : t("execution.holdTitle")}
             </h3>
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="field-row grid gap-3 md:grid-cols-2">
               <div className="space-y-1">
                 <Label>{t("execution.delayReason")}</Label>
                 <ReferenceCombobox
@@ -2141,7 +2141,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                   })}
                 </p>
               ) : null}
-              <div className="grid grid-cols-2 gap-2">
+              <div className="field-row grid grid-cols-2 gap-2">
                 <div className="space-y-1">
                   <Label htmlFor="wo-end-labor-date">{t("execution.endLabor.date")}</Label>
                   <DateField id="wo-end-labor-date" value={endDate} onChange={setEndDate} />
@@ -2273,7 +2273,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                 <Label>{t("execution.laborDialog.date")}</Label>
                 <DateField value={laborDate} onChange={(v) => setLaborDate(v)} />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="field-row grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label>{t("execution.laborDialog.startTime")}</Label>
                   <TimeInput value={laborStart} onChange={(v) => setLaborStart(v)} />

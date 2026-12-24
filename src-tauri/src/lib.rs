@@ -141,12 +141,21 @@ pub fn run() {
 
         // Local AI assistants (ADR-006): the engine is started on first use only.
         app.manage(ai::AiRuntime::new(app.handle()));
+        app.manage(notifications::phone_orders::PhoneOrderNotices::default());
 
         // Graceful shutdown on main window destruction
         let shutdown_handle = app.handle().clone();
         app.get_webview_window("main")
             .expect("main window must exist")
             .on_window_event(move |event| {
+                // The phone's new-order notification is raised only while the app is off screen.
+                #[cfg(mobile)]
+                if matches!(event, tauri::WindowEvent::Suspended | tauri::WindowEvent::Resumed) {
+                    if let Some(notices) = shutdown_handle.try_state::<notifications::phone_orders::PhoneOrderNotices>()
+                    {
+                        notices.set_on_screen(matches!(event, tauri::WindowEvent::Resumed));
+                    }
+                }
                 // The window stays open while an update is between its backup and the restart.
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     if crate::updater::writes_barred() {
@@ -380,6 +389,7 @@ pub fn run() {
         commands::notifications::get_unread_count,
         commands::notifications::list_pending_os_toasts,
         commands::notifications::show_os_toast,
+        commands::notifications::set_phone_order_notice_texts,
         commands::notifications::get_notification_channel_status,
         commands::notifications::mark_notification_read,
         commands::notifications::acknowledge_notification,
@@ -879,6 +889,7 @@ pub fn run() {
         commands::assets::search_assets,
         commands::assets::get_equipment_registry_metrics,
         commands::assets::suggest_picker_assets,
+        commands::home::list_breakdown_stops,
         commands::assets::suggest_asset_codes,
         commands::assets::suggest_asset_names,
         commands::assets::get_asset_binding_summary,
@@ -1099,6 +1110,7 @@ pub fn run() {
         commands::analytics_dashboard::save_analytics_dashboard_layout,
         commands::role_dashboard::get_role_dashboard_kpis,
         commands::permit::list_permit_types,
+        commands::permit::preview_permit_requirement,
         commands::permit::upsert_permit_type,
         commands::permit::list_work_permits,
         commands::permit::get_work_permit,

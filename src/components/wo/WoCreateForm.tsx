@@ -12,6 +12,8 @@ import { useTranslation } from "react-i18next";
 
 import { AssetPicker } from "@/components/assets/AssetPicker";
 import { UrgencySelect } from "@/components/common/urgency/UrgencySelect";
+import { PermitPreviewNote } from "@/components/permits/PermitPreviewNote";
+import { usePermitPreview } from "@/components/permits/use-permit-preview";
 import { fromDateTimeLocal, toDateTimeLocal } from "@/components/planning/planning-model";
 import { FormField } from "@/components/ui/FormField";
 import { Button } from "@/components/ui/button";
@@ -289,6 +291,17 @@ export function WoCreateForm({
   const selectedEquipmentId =
     selectedAsset != null && selectedAsset.id > 0 ? selectedAsset.id : null;
 
+  // Told before saving, from the plant's rules; the engine applies them again when it saves. For a
+  // draft it also knows what was lifted on it, and what comes back at another site.
+  const permitPreview = usePermitPreview(
+    initial != null
+      ? { wo_id: initial.id, equipment_id: selectedEquipmentId, work_type_code: typeCode || null }
+      : selectedEquipmentId == null
+        ? null
+        : { equipment_id: selectedEquipmentId, work_type_code: typeCode || null },
+  );
+  const permitByRule = permitPreview.items.length > 0;
+
   const currentErrors = useMemo(
     () =>
       validate(
@@ -538,6 +551,7 @@ export function WoCreateForm({
             error={null}
           />
         </FormField>
+        <PermitPreviewNote preview={permitPreview} subject="order" />
 
         {/* Urgency */}
         <FormField
@@ -590,10 +604,12 @@ export function WoCreateForm({
 
         {/* Safety: permit / LOTO gate on start */}
         <WoPermitRequirementField
-          checked={requiresPermit}
+          checked={requiresPermit || permitByRule}
           onCheckedChange={setRequiresPermit}
-          disabled={permitLocked}
-          disabledReason={permitLockedReason}
+          disabled={permitLocked || permitByRule}
+          disabledReason={
+            permitLockedReason ?? (permitByRule ? t("permitPreview.boxLocked") : null)
+          }
         />
       </section>
 
@@ -603,7 +619,7 @@ export function WoCreateForm({
       <section className="space-y-4">
         <h3 className="text-sm font-semibold text-text-primary">{t("detail.sections.planning")}</h3>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="field-row grid grid-cols-2 gap-4">
           {/* Planned Start */}
           <FormField name="plannedStart" label={t("form.plannedStart.label")}>
             <DateTimeField

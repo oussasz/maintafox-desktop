@@ -24,6 +24,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { usePermissions } from "@/hooks/use-permissions";
+import { revealPopup } from "@/lib/reveal-popup";
 import { cn } from "@/lib/utils";
 import {
   getReferenceGovernanceCapabilitiesByCode,
@@ -274,7 +275,10 @@ export function ReferenceCombobox({
       </Button>
 
       {open && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-1 rounded-card border border-surface-border bg-surface-1 p-2 shadow-lg">
+        <div
+          ref={revealPopup}
+          className="scroll-mb-24 absolute left-0 right-0 top-full z-50 mt-1 rounded-card border border-surface-border bg-surface-1 p-2 shadow-lg"
+        >
           <Input
             autoFocus
             value={query}

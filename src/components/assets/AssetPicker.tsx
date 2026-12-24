@@ -31,6 +31,7 @@ import { ListAccessNote } from "@/components/ui/list-access-note";
 import { describeAppError } from "@/lib/app-error";
 import { parseAssetScan } from "@/lib/asset-qr";
 import { useCanReadList } from "@/lib/list-access";
+import { revealPopup } from "@/lib/reveal-popup";
 import { cn } from "@/lib/utils";
 import { searchAssetsPage, suggestPickerAssets } from "@/services/asset-search-service";
 import type { AssetSearchResult } from "@shared/ipc-types";
@@ -189,6 +190,7 @@ export function AssetPicker({
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestGen = useRef(0);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<AssetSearchResult[]>([]);
@@ -264,6 +266,11 @@ export function AssetPicker({
       if (gen === requestGen.current) setLoading(false);
     }
   }, []);
+
+  // The list grows when the results arrive: show all of it again then, not only when it opens.
+  useEffect(() => {
+    if (open) revealPopup(listRef.current);
+  }, [open, loading, items]);
 
   const openAndLoad = useCallback(() => {
     if (disabled) return;
@@ -440,7 +447,7 @@ export function AssetPicker({
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-mono text-sm font-semibold">{value.asset_code}</span>
-              <AssetStatusBadge code={value.status_code} />
+              <AssetStatusBadge code={value.status_code} assetId={value.id} />
               <PickerCriticality asset={value} />
               {value.family_name && (
                 <Badge variant="outline" className="text-[10px]">
@@ -535,9 +542,10 @@ export function AssetPicker({
 
       {open && (
         <div
+          ref={listRef}
           id={listId}
           role="listbox"
-          className="absolute z-50 left-0 right-0 mt-1 rounded-card border border-surface-border bg-surface-0 shadow-lg max-h-72 overflow-y-auto"
+          className="scroll-mb-24 absolute z-50 left-0 right-0 mt-1 rounded-card border border-surface-border bg-surface-0 shadow-lg max-h-72 overflow-y-auto"
         >
           {groupLabel && items.length > 0 && (
             <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-text-muted border-b border-surface-border">
@@ -594,7 +602,7 @@ export function AssetPicker({
                 <span className="font-mono text-xs font-semibold shrink-0">
                   {highlightMatch(asset.asset_code, query)}
                 </span>
-                <AssetStatusBadge code={asset.status_code} />
+                <AssetStatusBadge code={asset.status_code} assetId={asset.id} />
                 <PickerCriticality asset={asset} />
                 {asset.family_name && (
                   <Badge variant="outline" className="text-[10px] ml-auto shrink-0">

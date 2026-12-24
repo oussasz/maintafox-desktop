@@ -44,6 +44,7 @@ import {
 import { dispositionLabelKey } from "@/components/di/disposition-meta";
 import { TERMINAL_DI_STATES, diStatusToI18nKey } from "@/components/di/status-meta";
 import { useRefreshAfterQuestion } from "@/components/di/use-refresh-after-question";
+import { WorkingRulesLink } from "@/components/settings/WorkingRulesLink";
 import { BackToOriginButton } from "@/components/ui/back-to-origin-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -398,12 +399,13 @@ export function DiDetailDialog({
           </section>
           {/* Why there is no approve button */}
           {actions.ownDecisionRefused ? (
-            <p
+            <div
               role="note"
-              className="rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
+              className="space-y-2 rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
             >
-              {t("review.selfDecision")}
-            </p>
+              <p>{t("review.selfDecision")}</p>
+              <WorkingRulesLink onOpen={onClose} />
+            </div>
           ) : null}
 
           {/* The reviewer's question, while the requester has to answer */}

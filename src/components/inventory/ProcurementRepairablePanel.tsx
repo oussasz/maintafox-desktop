@@ -19,6 +19,7 @@ import type { SmartFilterDef } from "@/components/filters/smart-filter-types";
 import { GoodsReturnDialog } from "@/components/inventory/GoodsReturnDialog";
 import { ProcurementAlertCards } from "@/components/inventory/ProcurementAlertCards";
 import {
+  ApprovalBlockerNote,
   ApproverRolesLine,
   useApprovalBlocker,
   useApprovalBlockerFor,
@@ -1077,7 +1078,7 @@ export const ProcurementRepairablePanel = forwardRef<
         });
       }
       if (row.status === "SUBMITTED") {
-        const approveBlocker = approvalBlockerFor(row.requested_by_id);
+        const approveBlocker = approvalBlockerFor(row.requested_by_id, !row.author_may_approve);
         const rejectBlocker = approvalBlockerFor(row.requested_by_id, false);
         actions.push({
           id: "approve",
@@ -1153,7 +1154,7 @@ export const ProcurementRepairablePanel = forwardRef<
         });
       }
       if (row.status === "SUBMITTED") {
-        const approveBlocker = approvalBlockerFor(row.ordered_by_id);
+        const approveBlocker = approvalBlockerFor(row.ordered_by_id, !row.author_may_approve);
         actions.push({
           id: "approve",
           label: t("procurement.purchaseOrders.actions.approve"),
@@ -1950,7 +1951,7 @@ export const ProcurementRepairablePanel = forwardRef<
   );
 
   const requisitionForm = (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className="field-row grid gap-3 md:grid-cols-2">
       <div className="md:col-span-2">{requisitionLinesEditor}</div>
       <div className="space-y-1">
         <Label htmlFor="inv-req-priority">{t("procurement.requisition.priority")}</Label>
@@ -2180,6 +2181,7 @@ export const ProcurementRepairablePanel = forwardRef<
           key={tile.key}
           layout="compact"
           dense
+          valueAtBottom
           title={t(`procurement.dashboard.${tile.key}`)}
           value={formatNumber(tile.value)}
           {...("help" in tile ? { help: tile.help } : {})}
@@ -2198,9 +2200,11 @@ export const ProcurementRepairablePanel = forwardRef<
   };
 
   /** Why the signed-in user cannot approve / reject the open requisition (null: they may try). */
-  const requisitionApprovalBlocker = useApprovalBlocker(
+  const requisitionApproval = useApprovalBlocker(
     selectedRequisition?.requested_by_id ?? null,
+    selectedRequisition?.author_may_approve === true,
   );
+  const requisitionApprovalBlocker = requisitionApproval.reason;
 
   /** Next step of the open requisition, shown next to its lifecycle buttons. */
   const requisitionStepHint = selectedRequisition
@@ -2304,14 +2308,17 @@ export const ProcurementRepairablePanel = forwardRef<
                         columns={reqKanbanColumns}
                         cards={reqKanbanCards}
                         enableDrag={canProcure}
-                        canDrop={(card, from, to) =>
-                          isBoardOneClickMove(from, to) &&
-                          (to !== "APPROVED" ||
-                            approvalBlockerFor(
-                              requisitions.find((r) => String(r.id) === card.id)?.requested_by_id ??
-                                null,
-                            ) === null)
-                        }
+                        canDrop={(card, from, to) => {
+                          const row = requisitions.find((r) => String(r.id) === card.id);
+                          return (
+                            isBoardOneClickMove(from, to) &&
+                            (to !== "APPROVED" ||
+                              approvalBlockerFor(
+                                row?.requested_by_id ?? null,
+                                !row?.author_may_approve,
+                              ) === null)
+                          );
+                        }}
                         onDrop={async (card, _from, to) => {
                           const row = requisitions.find((r) => String(r.id) === card.id);
                           if (!row) return false;
@@ -2390,14 +2397,17 @@ export const ProcurementRepairablePanel = forwardRef<
                         columns={poKanbanColumns}
                         cards={poKanbanCards}
                         enableDrag={canProcure}
-                        canDrop={(card, from, to) =>
-                          isBoardOneClickMove(from, to) &&
-                          (to !== "APPROVED" ||
-                            approvalBlockerFor(
-                              purchaseOrders.find((r) => String(r.id) === card.id)?.ordered_by_id ??
-                                null,
-                            ) === null)
-                        }
+                        canDrop={(card, from, to) => {
+                          const row = purchaseOrders.find((r) => String(r.id) === card.id);
+                          return (
+                            isBoardOneClickMove(from, to) &&
+                            (to !== "APPROVED" ||
+                              approvalBlockerFor(
+                                row?.ordered_by_id ?? null,
+                                !row?.author_may_approve,
+                              ) === null)
+                          );
+                        }}
                         onDrop={async (card, _from, to) => {
                           const row = purchaseOrders.find((r) => String(r.id) === card.id);
                           if (!row) return false;
@@ -2891,7 +2901,7 @@ export const ProcurementRepairablePanel = forwardRef<
                 <section className="rounded-card border p-4">
                   <h3 className="mb-1 text-sm font-semibold">{t("procurement.lifecycle.title")}</h3>
                   <p className="mb-3 text-xs text-text-muted">{t("procurement.lifecycle.hint")}</p>
-                  <div className="mb-3 grid gap-2 md:grid-cols-4">
+                  <div className="mb-3 field-row grid gap-2 md:grid-cols-4">
                     <div className="space-y-1">
                       <Label htmlFor="inv-event-article" className="text-xs">
                         {t("procurement.lifecycle.filters.article")}
@@ -2970,13 +2980,16 @@ export const ProcurementRepairablePanel = forwardRef<
       {/* ── DIALOGS ── */}
       {/* Requisition detail dialog */}
       <Dialog open={reqDetailOpen} onOpenChange={setReqDetailOpen}>
-        <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto">
+        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex flex-wrap items-center gap-2">
               {selectedRequisition ? (
                 <>
                   <span className="font-mono">{selectedRequisition.req_number}</span>
                   {procurementStatusChip(selectedRequisition.status)}
+                  {selectedRequisition.self_approved ? (
+                    <StatusChip label={t("procurement.approval.selfApproved")} tone="warning" />
+                  ) : null}
                 </>
               ) : (
                 t("procurement.requisitions.detailTitle")
@@ -3103,10 +3116,8 @@ export const ProcurementRepairablePanel = forwardRef<
                   {requisitionStepHint}
                 </p>
               ) : null}
-              {selectedRequisition.status === "SUBMITTED" && requisitionApprovalBlocker ? (
-                <p id="inv-req-approval-blocker" className="text-xs text-text-muted">
-                  {requisitionApprovalBlocker}
-                </p>
+              {selectedRequisition.status === "SUBMITTED" ? (
+                <ApprovalBlockerNote id="inv-req-approval-blocker" blocker={requisitionApproval} />
               ) : null}
             </div>
           ) : (
@@ -3305,7 +3316,7 @@ export const ProcurementRepairablePanel = forwardRef<
         }}
       >
         <DialogContent
-          className="max-h-[90vh] max-w-2xl overflow-y-auto"
+          className="max-h-[90vh] max-w-3xl overflow-y-auto"
           onPointerDownOutside={(e) => e.preventDefault()}
         >
           <DialogHeader>
@@ -3482,7 +3493,7 @@ export const ProcurementRepairablePanel = forwardRef<
           <DialogHeader>
             <DialogTitle>{t("procurement.repairables.form.title")}</DialogTitle>
           </DialogHeader>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="field-row grid gap-3 md:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="inv-repair-article">
                 {t("procurement.repairables.form.article")}
@@ -3675,7 +3686,7 @@ export const ProcurementRepairablePanel = forwardRef<
               {supplierForm.id ? t("procurement.suppliers.edit") : t("procurement.suppliers.new")}
             </DialogTitle>
           </DialogHeader>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="field-row grid gap-3 md:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="inv-supplier-code">{t("procurement.suppliers.fields.code")}</Label>
               <Input
@@ -3757,15 +3768,17 @@ export const ProcurementRepairablePanel = forwardRef<
                 {t("procurement.suppliers.fields.currencyHint", { currency: currencyCode })}
               </p>
             </div>
-            <div className="flex items-center gap-2 pt-4">
-              <input
-                type="checkbox"
-                id="supplier-active"
-                className="h-4 w-4"
-                checked={supplierForm.isActive}
-                onChange={(e) => setSupplierForm((s) => ({ ...s, isActive: e.target.checked }))}
-              />
-              <Label htmlFor="supplier-active">{t("procurement.suppliers.fields.active")}</Label>
+            <div className="field-action">
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="supplier-active"
+                  className="h-4 w-4"
+                  checked={supplierForm.isActive}
+                  onChange={(e) => setSupplierForm((s) => ({ ...s, isActive: e.target.checked }))}
+                />
+                <Label htmlFor="supplier-active">{t("procurement.suppliers.fields.active")}</Label>
+              </div>
             </div>
           </div>
           <ActionReason className="text-right" data-testid="inv-supplier-blocker">

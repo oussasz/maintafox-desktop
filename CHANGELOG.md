@@ -16,8 +16,27 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 The 0.9.5 test version, for internal test PCs only (not for plant data). Release notes for users:
 `docs/release/notes/0.9.5.en.md` and `0.9.5.fr.md` (everything merged since the 0.9.4 bump).
 
+### Added
+
+- First steps for a new plant: a short welcome, then a list on the home page (site, machine, team,
+  technician, order, closing) whose ticks come from the plant's own records; it can be hidden and
+  opened again from the new "?" menu.
+- The first site of a new company, step by step: the Organisation screen shows the next one (draft,
+  levels Site, Workshop and Line, site, publication) until the site is in service.
+- Guided tours of 3 to 5 stops for the home page, organisation, equipment, requests, work orders,
+  planning, preventive maintenance, stock and personnel: offered once per person in a new plant,
+  skippable at every stop, and opened again from "?" or the help page. A plant that already existed
+  is never greeted as new.
+
 ### Changed
 
+- Settings › Working rules: two new rules per site, off by default. The author of a maintenance plan
+  may approve and publish it (until this rule is set, plans follow the shared self-approval rule as
+  before), and the author of a purchase request or order may approve it once every site has the rule
+  on, within their approval limit. "I decide alone" switches on at once the five rules one manager
+  needs; permits, isolations, reliability decisions and stock counts do not change.
+- A refusal that a working rule lifts (own request, breakdown, own verification, plan, purchase) opens
+  the rules page for an administrator and tells anyone else to ask one.
 - Spare parts: the VAT categories 9 % and 19 % are offered on every plant, new or installed; the
   existing categories and articles are unchanged.
 - Qualification overrides recorded before this version must be recorded again by the supervisor:
@@ -29,6 +48,15 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
   nothing under that permit until the lock is checked on site and settled in the sync centre (#528).
 - The licence notice and its password window no longer show over the lock screen; the log records
   the start and end of each unlock (#531).
+- Permits: "Dépannage", "Nouvel OT" and the equipment form say before saving that a permit is
+  required, with the plant rule that asks for it; without such a rule nothing is said. The rules and
+  the gates did not change.
+- A machine stopped by a breakdown shows "Arrêté (panne)" and its work order in the equipment list,
+  the record and the equipment picker, until its return to service is confirmed, and counts as down
+  in the counters of the equipment list.
+- Maintenance plans: changing the unit of a period takes that unit's usual number unless one was
+  typed; a plan not active yet says what is left to do; a due date has "Créer l'ordre de travail".
+- "Soumettre vérification" says in writing why it is greyed.
 - The Inter font ships with the PC app (SIL OFL 1.1) instead of relying on a font installed on the PC.
 - Version set to `0.9.5` in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and
   `src-tauri/tauri.conf.json`.
@@ -52,6 +80,10 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 
 ### Fixed
 
+- Phone: the notification of a new work order is raised by the engine after a synchronisation, so it
+  can arrive while the app is in the background (the page's timers stop there), for as long as
+  Android keeps the app running and unlocked — possibly only some minutes. The question about
+  notifications now says so. Not yet seen on a real phone.
 - Work orders, requests and personnel: a list that stayed narrowed after leaving and coming back
   shows the searched text and the filters again, and "Reset filters" works.
 - An order verified again after a reopening no longer shows "Self-verified" because of the earlier,

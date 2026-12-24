@@ -474,6 +474,10 @@ pub async fn run_startup_sequence(app: AppHandle) -> AppResult<()> {
     // Phase 4b: sync worker (protocol v2), background task `sync`. Closing the main window only
     // hides it in the tray (window.rs), so the process and the worker keep running.
     start_sync_worker(&app, &app_state).await;
+    // The phone's notification of a new work order, after each synchronisation.
+    if cfg!(mobile) {
+        crate::notifications::phone_orders::start(app.clone(), app_state.sync_worker.subscribe());
+    }
 
     // Phase 5: notification scheduler background loop (non-fatal)
     {

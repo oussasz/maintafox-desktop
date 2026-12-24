@@ -880,13 +880,18 @@ export function WorkOrdersPage() {
               variant="destructive"
               onClick={() => setDepannageOpen(true)}
               data-testid="wo-depannage-open"
+              data-guide="orders-breakdown"
             >
               <Siren aria-hidden />
               {t("depannage.action")}
             </Button>
           ) : null}
           <PermissionGate permission={P.OT_CREATE}>
-            <Button onClick={() => openCreateForm()} className={mfLayout.primaryAction}>
+            <Button
+              onClick={() => openCreateForm()}
+              className={mfLayout.primaryAction}
+              data-guide="orders-create"
+            >
               <Plus aria-hidden />
               {t("action.create")}
             </Button>
@@ -904,7 +909,12 @@ export function WorkOrdersPage() {
       }
       toolbar={
         <>
-          <ViewToggle value={activeView} options={viewOptions} onChange={switchView} />
+          <ViewToggle
+            value={activeView}
+            options={viewOptions}
+            onChange={switchView}
+            guide="orders-views"
+          />
           {recordView ? (
             <FilterToggleButton
               open={showFilters}
@@ -980,7 +990,7 @@ export function WorkOrdersPage() {
       ) : null}
       {activeView === "integrity" && <WoIntegrityWorkbench reloadSignal={integrityTick} />}
       {activeView === "list" && !showListError && (
-        <div className="px-f21 py-f13">
+        <div className="px-f21 py-f13" data-guide="orders-list">
           <DataTable
             columns={columns}
             data={items}

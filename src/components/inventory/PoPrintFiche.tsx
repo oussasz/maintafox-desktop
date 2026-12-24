@@ -115,7 +115,9 @@ function buildHtml(
       <tr><th>${esc(t("procurement.poWorkspace.fields.status"))}</th><td>${esc(order.status)}</td></tr>
       <tr><th>${esc(t("procurement.poWorkspace.fields.supplier"))}</th><td>${esc(String(supplier))}</td></tr>
       <tr><th>${esc(t("procurement.poWorkspace.fields.orderedAt"))}</th><td>${fmtDate(order.ordered_at, locale)}</td></tr>
-      <tr><th>${esc(t("procurement.poWorkspace.fields.approvedAt"))}</th><td>${fmtDate(order.approved_at, locale)}</td></tr>
+      <tr><th>${esc(t("procurement.poWorkspace.fields.approvedAt"))}</th><td>${fmtDate(order.approved_at, locale)}${
+        order.self_approved ? ` — ${esc(t("procurement.approval.selfApproved"))}` : ""
+      }</td></tr>
       <tr><th>${esc(t("procurement.poWorkspace.fields.expectedDelivery"))}</th><td>${fmtDate(order.expected_delivery_date, locale)}</td></tr>
       <tr><th>${esc(t("procurement.poWorkspace.fields.createdAt"))}</th><td>${fmtDate(order.created_at, locale)}</td></tr>
     </table>

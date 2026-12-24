@@ -473,7 +473,7 @@ export function ReceiveGoodsDialog({
           <p className="text-xs text-text-muted">{t("procurement.receive.hint")}</p>
           {error ? <ErrorState error={error} title={t("procurement.receive.postError")} /> : null}
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="field-row grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="gr-po">{t("procurement.receive.purchaseOrder")}</Label>
               <Select value={String(poId)} onValueChange={(v) => v && setPoId(Number(v))}>
@@ -569,7 +569,7 @@ export function ReceiveGoodsDialog({
                         </strong>
                       </span>
                     </div>
-                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-2">
+                    <div className="field-row grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-2">
                       <div className="space-y-1">
                         <Label htmlFor={`gr-loc-${line.id}`} className="text-xs">
                           {t("procurement.receive.columns.location")}
@@ -697,7 +697,7 @@ export function ReceiveGoodsDialog({
                         {draft.lots.map((lot, index) => (
                           <div
                             key={lot.key}
-                            className="grid items-end gap-2 sm:grid-cols-[1.4fr_1fr_0.8fr_auto]"
+                            className="field-row grid gap-2 sm:grid-cols-[1.4fr_1fr_0.8fr_auto]"
                           >
                             <div className="space-y-1">
                               <Label htmlFor={`gr-lot-id-${lot.key}`} className="text-xs">
@@ -746,19 +746,21 @@ export function ReceiveGoodsDialog({
                                 }
                               />
                             </div>
-                            <Button
-                              size="icon"
-                              type="button"
-                              variant="ghost"
-                              aria-label={t("procurement.receive.lots.remove", { n: index + 1 })}
-                              onClick={() =>
-                                patchDraft(line.id, {
-                                  lots: draft.lots.filter((l) => l.key !== lot.key),
-                                })
-                              }
-                            >
-                              <Trash2 aria-hidden />
-                            </Button>
+                            <div className="field-action">
+                              <Button
+                                size="icon"
+                                type="button"
+                                variant="ghost"
+                                aria-label={t("procurement.receive.lots.remove", { n: index + 1 })}
+                                onClick={() =>
+                                  patchDraft(line.id, {
+                                    lots: draft.lots.filter((l) => l.key !== lot.key),
+                                  })
+                                }
+                              >
+                                <Trash2 aria-hidden />
+                              </Button>
+                            </div>
                           </div>
                         ))}
                         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -521,7 +521,7 @@ export function RamsDataQualityPage() {
           />
         }
       >
-        <div className="grid items-start gap-f13 sm:grid-cols-2">
+        <div className="field-row grid items-start gap-f13 sm:grid-cols-2">
           <FormField name="dq-hours-date" label={t("rams.quality.hoursDate")}>
             <DateField id="dq-hours-date" value={day} onChange={(v) => setDay(v)} />
           </FormField>

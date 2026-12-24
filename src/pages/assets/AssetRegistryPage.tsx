@@ -214,7 +214,9 @@ export function AssetRegistryPage() {
         id: "status",
         accessorFn: (a) => a.status_code,
         header: t("list.columns.status"),
-        cell: ({ row }) => <AssetStatusBadge code={row.original.status_code} />,
+        cell: ({ row }) => (
+          <AssetStatusBadge code={row.original.status_code} assetId={row.original.id} />
+        ),
       },
       {
         id: "location",
@@ -317,7 +319,11 @@ export function AssetRegistryPage() {
       actions={
         <>
           <PermissionGate permission={P.EQ_MANAGE}>
-            <Button className={mfLayout.primaryAction} onClick={() => openCreateForm()}>
+            <Button
+              className={mfLayout.primaryAction}
+              onClick={() => openCreateForm()}
+              data-guide="equipment-create"
+            >
               <Plus aria-hidden />
               {t("createForm.button")}
             </Button>
@@ -343,7 +349,12 @@ export function AssetRegistryPage() {
       }
       toolbar={
         <>
-          <ViewToggle value={view} options={viewOptions} onChange={switchView} />
+          <ViewToggle
+            value={view}
+            options={viewOptions}
+            onChange={switchView}
+            guide="equipment-views"
+          />
           <FilterToggleButton
             open={showFilters}
             onToggle={toggleFilters}
@@ -380,7 +391,10 @@ export function AssetRegistryPage() {
             </div>
           ) : null}
           {view === "list" ? (
-            <div className="px-f21 py-f13">
+            <div
+              className="px-f21 py-f13"
+              data-guide={results.length > 0 ? "equipment-list" : undefined}
+            >
               {!loading && results.length === 0 ? (
                 <div className="py-12 text-center">
                   <p className="text-sm text-text-muted">{t("empty.list")}</p>

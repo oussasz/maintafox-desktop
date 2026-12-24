@@ -647,7 +647,7 @@ export function InventoryAdjustmentDialog({
                 </Select>
               </div>
               {isEntry && effectiveLotChoice === NEW_LOT ? (
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="field-row grid gap-2 sm:grid-cols-2">
                   <div className="space-y-1">
                     <label className="text-xs text-text-muted" htmlFor="adjust-lot-number">
                       {serialTracked

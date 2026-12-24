@@ -166,7 +166,7 @@ function DocumentControlFields({
           </SelectContent>
         </Select>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="field-row grid gap-4 sm:grid-cols-2">
         <div className="grid gap-1.5">
           <Label htmlFor={`${idPrefix}-number`}>{t("upload.fields.documentNumber")}</Label>
           <Input

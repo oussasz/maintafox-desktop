@@ -2,8 +2,8 @@
  * In-app help: every signed-in user opens it; a module guide is listed and linked only when the
  * sidebar would show that module to the user (same right).
  */
-import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { P, type PermissionName } from "@shared/rbac/permissions.generated";
@@ -51,6 +51,25 @@ describe("HelpPage", () => {
     expect(card).toHaveTextContent("modules.requests.title");
     expect(card).toHaveTextContent("modules.requests.step4");
     expect(card.querySelector("a")?.getAttribute("href")).toBe("/requests");
+  });
+
+  it("starts the tour of a module from its guide, and offers none where there is no tour", () => {
+    function Arrival() {
+      const { pathname, state } = useLocation();
+      return <p data-testid="arrival">{`${pathname} ${JSON.stringify(state)}`}</p>;
+    }
+    mockCan.mockImplementation(() => true);
+    render(
+      <MemoryRouter>
+        <HelpPage />
+        <Arrival />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByTestId("help-guide-sync")).not.toHaveTextContent("page.tour");
+    const card = screen.getByTestId("help-guide-requests");
+    fireEvent.click(within(card).getByRole("link", { name: "page.tour" }));
+    expect(screen.getByTestId("arrival")).toHaveTextContent('/requests {"guidedTour":"requests"}');
   });
 
   it("neither lists nor links a module the user cannot open", () => {

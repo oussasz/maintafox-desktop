@@ -1,4 +1,8 @@
 {
+  "workingRulesLink": {
+    "open": "Ouvrir Règles de travail",
+    "ask": "Demandez à un administrateur."
+  },
   "generic": {
     "invalidData": "L'application a reçu des données dans un format inattendu et n'a pas pu les afficher.",
     "unexpected": "Une erreur inattendue s'est produite.",

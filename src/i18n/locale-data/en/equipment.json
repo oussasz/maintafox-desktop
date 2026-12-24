@@ -369,7 +369,7 @@
     "healthScore": "Health score",
     "openWork": "Open work",
     "staleMeters": "Stale meters",
-    "contextStatus": "Assets out of service or under maintenance",
+    "contextStatus": "Assets out of service, under maintenance or stopped by a breakdown",
     "contextStatusDetail": "{{active}} in service · {{down}} down",
     "contextCriticalRisk": "Highest-criticality assets that are down or have an open request or work order",
     "contextHealth": "Indicative score: recent activity, open work and meter readings",
@@ -1166,5 +1166,9 @@
     "help": {
       "criticality": "The equipment's criticality class (A to D), from its assessment. \"To review\": the class comes from an older list and a planner must confirm it."
     }
+  },
+  "breakdownStop": {
+    "label": "Stopped (breakdown)",
+    "recordStatus": "Status of the record: {{status}}"
   }
 }

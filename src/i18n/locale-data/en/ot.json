@@ -107,7 +107,7 @@
       "validate": "Validate the breakdown",
       "validated": "Breakdown validated on {{date}}",
       "autoApproved": "Approved automatically at the close (site rule), with no validator.",
-      "notStarter": "You started this breakdown: another approver must validate it."
+      "notStarter": "You started this breakdown: another approver must validate it, unless the site rule approves it automatically at the close."
     },
     "times": {
       "response": "Response time",
@@ -451,7 +451,7 @@
     "plannedCrewSizeInvalid": "The crew size is a whole number of people from 1 to {{max}}.",
     "urgency": "Urgency",
     "selectUrgency": "Select urgency",
-    "assignment": "Schedule & crew (Planning SSOT)",
+    "assignment": "Schedule & crew",
     "assignedTeamId": "Crew",
     "primaryResponsibleId": "Technician (primary responsible)",
     "scheduledAt": "Scheduled at",
@@ -1063,7 +1063,9 @@
       "detectionPlaceholder": "How the failure was detected"
     },
     "linkedPermitsLabel": "Work permits:",
-    "linkedPermits": "Work permits: {{list}}"
+    "linkedPermits": "Work permits: {{list}}",
+    "verifyNeedsResult": "Choose the result first.",
+    "verifyNeedsReturnToService": "To submit, tick \"{{box}}\"."
   },
   "audit": {
     "title": "Work order history",
@@ -1443,5 +1445,14 @@
     "closedAt": "{{when}}",
     "note": "Reason: {{note}}",
     "loadFailed": "Could not load the work orders and requests on retired equipment."
+  },
+  "permitPreview": {
+    "order": "Permit required (rule: {{rules}})",
+    "orderPaper": "Paper permit required (rule: {{rules}})",
+    "machine": "Permit required for every work order (rule: {{rules}})",
+    "machinePaper": "Paper permit required for every work order (rule: {{rules}})",
+    "unread": "The permit rules could not be read: the work order will say whether a permit is required.",
+    "boxLocked": "Permit required: the reason is shown under the equipment.",
+    "safetyRequest": "request flagged as a safety concern"
   }
 }

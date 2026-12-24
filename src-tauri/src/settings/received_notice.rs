@@ -4,8 +4,10 @@
 //! Two received changes are announced, in-app, to the users holding `adm.settings` (and the
 //! elevated administrators), category [`RECEIVED_RULE_CATEGORY`] (migration 246):
 //! - a site rule that lifts a second person (`site_settings`, [`AnnouncedRule`]: four-eyes, own
-//!   requests, verification of one's own work) whose value changes here (a site that had no rule
-//!   here counts as the strict default, off);
+//!   requests, verification of one's own work, own maintenance plans, own purchases) whose value
+//!   changes here (a site that had no rule here counts as the strict default, off; for plans, as the
+//!   shared rule they followed: switching the plan rule off there is announced too; on, it is
+//!   announced even where they followed a shared rule already on, for it stays on without it);
 //! - a permit type's three-person lock-removal setting (`permit_types.requires_three_person_removal`)
 //!   that changes here, or a new type received with it on.
 //!
@@ -57,7 +59,9 @@ use serde_json::{json, Map, Value};
 
 use crate::di::access::DECLARER_DECISION_SETTING;
 use crate::errors::{AppError, AppResult};
+use crate::inventory::approvals::PURCHASE_SELF_APPROVAL_SETTING;
 use crate::notifications::emitter::{emit, Arrival, NotificationEventInput, NotificationMessage};
+use crate::pm::four_eyes::PLAN_SELF_APPROVAL_SETTING;
 use crate::reliability::study::decisions::SELF_APPROVAL_SETTING;
 use crate::settings::site::InboundVerdict;
 use crate::wo::self_verification::SELF_VERIFICATION_SETTING;
@@ -221,6 +225,16 @@ impl AnnouncedRule {
                 "self_verification_rule_received_on",
                 "self_verification_rule_received_off",
             ),
+            PLAN_SELF_APPROVAL_SETTING => (
+                PLAN_SELF_APPROVAL_SETTING,
+                "plan_rule_received_on",
+                "plan_rule_received_off",
+            ),
+            PURCHASE_SELF_APPROVAL_SETTING => (
+                PURCHASE_SELF_APPROVAL_SETTING,
+                "purchase_rule_received_on",
+                "purchase_rule_received_off",
+            ),
             _ => return None,
         };
         Some(Self {
@@ -249,6 +263,22 @@ impl AnnouncedRule {
                 "Une autre personne doit de nouveau vérifier chaque travail",
                 "Another person must again verify each work order",
             ),
+            (PLAN_SELF_APPROVAL_SETTING, true) => (
+                "L'auteur d'un plan de maintenance peut l'approuver et le publier",
+                "The author of a maintenance plan may approve and publish it",
+            ),
+            (PLAN_SELF_APPROVAL_SETTING, false) => (
+                "Une autre personne doit de nouveau approuver et publier chaque plan de maintenance",
+                "Another person must again approve and publish each maintenance plan",
+            ),
+            (PURCHASE_SELF_APPROVAL_SETTING, true) => (
+                "L'auteur d'un achat peut l'approuver, si tous les sites l'autorisent",
+                "The author of a purchase may approve it, if every site allows it",
+            ),
+            (PURCHASE_SELF_APPROVAL_SETTING, false) => (
+                "Une autre personne doit de nouveau approuver chaque achat",
+                "Another person must again approve each purchase",
+            ),
             (_, true) => ("Règle des quatre yeux désactivée", "Four-eyes lifted"),
             (_, false) => ("Règle des quatre yeux réactivée", "Four-eyes restored"),
         }
@@ -264,10 +294,12 @@ async fn site_rule(conn: &impl ConnectionTrait, entity_sync_id: &str, received: 
     let value = |p: &Payload| text(p, "value_json").map(|v| v == "true").unwrap_or(false);
     let new_value = value(&row);
     // No rule here, or one switched on here that the server refused: the strict default was in force.
-    if crate::settings::site::rule_in_force(conn, entity_sync_id).await? == new_value {
+    let site_sync = text(&row, "site_node_sync_id").unwrap_or_default();
+    if crate::settings::site::rule_in_force(conn, entity_sync_id).await? == new_value
+        && (new_value || !plans_followed_the_shared_rule(conn, rule.setting, local.is_some(), site_sync).await?)
+    {
         return Ok(());
     }
-    let site_sync = text(&row, "site_node_sync_id").unwrap_or_default();
     let site = conn
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -309,6 +341,41 @@ async fn site_rule(conn: &impl ConnectionTrait, entity_sync_id: &str, received: 
         ),
     )
     .await
+}
+
+/// Whether the plans of this site could be decided alone here because the plan rule was not set there
+/// (`held`: it is) and the shared rule is on: the plan rule received off then takes that away. A site
+/// that a publish of the organisation replaced here is read on the node replacing it, where its rules
+/// were moved.
+pub(crate) async fn plans_followed_the_shared_rule(
+    conn: &impl ConnectionTrait,
+    setting: &str,
+    held: bool,
+    site_sync: &str,
+) -> AppResult<bool> {
+    if setting != PLAN_SELF_APPROVAL_SETTING || held {
+        return Ok(false);
+    }
+    let site = conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!(
+                "SELECT live.id AS id FROM org_nodes live JOIN org_nodes former ON former.entity_sync_id = ? \
+                  WHERE live.deleted_at IS NULL AND (live.id = former.id OR former.id IN ({})) LIMIT 1",
+                crate::org::validation::NODES_REPLACED_BY_SQL.replace('?', "live.id")
+            ),
+            [site_sync.into()],
+        ))
+        .await?
+        .map(|r| r.try_get::<i64>("", "id").map_err(hook_err))
+        .transpose()?;
+    Ok(match site {
+        Some(site) => {
+            crate::pm::four_eyes::follows_shared_rule(conn, site).await?
+                && crate::settings::site::site_setting(conn, site, SELF_APPROVAL_SETTING).await? == Some(true)
+        }
+        None => false,
+    })
 }
 
 /// The reason of this change: the audit event of the same site, rule and value whose time is the

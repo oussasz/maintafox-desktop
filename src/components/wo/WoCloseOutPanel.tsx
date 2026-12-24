@@ -34,6 +34,7 @@ import {
 } from "@/components/ai/coding-suggestions";
 import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
 import { ReferenceCombobox } from "@/components/reference/ReferenceCombobox";
+import { WorkingRulesLink } from "@/components/settings/WorkingRulesLink";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -65,7 +66,12 @@ import { PERMIT_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useSession } from "@/hooks/use-session";
 import { useStepUp } from "@/hooks/use-step-up";
-import { type RefusalReason, appErrorReason, describeAppError } from "@/lib/app-error";
+import {
+  type RefusalReason,
+  appErrorReason,
+  appErrorReasons,
+  describeAppError,
+} from "@/lib/app-error";
 import { formatPersonLabel } from "@/lib/display";
 import { permitOnPaper } from "@/lib/paper-permit";
 import { usePermissionText } from "@/lib/permission-labels";
@@ -165,6 +171,15 @@ function CodingLabel({
     </div>
   );
 }
+
+/** Refusals that a rule of Settings › Working rules lifts (never one for a permit or safety order). */
+const LIFTED_BY_A_RULE = new Set([
+  "GATE_CLOSEOUT_SELF_VERIFICATION",
+  "GATE_CLOSEOUT_VERIFIER_RECORDED_LABOUR",
+  "GATE_WO_DEPANNAGE_NOT_VALIDATED",
+]);
+const liftedByARule = (reasons: readonly RefusalReason[]) =>
+  reasons.some((r) => r.code != null && LIFTED_BY_A_RULE.has(r.code));
 
 function ErrorBanner({ message }: { message: string }) {
   return (
@@ -276,7 +291,10 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   /** A verification was made by the person who did the work, as the site allows. */
   const [selfVerified, setSelfVerified] = useState(false);
   const [savingVerification, setSavingVerification] = useState(false);
-  const [verificationError, setVerificationError] = useState<string | null>(null);
+  const [verificationError, setVerificationError] = useState<{
+    title: string;
+    lifted: boolean;
+  } | null>(null);
 
   // ── S4 — Close ────────────────────────────────────────────────────────
   const [closing, setClosing] = useState(false);
@@ -665,7 +683,13 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
         setVerificationNotes("");
         await refreshActiveWo();
       })
-      .catch((err: unknown) => setVerificationError(describeAppError(err).title))
+      .catch((err: unknown) => {
+        const reasons = appErrorReasons(err);
+        setVerificationError({
+          title: reasons.map((r) => r.text).join(" ") || describeAppError(err).title,
+          lifted: liftedByARule(reasons),
+        });
+      })
       .finally(() => setSavingVerification(false));
   }, [
     canEdit,
@@ -807,6 +831,16 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   const isDetailEditable = stateBlocker === null && canEdit && execution.blocker === null;
   /** Why saving the details is greyed (null while the rights load or cannot be read). */
   const detailBlocker = stateBlocker ?? editRightReason ?? execution.blocker;
+  /** Why "Soumettre vérification" is greyed: the right, else what is still to fill in. */
+  const verifyBlocker =
+    editRightReason ??
+    (!canEdit
+      ? null
+      : !verificationResult
+        ? t("closeout.verifyNeedsResult")
+        : verificationResult === "pass" && !returnToServiceConfirmed
+          ? t("closeout.verifyNeedsReturnToService", { box: t("closeout.returnToService") })
+          : null);
   // Closing needs `ot.close` (`close_wo`): someone who works on the order without it sees the
   // step greyed with the right it needs; with the right, someone who does not carry it out sees
   // it greyed with who it is assigned to (the rule never stands in for the right).
@@ -1319,7 +1353,12 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
               />
             </div>
 
-            {verificationError && <ErrorBanner message={verificationError} />}
+            {verificationError && <ErrorBanner message={verificationError.title} />}
+            {verificationError?.lifted ? (
+              <div>
+                <WorkingRulesLink />
+              </div>
+            ) : null}
 
             <Button
               onClick={() => setConfirmAction("verify")}
@@ -1329,8 +1368,8 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
                 !verificationResult ||
                 (verificationResult === "pass" && !returnToServiceConfirmed)
               }
-              title={editRightReason ?? undefined}
-              aria-describedby={editRightReason ? "wo-verify-blocker" : undefined}
+              title={verifyBlocker ?? undefined}
+              aria-describedby={verifyBlocker ? "wo-verify-blocker" : undefined}
             >
               {savingVerification ? (
                 <Loader2 className="mr-2 animate-spin" />
@@ -1339,9 +1378,9 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
               )}
               {t("closeout.submitVerification")}
             </Button>
-            {editRightReason ? (
+            {verifyBlocker ? (
               <p id="wo-verify-blocker" className="text-xs text-text-muted">
-                {editRightReason}
+                {verifyBlocker}
               </p>
             ) : null}
           </div>
@@ -1444,6 +1483,11 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
                     </li>
                   ))}
                 </ul>
+                {liftedByARule(blockingReasons) ? (
+                  <div className="mt-2">
+                    <WorkingRulesLink />
+                  </div>
+                ) : null}
               </div>
             )}
 
@@ -1535,7 +1579,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
                 ? t("closeout.reopenClosedHint", { days: reopenWindowDays ?? 0 })
                 : t("closeout.reopenHint")}
             </p>
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="field-row grid gap-3 md:grid-cols-2">
               <div className="space-y-1">
                 <Label>{t("closeout.reopenTarget")}</Label>
                 <Select

@@ -170,7 +170,7 @@ export function BudgetPage() {
             </SelectContent>
           </Select>
           <Select value={versionChoice} onValueChange={setVersionChoice}>
-            <SelectTrigger className="w-64" aria-label={t("page.version")}>
+            <SelectTrigger className="w-auto min-w-64 gap-2" aria-label={t("page.version")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

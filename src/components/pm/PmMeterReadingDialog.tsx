@@ -188,7 +188,7 @@ export function PmMeterReadingDialog({ open, onClose, onRecorded }: PmMeterReadi
           ) : null}
           {meter ? (
             <>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="field-row grid gap-2 sm:grid-cols-2">
                 <div className="grid gap-1">
                   <Label htmlFor="pm-reading-value">
                     {meter.unit

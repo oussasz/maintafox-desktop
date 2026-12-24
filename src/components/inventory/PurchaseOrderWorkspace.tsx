@@ -9,7 +9,11 @@ import { useTranslation } from "react-i18next";
 import { PermissionGate } from "@/components/PermissionGate";
 import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
 import { printPoFiche } from "@/components/inventory/PoPrintFiche";
-import { ApproverRolesLine, useApprovalBlocker } from "@/components/inventory/ProcurementApproval";
+import {
+  ApprovalBlockerNote,
+  ApproverRolesLine,
+  useApprovalBlocker,
+} from "@/components/inventory/ProcurementApproval";
 import { isReceivablePurchaseOrder } from "@/components/inventory/ReceiveGoodsDialog";
 import { StockImpactPreview } from "@/components/inventory/StockImpactPreview";
 import { poLateDays } from "@/components/inventory/po-late";
@@ -298,7 +302,11 @@ export function PurchaseOrderWorkspace({
   const order = detail?.order;
   const cancelTarget = order ? purchaseOrderCancelTarget(order.status) : null;
   /** Why the signed-in user cannot approve this order (null: they may try; limits checked server-side). */
-  const approvalBlocker = useApprovalBlocker(order?.ordered_by_id ?? null);
+  const approval = useApprovalBlocker(
+    order?.ordered_by_id ?? null,
+    order?.author_may_approve === true,
+  );
+  const approvalBlocker = approval.reason;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -314,6 +322,9 @@ export function PurchaseOrderWorkspace({
                   flow="procurement"
                   code={order.status}
                 />
+                {order.self_approved ? (
+                  <StatusChip label={t("procurement.approval.selfApproved")} tone="warning" />
+                ) : null}
                 {lateDays != null ? (
                   <Badge tone="danger">
                     {t("procurement.poWorkspace.lateByDays", { count: lateDays })}
@@ -342,11 +353,7 @@ export function PurchaseOrderWorkspace({
                     documentId={order.id}
                     reloadKey={order.row_version}
                   />
-                  {approvalBlocker ? (
-                    <p id="po-approval-blocker" className="text-xs text-text-muted">
-                      {approvalBlocker}
-                    </p>
-                  ) : null}
+                  <ApprovalBlockerNote id="po-approval-blocker" blocker={approval} />
                 </div>
               ) : null}
               <Tabs defaultValue="general">
@@ -452,7 +459,7 @@ export function PurchaseOrderWorkspace({
                     <div className="space-y-2 rounded-tile border p-3">
                       <div className="text-sm font-semibold">{t("procurement.posting.title")}</div>
                       <p className="text-xs text-text-muted">{t("procurement.posting.hint")}</p>
-                      <div className="grid gap-2 sm:grid-cols-[180px_1fr_auto]">
+                      <div className="field-row grid gap-2 sm:grid-cols-[180px_1fr_auto]">
                         <div className="space-y-1">
                           <Label className="text-xs">{t("procurement.posting.state")}</Label>
                           <Select value={postingState} onValueChange={setPostingState}>
@@ -476,7 +483,7 @@ export function PurchaseOrderWorkspace({
                             onChange={(e) => setPostingErrorDraft(e.target.value)}
                           />
                         </div>
-                        <div className="flex items-end">
+                        <div className="field-action">
                           <Button
                             type="button"
                             size="sm"
@@ -728,7 +735,7 @@ export function PurchaseOrderWorkspace({
                     </ul>
                   )}
                   <PermissionGate permission={P.INV_PROCURE}>
-                    <div className="grid gap-2 rounded-tile border p-3 sm:grid-cols-[1fr_160px_auto]">
+                    <div className="field-row grid gap-2 rounded-tile border p-3 sm:grid-cols-[1fr_160px_auto]">
                       <div className="space-y-1">
                         <Label>{t("procurement.poWorkspace.documents.fields.ref")}</Label>
                         <Input
@@ -752,7 +759,7 @@ export function PurchaseOrderWorkspace({
                           </SelectContent>
                         </Select>
                       </div>
-                      <div className="flex items-end">
+                      <div className="field-action">
                         <Button
                           size="sm"
                           disabled={saving || !docRef.trim()}

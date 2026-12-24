@@ -45,9 +45,10 @@ import {
   buildTriggerJson,
   parseCodeList,
   parseRequiredParts,
-  partsWithoutNecessity,
   parseTriggerJson,
+  partsWithoutNecessity,
   requiredPartsJson,
+  withIntervalUnit,
 } from "./pm-model";
 
 interface PmVersionFormDialogProps {
@@ -174,6 +175,8 @@ export function PmVersionFormDialog({
   const [effectiveFrom, setEffectiveFrom] = useState("");
   const [effectiveTo, setEffectiveTo] = useState("");
   const [trigger, setTrigger] = useState<PmTriggerFields>(PM_TRIGGER_FORM_START);
+  /** The period's number is the person's own (typed here, or saved in the version). */
+  const [intervalTyped, setIntervalTyped] = useState(false);
   const [taskLines, setTaskLines] = useState("");
   const [parts, setParts] = useState<PmRequiredPart[]>([]);
   const [skills, setSkills] = useState<string[]>([]);
@@ -200,6 +203,7 @@ export function PmVersionFormDialog({
       setEffectiveFrom(version.effective_from.slice(0, 10));
       setEffectiveTo(version.effective_to ? version.effective_to.slice(0, 10) : "");
       setTrigger(parseTriggerJson(strategy, version.trigger_definition_json));
+      setIntervalTyped(true);
       setTaskLines(taskPackageToLines(version.task_package_json));
       setParts(parseRequiredParts(version.required_parts_json));
       setSkills(parseCodeList(version.required_skills_json));
@@ -222,6 +226,7 @@ export function PmVersionFormDialog({
       setEffectiveFrom(new Date().toISOString().slice(0, 10));
       setEffectiveTo("");
       setTrigger(PM_TRIGGER_FORM_START);
+      setIntervalTyped(false);
       setTaskLines("");
       setParts([]);
       setSkills([]);
@@ -324,7 +329,7 @@ export function PmVersionFormDialog({
               : t("dialogs.editVersion.description")}
           </DialogDescription>
         </DialogHeader>
-        <div className="grid items-start gap-3 py-2 md:grid-cols-2">
+        <div className="field-row grid items-start gap-3 py-2 md:grid-cols-2">
           <div className="grid gap-1">
             <Label htmlFor="pm-version-from">{t("fields.effectiveFrom")}</Label>
             <DateField
@@ -343,7 +348,7 @@ export function PmVersionFormDialog({
                 <Label htmlFor="pm-version-unit">{t("fields.intervalUnit")}</Label>
                 <Select
                   value={trigger.intervalUnit}
-                  onValueChange={(v) => setTrigger((p) => ({ ...p, intervalUnit: v }))}
+                  onValueChange={(v) => setTrigger((p) => withIntervalUnit(p, v, intervalTyped))}
                 >
                   <SelectTrigger id="pm-version-unit">
                     <SelectValue />
@@ -364,9 +369,10 @@ export function PmVersionFormDialog({
                   type="number"
                   min={1}
                   value={trigger.intervalValue}
-                  onChange={(e) =>
-                    setTrigger((p) => ({ ...p, intervalValue: Number(e.target.value) || 1 }))
-                  }
+                  onChange={(e) => {
+                    setIntervalTyped(true);
+                    setTrigger((p) => ({ ...p, intervalValue: Number(e.target.value) || 1 }));
+                  }}
                 />
               </div>
               <label className="flex min-h-9 items-center gap-2 text-sm md:col-span-2">

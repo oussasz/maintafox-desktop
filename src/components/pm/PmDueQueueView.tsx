@@ -4,7 +4,6 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PermissionGate } from "@/components/PermissionGate";
-import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
 import { DataTable } from "@/components/data/DataTable";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,6 +16,7 @@ import { useFormatters } from "@/hooks/use-formatters";
 import type { PmOccurrenceRow } from "@/services/pm-service";
 import { P } from "@shared/rbac/permissions.generated";
 
+import { PmWorkOrderCell } from "./PmWorkOrderCell";
 import { PmAssetCell, PmDueLabel, PmOccurrenceStatus } from "./pm-cells";
 import { allowedOccurrenceTargets } from "./pm-labels";
 import { canLogExecution } from "./pm-model";
@@ -27,6 +27,9 @@ interface PmDueQueueViewProps {
   onOpenPlan: (planId: number) => void;
   onTransition: (occurrence: PmOccurrenceRow) => void;
   onExecute: (occurrence: PmOccurrenceRow) => void;
+  /** "Créer l'ordre de travail": creates it and opens it. */
+  onCreateWorkOrder: (occurrence: PmOccurrenceRow) => void;
+  saving?: boolean;
 }
 
 export function PmDueQueueView({
@@ -35,6 +38,8 @@ export function PmDueQueueView({
   onOpenPlan,
   onTransition,
   onExecute,
+  onCreateWorkOrder,
+  saving = false,
 }: PmDueQueueViewProps) {
   const { t } = useTranslation("pm");
   const { formatDate, formatNumber } = useFormatters();
@@ -98,16 +103,9 @@ export function PmDueQueueView({
         id: "wo",
         accessorFn: (o) => o.linked_work_order_code ?? "",
         header: t("table.workOrder"),
-        cell: ({ row }) =>
-          row.original.linked_work_order_code ? (
-            <LinkedEntityBadge
-              entity="work_order"
-              code={row.original.linked_work_order_code}
-              entityId={row.original.linked_work_order_id}
-            />
-          ) : (
-            <span className="text-xs text-text-muted">{t("labels.none")}</span>
-          ),
+        cell: ({ row }) => (
+          <PmWorkOrderCell occurrence={row.original} saving={saving} onCreate={onCreateWorkOrder} />
+        ),
       },
       {
         id: "actions",
@@ -166,7 +164,7 @@ export function PmDueQueueView({
         },
       },
     ],
-    [t, formatDate, formatNumber, onOpenPlan, onTransition, onExecute],
+    [t, formatDate, formatNumber, onOpenPlan, onTransition, onExecute, onCreateWorkOrder, saving],
   );
 
   return (

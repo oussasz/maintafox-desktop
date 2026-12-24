@@ -349,7 +349,7 @@
     },
     "site_rule_received_on": {
       "title": "Règle des quatre yeux désactivée à {{site}} sur un autre poste",
-      "body": "{{changed_by}} a autorisé à {{site}} l’auto-approbation des décisions de fiabilité, des permis de travail et des plans de maintenance (et des inventaires s’il s’agit du seul site de planification), le {{changed_at}} — motif : {{reason}}. Vérifiez que ce changement était voulu (Paramètres › Règles de travail)."
+      "body": "{{changed_by}} a autorisé à {{site}} l’auto-approbation des décisions de fiabilité et des permis de travail (des plans aussi si leur propre règle n’est pas réglée, et des inventaires s’il s’agit du seul site de planification), le {{changed_at}} — motif : {{reason}}. Vérifiez que ce changement était voulu (Paramètres › Règles de travail)."
     },
     "site_rule_received_off": {
       "title": "Règle des quatre yeux réactivée à {{site}} sur un autre poste",
@@ -370,6 +370,22 @@
     "self_verification_rule_received_off": {
       "title": "Chaque OT de {{site}} est de nouveau vérifié par une autre personne",
       "body": "{{changed_by}} a retiré à {{site}} l'autorisation de vérifier son propre travail, le {{changed_at}} — motif : {{reason}}."
+    },
+    "plan_rule_received_on": {
+      "title": "L'auteur d'un plan peut l'approuver à {{site}} (changé sur un autre poste)",
+      "body": "{{changed_by}} a autorisé à {{site}} l'auteur d'un plan de maintenance à l'approuver et à le publier, le {{changed_at}} — motif : {{reason}}. Vérifiez que ce changement était voulu (Paramètres › Règles de travail)."
+    },
+    "plan_rule_received_off": {
+      "title": "Chaque plan de {{site}} est de nouveau approuvé par une autre personne",
+      "body": "{{changed_by}} a retiré à {{site}} l'autorisation d'approuver et de publier son propre plan de maintenance, le {{changed_at}} — motif : {{reason}}."
+    },
+    "purchase_rule_received_on": {
+      "title": "Achats : {{site}} autorise l'auteur à approuver (changé sur un autre poste)",
+      "body": "{{changed_by}} a autorisé à {{site}} l'auteur d'un achat à l'approuver, le {{changed_at}} — motif : {{reason}}. La règle vaut quand tous les sites l'ont activée. Vérifiez que ce changement était voulu (Paramètres › Règles de travail)."
+    },
+    "purchase_rule_received_off": {
+      "title": "Chaque achat est de nouveau approuvé par une autre personne",
+      "body": "{{changed_by}} a retiré à {{site}} l'autorisation d'approuver son propre achat, le {{changed_at}} — motif : {{reason}}."
     },
     "three_person_received_on": {
       "title": "Retrait des cadenas à trois personnes activé pour {{permit_type}} sur un autre poste",

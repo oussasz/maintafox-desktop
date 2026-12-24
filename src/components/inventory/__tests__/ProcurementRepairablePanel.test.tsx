@@ -70,6 +70,11 @@ vi.mock("@/hooks/use-permissions", () => ({
   }),
 }));
 
+// The way out itself is tested in `working-rules-link.test.tsx`.
+vi.mock("@/components/settings/WorkingRulesLink", () => ({
+  WorkingRulesLink: () => <button type="button">workingRulesLink</button>,
+}));
+
 vi.mock("@/services/inventory-service", () => mocks);
 // Reference-data lists (demand sources, priorities, document purposes) come from the lookup
 // service; labels used in assertions come from the i18n resources.
@@ -291,9 +296,9 @@ describe("ProcurementRepairablePanel", () => {
 
     fireEvent.click(within(dialog).getByLabelText("Article"));
     fireEvent.click(await screen.findByText("A-11 - Bearing"));
-    fireEvent.click(within(dialog).getByLabelText("Delivery location"));
+    fireEvent.click(within(dialog).getByLabelText("Deliver to"));
     fireEvent.click(await screen.findByText("MAIN/BIN"));
-    fireEvent.change(within(dialog).getByLabelText("Requested quantity"), {
+    fireEvent.change(within(dialog).getByLabelText("Quantity"), {
       target: { value: "5" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Create requisition" }));
@@ -320,7 +325,7 @@ describe("ProcurementRepairablePanel", () => {
     // Opening the form again starts from an empty requisition.
     act(() => ref.current?.openCreateRequisition());
     const again = await screen.findByRole("dialog", { name: "New purchase requisition" });
-    expect(within(again).getByLabelText("Requested quantity")).toHaveValue("0");
+    expect(within(again).getByLabelText("Quantity")).toHaveValue("0");
     expect(within(again).getByRole("button", { name: "Create requisition" })).toBeDisabled();
     expect(within(again).getByText("Choose the article to purchase.")).toBeInTheDocument();
   });
@@ -339,8 +344,8 @@ describe("ProcurementRepairablePanel", () => {
     await waitFor(() =>
       expect(within(dialog).getByLabelText("Article")).toHaveTextContent("A-11 - Bearing"),
     );
-    expect(within(dialog).getByLabelText("Delivery location")).toHaveTextContent("MAIN/BIN");
-    fireEvent.change(within(dialog).getByLabelText("Requested quantity"), {
+    expect(within(dialog).getByLabelText("Deliver to")).toHaveTextContent("MAIN/BIN");
+    fireEvent.change(within(dialog).getByLabelText("Quantity"), {
       target: { value: "2" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Create requisition" }));
@@ -517,6 +522,43 @@ describe("ProcurementRepairablePanel", () => {
     }
   });
 
+  it("lets the author approve their own request once every site has the purchase rule on", async () => {
+    useSessionStore.setState({ info: { user_id: 7 } as never });
+    try {
+      mocks.listInventoryProcurementRequisitions.mockResolvedValue([
+        {
+          id: 505,
+          req_number: "REQ-5",
+          demand_source_type: "MANUAL",
+          demand_source_id: null,
+          demand_source_ref: null,
+          purchase_priority: "NORMAL",
+          status: "SUBMITTED",
+          posting_state: "PENDING_POSTING",
+          posting_error: null,
+          requested_by_id: 7,
+          requested_by_name: "Amina Haddad",
+          author_may_approve: true,
+          row_version: 1,
+          created_at: "2026-01-01T00:00:00Z",
+          updated_at: "2026-01-01T00:00:00Z",
+        },
+      ]);
+      render(<ProcurementRepairablePanel />);
+      await screen.findByText("REQ-5");
+      const trigger = screen.getAllByRole("button", {
+        name: enInventory.procurement.requisitions.actions.menu,
+      })[0] as HTMLElement;
+      fireEvent.keyDown(trigger, { key: "Enter" });
+      const approve = await screen.findByRole("menuitem", {
+        name: new RegExp(`^${enInventory.procurement.requisitions.actions.approve}`),
+      });
+      expect(approve).not.toHaveAttribute("data-disabled");
+    } finally {
+      useSessionStore.setState({ info: null });
+    }
+  });
+
   it("asks before cancelling a draft PO and sends CANCELLED, not CLOSED", async () => {
     render(<ProcurementRepairablePanel />);
     await waitFor(() => expect(mocks.listInventoryPurchaseOrders).toHaveBeenCalledTimes(1));
@@ -587,20 +629,20 @@ describe("ProcurementRepairablePanel", () => {
     // Line 1: the article's average cost is proposed as the estimate.
     fireEvent.click(within(dialog).getByLabelText("Article"));
     fireEvent.click(await screen.findByText("A-11 - Bearing"));
-    fireEvent.change(within(dialog).getByLabelText("Requested quantity"), {
+    fireEvent.change(within(dialog).getByLabelText("Quantity"), {
       target: { value: "2" },
     });
-    expect(within(dialog).getByLabelText(/Estimated unit cost/)).toHaveValue("12,00");
+    expect(within(dialog).getByLabelText(/Unit cost/)).toHaveValue("12,00");
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Add a line" }));
     const line2 = within(dialog).getByRole("group", { name: "Line 2" });
     fireEvent.click(within(line2).getByLabelText("Article"));
     fireEvent.click(await screen.findByText("A-12 - Seal kit"));
-    fireEvent.change(within(line2).getByLabelText("Requested quantity"), {
+    fireEvent.change(within(line2).getByLabelText("Quantity"), {
       target: { value: "3" },
     });
     expect(within(dialog).getByText(/some lines have no estimate/)).toBeInTheDocument();
-    fireEvent.change(within(line2).getByLabelText(/Estimated unit cost/), {
+    fireEvent.change(within(line2).getByLabelText(/Unit cost/), {
       target: { value: "4,5" },
     });
     expect(within(dialog).queryByText(/some lines have no estimate/)).toBeNull();

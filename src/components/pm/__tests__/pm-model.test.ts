@@ -6,13 +6,16 @@ import {
   allowedExecutionResults,
   buildTriggerJson,
   calendarOccurrenceTone,
+  canCreateWorkOrder,
   canLogExecution,
   matchesDueWindow,
   parseRequiredParts,
   partsWithoutNecessity,
   parseTriggerJson,
   requiredPartsJson,
+  withIntervalUnit,
 } from "@/components/pm/pm-model";
+import { pmRemainingSteps } from "@/components/pm/pm-remaining-steps";
 import type { PmOccurrenceRow } from "@/services/pm-service";
 
 const NOW = new Date("2026-10-14T12:00:00Z");
@@ -22,6 +25,35 @@ function due(dueAt: string): PmOccurrenceRow {
 }
 
 describe("pm-model", () => {
+  it("starts a unit from its usual number and keeps one the person typed (B1)", () => {
+    const start = PM_TRIGGER_FORM_START;
+    const week = withIntervalUnit(start, "week", false);
+    expect(week).toMatchObject({ intervalUnit: "week", intervalValue: 1 });
+    expect(withIntervalUnit(week, "day", false).intervalValue).toBe(start.intervalValue);
+    const typed = { ...start, intervalValue: 6 };
+    expect(withIntervalUnit(typed, "week", true)).toMatchObject({
+      intervalUnit: "week",
+      intervalValue: 6,
+    });
+  });
+
+  it("offers the work order on a due date that has none and can become ready (B5)", () => {
+    expect(canCreateWorkOrder({ status: "generated", linked_work_order_id: null })).toBe(true);
+    expect(canCreateWorkOrder({ status: "deferred", linked_work_order_id: null })).toBe(false);
+    expect(canCreateWorkOrder({ status: "generated", linked_work_order_id: 4 })).toBe(false);
+    expect(canCreateWorkOrder({ status: "completed", linked_work_order_id: null })).toBe(false);
+  });
+
+  it("lists what is left before a plan works by itself (B5)", () => {
+    const draft = [{ status: "draft" }];
+    const published = [{ status: "superseded" }, { status: "published" }];
+    expect(pmRemainingSteps("draft", [])).toEqual(["propose", "approve", "publish", "activate"]);
+    expect(pmRemainingSteps("proposed", draft)).toEqual(["approve", "publish", "activate"]);
+    expect(pmRemainingSteps("approved", published)).toEqual(["activate"]);
+    expect(pmRemainingSteps("active", draft)).toEqual([]);
+    expect(pmRemainingSteps("suspended", published)).toEqual([]);
+  });
+
   it("offers execution logging only where the backend completes the occurrence", () => {
     expect(canLogExecution({ status: "in_progress" })).toBe(true);
     expect(canLogExecution({ status: "scheduled" })).toBe(false);

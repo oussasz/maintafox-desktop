@@ -9,7 +9,7 @@ interface FormFieldProps {
   name: string;
   /** Field label text */
   label: string;
-  /** Optional description shown below the label */
+  /** Optional help text shown under the control */
   description?: string | undefined;
   /** Error message string (from react-hook-form errors) */
   error?: string | undefined;
@@ -40,12 +40,12 @@ export function FormField({
         {label}
         {required && <span className="text-status-danger ml-0.5">*</span>}
       </Label>
+      {children}
       {description && (
         <p id={`${name}-description`} className="text-xs text-text-muted">
           {description}
         </p>
       )}
-      {children}
       {error && (
         <p id={`${name}-error`} role="alert" className="text-xs text-status-danger">
           {error}

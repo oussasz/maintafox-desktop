@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { fromDateTimeLocal, toDateTimeLocal } from "@/components/planning/planning-model";
+import { WorkingRulesLink } from "@/components/settings/WorkingRulesLink";
 import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/ui/date-time-field";
 import { describeAppError } from "@/lib/app-error";
@@ -200,9 +201,12 @@ export function WoDepannageFacts({
                 {t("depannage.validation.validate")}
               </Button>
             ) : canApprove && isStarter ? (
-              <span className="text-xs text-muted-foreground">
-                {t("depannage.validation.notStarter")}
-              </span>
+              <>
+                <span className="text-xs text-muted-foreground">
+                  {t("depannage.validation.notStarter")}
+                </span>
+                <WorkingRulesLink />
+              </>
             ) : null}
           </>
         )}

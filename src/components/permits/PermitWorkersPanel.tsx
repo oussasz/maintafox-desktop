@@ -636,7 +636,7 @@ function AddWorkerForm({ permit, busy, run }: AddWorkerFormProps) {
           ) : null}
         </div>
       ) : (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="field-row grid gap-2 sm:grid-cols-2">
           <FormField name="worker-name" label={t("workers.add.name")} required>
             <Input id="worker-name" value={name} onChange={(e) => setName(e.target.value)} />
           </FormField>

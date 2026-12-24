@@ -2,7 +2,9 @@
 //!
 //! Every predicate comes from its module's own definition, never from codes written here:
 //! - status (in service / down / retired): the availability tag of the equipment's status in the
-//!   published `EQUIPMENT.STATUS` list (`taxonomy_reference::STATUS_*_SQL`);
+//!   published `EQUIPMENT.STATUS` list (`taxonomy_reference::STATUS_*_SQL`); a machine a breakdown
+//!   order keeps stopped is down whatever its status, as the list and the home page show it
+//!   (`taxonomy_reference::BREAKDOWN_STOPPED_SQL`);
 //! - critical: the most critical level of the published `EQUIPMENT.CRITICALITY` list
 //!   (`taxonomy_reference::MOST_CRITICAL_SQL`, the home page's "critical assets down" rule);
 //! - open request: the DI page's open rule (`di::stats::OPEN_SQL`);
@@ -15,7 +17,7 @@ use serde::Serialize;
 
 use crate::assets::health::{self, AssetHealthScore};
 use crate::assets::search::{build_asset_scope_where, text_matches_for, AssetSearchFilters, METRICS_FROM};
-use crate::assets::taxonomy_reference::{MOST_CRITICAL_SQL, STATUS_DOWN_SQL, STATUS_UP_SQL};
+use crate::assets::taxonomy_reference::{BREAKDOWN_STOPPED_SQL, MOST_CRITICAL_SQL, STATUS_DOWN_SQL, STATUS_UP_SQL};
 use crate::errors::{AppError, AppResult};
 use crate::kpi_definitions;
 
@@ -23,6 +25,12 @@ use crate::kpi_definitions;
 const STALE_METER_DAYS: i64 = 30;
 /// Cap health score sampling for performance on large fleets.
 const HEALTH_SCORE_SAMPLE_CAP: u64 = 500;
+
+/// SQL predicate (alias `e`): out of service or under maintenance by its status, or stopped by a
+/// breakdown.
+fn down_sql() -> String {
+    format!("({STATUS_DOWN_SQL} OR {BREAKDOWN_STOPPED_SQL})")
+}
 
 /// SQL predicate (alias `e`): the equipment has an open intervention request (DI page rule).
 fn open_di_exists_sql() -> String {
@@ -55,9 +63,10 @@ fn stale_meter_exists_sql() -> String {
 /// exactly what the tile counts. `None` for an unknown focus.
 pub(crate) fn registry_focus_sql(focus: &str) -> Option<String> {
     match focus {
-        "status_down" => Some(STATUS_DOWN_SQL.to_string()),
+        "status_down" => Some(down_sql()),
         "critical_at_risk" => Some(format!(
-            "{MOST_CRITICAL_SQL} AND ({STATUS_DOWN_SQL} OR {} OR {})",
+            "{MOST_CRITICAL_SQL} AND ({} OR {} OR {})",
+            down_sql(),
             open_di_exists_sql(),
             open_wo_exists_sql()
         )),
@@ -144,7 +153,8 @@ pub async fn get_equipment_registry_metrics(
     .await?;
 
     // ── EQUIP_STATUS_SUMMARY ──────────────────────────────────────────────
-    let active_count = count_scoped(db, &where_sql, &binds, STATUS_UP_SQL).await?;
+    let running_sql = format!("{STATUS_UP_SQL} AND NOT {BREAKDOWN_STOPPED_SQL}");
+    let active_count = count_scoped(db, &where_sql, &binds, &running_sql).await?;
     let down_count = count_scoped(db, &where_sql, &binds, &focus("status_down")?).await?;
     let mut status_cell = cell(
         kpi_definitions::equipment::EQUIP_STATUS_SUMMARY,
