@@ -4,6 +4,7 @@ use chrono::{DateTime, Utc};
 use sea_orm::DatabaseConnection;
 use tokio::time::{interval, Duration as TokioDuration};
 
+use crate::entitlements::module_gate::{self, ModuleGate};
 use crate::errors::AppResult;
 use crate::pm::domain::GeneratePmOccurrencesInput;
 use crate::pm::generation_control::{get_pm_generation_control, run_generation_with_audit};
@@ -19,6 +20,10 @@ pub async fn start_pm_generation_scheduler(db: DatabaseConnection) {
 }
 
 pub async fn run_due_pm_generation(db: &DatabaseConnection) -> AppResult<()> {
+    // The preventive module left the licence: its plans stay, and generate nothing more.
+    if !module_gate::applies(db, ModuleGate::PreventiveGeneration).await? {
+        return Ok(());
+    }
     let control = get_pm_generation_control(db).await?;
     if !control.enabled {
         return Ok(());

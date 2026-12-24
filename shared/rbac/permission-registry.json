@@ -1291,6 +1291,8 @@
       "ptw.lock_own",
       "doc.view",
       "trn.view",
+      "ref.view",
+      "sync.view",
       "msg.use",
       "ia.use"
     ],

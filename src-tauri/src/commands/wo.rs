@@ -232,6 +232,7 @@ pub async fn get_wo(id: i64, state: State<'_, AppState>) -> AppResult<queries::W
     // Every permit type the plant's rules require of it, each live, missing or cleared (judged as the
     // start gate judges it; CMMS Advisor 2026-11-04).
     wo.required_permits = crate::permit::wo_gate::required_permit_views(&state.db, id).await?;
+    wo.paper_permit = crate::permit::paper::paper_permit_view(&state.db, id).await?;
 
     let transitions = queries::get_wo_transition_log(&state.db, id).await?;
     // Read after the work order: a coding saved in between moved the version, so the next
@@ -828,6 +829,7 @@ pub async fn clear_wo_permit_rule_flag(
         crate::wo::workflow::actions::permit_requirement::clear_permit_rule_flag(&state.db, input, actor_id).await?;
     // The screen shows the permit types left to obtain at once.
     wo.required_permits = crate::permit::wo_gate::required_permit_views(&state.db, wo.id).await?;
+    wo.paper_permit = crate::permit::paper::paper_permit_view(&state.db, wo.id).await?;
     Ok(wo)
 }
 
@@ -1541,7 +1543,7 @@ pub async fn add_personnel_labor(
 
 /// Whether the user may see people other than himself (training or personnel view right).
 async fn can_see_staff_register(
-    state: &State<'_, AppState>,
+    state: &AppState,
     user: &crate::auth::session_manager::AuthenticatedUser,
 ) -> AppResult<bool> {
     match crate::commands::qualification::require_any_permission(
@@ -1562,10 +1564,15 @@ async fn can_see_staff_register(
 /// technician can always book his hours.
 #[tauri::command]
 pub async fn list_wo_labor_people(state: State<'_, AppState>) -> AppResult<Vec<labor::WoLaborPerson>> {
+    list_wo_labor_people_impl(state.inner()).await
+}
+
+/// The command body, callable with an `AppState` (command-level tests).
+pub(crate) async fn list_wo_labor_people_impl(state: &AppState) -> AppResult<Vec<labor::WoLaborPerson>> {
     let user = require_session!(state);
     require_permission!(state, &user, crate::rbac::permissions::OT_VIEW, PermissionScope::Global);
-    let own = crate::commands::qualification::linked_personnel_id(&state, user.user_id).await?;
-    if can_see_staff_register(&state, &user).await? {
+    let own = crate::commands::qualification::linked_personnel_id(state, user.user_id).await?;
+    if can_see_staff_register(state, &user).await? {
         labor::list_labor_people(&state.db, None, own).await
     } else {
         match own {
@@ -2327,8 +2334,18 @@ pub async fn save_verification(
             wo_id: Some(result.1.id),
             action: "verification_saved".into(),
             actor_id: Some(i64::from(user.user_id)),
-            summary: Some("Technical verification recorded".into()),
-            details_json: None,
+            summary: Some(
+                if result.0.self_verified {
+                    "Technical verification recorded by the person who did the work (site rule)"
+                } else {
+                    "Technical verification recorded"
+                }
+                .into(),
+            ),
+            details_json: result
+                .0
+                .self_verified
+                .then(|| serde_json::json!({ "self_verified": true }).to_string()),
             requires_step_up: false,
             apply_result: "applied".into(),
         },

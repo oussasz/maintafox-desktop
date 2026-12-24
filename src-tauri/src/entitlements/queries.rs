@@ -185,7 +185,7 @@ fn compute_effective_state(envelope: &EntitlementEnvelope) -> String {
     }
 }
 
-async fn active_envelope(db: &DatabaseConnection) -> AppResult<Option<EntitlementEnvelope>> {
+async fn active_envelope(db: &impl ConnectionTrait) -> AppResult<Option<EntitlementEnvelope>> {
     let state_row = db
         .query_one(Statement::from_sql_and_values(
             DatabaseBackend::Sqlite,
@@ -445,9 +445,11 @@ pub async fn apply_entitlement_envelope(
     let soft_refresh = is_soft_lineage_refresh(&input);
 
     if let Some((row_id, existing_hash)) = existing_same_id {
-        if existing_hash != payload_hash {
+        // Never rewritten by content whose signature does not verify: the row may be the licence in
+        // force, and which modules it includes decides the work orders' gates.
+        if existing_hash != payload_hash && verified {
             update_envelope_row(&tx, row_id, &input, &payload_hash, &verification_result).await?;
-        } else if verified {
+        } else if existing_hash == payload_hash && verified {
             // The same envelope verified again (a key entered again after a local data reset):
             // its verification time moves forward, so a single-PC licence is not taken for one
             // left from an earlier activation (`sync::plant_join::licence_syncs` compares it with
@@ -646,7 +648,7 @@ pub async fn apply_entitlement_envelope(
     })
 }
 
-pub async fn get_entitlement_summary(db: &DatabaseConnection) -> AppResult<EntitlementSummary> {
+pub async fn get_entitlement_summary(db: &impl ConnectionTrait) -> AppResult<EntitlementSummary> {
     if let Some(envelope) = active_envelope(db).await? {
         let effective_state = compute_effective_state(&envelope);
         return Ok(EntitlementSummary {
@@ -729,7 +731,7 @@ pub async fn check_entitlement_capability(
 /// included), whatever the entitlement state. `check_entitlement_capability` also refuses every
 /// capability while the entitlement is suspended, revoked or expired; this answers what the
 /// licence is, not whether it may be used right now.
-pub async fn licence_includes_capability(db: &DatabaseConnection, capability: &str) -> AppResult<bool> {
+pub async fn licence_includes_capability(db: &impl ConnectionTrait, capability: &str) -> AppResult<bool> {
     let summary = get_entitlement_summary(db).await?;
     Ok(parse_json_map(&summary.capability_map_json)
         .get(capability)
@@ -743,7 +745,7 @@ pub async fn active_envelope_verified_at(db: &DatabaseConnection) -> AppResult<O
     Ok(active_envelope(db).await?.and_then(|envelope| envelope.verified_at))
 }
 
-fn capability_from_permission(permission: &str) -> Option<&'static str> {
+pub(super) fn capability_from_permission(permission: &str) -> Option<&'static str> {
     // Module-level commercial capabilities. CRUD remains RBAC-owned.
     if permission.starts_with("eq.") {
         Some("equipment")

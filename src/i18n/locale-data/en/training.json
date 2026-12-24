@@ -443,6 +443,7 @@
     "QUALIFICATION_OVERRIDE_SELF": "You cannot override your own qualification gap: another authorised supervisor must do it.",
     "LABOR_PERSON_INACTIVE": "This person is no longer active: labour cannot be booked to them.",
     "PERMIT_REQUIRED_TO_START": "This work order requires a work permit: link an active permit before starting or resuming it.",
+    "PAPER_PERMIT_TO_CONFIRM": "This work order requires a work permit, handled on paper: confirm that the paper permit is in place before the work.",
     "PERMIT_TYPE_REQUIRED_TO_START": "The permit rules require an active permit of each type for this work order: {{missing_type_names}} missing. Link an active permit of each of these types before starting or resuming it.",
     "WO_PERMIT_RULE_CLEAR_TYPE_REQUIRED": "Permits still required for this work order: {{permit_types}}. Reopen the work order and lift each one from the list of required permits.",
     "WO_PERMIT_REQUIRED_TYPES_UNREADABLE": "The permit types required for this work order cannot be read: have it checked before starting it.",

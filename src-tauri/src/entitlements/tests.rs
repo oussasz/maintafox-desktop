@@ -1,6 +1,7 @@
 use sea_orm::{ConnectionTrait, DatabaseConnection};
 
 use crate::entitlements::domain::{EntitlementEnvelopeInput, ENTITLEMENT_SIGNATURE_ALG};
+use crate::entitlements::module_gate::ModuleGate;
 use crate::entitlements::queries;
 use crate::entitlements::test_support::{now_rfc3339, sign_envelope};
 use crate::entitlements::trusted_keys::TEST_ENTITLEMENT_KEY_ID;
@@ -110,6 +111,31 @@ async fn malformed_signature_is_rejected_and_does_not_become_active() {
     // Legacy-safe fallback remains active when no valid envelope is available.
     assert_eq!(summary.effective_state, "active");
     assert!(summary.envelope_id.is_none());
+}
+
+/// The licence in force, sent again under its own id with other modules and a signature that does
+/// not verify: refused, and the modules it includes stay (the permit gate depends on them).
+#[tokio::test]
+async fn an_unverified_envelope_never_rewrites_the_licence_in_force() {
+    let db = setup_db().await;
+    let mut signed = base_envelope("env-in-force", 1, None);
+    signed.capabilities_json = r#"{"permits":true}"#.to_string();
+    signed.signature = sign_envelope(&signed);
+    queries::apply_entitlement_envelope(&db, signed.clone())
+        .await
+        .expect("licence");
+
+    let mut forged = signed;
+    forged.capabilities_json = r#"{"permits":false}"#.to_string();
+    let applied = queries::apply_entitlement_envelope(&db, forged)
+        .await
+        .expect("answered");
+    assert!(!applied.verified);
+    assert!(crate::entitlements::module_gate::applies(&db, ModuleGate::Permit)
+        .await
+        .expect("gate"));
+    let summary = queries::get_entitlement_summary(&db).await.expect("summary");
+    assert_eq!(summary.envelope_id.as_deref(), Some("env-in-force"));
 }
 
 #[tokio::test]
@@ -236,4 +262,157 @@ fn server_signed_vector_verifies_and_canonical_payload_matches_byte_for_byte() {
         ),
         SignatureCheck::InvalidSignature
     );
+}
+
+// ── A module that is not in the licence never blocks the others ─────────────────────────────────
+
+/// The rights of the engine and of the screens belong to the same modules: a screen that hid what
+/// the engine allows, or the reverse, would be a refusal nobody can explain.
+#[test]
+fn the_engine_and_the_screens_give_a_right_the_same_module() {
+    let screens = include_str!("../../../src/lib/module-capability.ts");
+    let mut entries = 0;
+    for line in screens.lines().filter(|l| l.trim_start().starts_with("{ prefix: \"")) {
+        let quoted: Vec<&str> = line.split('"').collect();
+        let (prefix, module) = (quoted[1], quoted[3]);
+        assert_eq!(
+            super::queries::capability_from_permission(&format!("{prefix}view")),
+            Some(module),
+            "{prefix}"
+        );
+        entries += 1;
+    }
+    let engine = include_str!("queries.rs");
+    assert_eq!(
+        entries,
+        engine.matches("permission.starts_with(\"").count(),
+        "a prefix is known on one side only"
+    );
+    for gate in [
+        ModuleGate::Permit,
+        ModuleGate::PlanningSlot,
+        ModuleGate::PreventiveGeneration,
+        ModuleGate::FmecaParts,
+        ModuleGate::NonStockPurchase,
+    ] {
+        assert!(
+            screens.contains(&format!("module: \"{}\"", gate.module())),
+            "{gate:?} belongs to a module the licence sells"
+        );
+    }
+}
+
+/// Tables of the modules sold separately, by the start of their name.
+const SOLD_SEPARATELY: &[&str] = &[
+    "work_permits",
+    "permit_",
+    "schedule_",
+    "weekly_",
+    "pm_",
+    "inspection_",
+    "fmeca_",
+    "ram_",
+    "failure_events",
+    "stock_",
+    "purchase_",
+    "warehouses",
+    "personnel",
+    "training_",
+    "qualification_",
+    "certification_",
+];
+
+/// What the work orders and the requests read in those tables, and why it stops nobody whose
+/// licence leaves the module out.
+const READ_BY_ORDERS: &[(&str, &str, &str)] = &[
+    // Shown, never judged.
+    ("di/domain.rs", "inspection_", "the origin of a request"),
+    ("wo/queries.rs", "inspection_", "the origin of an order"),
+    ("wo/queries.rs", "pm_", "the origin of an order"),
+    ("wo/queries.rs", "ram_", "the diagram an order is created from"),
+    ("wo/queries.rs", "schedule_", "the slot shown on an order"),
+    (
+        "wo/queries.rs",
+        "stock_",
+        "parts still held in a store when the order changes site",
+    ),
+    ("wo/analytics.rs", "pm_", "the links of the report"),
+    ("wo/analytics.rs", "permit_", "the links of the report"),
+    ("wo/analytics.rs", "work_permits", "the links of the report"),
+    (
+        "wo/depannage.rs",
+        "permit_",
+        "the names of the permit types, and the drafts written for them",
+    ),
+    ("wo/workflow/readiness/mod.rs", "stock_", "the availability of parts"),
+    ("wo/workflow/readiness/mod.rs", "purchase_", "the expected delivery"),
+    // Judged only on what the module itself wrote, or on a choice made in its list.
+    ("wo/parts.rs", "stock_", "the lines of a part taken from the store"),
+    ("wo/parts.rs", "warehouses", "the lines of a part taken from the store"),
+    ("wo/types.rs", "failure_events", "a type already used is not deleted"),
+    (
+        "wo/self_verification.rs",
+        "work_permits",
+        "work done under a permit is verified by someone else",
+    ),
+    // Whose work it is: read when a person or a crew is on the order, empty without one.
+    ("wo/delay.rs", "personnel", "the name of a person"),
+    ("wo/labor.rs", "personnel", "the person whose hours are booked"),
+    ("wo/execution_actor.rs", "personnel", "the crew the order is given to"),
+    ("wo/shifts.rs", "schedule_", "the hours of a shift"),
+    // Judged when the licence includes the module (`module_gate`).
+    ("wo/workflow/actions/assign.rs", "schedule_", "ModuleGate::PlanningSlot"),
+    (
+        "wo/workflow/actions/schedule.rs",
+        "schedule_",
+        "ModuleGate::PlanningSlot",
+    ),
+    ("wo/closeout.rs", "fmeca_", "ModuleGate::FmecaParts"),
+];
+
+/// A new read of another module's tables in the work orders or the requests must say here why it
+/// stops nobody without that module, or ask `module_gate`.
+#[test]
+fn the_orders_read_another_module_only_where_it_stops_nobody() {
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = Vec::new();
+    for dir in ["wo", "di"] {
+        crate::gate_codes_tests::source_files(&src.join(dir), &mut files);
+    }
+    let mut found = std::collections::BTreeSet::new();
+    for path in files {
+        let file = path
+            .strip_prefix(&src)
+            .expect("under src")
+            .to_string_lossy()
+            .replace('\\', "/");
+        let text = std::fs::read_to_string(&path).expect("read source");
+        let code: String = text
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("//"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        for keyword_and_table in code
+            .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+            .filter(|w| !w.is_empty())
+            .collect::<Vec<_>>()
+            .windows(2)
+        {
+            if !["FROM", "JOIN", "INTO", "UPDATE"].contains(&keyword_and_table[0]) {
+                continue;
+            }
+            if let Some(module) = SOLD_SEPARATELY.iter().find(|p| keyword_and_table[1].starts_with(**p)) {
+                found.insert((file.clone(), *module));
+            }
+        }
+        for (_, _, gate) in READ_BY_ORDERS
+            .iter()
+            .filter(|(f, _, why)| *f == file && why.starts_with("ModuleGate::"))
+        {
+            assert!(code.contains(gate), "{file} no longer asks the licence ({gate})");
+        }
+    }
+    let known: std::collections::BTreeSet<(String, &str)> =
+        READ_BY_ORDERS.iter().map(|(f, t, _)| ((*f).to_string(), *t)).collect();
+    assert_eq!(found, known);
 }

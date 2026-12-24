@@ -15,6 +15,7 @@ pub mod model;
 pub mod permissions_generated;
 pub mod resolver;
 pub mod scope_chain;
+pub(crate) mod withdrawn_rights;
 
 /// Canonical permission constants and catalog metadata (generated).
 pub mod permissions {
@@ -42,5 +43,7 @@ pub fn name_shown_in_plant_role_screens(name: &str) -> bool {
     shown_in_plant_role_screens(name, category)
 }
 
+#[cfg(test)]
+mod default_roles_tests;
 #[cfg(test)]
 mod tests;

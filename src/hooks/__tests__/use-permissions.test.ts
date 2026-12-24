@@ -6,7 +6,24 @@ import { PermissionProvider } from "@/contexts/PermissionContext";
 import { usePermissions } from "@/hooks/use-permissions";
 import type * as IpcInvoke from "@/lib/ipc-invoke";
 import { resetPermissionCacheForTests, writePermissionCache } from "@/lib/permission-cache";
+import { useLicenceModulesStore } from "@/stores/licence-modules-store";
+import { mockInvoke } from "@/test/mocks/tauri";
 import { P } from "@shared/rbac/permissions.generated";
+
+/** The licence in force, with its modules. */
+const summary = (modules: Record<string, boolean>) => ({
+  envelope_id: "env-1",
+  state: "active",
+  effective_state: "active",
+  tier: "core",
+  channel: "stable",
+  lineage_version: 1,
+  valid_until: null,
+  offline_grace_until: null,
+  last_verified_at: null,
+  capability_map_json: JSON.stringify(modules),
+  feature_flag_map_json: "{}",
+});
 
 const mockGetMyPermissions = vi.fn();
 const mockSession = vi.fn();
@@ -94,6 +111,8 @@ describe("usePermissions", () => {
     mockGetMyPermissions.mockReset();
     mockGetMyPermissions.mockResolvedValue(MOCK_PERMISSIONS);
     mockConfirmSession.mockClear();
+    mockInvoke.mockReset();
+    useLicenceModulesStore.setState({ map: {}, loaded: false });
     mockSession.mockReturnValue(authenticatedSession());
   });
 
@@ -113,6 +132,40 @@ describe("usePermissions", () => {
     expect(result.current.can(P.EQ_VIEW)).toBe(true);
     expect(result.current.can(P.EQ_MANAGE)).toBe(true);
     expect(result.current.can(P.ADM_USERS)).toBe(true);
+  });
+
+  it("can() follows the licence: a held right of a module left out is not usable", async () => {
+    mockInvoke.mockImplementation(async (cmd: string) =>
+      cmd === "get_entitlement_summary" ? summary({ equipment: false }) : null,
+    );
+    const { result } = renderHook(() => usePermissions(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await waitFor(() => expect(result.current.can(P.EQ_VIEW)).toBe(false));
+    expect(result.current.canAny(P.EQ_VIEW, P.ADM_USERS)).toBe(true);
+    expect(result.current.canAll(P.EQ_VIEW, P.ADM_USERS)).toBe(false);
+    // A right of no module stays; the list of held rights is not changed.
+    expect(result.current.can(P.ADM_USERS)).toBe(true);
+    expect(result.current.permissions).toHaveLength(3);
+  });
+
+  it("can() keeps the rights of a licence in grace or expired, as the engine's gates do", async () => {
+    mockInvoke.mockImplementation(async () => ({
+      ...summary({ equipment: true }),
+      effective_state: "expired",
+    }));
+    const { result } = renderHook(() => usePermissions(), { wrapper });
+    await waitFor(() => expect(result.current.can(P.EQ_VIEW)).toBe(true));
+  });
+
+  it("can() answers 'not yet' until the licence is read", async () => {
+    let release: (value: unknown) => void = () => undefined;
+    mockInvoke.mockImplementation(() => new Promise((resolve) => (release = resolve)));
+    const { result } = renderHook(() => usePermissions(), { wrapper });
+    await waitFor(() => expect(result.current.permissions).toHaveLength(3));
+    expect(result.current.can(P.EQ_VIEW)).toBe(false);
+    expect(result.current.isLoading).toBe(true);
+    await act(async () => release(summary({})));
+    await waitFor(() => expect(result.current.can(P.EQ_VIEW)).toBe(true));
   });
 
   it("can() returns false for missing permission", async () => {

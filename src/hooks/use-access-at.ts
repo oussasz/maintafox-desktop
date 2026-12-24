@@ -1,11 +1,13 @@
 /**
  * The current user's rights at one org node (step 6): plant-wide rights plus those held on the
- * node or above it. `can(permission)` answers for that node; the backend stays the authority.
+ * node or above it, of the modules the licence includes. `can(permission)` answers for that node;
+ * the backend stays the authority.
  * Reloaded when roles change (`rbac-changed`).
  */
 import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useState } from "react";
 
+import { useLicenceModules } from "@/hooks/use-licence-modules";
 import { getMyAccessAt } from "@/services/rbac-service";
 
 export interface AccessAt {
@@ -32,6 +34,7 @@ interface Loaded {
 export function useAccessAt(orgNodeId: number | null | undefined): AccessAt {
   const [loaded, setLoaded] = useState<Loaded | undefined>(undefined);
   const [version, setVersion] = useState(0);
+  const { loading: licenceLoading, includes } = useLicenceModules();
 
   useEffect(() => {
     // The listener may attach after unmount: detach it as soon as it arrives then.
@@ -71,11 +74,13 @@ export function useAccessAt(orgNodeId: number | null | undefined): AccessAt {
       : undefined;
   const can = useCallback(
     (permission: string) =>
-      current === undefined ? false : current.granted === null || current.granted.has(permission),
-    [current],
+      current === undefined || licenceLoading || !includes(permission)
+        ? false
+        : current.granted === null || current.granted.has(permission),
+    [current, licenceLoading, includes],
   );
   return {
-    loading: orgNodeId != null && current === undefined,
+    loading: orgNodeId != null && (current === undefined || licenceLoading),
     failed: current?.failed ?? false,
     can,
   };
@@ -105,6 +110,7 @@ interface LoadedNodes {
 export function useAccessAtNodes(orgNodeIds: readonly number[]): AccessAtNodes {
   const [loaded, setLoaded] = useState<LoadedNodes | undefined>(undefined);
   const [version, setVersion] = useState(0);
+  const { loading: licenceLoading, includes } = useLicenceModules();
   const key = [...new Set(orgNodeIds)].sort((a, b) => a - b).join(",");
 
   useEffect(() => {
@@ -139,10 +145,14 @@ export function useAccessAtNodes(orgNodeIds: readonly number[]): AccessAtNodes {
 
   const current = loaded?.key === key && loaded.version === version ? loaded : undefined;
   const canAllAny = useCallback(
-    (permissions: readonly string[]) =>
-      current !== undefined &&
-      current.granted.every((g) => g === null || permissions.some((p) => g.has(p))),
-    [current],
+    (permissions: readonly string[]) => {
+      if (current === undefined || licenceLoading) return false;
+      const included = permissions.filter(includes);
+      return current.granted.every((g) =>
+        g === null ? included.length > 0 : included.some((p) => g.has(p)),
+      );
+    },
+    [current, licenceLoading, includes],
   );
-  return { loading: current === undefined, canAllAny };
+  return { loading: current === undefined || licenceLoading, canAllAny };
 }

@@ -33,17 +33,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useSession } from "@/hooks/use-session";
 import { describeAppError } from "@/lib/app-error";
+import { paperPermitQuestion } from "@/lib/paper-permit";
 import { getWo, listWos, startDepannageWo } from "@/services/wo-service";
 import { useWorkOrderTypesCatalog } from "@/stores/work-order-types-catalog-store";
 import { statusToI18nKey } from "@/utils/wo-status";
 import type {
   AssetSearchResult,
   UrgencyCode,
+  WoDepannageInput,
   WoDepannageStartResult,
   WorkOrder,
 } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
 
+import { usePaperPermitQuestion } from "./PaperPermitQuestion";
 import { WoPermitRequirementField } from "./WoPermitRequirementField";
 import { useWoPeopleOptions } from "./use-wo-people";
 import { woTypeLabel } from "./use-wo-type-labels";
@@ -197,13 +200,20 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
   if (!title.trim()) missing.push(t("form.title.label"));
   const valid = missing.length === 0 && !breakdownFuture;
 
+  const { ask: askPaperPermit, dialog: paperPermitDialog } = usePaperPermitQuestion(
+    null,
+    t("paperPermit.notYetDepannage"),
+  );
+  /** Created waiting for its paper permit: no issuer was told, nothing starts it by itself. */
+  const [waitsOnPaper, setWaitsOnPaper] = useState(false);
+
   const submit = async () => {
     setTriedSubmit(true);
     setError(null);
     if (!valid || equipmentId == null || machineStopped === null) return;
     setSaving(true);
     try {
-      const res = await startDepannageWo({
+      const input: WoDepannageInput = {
         equipment_id: equipmentId,
         type_code: typeCode === DEFAULT_TYPE ? null : typeCode,
         urgency_code: urgency ? (urgency as UrgencyCode) : null,
@@ -213,7 +223,18 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
         machine_stopped: machineStopped,
         assignee_id: assignee === ME ? null : Number(assignee),
         requires_permit: requiresPermit,
+      };
+      const res = await startDepannageWo(input).catch(async (err: unknown) => {
+        // The permit is handled on paper: "in place" starts the work, "not yet" creates the order
+        // without starting it, closing the question creates nothing.
+        const question = paperPermitQuestion(err);
+        if (!question) throw err;
+        const answer = await askPaperPermit(question);
+        if (answer === null) return null;
+        setWaitsOnPaper(answer === "not_yet");
+        return startDepannageWo({ ...input, paper_permit_confirmed: answer === "in_place" });
       });
+      if (!res) return;
       setResult(res);
       onCreated?.(res.wo);
     } catch (err) {
@@ -243,13 +264,15 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
           )}
           <div className="space-y-1">
             <p className="font-medium">
-              {waiting
-                ? t("depannage.result.waiting", {
-                    code: result.wo.code,
-                    // No type named (a requirement set by hand): one permit is waited for.
-                    count: Math.max(1, result.required_permit_types.length),
-                  })
-                : t("depannage.result.started", { code: result.wo.code })}
+              {waiting && waitsOnPaper
+                ? t("depannage.result.waitingOnPaper", { code: result.wo.code })
+                : waiting
+                  ? t("depannage.result.waiting", {
+                      code: result.wo.code,
+                      // No type named (a requirement set by hand): one permit is waited for.
+                      count: Math.max(1, result.required_permit_types.length),
+                    })
+                  : t("depannage.result.started", { code: result.wo.code })}
             </p>
             {waiting && result.required_permit_types.length > 0 ? (
               <p>
@@ -267,7 +290,7 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
                 {t("depannage.result.draftsWritten", { count: result.permit_draft_ids.length })}
               </p>
             ) : null}
-            {waiting ? <p>{t("depannage.result.issuersNotified")}</p> : null}
+            {waiting && !waitsOnPaper ? <p>{t("depannage.result.issuersNotified")}</p> : null}
           </div>
         </div>
         {result.breakdown_old_warning ? (
@@ -289,6 +312,7 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
 
   return (
     <div className="flex flex-col gap-4 overflow-y-auto max-h-[70vh] px-1 pt-2">
+      {paperPermitDialog}
       <p className="text-xs text-text-muted">{t("depannage.intro")}</p>
 
       <FormField

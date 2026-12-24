@@ -85,6 +85,7 @@ async fn try_reopen(db: &DatabaseConnection, wo_id: i64, target: &str) -> AppRes
             reason: "Leak came back".into(),
             target_status: Some(target.into()),
             estimated_remaining_hours: None,
+            paper_permit_confirmed: false,
         },
     )
     .await

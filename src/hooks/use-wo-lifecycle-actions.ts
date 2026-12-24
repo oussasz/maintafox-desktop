@@ -5,6 +5,7 @@
 
 import { useCallback, useState } from "react";
 
+import { usePaperPermitQuestion } from "@/components/wo/PaperPermitQuestion";
 import { useSession } from "@/hooks/use-session";
 import { appErrorReason } from "@/lib/app-error";
 import {
@@ -29,6 +30,12 @@ export function needsPlanningApproval(checks: WoReadinessCheck[]): boolean {
   return checks.some((c) => c.code === "approval_required" && c.blocking && c.outcome === "fail");
 }
 
+/** The version of the order as last read for the screen. */
+function shownVersion(wo: WorkOrder): number {
+  const active = useWoStore.getState().activeWo?.wo;
+  return active?.id === wo.id ? active.row_version : wo.row_version;
+}
+
 export type MarkReadyResult = { ok: true } | { ok: false; blocking: string[] };
 
 export function useWoLifecycleActions(wo: WorkOrder | null) {
@@ -40,6 +47,7 @@ export function useWoLifecycleActions(wo: WorkOrder | null) {
   const [readinessReport, setReadinessReport] = useState<WoReadinessResult | null>(null);
 
   const actorId = info?.user_id ?? null;
+  const { withPaperPermit, dialog: paperPermitDialog } = usePaperPermitQuestion(wo);
 
   const refreshReadiness = useCallback(async () => {
     if (!wo || (wo.status_code ?? "") !== "planning") {
@@ -156,18 +164,23 @@ export function useWoLifecycleActions(wo: WorkOrder | null) {
     setBusy(true);
     setError(null);
     try {
-      await startWo({
-        wo_id: wo.id,
-        actor_id: actorId,
-        expected_row_version: wo.row_version,
-      });
+      await withPaperPermit((confirmed) =>
+        startWo({
+          wo_id: wo.id,
+          actor_id: actorId,
+          expected_row_version: wo.row_version,
+          paper_permit_confirmed: confirmed,
+        }),
+      );
       await refreshActiveWo();
     } catch (e) {
       setError(appErrorReason(e));
+      // The order may have changed since it was shown: the next try is made on what it is now.
+      await refreshActiveWo();
     } finally {
       setBusy(false);
     }
-  }, [wo, actorId, refreshActiveWo]);
+  }, [wo, actorId, refreshActiveWo, withPaperPermit]);
 
   /** `remainingHours`: the estimated remaining time entered for the permit gate (null: full duration). */
   const resume = useCallback(
@@ -176,20 +189,33 @@ export function useWoLifecycleActions(wo: WorkOrder | null) {
       setBusy(true);
       setError(null);
       try {
-        await resumeWo({
-          wo_id: wo.id,
-          actor_id: actorId,
-          expected_row_version: wo.row_version,
-          estimated_remaining_hours: remainingHours,
-        });
+        // The refused attempt can itself change the order (a permit type the plant's rules add): it
+        // is read again before the question, so that the answer goes with the version it is about.
+        let version = wo.row_version;
+        await withPaperPermit(
+          (confirmed) =>
+            resumeWo({
+              wo_id: wo.id,
+              actor_id: actorId,
+              expected_row_version: version,
+              estimated_remaining_hours: remainingHours,
+              paper_permit_confirmed: confirmed,
+            }),
+          async () => {
+            await refreshActiveWo();
+            version = shownVersion(wo);
+          },
+        );
         await refreshActiveWo();
       } catch (e) {
         setError(appErrorReason(e));
+        // As for the start: the next try is made on the order as it is now.
+        await refreshActiveWo();
       } finally {
         setBusy(false);
       }
     },
-    [wo, actorId, refreshActiveWo],
+    [wo, actorId, refreshActiveWo, withPaperPermit],
   );
 
   return {
@@ -207,5 +233,7 @@ export function useWoLifecycleActions(wo: WorkOrder | null) {
     returnToPlan,
     start,
     resume,
+    /** The paper-permit question of a start or a resume: to render in the screen. */
+    paperPermitDialog,
   };
 }

@@ -112,7 +112,7 @@
     "cancelReason": "Reason: {{reason}}",
     "cancelReasonNotRecorded": "Reason not recorded (cancelled before the app asked for one)",
     "selfApproved": "self-approval (site without four-eyes)",
-    "selfApprovedHint": "Approved without a second person: this permit's site opted out of four-eyes (Settings › Rules per site).",
+    "selfApprovedHint": "Approved without a second person: this permit's site opted out of four-eyes (Settings › Working rules).",
     "none": "—",
     "dialogDescription": "Permit status, LOTO isolations, suspensions and handovers.",
     "linkError": "This permit could not be opened"

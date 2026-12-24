@@ -94,6 +94,7 @@ use crate::permit::sync_check::{
 };
 use crate::settings::site::InboundVerdict;
 use crate::sync::materialize::ApplyOutcome;
+use crate::wo::self_verification::{judge_verifier, SiteRule, VerifiedAt, VerifierVerdict, SELF_VERIFICATION_SETTING};
 
 /// Conflict codes (shown in the sync centre, `sync.conflictKind`).
 pub(crate) mod codes {
@@ -776,18 +777,46 @@ pub(crate) async fn inbound_closeout_child_check(
     let Some(wo_id) = local_id(conn, "work_orders", &wo_sync).await? else {
         return Ok(None);
     };
-    match crate::wo::closeout::verifier_conflict(conn, wo_id, verifier).await? {
-        Some(crate::wo::closeout::VERIFIER_IS_RESPONSIBLE) => conflict(
+    let at = VerifiedAt::Recorded(field(&row, "verified_at").unwrap_or_default());
+    let verdict = judge_verifier(conn, wo_id, verifier, at).await?;
+    // The site's rule may arrive after the work done under it (or after its return to two people):
+    // the verification waits for it.
+    let waits_for_rule = match verdict {
+        VerifierVerdict::Refused {
+            rule: SiteRule::Of(site),
+            ..
+        } => vec![(site, true)],
+        VerifierVerdict::SelfAllowed { site, equipment_site } => std::iter::once(site)
+            .chain(equipment_site)
+            .map(|s| (s, false))
+            .collect(),
+        _ => Vec::new(),
+    };
+    for (site, relaxing) in waits_for_rule {
+        if crate::permit::sync_check::site_rule_change_waiting_for(conn, site, SELF_VERIFICATION_SETTING, relaxing)
+            .await?
+        {
+            return wait(format!(
+                "verification {entity_sync_id} of work order {code}: a change of the site's self-verification rule \
+                 is not applied yet"
+            ));
+        }
+    }
+    match verdict {
+        VerifierVerdict::Refused {
+            code: crate::wo::closeout::VERIFIER_IS_RESPONSIBLE,
+            ..
+        } => conflict(
             codes::SELF_VERIFICATION,
             format!("verification {entity_sync_id} of work order {code} by its own responsible"),
         ),
-        Some(_) => conflict(
+        VerifierVerdict::Refused { .. } => conflict(
             codes::VERIFIER_RECORDED_LABOUR,
             format!(
                 "verification {entity_sync_id} of work order {code} (no responsible) by someone who recorded labour on it"
             ),
         ),
-        None => Ok(None),
+        VerifierVerdict::Independent | VerifierVerdict::SelfAllowed { .. } => Ok(None),
     }
 }
 

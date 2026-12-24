@@ -102,6 +102,7 @@ vi.mock("@/services/app.service", () => ({
 }));
 
 vi.mock("@/services/entitlement-service", () => ({
+  ENTITLEMENTS_UPDATED_EVENT: "maintafox:entitlements-updated",
   getEntitlementSummary: vi.fn(),
   notifyEntitlementsUpdated: vi.fn(),
 }));

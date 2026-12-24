@@ -337,6 +337,7 @@ async fn wo_in_progress(db: &DatabaseConnection) -> (i64, i64) {
             wo_id,
             actor_id: actor,
             expected_row_version: wo.row_version,
+            paper_permit_confirmed: false,
         },
     )
     .await

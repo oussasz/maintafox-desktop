@@ -287,6 +287,89 @@ describe("executing a work order", () => {
     expect(calls("add_labor")).toHaveLength(0);
   });
 
+  describe("with the permit handled on paper", () => {
+    const paper = { on_paper: true, confirmed_at: null, confirmed_by_name: null };
+    /** The engine's question, until the call says the paper permit is in place. */
+    const asks = (status: string) => (args?: Record<string, unknown>) => {
+      if ((args?.["input"] as { paper_permit_confirmed: boolean }).paper_permit_confirmed) {
+        return order({ status_code: status });
+      }
+      throw {
+        code: "VALIDATION_FAILED",
+        message: "x",
+        details: [{ code: "PAPER_PERMIT_TO_CONFIRM", params: {}, message: "x" }],
+      };
+    };
+    const ready = (overrides: Partial<WorkOrder> = {}) =>
+      order({ requires_permit: true, paper_permit: paper, ...overrides });
+
+    it("asks before the start, then starts and books the time", async () => {
+      await open(
+        engine(ready({ status_code: "ready" }), {
+          start_wo: asks("in_progress"),
+          add_labor: () => labour(),
+        }),
+      );
+      expect(await screen.findByText(/Permis papier requis/)).toBeTruthy();
+      expect(screen.getByText("Pas encore confirmé")).toBeTruthy();
+      fireEvent.click(await screen.findByRole("button", { name: /Démarrer l'intervention/ }));
+      const yes = await screen.findByRole("button", { name: "Oui, permis en place" });
+      expect(screen.queryByText("Action refusée")).toBeNull();
+      expect(calls("add_labor")).toHaveLength(0);
+      fireEvent.click(yes);
+      await waitFor(() => expect(calls("add_labor")).toHaveLength(1));
+      expect(calls("start_wo")).toHaveLength(2);
+    });
+
+    it("says why a confirmed start is refused, and books no time", async () => {
+      const question = asks("in_progress");
+      await open(
+        engine(ready({ status_code: "ready" }), {
+          start_wo: (args?: Record<string, unknown>) => {
+            if (!(args?.["input"] as { paper_permit_confirmed: boolean }).paper_permit_confirmed) {
+              return question(args);
+            }
+            throw {
+              code: "VALIDATION_FAILED",
+              message: "x",
+              details: [{ message: "Samir Benali ne détient pas l'habilitation B1V." }],
+            };
+          },
+        }),
+      );
+      fireEvent.click(await screen.findByRole("button", { name: /Démarrer l'intervention/ }));
+      expect(await screen.findByText(`Permis papier · ${order({}).code}`)).toBeTruthy();
+      fireEvent.click(await screen.findByRole("button", { name: "Oui, permis en place" }));
+      expect(await screen.findByText("Action refusée")).toBeTruthy();
+      expect(calls("start_wo")).toHaveLength(2);
+      expect(calls("add_labor")).toHaveLength(0);
+    });
+
+    it("starts nothing on 'not yet'", async () => {
+      await open(engine(ready({ status_code: "ready" }), { start_wo: asks("in_progress") }));
+      fireEvent.click(await screen.findByRole("button", { name: /Démarrer l'intervention/ }));
+      fireEvent.click(await screen.findByRole("button", { name: "Pas encore" }));
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: "Oui, permis en place" })).toBeNull(),
+      );
+      expect(calls("start_wo")).toHaveLength(1);
+      expect(calls("add_labor")).toHaveLength(0);
+    });
+
+    it("asks again on a resume, straight from the button, in Arabic too", async () => {
+      await open(
+        engine(ready({ status_code: "on_hold" }), {
+          resume_wo: asks("in_progress"),
+          add_labor: () => labour(),
+        }),
+        "ar",
+      );
+      fireEvent.click(await screen.findByRole("button", { name: /استئناف التدخل/ }));
+      fireEvent.click(await screen.findByRole("button", { name: "نعم، التصريح جاهز" }));
+      await waitFor(() => expect(calls("resume_wo")).toHaveLength(2));
+    });
+  });
+
   /** The engine's refusal of an expired certificate: the gap, then what to do. */
   const expired = () => {
     const person = { person: "Nadia Technicienne" };

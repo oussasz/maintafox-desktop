@@ -266,6 +266,7 @@
       "wo__failure_flag_changed": "Work order \"real failure\" changed",
       "wo__site_moved": "Work order moved with its equipment",
       "wo__permit_requirement_changed": "Work order permit requirement changed",
+      "wo__paper_permit_confirmed": "Work order paper permit confirmed",
       "wo__service_cost_updated": "Work order service cost updated",
       "wo__shutdown_required_set": "Work order flagged as needing a shutdown",
       "wo__shutdown_required_cleared": "Work order no longer needs a shutdown",

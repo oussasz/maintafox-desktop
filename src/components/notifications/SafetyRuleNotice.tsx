@@ -70,6 +70,8 @@ const PROTECTION_CHANGED_KEYS: ReadonlySet<string> = new Set([
   "wo_permit_rule_type_changed",
   "three_person_received_off",
   "site_rule_received_on",
+  "declarer_rule_received_on",
+  "self_verification_rule_received_on",
   "admin_grants_to_review",
   "grants_from_former_authors",
   "password_change_refused",
@@ -80,6 +82,8 @@ const PROTECTION_CHANGED_KEYS: ReadonlySet<string> = new Set([
 const INFORMATION_KEYS: ReadonlySet<string> = new Set([
   "three_person_received_on",
   "site_rule_received_off",
+  "declarer_rule_received_off",
+  "self_verification_rule_received_off",
   "insp_anomaly_origin_cancelled",
   ...PM_NOTICE_KEYS,
 ]);

@@ -80,6 +80,7 @@ import { needsPlanningApproval, useWoLifecycleActions } from "@/hooks/use-wo-lif
 import { describeAppError } from "@/lib/app-error";
 import { formatAssetLabel } from "@/lib/display";
 import { listLinks } from "@/lib/list-links";
+import { permitOnPaper } from "@/lib/paper-permit";
 import { joinWo } from "@/services/wo-execution-service";
 import { evaluateWoCompletionGates } from "@/services/wo-service";
 import { pushAppToast } from "@/store/app-toast-store";
@@ -391,9 +392,11 @@ export function WoDetailDialog({
                   label={t("permitRequirement.short")}
                   value={
                     wo.requires_permit
-                      ? wo.permit_rule_code != null && wo.permit_rule_cleared_at == null
-                        ? t("permitRule.requiredShort", { rule: wo.permit_rule_code })
-                        : t("permitRequirement.required")
+                      ? permitOnPaper(wo)
+                        ? t("paperPermit.short")
+                        : wo.permit_rule_code != null && wo.permit_rule_cleared_at == null
+                          ? t("permitRule.requiredShort", { rule: wo.permit_rule_code })
+                          : t("permitRequirement.required")
                       : t("permitRequirement.notRequired")
                   }
                 />
@@ -638,7 +641,12 @@ export function WoDetailDialog({
                   setActiveTab("execution");
                   executionRef.current?.openHoldForm();
                 }}
-                onResume={() => setShowResumeDialog(true)}
+                onResume={() => {
+                  // On paper no permit's end is compared with the remaining time: the engine
+                  // asks its own question.
+                  if (permitOnPaper(wo)) void lifecycle.resume();
+                  else setShowResumeDialog(true);
+                }}
                 onComplete={openCompletionDialog}
                 onCancel={() => setShowCancelDialog(true)}
                 onJoin={() => {
@@ -697,6 +705,7 @@ export function WoDetailDialog({
           void lifecycle.resume(remainingHours);
         }}
       />
+      {lifecycle.paperPermitDialog}
       <WoCompletionDialog
         wo={wo}
         onCompleteInCloseout={() => setActiveTab("closeout")}

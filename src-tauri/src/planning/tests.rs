@@ -4119,6 +4119,16 @@ async fn the_next_week_freezes_itself_but_never_counts_as_approved() {
     .await
     .expect("next week's work");
 
+    // The planning module is not in the licence: no week freezes by itself, nobody is told of one.
+    crate::permit::module_gate_tests::licence(&db, "active", &["planning"]).await;
+    crate::planning::scheduler::run_planning_tick(&db, utc_at("2026-05-08T00:31"))
+        .await
+        .expect("tick without the module");
+    assert_eq!(scalar(&db, "SELECT COUNT(*) FROM weekly_schedules").await, 0);
+    db.execute_unprepared("DELETE FROM entitlement_envelopes")
+        .await
+        .expect("no licence limit");
+
     // Thursday 2026-05-07 is the last working day of the week of 2026-05-03. Before its end, only
     // the current week is caught up (its own freeze fell due last week, no desktop ran then);
     // after, the week of 2026-05-10 freezes without approval.

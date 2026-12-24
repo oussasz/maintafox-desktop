@@ -120,7 +120,9 @@ function buildHtml(
     <table>
       <tr><th>${t("print.codeDi")}</th><td>${esc(di.code)}</td></tr>
       <tr><th>${t("print.title")}</th><td>${esc(di.title)}</td></tr>
-      <tr><th>${t("print.status")}</th><td>${esc(statusText)}</td></tr>
+      <tr><th>${t("print.status")}</th><td>${esc(statusText)}${
+        di.approved_by_declarer ? ` — ${esc(t("review.selfApproved"))}` : ""
+      }</td></tr>
       <tr><th>${t("print.urgencyReported")}</th><td>${esc(urgencyR)}</td></tr>
       ${urgencyV != null ? `<tr><th>${t("print.urgencyValidated")}</th><td>${esc(urgencyV)}</td></tr>` : ""}
       <tr><th>${t("print.origin")}</th><td>${esc(originText)}</td></tr>

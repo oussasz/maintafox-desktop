@@ -34,11 +34,13 @@ pub struct MaterializeInboxResult {
 /// Entity types whose rows the effective rights are read from (`auth::rbac`, `auth::scope`): the
 /// accounts (active, admin), roles, their permissions, the user's assignments, and the org nodes a
 /// node assignment grants on (a node deleted or moved changes what it grants). Delegated admin
-/// policies are read live (`rbac::delegation`), never cached, so they are not listed.
+/// policies are read live (`rbac::delegation`), never cached, so they are not listed. A row of
+/// `rbac_settings` may withdraw a delivered right from a role (`rbac::withdrawn_rights`).
 pub const RIGHTS_ENTITY_TYPES: &[&str] = &[
     "user_accounts",
     "roles",
     "role_permissions",
+    "rbac_settings",
     "user_scope_assignments",
     "org_nodes",
 ];

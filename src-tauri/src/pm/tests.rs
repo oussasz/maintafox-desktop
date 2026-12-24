@@ -1290,6 +1290,23 @@ async fn scheduler_skips_when_disabled_and_runs_when_due() {
     .await
     .expect("force due");
 
+    // Due, but the preventive module is not in the licence: nothing runs.
+    crate::permit::module_gate_tests::licence(&db, "active", &["pm"]).await;
+    crate::pm::scheduler::run_due_pm_generation_for_test(&db)
+        .await
+        .expect("tick without the module");
+    let control = crate::pm::generation_control::get_pm_generation_control(&db)
+        .await
+        .expect("control");
+    assert_eq!(control.next_run_at.as_deref(), Some("2000-01-01T00:00:00Z"));
+    db.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "DELETE FROM entitlement_envelopes",
+        [],
+    ))
+    .await
+    .expect("no licence limit");
+
     crate::pm::scheduler::run_due_pm_generation_for_test(&db)
         .await
         .expect("due tick");

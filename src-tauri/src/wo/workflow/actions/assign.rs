@@ -7,6 +7,7 @@ use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, Transac
 use serde::Deserialize;
 use serde_json::json;
 
+use crate::entitlements::module_gate::{self, ModuleGate};
 use crate::errors::{AppError, AppResult};
 use crate::wo::domain::WorkOrder;
 use crate::wo::queries;
@@ -175,7 +176,12 @@ async fn reassign(db: &DatabaseConnection, input: WoEmergencyReassignInput, emer
 
     let txn = db.begin().await?;
     // Read inside the transaction: the freeze checked is the one the write below lands on.
-    let commitment = load_latest_commitment(&txn, input.wo_id).await?;
+    // Without the planning module an old slot is neither judged nor moved: nobody could change it.
+    let commitment = if module_gate::applies(&txn, ModuleGate::PlanningSlot).await? {
+        load_latest_commitment(&txn, input.wo_id).await?
+    } else {
+        None
+    };
     if let Some(ref cmt) = commitment {
         if cmt.frozen_at.is_some() {
             return Err(AppError::ValidationFailed(vec![

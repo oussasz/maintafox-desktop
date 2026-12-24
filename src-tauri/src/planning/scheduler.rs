@@ -12,6 +12,7 @@ use chrono::{DateTime, SubsecRound, Utc};
 use sea_orm::DatabaseConnection;
 use tokio::time::{interval, Duration as TokioDuration};
 
+use crate::entitlements::module_gate::{self, ModuleGate};
 use crate::errors::AppResult;
 use crate::sync::transport::worker::{
     SyncWorkerHandle, SyncWorkerStatus, BLOCKER_NOT_ACTIVATED, BLOCKER_NOT_CONFIGURED, BLOCKER_NOT_LICENSED,
@@ -64,6 +65,11 @@ pub async fn run_planning_tick(db: &DatabaseConnection, now: DateTime<Utc>) -> A
     let closed = super::lifecycle::close_finished_commitments(db).await?;
     if closed > 0 {
         tracing::info!(closed, "planning: commitments of finished work closed");
+    }
+    // Without the planning module nobody approves or reads a week: none freezes by itself, and nobody
+    // is told of one.
+    if !module_gate::applies(db, ModuleGate::PlanningSlot).await? {
+        return Ok(());
     }
     for (site, week_start) in super::weekly_schedule::auto_freeze_due(db, now).await? {
         tracing::info!(site, %week_start, "planning: week frozen automatically");

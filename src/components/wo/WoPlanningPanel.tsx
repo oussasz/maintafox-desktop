@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/select";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useFormatters } from "@/hooks/use-formatters";
+import { useLicenceModules } from "@/hooks/use-licence-modules";
 import { useSession } from "@/hooks/use-session";
 import { appErrorReason, appErrorReasons, appErrorText, describeAppError } from "@/lib/app-error";
 import { formatOrDash, formatPersonLabel } from "@/lib/display";
@@ -264,6 +265,9 @@ function blockingMessagesFromReport(result: WoReadinessResult): string[] {
 export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanelProps>(
   function WoPlanningPanel({ wo, canEdit, onReadinessChange }, ref) {
     const { t } = useTranslation("ot");
+    const modules = useLicenceModules();
+    // Without training the card that grants the exemption is not shown.
+    const exemptionPossible = modules.includes(P.TRN_CERTIFY);
     const { formatCurrency, formatDateTime } = useFormatters();
     // Teams come from the personnel module and parts from the inventory: lists the user may not
     // read are not requested, and the planning form says which right is missing.
@@ -944,11 +948,11 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
             await loadReadiness();
           }
         } catch (e) {
-          const unqualified = appErrorReasons(e).some(
-            (r) => r.code === "QUALIFICATION_GATE_BLOCKED",
-          );
+          const exemptionRoute =
+            exemptionPossible &&
+            appErrorReasons(e).some((r) => r.code === "QUALIFICATION_GATE_BLOCKED");
           setError(
-            unqualified
+            exemptionRoute
               ? `${appErrorReason(e)} ${t("planning.qualificationOverrideRoute")}`
               : appErrorReason(e),
           );
@@ -969,6 +973,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
         refreshActiveWo,
         statusCode,
         loadReadiness,
+        exemptionPossible,
       ],
     );
 
@@ -1637,14 +1642,17 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
             <h3 className="text-sm font-semibold">5. {t("planning.partsPlan")}</h3>
             {isPlanningEditable && (
               <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setNonStockOpen(true)}
-                  disabled={tasksPartsDisabled}
-                >
-                  {t("nonStockPurchase.open")}
-                </Button>
+                {/* The purchase is received or cancelled in the inventory module. */}
+                {modules.includes(P.INV_VIEW) ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setNonStockOpen(true)}
+                    disabled={tasksPartsDisabled}
+                  >
+                    {t("nonStockPurchase.open")}
+                  </Button>
+                ) : null}
                 <Button
                   size="sm"
                   variant="outline"

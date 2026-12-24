@@ -6,6 +6,7 @@
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 use serde::Deserialize;
 
+use crate::entitlements::module_gate::{self, ModuleGate};
 use crate::errors::{AppError, AppResult};
 use crate::wo::domain::WorkOrder;
 use crate::wo::queries;
@@ -120,7 +121,9 @@ async fn has_schedule_commitment(db: &impl ConnectionTrait, wo_id: i64) -> AppRe
 
 pub async fn save_schedule(db: &DatabaseConnection, input: WoScheduleSaveInput) -> AppResult<WorkOrder> {
     crate::wo::domain::validate_wo_shift(input.shift.as_deref())?;
-    let committed = has_schedule_commitment(db, input.wo_id).await?;
+    // Without the planning module an old slot no longer owns the dates: nobody could move it.
+    let committed =
+        module_gate::applies(db, ModuleGate::PlanningSlot).await? && has_schedule_commitment(db, input.wo_id).await?;
 
     let start_raw = input.planned_start.as_deref().map(str::trim).filter(|s| !s.is_empty());
     let end_raw = input.planned_end.as_deref().map(str::trim).filter(|s| !s.is_empty());

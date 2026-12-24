@@ -266,6 +266,7 @@
       "wo__failure_flag_changed": "« Vraie panne » de l'OT modifiée",
       "wo__site_moved": "OT déplacé avec son équipement",
       "wo__permit_requirement_changed": "Exigence de permis de l'OT modifiée",
+      "wo__paper_permit_confirmed": "Permis papier de l'OT confirmé",
       "wo__service_cost_updated": "Coût de prestation de l'OT modifié",
       "wo__shutdown_required_set": "OT marqué « nécessite un arrêt »",
       "wo__shutdown_required_cleared": "« Nécessite un arrêt » retiré de l'OT",

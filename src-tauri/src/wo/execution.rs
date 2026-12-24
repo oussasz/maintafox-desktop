@@ -4,6 +4,7 @@
 //! drive status. Readiness gate is `mark_wo_ready` in `workflow::actions`.
 
 use crate::errors::{AppError, AppResult};
+use crate::permit::paper::{pass_permit_gate, PermitPassed};
 use crate::wo::queries;
 use crate::wo::time::{now_utc_second, now_utc_z, stamp};
 use crate::wo::workflow::events::emit_action_event;
@@ -83,6 +84,10 @@ pub struct WoStartInput {
     pub wo_id: i64,
     pub actor_id: i64,
     pub expected_row_version: i64,
+    /// The person confirms that the permit this work order needs is handled on paper, where the
+    /// permits module is not in the licence (`permit::paper`); stands in for nothing elsewhere.
+    #[serde(default)]
+    pub paper_permit_confirmed: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -104,6 +109,10 @@ pub struct WoResumeInput {
     /// over the work order's planned or expected duration. Absent: the full expected duration.
     #[serde(default)]
     pub estimated_remaining_hours: Option<f64>,
+    /// The person confirms that the permit this work order needs is handled on paper, where the
+    /// permits module is not in the licence (`permit::paper`); stands in for nothing elsewhere.
+    #[serde(default)]
+    pub paper_permit_confirmed: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -290,9 +299,17 @@ pub async fn start_wo(db: &DatabaseConnection, input: WoStartInput) -> AppResult
     // One clock read: the moment judged by the permit gate is the start recorded below.
     let at = now_utc_second();
     // Both gates in the same transaction as the status change (no window in between).
-    crate::permit::wo_gate::assert_in_progress_permit_gate_with(&txn, input.wo_id, None, at).await?;
+    let permit = pass_permit_gate(
+        &txn,
+        input.wo_id,
+        input.actor_id,
+        None,
+        at,
+        input.paper_permit_confirmed,
+    )
+    .await?;
     enforce_own_qualification(&txn, input.actor_id, input.wo_id).await?;
-    let wo = record_start(&txn, &input, None, at).await?;
+    let wo = record_start(&txn, &input, None, at, permit).await?;
     txn.commit().await?;
     Ok(wo)
 }
@@ -330,17 +347,18 @@ pub(crate) async fn start_wo_in(
     // One clock read: the moment judged by the permit gate is the start recorded below.
     let at = now_utc_second();
     // Permit gate in the same transaction as the status change (no window in between).
-    crate::permit::wo_gate::assert_in_progress_permit_gate_with(txn, input.wo_id, None, at).await?;
-    record_start(txn, input, mark, at).await
+    let permit = pass_permit_gate(txn, input.wo_id, input.actor_id, None, at, input.paper_permit_confirmed).await?;
+    record_start(txn, input, mark, at, permit).await
 }
 
 /// Ready → in progress, recorded at `at`, the moment the caller judged the start gates at. `mark`:
-/// see [`start_wo_in`]; `None` for the start command.
+/// see [`start_wo_in`]; `None` for the start command. `permit`: how the permit gate was passed.
 async fn record_start(
     txn: &impl ConnectionTrait,
     input: &WoStartInput,
     mark: Option<StartMark<'_>>,
     at: chrono::DateTime<chrono::Utc>,
+    permit: PermitPassed,
 ) -> AppResult<WorkOrder> {
     let linked_permit = crate::permit::queries::get_work_permit_linked_to_work_order(txn, input.wo_id).await?;
 
@@ -411,7 +429,7 @@ async fn record_start(
             id: input.wo_id.to_string(),
         })?;
 
-    if wo.requires_permit {
+    if wo.requires_permit && permit == PermitPassed::ByModule {
         linked_permit.ok_or_else(|| {
             AppError::Internal(anyhow::anyhow!(
                 "PTW gate passed but no linked permit for WO {}",
@@ -993,8 +1011,23 @@ pub async fn resume_wo(db: &DatabaseConnection, input: WoResumeInput) -> AppResu
     // Each write moved the version the screen read; the resume below is checked against it.
     let expected_row_version = input.expected_row_version + moved;
     let txn = db.begin().await?;
-    // Permit gate in the same transaction as the status change (no window in between).
-    crate::permit::wo_gate::assert_in_progress_permit_gate_with(&txn, input.wo_id, remaining, at).await?;
+    // A paper permit is confirmed for the work order the person sees: a stale screen is told so
+    // before any question, never asked about an order that changed elsewhere.
+    if crate::permit::paper::on_paper(&txn, input.wo_id).await?.is_some() {
+        let (_, _, row_version) = load_wo_status(&txn, input.wo_id).await?;
+        check_concurrency(u64::from(row_version == expected_row_version))?;
+    }
+    // Permit gate in the same transaction as the status change (no window in between). A permit
+    // type added just above was not in the question the person answered: it is asked again.
+    let permit = pass_permit_gate(
+        &txn,
+        input.wo_id,
+        input.actor_id,
+        remaining,
+        at,
+        input.paper_permit_confirmed && moved == 0,
+    )
+    .await?;
     // Then the qualifications of the person resuming their own work, as at the start.
     enforce_own_qualification(&txn, input.actor_id, input.wo_id).await?;
     let linked_permit = crate::permit::queries::get_work_permit_linked_to_work_order(&txn, input.wo_id).await?;
@@ -1085,7 +1118,7 @@ pub async fn resume_wo(db: &DatabaseConnection, input: WoResumeInput) -> AppResu
             id: input.wo_id.to_string(),
         })?;
 
-    if wo.requires_permit {
+    if wo.requires_permit && permit == PermitPassed::ByModule {
         linked_permit.ok_or_else(|| {
             AppError::Internal(anyhow::anyhow!(
                 "PTW gate passed but no linked permit for WO {}",

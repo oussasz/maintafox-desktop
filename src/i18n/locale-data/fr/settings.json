@@ -278,6 +278,7 @@
     "profile": "Mon profil",
     "notifications": "Notifications",
     "general": "Général",
+    "rules": "Règles de travail",
     "security": "Sécurité",
     "backup": "Sauvegarde & Ops",
     "integrations": "Système & Sync",
@@ -286,6 +287,7 @@
     "profileHint": "Informations du compte, mot de passe, PIN, appareils de confiance et historique de session.",
     "notificationsHint": "Boîte de réception, accusés, reports et préférences par catégorie.",
     "generalHint": "Langue, devise et exercice fiscal, ordres de travail, fiabilité, en-tête des documents imprimés. Chaque paramètre montre sa valeur livrée, qui peut le modifier et son historique.",
+    "rulesHint": "Qui peut décider seul, site par site. Chaque changement demande un motif et votre identité, et reste dans l'historique.",
     "securityHint": "Politique mot de passe et session.",
     "integrationsHint": "État de sync, licence, connexions et diagnostics.",
     "activityHint": "Ce qui a été fait dans l'application, par qui et quand, et le journal d'audit.",
@@ -585,8 +587,7 @@
     "authNote": "Les écrans de connexion, de verrouillage et d'activation restent toujours en clair."
   },
   "siteRules": {
-    "title": "Règles par site",
-    "hint": "Un site de planification peut assouplir une règle pour lui seul. Un site sans règle garde le choix strict par défaut. Chaque changement demande un motif et votre identité, et reste dans l'historique.",
+    "title": "Approbation par une deuxième personne",
     "loadError": "Les sites n'ont pas pu être chargés",
     "noSites": "Aucun site de planification",
     "noSitesHint": "Un site est un nœud d'organisation dont le type peut porter des travaux (Organisation).",
@@ -601,6 +602,26 @@
     "history": "Historique",
     "historyError": "L'historique n'a pas pu être chargé",
     "noHistory": "Aucun changement sur ce site.",
+    "updateFirst": "Avant d'assouplir une règle, mettez à jour tous les PC et tous les téléphones : un appareil ancien refuserait le travail fait sous cette règle.",
+    "alwaysTwo": "Toujours deux personnes, quelle que soit la règle : vérifier une consignation et sa levée, retirer de force un cadenas, lever une habilitation manquante, et vérifier un OT avec permis ou issu d'une demande « sécurité ».",
+    "thisMonth": "Décisions prises seul ce mois-ci : {{n}}",
+    "allSites": "Appliquer à tous les sites ({{n}})",
+    "declarerDecision": {
+      "title": "Demandes d'intervention",
+      "label": "Autoriser le demandeur à approuver et convertir sa propre demande",
+      "help": "Utile si vous saisissez vous-même les demandes reçues par téléphone. Ces demandes sont marquées « Auto-approuvé ».",
+      "active": "Le demandeur peut décider seul sur ce site",
+      "confirmOnBody": "À {{site}}, la personne qui déclare une demande pourra l'approuver et la convertir en OT elle-même. Les autres sites ne changent pas.",
+      "confirmOffBody": "À {{site}}, une autre personne devra de nouveau approuver et convertir chaque demande."
+    },
+    "selfVerification": {
+      "title": "Vérification des travaux",
+      "label": "Autoriser le responsable à vérifier son propre travail",
+      "help": "La vérification reste obligatoire ; elle est marquée « Auto-vérifié ». Jamais pour un OT avec permis ou issu d'une demande « sécurité ».",
+      "active": "Le responsable peut vérifier son travail sur ce site",
+      "confirmOnBody": "À {{site}}, le responsable d'un OT pourra vérifier lui-même son travail, sauf pour un OT avec permis ou issu d'une demande « sécurité ». Les autres sites ne changent pas.",
+      "confirmOffBody": "À {{site}}, une autre personne devra de nouveau vérifier chaque OT avant sa clôture."
+    },
     "depannageValidation": {
       "title": "Validation des dépannages",
       "label": "Approuver automatiquement les dépannages à leur clôture",

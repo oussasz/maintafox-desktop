@@ -69,7 +69,7 @@ const ALLOWLIST: &[(&str, &str)] = &[
 ];
 
 /// Source files outside the test files (`tests.rs`, `*_tests.rs`, `test_support.rs`).
-fn source_files(dir: &Path, out: &mut Vec<PathBuf>) {
+pub(crate) fn source_files(dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(dir).expect("read src") {
         let path = entry.expect("entry").path();
         if path.is_dir() {

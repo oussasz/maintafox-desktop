@@ -34,17 +34,36 @@ use crate::state::AppState;
 use crate::{require_permission, require_session, require_step_up};
 
 /// At least one of `perms` (global scope), with the same entitlement and licence checks as
-/// `require_permission!`. Reads that show people's names or qualification gaps need a training
-/// or personnel view right on top of the module's own.
+/// `require_permission!`. A right held whose module the licence does not allow does not hide the
+/// next one: someone who holds both the training and the personnel view reads people's names on a
+/// licence without training. Refused for the module only when no right held passes. Reads that show
+/// people's names or qualification gaps need a training or personnel view right on top of the
+/// module's own.
 pub(crate) async fn require_any_permission(
     state: &AppState,
     user: &crate::auth::session_manager::AuthenticatedUser,
     perms: &[&str],
 ) -> AppResult<()> {
-    if let Some(perm) = first_held_permission(&state.db, &state.permission_cache, user.user_id, perms).await? {
+    let mut module_off = None;
+    for perm in perms {
+        let held = first_held_permission(
+            &state.db,
+            &state.permission_cache,
+            user.user_id,
+            std::slice::from_ref(perm),
+        )
+        .await?;
+        if held.is_none() {
+            continue;
+        }
+        if crate::entitlements::queries::capability_allowed_for_permission(&state.db, perm).await? {
+            return crate::license::queries::enforce_permission_matrix(&state.db, user.user_id, perm).await;
+        }
+        module_off.get_or_insert(*perm);
+    }
+    if let Some(perm) = module_off {
+        // Said as for every command: the module is not included, or the licence is not in force.
         crate::entitlements::queries::enforce_capability_for_permission(&state.db, perm).await?;
-        crate::license::queries::enforce_permission_matrix(&state.db, user.user_id, perm).await?;
-        return Ok(());
     }
     Err(crate::errors::AppError::PermissionDenied(format!(
         "Permission requise : {}",
@@ -71,7 +90,7 @@ pub(crate) async fn first_held_permission<'p>(
 /// Training or personnel view: who holds what.
 pub(crate) const PEOPLE_VIEW: &[&str] = &[crate::rbac::permissions::TRN_VIEW, crate::rbac::permissions::PER_VIEW];
 
-pub(crate) async fn linked_personnel_id(state: &State<'_, AppState>, user_id: i32) -> AppResult<Option<i64>> {
+pub(crate) async fn linked_personnel_id(state: &AppState, user_id: i32) -> AppResult<Option<i64>> {
     let row = state
         .db
         .query_one(Statement::from_sql_and_values(

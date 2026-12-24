@@ -132,6 +132,48 @@ describe("WoDepannageForm", () => {
     fireEvent.click(screen.getByTestId("depannage-submit"));
   };
 
+  describe("with the permit handled on paper", () => {
+    const asked = {
+      code: "VALIDATION_FAILED",
+      message: "x",
+      details: [{ code: "PAPER_PERMIT_TO_CONFIRM", params: {}, message: "x" }],
+    };
+    const confirmedSent = () =>
+      svc.startDepannageWo.mock.calls.map(
+        ([input]) => (input as { paper_permit_confirmed?: boolean }).paper_permit_confirmed,
+      );
+
+    it("creates the order without starting it on 'not yet', and tells no issuer", async () => {
+      svc.startDepannageWo.mockRejectedValueOnce(asked).mockResolvedValueOnce(waiting);
+      launch();
+      expect(await screen.findByText("paperPermit.notYetDepannage")).toBeInTheDocument();
+      fireEvent.click(screen.getByText("paperPermit.notYet"));
+      expect(
+        await screen.findByText("depannage.result.waitingOnPaper:OT-0006"),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("depannage.result.issuersNotified")).toBeNull();
+      expect(confirmedSent()).toEqual([undefined, false]);
+    });
+
+    it("starts it once the permit is said in place", async () => {
+      svc.startDepannageWo
+        .mockRejectedValueOnce(asked)
+        .mockResolvedValueOnce({ ...waiting, outcome: "started", required_permit_types: [] });
+      launch();
+      fireEvent.click(await screen.findByText("paperPermit.inPlace"));
+      expect(await screen.findByText("depannage.result.started:OT-0006")).toBeInTheDocument();
+      expect(confirmedSent()).toEqual([undefined, true]);
+    });
+
+    it("creates nothing when the question is closed", async () => {
+      svc.startDepannageWo.mockRejectedValueOnce(asked);
+      launch();
+      fireEvent.keyDown(await screen.findByTestId("paper-permit-question"), { key: "Escape" });
+      await waitFor(() => expect(screen.getByTestId("depannage-submit")).toBeEnabled());
+      expect(svc.startDepannageWo).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("names the permit types waited for, with the plant's own name when it changed it", async () => {
     svc.startDepannageWo.mockResolvedValue(waiting);
     svc.getWo.mockResolvedValue({

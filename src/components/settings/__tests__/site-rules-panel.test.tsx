@@ -5,7 +5,12 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SELF_APPROVAL_SITE_RULE, SiteRulesPanel } from "@/components/settings/SiteRulesPanel";
+import {
+  DECLARER_DECISION_SITE_RULE,
+  SELF_APPROVAL_SITE_RULE,
+  SELF_VERIFICATION_SITE_RULE,
+  SiteRulesPanel,
+} from "@/components/settings/SiteRulesPanel";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -180,5 +185,69 @@ describe("SiteRulesPanel", () => {
     render(<SiteRulesPanel onToast={() => undefined} />);
     expect(await screen.findByText("siteRules.loadError")).toBeInTheDocument();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+  });
+});
+
+describe("the working rules of a plant", () => {
+  const second = { ...SITES[0], site_node_id: 8, site_name: "Usine de Blida", row_version: 4 };
+  const already = { ...SITES[0], site_node_id: 9, site_name: "Usine d'Alger", value: true };
+  const flip = async () => {
+    fireEvent.click(await screen.findByRole("switch"));
+    const dialog = await screen.findByRole("dialog", { name: "siteRules.confirmTitle" });
+    fireEvent.change(within(dialog).getByRole("textbox"), {
+      target: { value: "Un seul responsable" },
+    });
+    return dialog;
+  };
+
+  it("chooses the only site by itself and says how often one person decided alone", async () => {
+    svc.listSiteSettings.mockResolvedValue([{ ...SITES[0], self_decisions_this_month: 3 }]);
+    render(
+      <SiteRulesPanel
+        onToast={vi.fn()}
+        rule={SELF_VERIFICATION_SITE_RULE}
+        textKey="selfVerification"
+      />,
+    );
+    expect(await screen.findByText("siteRules.selfVerification.label")).toBeInTheDocument();
+    expect(screen.getByText("siteRules.thisMonth")).toBeInTheDocument();
+    expect(svc.listSiteSettings).toHaveBeenCalledWith(SELF_VERIFICATION_SITE_RULE);
+    const dialog = await flip();
+    expect(within(dialog).queryByRole("checkbox")).toBeNull();
+  });
+
+  it("changes this site only, or every site that differs when asked", async () => {
+    svc.listSiteSettings.mockResolvedValue([SITES[0], second, already]);
+    render(
+      <SiteRulesPanel
+        onToast={vi.fn()}
+        rule={DECLARER_DECISION_SITE_RULE}
+        textKey="declarerDecision"
+      />,
+    );
+    const pick = async () =>
+      fireEvent.change(await screen.findByLabelText("siteRules.site"), { target: { value: "7" } });
+    await pick();
+    let dialog = await flip();
+    fireEvent.click(within(dialog).getByText("siteRules.confirm"));
+    await waitFor(() => expect(svc.setSiteSetting).toHaveBeenCalledTimes(1));
+    expect(svc.setSiteSetting.mock.calls[0]?.[0]).toMatchObject({
+      site_node_id: 7,
+      key: DECLARER_DECISION_SITE_RULE,
+      value: true,
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    svc.setSiteSetting.mockClear();
+    dialog = await flip();
+    fireEvent.click(within(dialog).getByRole("checkbox"));
+    fireEvent.click(within(dialog).getByText("siteRules.confirm"));
+    await waitFor(() => expect(svc.setSiteSetting).toHaveBeenCalledTimes(2));
+    expect(
+      svc.setSiteSetting.mock.calls.map(([i]) => [i.site_node_id, i.expected_row_version]),
+    ).toEqual([
+      [7, null],
+      [8, 4],
+    ]);
   });
 });

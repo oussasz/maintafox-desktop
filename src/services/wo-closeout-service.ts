@@ -76,6 +76,8 @@ export interface WoVerification {
   return_to_service_confirmed: boolean;
   recurrence_risk_level: string | null;
   notes: string | null;
+  /** Made by the person who did the work, as the site allowed (Settings › Working rules). */
+  self_verified?: boolean;
 }
 
 // -- Close / Reopen --
@@ -101,6 +103,8 @@ export interface WoReopenInput {
   target_status?: string | null;
   /** Reopening to in progress: estimated remaining time (hours, > 0) for the permit gate. */
   estimated_remaining_hours?: number | null;
+  /** Reopening to in progress: the paper permit is in place (permits module not in the licence). */
+  paper_permit_confirmed?: boolean;
 }
 
 export interface UpdateWoRcaInput {

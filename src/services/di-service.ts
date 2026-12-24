@@ -98,6 +98,8 @@ export const InterventionRequestSchema = z.object({
     .optional(),
   sla_paused_hours: z.number().optional(),
   sla_paused_response_hours: z.number().optional(),
+  declarer_may_decide: z.boolean().optional(),
+  approved_by_declarer: z.boolean().optional(),
 });
 
 const DiTransitionRowSchema = z.object({

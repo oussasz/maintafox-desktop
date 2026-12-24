@@ -3,15 +3,17 @@
  * are ended): the real stop date and time are typed, never taken from the clock by itself, and
  * the button shows only to someone who may end that entry.
  */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createRef } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import frErrors from "@/i18n/fr/errors.json";
 import frOt from "@/i18n/locale-data/fr/ot.json";
+import { useLicenceModulesStore } from "@/stores/licence-modules-store";
 import { mockInvoke } from "@/test/mocks/tauri";
 import type { WoIntervener, WorkOrder } from "@shared/ipc-types";
 
-import { WoExecutionControls } from "../WoExecutionControls";
+import { WoExecutionControls, type WoExecutionControlsHandle } from "../WoExecutionControls";
 
 function lookup(catalog: unknown, key: string): string | undefined {
   const value = key
@@ -44,7 +46,9 @@ vi.mock("react-i18next", () => {
 });
 vi.mock("@/hooks/use-permissions", () => ({ usePermissions: () => ({ can: () => false }) }));
 vi.mock("@/hooks/use-session", () => ({ useSession: () => ({ info: { user_id: 5 } }) }));
-vi.mock("@/components/permits/WoPermitGateCard", () => ({ WoPermitGateCard: () => null }));
+vi.mock("@/components/permits/WoPermitGateCard", () => ({
+  WoPermitGateCard: () => <div data-testid="permit-gate-card" />,
+}));
 vi.mock("../WoStartQualificationCard", () => ({ WoStartQualificationCard: () => null }));
 
 const entry = (overrides: Partial<WoIntervener>): WoIntervener => ({
@@ -143,6 +147,56 @@ describe("ending a running labour entry on the PC", () => {
         screen.queryByRole("button", { name: endName("Karim Benali") }),
       ).not.toBeInTheDocument(),
     );
+  });
+
+  it("offers the hors-stock purchase only where the licence includes the inventory", async () => {
+    engine([]);
+    render(<WoExecutionControls wo={order("in_progress")} canEdit />);
+    const purchase = () => screen.queryByRole("button", { name: frOt.nonStockPurchase.open });
+    await waitFor(() => expect(purchase()).toBeInTheDocument());
+    act(() => useLicenceModulesStore.setState({ map: { inventory: false }, loaded: true }));
+    expect(purchase()).not.toBeInTheDocument();
+    act(() => useLicenceModulesStore.setState({ map: {}, loaded: false }));
+  });
+
+  it("shows the permits of the order, except where they are handled on paper", async () => {
+    engine([]);
+    const needsPermit = { ...order("on_hold"), requires_permit: true, required_permits: [] };
+    const { rerender } = render(<WoExecutionControls wo={needsPermit} canEdit />);
+    expect(await screen.findByTestId("permit-gate-card")).toBeInTheDocument();
+    rerender(
+      <WoExecutionControls
+        wo={{
+          ...needsPermit,
+          paper_permit: { on_paper: true, confirmed_at: null, confirmed_by_name: null },
+        }}
+        canEdit
+      />,
+    );
+    expect(screen.queryByTestId("permit-gate-card")).toBeNull();
+    expect(screen.getByTestId("wo-paper-permit")).toBeInTheDocument();
+  });
+
+  it("shows the paper permit question of its own start, then starts the order", async () => {
+    engine([]);
+    const others = mockInvoke.getMockImplementation();
+    mockInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
+      if (cmd !== "start_wo") return others?.(cmd, args as never);
+      if ((args as { input: { paper_permit_confirmed: boolean } }).input.paper_permit_confirmed) {
+        return order("in_progress");
+      }
+      throw { details: [{ code: "PAPER_PERMIT_TO_CONFIRM", params: null, message: "x" }] };
+    });
+    const starts = () => mockInvoke.mock.calls.filter(([cmd]) => cmd === "start_wo");
+    const controls = createRef<WoExecutionControlsHandle>();
+    render(<WoExecutionControls ref={controls} wo={order("ready")} canEdit />);
+    await waitFor(() => expect(controls.current).not.toBeNull());
+    act(() => void controls.current?.start());
+    expect(await screen.findByTestId("paper-permit-question")).toHaveTextContent("OT-0042");
+    expect(starts()).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: frOt.paperPermit.inPlace }));
+    await waitFor(() => expect(starts()).toHaveLength(2));
+    expect(starts()[1]?.[1]).toMatchObject({ input: { paper_permit_confirmed: true } });
   });
 
   it("says who must correct a start recorded in the future", async () => {

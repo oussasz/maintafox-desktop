@@ -110,6 +110,7 @@ fn input(f: &Fixture, actor: i32) -> WoDepannageInput {
         requires_permit: None,
         actor_id: i64::from(actor),
         permit_drafting: None,
+        paper_permit_confirmed: None,
     }
 }
 
@@ -428,6 +429,7 @@ async fn start_normally(
             wo_id,
             actor_id: i64::from(actor),
             expected_row_version: rv,
+            paper_permit_confirmed: false,
         },
     )
     .await
@@ -1269,4 +1271,37 @@ async fn a_failed_assignment_notice_leaves_nothing_behind() {
         told(&f.db, "wo_assigned", wo_id, f.colleague).await,
         "the watcher tells the assignee"
     );
+}
+
+/// Without the permits module the user says whether the paper permit is in place: asked first
+/// (nothing created), "not yet" creates it waiting with no permit draft, "in place" starts it and
+/// records who confirmed.
+#[tokio::test]
+async fn a_depannage_asks_for_the_paper_permit_without_the_permits_module() {
+    let f = fixture().await;
+    crate::permit::module_gate_tests::licence(&f.db, "active", &["permits"]).await;
+    let ask = |answer: Option<bool>| {
+        let mut i = input(&f, f.tech);
+        i.requires_permit = Some(true);
+        i.paper_permit_confirmed = answer;
+        depannage::start_depannage(&f.db, i)
+    };
+    let before = work_orders(&f.db).await;
+    refused_with(
+        &ask(None).await.expect_err("asked first"),
+        crate::permit::paper::CODE_PAPER_PERMIT_TO_CONFIRM,
+    );
+    assert_eq!(work_orders(&f.db).await, before);
+
+    let waiting = ask(Some(false)).await.expect("created");
+    assert_eq!(waiting.outcome, DepannageOutcome::WaitingForPermit);
+    assert!(waiting.permit_draft_ids.is_empty());
+
+    let started = ask(Some(true)).await.expect("started");
+    assert_eq!(started.outcome, DepannageOutcome::Started);
+    let confirmed = format!(
+        "SELECT COUNT(*) FROM wo_change_events WHERE action = 'paper_permit_confirmed' AND wo_id = {} AND actor_id = {}",
+        started.wo.id, f.tech
+    );
+    assert_eq!(scalar(&f.db, &confirmed).await, 1);
 }

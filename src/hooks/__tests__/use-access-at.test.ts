@@ -1,6 +1,6 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { act } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const getMyAccessAt = vi.fn<(node: number) => Promise<string[] | null>>();
 // The `rbac-changed` handlers the hook registered, so a test can announce a role change.
@@ -17,6 +17,7 @@ vi.mock("@/services/rbac-service", () => ({
 }));
 
 import { useAccessAt, useAccessAtNodes } from "@/hooks/use-access-at";
+import { useLicenceModulesStore } from "@/stores/licence-modules-store";
 import { P } from "@shared/rbac/permissions.generated";
 
 describe("useAccessAt", () => {
@@ -177,5 +178,24 @@ describe("useAccessAtNodes", () => {
     rerender({ nodes: [] });
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.canAllAny(["anything"])).toBe(true);
+  });
+});
+
+describe("rights at a site and the licence", () => {
+  beforeEach(() => {
+    getMyAccessAt.mockReset();
+    useLicenceModulesStore.setState({ map: { permits: false }, loaded: true });
+  });
+  afterEach(() => useLicenceModulesStore.setState({ map: {}, loaded: false }));
+
+  it("leaves out the rights of a module the licence does not include, for an administrator too", async () => {
+    getMyAccessAt.mockResolvedValue(null);
+    const one = renderHook(() => useAccessAt(5));
+    await waitFor(() => expect(one.result.current.can(P.OT_VIEW)).toBe(true));
+    expect(one.result.current.can(P.PTW_ISSUE)).toBe(false);
+    const several = renderHook(() => useAccessAtNodes([5, 6]));
+    await waitFor(() => expect(several.result.current.loading).toBe(false));
+    expect(several.result.current.canAllAny([P.PTW_ISSUE])).toBe(false);
+    expect(several.result.current.canAllAny([P.PTW_ISSUE, P.OT_VIEW])).toBe(true);
   });
 });

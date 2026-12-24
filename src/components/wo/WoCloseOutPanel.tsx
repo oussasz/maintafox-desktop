@@ -67,6 +67,7 @@ import { useSession } from "@/hooks/use-session";
 import { useStepUp } from "@/hooks/use-step-up";
 import { type RefusalReason, appErrorReason, describeAppError } from "@/lib/app-error";
 import { formatPersonLabel } from "@/lib/display";
+import { permitOnPaper } from "@/lib/paper-permit";
 import { usePermissionText } from "@/lib/permission-labels";
 import { type CodingField, type CodingProposal, noteAcceptedCoding } from "@/services/ai-service";
 import { getSetting } from "@/services/settings-service";
@@ -88,6 +89,7 @@ import { useWoStore } from "@/stores/wo-store";
 import type { WoCompletionGate, WorkOrder } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
 
+import { usePaperPermitQuestion } from "./PaperPermitQuestion";
 import {
   type CloseOutForm,
   type RepairType,
@@ -271,6 +273,8 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   );
   const [returnToServiceConfirmed, setReturnToServiceConfirmed] = useState(false);
   const [verificationNotes, setVerificationNotes] = useState("");
+  /** A verification was made by the person who did the work, as the site allows. */
+  const [selfVerified, setSelfVerified] = useState(false);
   const [savingVerification, setSavingVerification] = useState(false);
   const [verificationError, setVerificationError] = useState<string | null>(null);
 
@@ -370,6 +374,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
           pm_due_at: snap.pm_due_at,
           permits: snap.permits,
         });
+        setSelfVerified(snap.verifications.some((v) => v.self_verified === true));
       })
       .catch(() => {
         /* no links to show */
@@ -645,7 +650,8 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
       notes: verificationNotes.trim() || null,
       expected_row_version: currentWo.row_version,
     })
-      .then(async ([, updatedWo]) => {
+      .then(async ([verification, updatedWo]) => {
+        setSelfVerified((was) => was || verification.self_verified === true);
         setCurrentWo(updatedWo);
         followOwnWrite(currentWo.row_version, updatedWo.row_version);
         setBlockingReasons((r) =>
@@ -719,6 +725,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     isFailure,
   ]);
 
+  const { withPaperPermit, dialog: paperPermitDialog } = usePaperPermitQuestion(currentWo);
   const handleReopen = useCallback(() => {
     const actorId = info?.user_id;
     if (!canEdit || !canReopen || !actorId) return;
@@ -734,24 +741,33 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     }
     setReopening(true);
     setReopenError(null);
-    withStepUp(() =>
-      reopenWo({
-        wo_id: currentWo.id,
-        actor_id: actorId,
-        expected_row_version: currentWo.row_version,
-        reason,
-        target_status: reopenTarget,
-        estimated_remaining_hours: remaining,
-      }),
+    withPaperPermit((confirmed) =>
+      withStepUp(() =>
+        reopenWo({
+          wo_id: currentWo.id,
+          actor_id: actorId,
+          expected_row_version: currentWo.row_version,
+          reason,
+          target_status: reopenTarget,
+          estimated_remaining_hours: remaining,
+          paper_permit_confirmed: confirmed,
+        }),
+      ),
     )
       .then(async (updated) => {
+        // The paper permit is not in place yet: the work order stays as it was.
+        if (!updated) return;
         setCurrentWo(updated);
         followOwnWrite(currentWo.row_version, updated.row_version);
         setReopenReason("");
         setReopenRemaining("");
         await refreshActiveWo();
       })
-      .catch((err: unknown) => setReopenError(appErrorReason(err)))
+      .catch(async (err: unknown) => {
+        setReopenError(appErrorReason(err));
+        // As for the start: the next try is made on the order as it is now.
+        if (isRecordChangedElsewhere(err)) await refreshActiveWo();
+      })
       .finally(() => setReopening(false));
   }, [
     canEdit,
@@ -765,6 +781,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     refreshActiveWo,
     followOwnWrite,
     withStepUp,
+    withPaperPermit,
     t,
   ]);
 
@@ -850,6 +867,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   return (
     <div className="space-y-6" ref={panelRef}>
       {StepUpDialogElement}
+      {paperPermitDialog}
       <ConfirmDialog
         open={confirmAction !== null}
         onOpenChange={(next) => {
@@ -1230,6 +1248,10 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
           title={t("closeout.sectionReturn")}
         />
 
+        {selfVerified ? (
+          <StatusChip label={t("audit.selfVerified")} tone="warning" size="md" />
+        ) : null}
+
         {/* 4b — Technical verification form */}
         {VERIFIABLE_STATUSES.has(statusCode) && (
           <div className="space-y-4 rounded-card border border-surface-border p-4">
@@ -1539,7 +1561,8 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
                   placeholder={t("closeout.reopenReasonPlaceholder")}
                 />
               </div>
-              {reopenTarget === "in_progress" && (
+              {/* The remaining time is read against a permit's validity: none on paper. */}
+              {reopenTarget === "in_progress" && !permitOnPaper(currentWo) && (
                 <WoRemainingHoursField
                   id="wo-reopen-remaining-hours"
                   value={reopenRemaining}

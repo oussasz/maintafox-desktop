@@ -10,6 +10,7 @@
 import QRCode from "qrcode";
 
 import { urgencyLabelFor } from "@/components/common/urgency/use-urgency-scale";
+import { shippedPermitTypeNameKey } from "@/components/permits/permit-type-name";
 import { woTypeLabel } from "@/components/wo/use-wo-type-labels";
 import { hasWoAnalytics } from "@/components/wo/wo-recording-status";
 import { formatWoShift } from "@/components/wo/wo-shift-label";
@@ -19,12 +20,14 @@ import {
   wrapDocumentHeaderBlock,
 } from "@/export/templates/document-header";
 import { formatEntityCode, formatOrDash, formatPersonLabel } from "@/lib/display";
+import { permitOnPaper, permitTypesAsked } from "@/lib/paper-permit";
 import {
   type WoFailureDetail,
   type WoVerification,
   getWoAnalyticsSnapshot,
 } from "@/services/wo-closeout-service";
 import { listLabor, listParts, listTasks } from "@/services/wo-execution-service";
+import { getWo } from "@/services/wo-service";
 import { useLocaleStore } from "@/stores/locale-store";
 import { useWorkOrderTypesCatalog } from "@/stores/work-order-types-catalog-store";
 import { formatCurrency, formatHours, formatNumber } from "@/utils/formatters";
@@ -37,7 +40,10 @@ import type { WoExecPart, WoExecTask, WoIntervener, WorkOrder } from "@shared/ip
 
 // ── i18n keys for the print template ────────────────────────────────────────
 
-type TFn = (key: string) => string;
+interface TFn {
+  (key: string): string;
+  (key: string, params: Record<string, string>): string;
+}
 
 const DEFAULT_T: TFn = (key) => key;
 
@@ -55,6 +61,40 @@ function esc(v: string | null | undefined): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+/**
+ * The paper permit of the work order: what is expected, a space for its number and signature, and
+ * who confirmed it. Empty when the permit is not on paper and was never confirmed so.
+ */
+function paperPermitHtml(wo: WorkOrder, t: TFn, locale: string): string {
+  const permit = wo.paper_permit;
+  if (!permit) return "";
+  const types = permitTypesAsked(wo)
+    .map((p) => {
+      const key = shippedPermitTypeNameKey(p.permit_type_code, p.permit_type_name);
+      return key ? t(`permits:${key}`) : p.permit_type_name;
+    })
+    .join(", ");
+  const need = types ? t("paperPermit.requiredTypes", { types }) : t("paperPermit.required");
+  const confirmed = !permit.confirmed_at
+    ? t("paperPermit.notConfirmed")
+    : permit.confirmed_by_name
+      ? t("paperPermit.confirmed", {
+          name: permit.confirmed_by_name,
+          date: fmtDate(permit.confirmed_at, locale),
+        })
+      : t("paperPermit.confirmedNoName", { date: fmtDate(permit.confirmed_at, locale) });
+  return `<div class="section">
+    <h2>${esc(t("print.paperPermit"))}</h2>
+    ${permitOnPaper(wo) ? `<p><strong>${esc(need)}</strong></p>` : ""}
+    <p>${esc(confirmed)}</p>
+    ${
+      permitOnPaper(wo)
+        ? `<p>${esc(t("print.permitNumber"))} : ____________________ &nbsp;&nbsp; ${esc(t("print.signature"))} : ____________________</p>`
+        : ""
+    }
+  </div>`;
 }
 
 // ── Build HTML ──────────────────────────────────────────────────────────────
@@ -179,6 +219,8 @@ function buildHtml(
     </table>
   </div>
 
+  ${paperPermitHtml(wo, t, locale)}
+
   <div class="section">
     <h2>${esc(t("print.planning"))}</h2>
     <table>
@@ -276,7 +318,9 @@ function buildHtml(
       ${verifications
         .map(
           (v) => `
-        <tr><th style="width:35%">${esc(t("print.verificationResult"))}</th><td>${esc(v.result)}</td></tr>
+        <tr><th style="width:35%">${esc(t("print.verificationResult"))}</th><td>${esc(v.result)}${
+          v.self_verified ? ` — ${esc(t("audit.selfVerified"))}` : ""
+        }</td></tr>
         <tr><th>${esc(t("print.returnToService"))}</th><td>${v.return_to_service_confirmed ? "✓" : "✗"}</td></tr>
         ${v.notes ? `<tr><th>${esc(t("print.notes"))}</th><td>${esc(v.notes)}</td></tr>` : ""}
       `,
@@ -332,10 +376,15 @@ function buildHtml(
 // ── Public API ──────────────────────────────────────────────────────────────
 
 export async function printWoFiche(
-  wo: WorkOrder,
+  listed: WorkOrder,
   t: TFn = DEFAULT_T,
   locale = "fr",
 ): Promise<void> {
+  // A row of the list does not carry the permits: the sheet of an order that needs one reads it.
+  const wo =
+    listed.requires_permit && listed.paper_permit === undefined
+      ? (await getWo(listed.id)).wo
+      : listed;
   // A sheet missing its tasks or parts would mislead the technician: any load failure stops the
   // print and is reported by the caller.
   const [tasks, labor, parts, snapshot, letterheadHtml, qrSvg, urgencyText] = await Promise.all([

@@ -26,6 +26,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useWoAccess } from "@/components/wo/WoSiteScope";
 import { mfTone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
+import { permitOnPaper } from "@/lib/paper-permit";
 import { cn } from "@/lib/utils";
 import { PERMIT_REQUIREMENT_EDITABLE_STATUSES, clearWoPermitRuleFlag } from "@/services/wo-service";
 import type { RequiredPermitView, WorkOrder } from "@shared/ipc-types";
@@ -61,6 +62,8 @@ export function permitLockedReasonKey(
   wo: WorkOrder,
 ): { key: string; values: { rule?: string } } | null {
   if (!permitRuleFlagActive(wo)) return null;
+  // Lifting takes the permit-issue right, which belongs to a module that is not in the licence.
+  if (permitOnPaper(wo)) return { key: "permitRule.lockedOnPaper", values: {} };
   if (anotherPermitTypeStands(wo)) return { key: "permitRule.anotherTypeRequired", values: {} };
   return wo.permit_rule_code != null
     ? { key: "permitRule.checkboxLocked", values: { rule: wo.permit_rule_code } }
@@ -185,7 +188,9 @@ export function WoPermitRuleNote({
         </span>
       </p>
       {active ? (
-        <p className="mt-1 pl-6 text-xs text-text-secondary">{t("permitRule.clearHint")}</p>
+        <p className="mt-1 pl-6 text-xs text-text-secondary">
+          {t(permitOnPaper(wo) ? "permitRule.onPaper" : "permitRule.clearHint")}
+        </p>
       ) : null}
       {clearable && can(P.PTW_ISSUE) ? (
         <div className="mt-2 pl-6">
@@ -263,6 +268,7 @@ function RequiredPermitsNote({
 
   const editable = PERMIT_REQUIREMENT_EDITABLE_STATUSES.has(wo.status_code ?? "");
   const anyRequired = permits.some((p) => p.state !== "cleared");
+  const onPaper = permitOnPaper(wo);
   const reasonOk = reason.trim().length >= MIN_PERMIT_RULE_CLEAR_REASON;
 
   return (
@@ -276,7 +282,7 @@ function RequiredPermitsNote({
     >
       <p className="flex items-start gap-2">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        <span>{t("permitRule.listTitle")}</span>
+        <span>{t(onPaper ? "permitRule.listTitleOnPaper" : "permitRule.listTitle")}</span>
       </p>
       <ul className="mt-1 space-y-1 pl-6">
         {permits.map((p) => (
@@ -297,8 +303,9 @@ function RequiredPermitsNote({
             ) : null}
             <span
               className={cn(
-                p.state === "missing" && cn("font-medium", mfTone.danger.text),
-                p.state !== "missing" && "text-text-secondary",
+                p.state === "missing" && !onPaper
+                  ? cn("font-medium", mfTone.danger.text)
+                  : "text-text-secondary",
               )}
             >
               {p.state === "live"
@@ -309,7 +316,7 @@ function RequiredPermitsNote({
                     }),
                   })
                 : p.state === "missing"
-                  ? t("permitRule.listMissing")
+                  ? t(onPaper ? "permitRule.listOnPaper" : "permitRule.listMissing")
                   : p.cleared_by_name
                     ? t("permitRule.listCleared", {
                         date: p.cleared_at ? formatDateTime(p.cleared_at) : "",
@@ -336,7 +343,9 @@ function RequiredPermitsNote({
         ))}
       </ul>
       {anyRequired ? (
-        <p className="mt-1 pl-6 text-xs text-text-secondary">{t("permitRule.clearHint")}</p>
+        <p className="mt-1 pl-6 text-xs text-text-secondary">
+          {t(permitOnPaper(wo) ? "permitRule.onPaper" : "permitRule.clearHint")}
+        </p>
       ) : null}
       <ConfirmDialog
         open={lifting != null}
@@ -429,7 +438,13 @@ function SafetyRequestNote({
         <span>{t("permitRequirement.fromSafetyDi")}</span>
       </p>
       <p className="mt-1 pl-6 text-xs text-text-secondary">
-        {t(anotherType ? "permitRule.anotherTypeRequired" : "permitRule.clearHint")}
+        {t(
+          permitOnPaper(wo)
+            ? "permitRule.onPaper"
+            : anotherType
+              ? "permitRule.anotherTypeRequired"
+              : "permitRule.clearHint",
+        )}
       </p>
       {clearable && canClear ? (
         <div className="mt-2 pl-6">

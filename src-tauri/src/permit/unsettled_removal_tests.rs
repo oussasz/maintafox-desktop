@@ -322,6 +322,7 @@ async fn work_does_not_resume_and_the_accepted_removal_takes_over() {
                 actor_id: admin_id(&db).await,
                 expected_row_version: wo_version(&db, wo_id).await,
                 estimated_remaining_hours: None,
+                paper_permit_confirmed: false,
             },
         )
         .await

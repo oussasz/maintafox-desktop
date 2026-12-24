@@ -519,8 +519,8 @@ async fn apply_claim_entitlement_envelope(
 }
 
 /// Whether `envelope` reuses the id of an envelope stored here while its signature does not verify.
-/// Applying it would rewrite that row (the one in force included) with unverified content
-/// (`apply_entitlement_envelope` updates a row of the same id in place), so it is never applied.
+/// `apply_entitlement_envelope` would not rewrite that row with it either; refused here before, so
+/// nothing of it is recorded.
 async fn envelope_would_overwrite_unverified(
     db: &DatabaseConnection,
     envelope: &crate::entitlements::domain::EntitlementEnvelopeInput,
@@ -1066,10 +1066,12 @@ pub(crate) async fn reset_local_tenant_runtime_data_impl(db: &DatabaseConnection
         // the PC joins the plant again (its next snapshot is a first join).
         tx.execute(Statement::from_sql_and_values(
             DatabaseBackend::Sqlite,
-            "DELETE FROM system_config WHERE key IN (?, ?)",
+            "DELETE FROM system_config WHERE key IN (?, ?, ?)",
             [
                 crate::sync::plant_join::SERVER_CONFIRMED_NO_ACCOUNTS_KEY.into(),
                 crate::sync::plant_join::COMPLETE_PULL_DONE_KEY.into(),
+                // The rights withdrawn when the wiped plant was created here.
+                crate::rbac::withdrawn_rights::NEW_PLANT_PENDING_KEY.into(),
             ],
         ))
         .await?;
@@ -1481,6 +1483,7 @@ pub(crate) async fn bootstrap_initial_tenant_admin_in(
         crate::auth::builtin_admin::record_first_administrator_in(&txn, &entity_sync_id).await?;
         crate::sync::plant_join::forget(&txn).await?;
         crate::personnel::timetable::align_default_timetable_with_site_week(&txn).await?;
+        crate::rbac::withdrawn_rights::withdraw_on_new_plant(&txn).await?;
         txn.commit().await?;
         Ok::<(), AppError>(())
     }

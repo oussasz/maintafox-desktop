@@ -124,6 +124,12 @@ pub struct WoDepannageInput {
     /// An explicit "requires permit" (a plant rule may require one anyway).
     #[serde(default)]
     pub requires_permit: Option<bool>,
+    /// The answer to the paper permit, asked when the dépannage needs a permit and the permits
+    /// module is not in the licence (`permit::paper`): in place (`true`, it starts), not yet
+    /// (`false`, it is created and waits, started later by the normal start). Absent: refused with
+    /// the question, and nothing is created.
+    #[serde(default)]
+    pub paper_permit_confirmed: Option<bool>,
     /// The signed-in user (set by the command, never by the screen).
     #[serde(default)]
     pub actor_id: i64,
@@ -464,24 +470,37 @@ pub async fn start_depannage_in(
 
     // A permit needed: decided before the start, from the requirement the start gate reads. The work
     // order stays ready, assigned; it is started later by the normal start, once its permits are live.
+    // On paper where the permits module is not in the licence: the user says whether it is in place.
     let requirement = crate::permit::wo_gate::permit_requirement(txn, wo_id).await?;
-    if requirement.needs_permit() {
-        let drafts = draft_permits(
-            txn,
-            wo_id,
-            input.equipment_id,
-            actor,
-            &requirement.permit_types,
-            input.permit_drafting.as_ref(),
-        )
-        .await?;
+    let on_paper = crate::permit::paper::on_paper(txn, wo_id).await?.is_some();
+    if on_paper && input.paper_permit_confirmed.is_none() {
+        return Err(crate::permit::paper::to_confirm(txn, &requirement.permit_types).await?);
+    }
+    let paper_in_place = on_paper && input.paper_permit_confirmed == Some(true);
+    if requirement.needs_permit() && !paper_in_place {
+        // Nobody can issue a permit on paper here: no draft, and no call to the issuers.
+        let drafts = if on_paper {
+            Vec::new()
+        } else {
+            draft_permits(
+                txn,
+                wo_id,
+                input.equipment_id,
+                actor,
+                &requirement.permit_types,
+                input.permit_drafting.as_ref(),
+            )
+            .await?
+        };
         let wo = get_work_order(txn, wo_id).await?.ok_or_else(|| AppError::NotFound {
             entity: "WorkOrder".into(),
             id: wo_id.to_string(),
         })?;
         let type_names = permit_type_names(txn, &requirement.permit_types).await?;
         notify_waiting(txn, &wo, &type_names).await;
-        notify_permit_needed(txn, &wo, &type_names, &drafts).await;
+        if !on_paper {
+            notify_permit_needed(txn, &wo, &type_names, &drafts).await;
+        }
         notify_assignee(txn, wo_id, actor, assignee, fr).await;
         return Ok(WoDepannageStartResult {
             wo,
@@ -500,6 +519,7 @@ pub async fn start_depannage_in(
             wo_id,
             actor_id: actor,
             expected_row_version: row_version,
+            paper_permit_confirmed: paper_in_place,
         },
         Some(StartMark {
             reason_code: AUTO_REASON_CODE,

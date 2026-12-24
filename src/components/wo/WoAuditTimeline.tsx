@@ -11,6 +11,7 @@ import {
   Calendar,
   Check,
   Dot,
+  HardHat,
   Lock,
   Pause,
   Play,
@@ -72,6 +73,7 @@ const KNOWN_ACTIONS = new Set([
   "shutdown_required_set",
   "shutdown_required_cleared",
   "permit_rule_flag_cleared",
+  "paper_permit_confirmed",
   "task_reopened",
   "labor_closed_by_cancellation",
   "labor_closed_by_closeout",
@@ -99,6 +101,8 @@ function actionIcon(action: string) {
     case "verified":
     case "verification_saved":
       return <Check className={cn(cls, mfTone.success.text)} />;
+    case "paper_permit_confirmed":
+      return <HardHat className={cn(cls, mfTone.warning.text)} />;
     case "closed":
       return <Lock className={cn(cls, mfTone.neutral.text)} />;
     case "reopened":
@@ -139,6 +143,16 @@ function fromDepannage(detailsJson: string | null): boolean {
   }
 }
 
+/** `{"self_verified": true}` of a verification made by the person who did the work. */
+function selfVerified(detailsJson: string | null): boolean {
+  if (!detailsJson) return false;
+  try {
+    return (JSON.parse(detailsJson) as { self_verified?: unknown }).self_verified === true;
+  } catch {
+    return false;
+  }
+}
+
 interface WoAuditTimelineProps {
   woId: number;
 }
@@ -174,6 +188,9 @@ export function WoAuditTimeline({ woId }: WoAuditTimelineProps) {
             tone: "info" as TimelineTone,
             icon: ShieldCheck,
           });
+        }
+        if (evt.action === "verification_saved" && selfVerified(evt.details_json)) {
+          badges.push({ label: t("audit.selfVerified"), tone: "warning" });
         }
         // The stored summary is the backend's own record (English); the screen reads the action
         // in the UI language instead.

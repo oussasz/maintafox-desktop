@@ -30,6 +30,7 @@ pub mod queries;
 pub mod refused_start;
 pub mod retired_equipment_review;
 pub(crate) mod reverification;
+pub mod self_verification;
 pub mod shifts;
 pub mod stats;
 pub mod statuses;
@@ -53,7 +54,7 @@ mod closeout_gates_tests;
 #[cfg(test)]
 mod closeout_sync_tests;
 #[cfg(test)]
-mod closeout_tests;
+pub(crate) mod closeout_tests;
 #[cfg(test)]
 mod depannage_tests;
 #[cfg(test)]
@@ -61,7 +62,7 @@ mod depannage_validation_tests;
 #[cfg(test)]
 mod execution_actor_sync_tests;
 #[cfg(test)]
-mod execution_actor_tests;
+pub(crate) mod execution_actor_tests;
 #[cfg(test)]
 mod execution_tests;
 #[cfg(test)]

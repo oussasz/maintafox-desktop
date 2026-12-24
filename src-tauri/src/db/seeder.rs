@@ -2728,6 +2728,9 @@ async fn seed_system_roles(db: &impl ConnectionTrait) -> AppResult<()> {
     )
     .await?;
     grant_baseline(db, "Read Only Observer", &view_permissions, &now).await?;
+    // A delivered right an administrator withdrew from an editable role stays withdrawn, whatever
+    // was seeded above.
+    crate::rbac::withdrawn_rights::apply_at_start(db).await?;
 
     // Purchase approval limits fail closed: the Administrator's visible, editable unlimited limit
     // (once per document type, never re-created) keeps the plant from being locked out; every

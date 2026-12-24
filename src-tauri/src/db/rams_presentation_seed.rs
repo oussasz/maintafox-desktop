@@ -486,6 +486,7 @@ async fn create_and_close_corrective_wo(db: &DatabaseConnection, ctx: CreateWoSe
             wo_id: wo.id,
             actor_id: ctx.actor_id,
             expected_row_version: wo.row_version,
+            paper_permit_confirmed: false,
         },
     )
     .await?;
