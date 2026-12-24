@@ -58,8 +58,10 @@ The value used is the one signed in the entitlement envelope (`offline_grace_unt
 signature is verified again at each offline sign-in, or the licence's own when it is shorter.
 The maximum of 168 hours is enforced at the application level, whatever the licence says.
 
-The last use of the app is kept on the device (`system_config`, never synced). The period is
-counted to the latest instant known, so setting the clock back gives no time back.
+The licence's end date is the signed one too. The last use of the app is kept on the device
+(`system_config`, never synced) until the next signed licence is taken, which needs a clock in
+agreement with the server's. A clock earlier than the last use, the last contact or the time the
+server last signed is refused, including after a contact made under a wrong clock.
 
 A refusal keeps its code; the sign-in screens translate it and say what to do.
 Unlocking a session and confirming a sensitive action need no network and are not subject to

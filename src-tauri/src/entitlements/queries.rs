@@ -684,6 +684,8 @@ pub async fn get_entitlement_summary(db: &impl ConnectionTrait) -> AppResult<Ent
 /// What the signed licence in force says about use without a network.
 pub(crate) struct SignedOfflineTerms {
     pub state: String,
+    /// The licence server's time when it signed them.
+    pub issued_at: chrono::DateTime<chrono::Utc>,
     pub valid_until: chrono::DateTime<chrono::Utc>,
     /// The licence's `offline_grace_hours`. The control plane signs it as an instant
     /// (`offline_grace_until`): that long after the licence's end date or, for a licence without one
@@ -745,6 +747,7 @@ pub(crate) async fn signed_offline_terms(db: &impl ConnectionTrait) -> AppResult
     };
     Ok(Some(SignedOfflineTerms {
         state: signed.state,
+        issued_at,
         valid_until,
         period: grace_until - counted_from,
     }))

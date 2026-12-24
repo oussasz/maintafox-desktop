@@ -48,9 +48,9 @@ describe("user errors (plain words, never the engine text)", () => {
       ["OFFLINE_FIRST_SIGN_IN", "offlineFirstSignIn"],
       ["OFFLINE_DEVICE_REFUSED", "offlineDevice"],
       ["OFFLINE_LICENCE_UNCONFIRMED", "offlineLicence"],
-      ["OFFLINE_LICENCE_REVOKED", "licenseRevoked"],
-      ["OFFLINE_LICENCE_EXPIRED", "licenseExpired"],
-      ["OFFLINE_LICENCE_REFUSED", "licenseDenied"],
+      ["OFFLINE_LICENCE_REVOKED", "offlineLicenceRevoked"],
+      ["OFFLINE_LICENCE_EXPIRED", "offlineLicenceExpired"],
+      ["OFFLINE_LICENCE_REFUSED", "offlineLicence"],
       ["OFFLINE_PERIOD_ENDED", "offlinePeriodEnded"],
       ["OFFLINE_CLOCK_BACK", "offlineClockBack"],
     ]) {

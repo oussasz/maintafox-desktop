@@ -57,7 +57,15 @@
     },
     "offlineLicence": {
       "title": "Licence to be confirmed",
-      "text": "Connect the phone to the network, then sign in again. If it is still refused, tell your administrator."
+      "text": "Check the phone's date and time, connect it to the network, then sign in again. If it is still refused, tell your administrator."
+    },
+    "offlineLicenceRevoked": {
+      "title": "Licence revoked or suspended",
+      "text": "Tell your administrator. Once the licence is restored, connect the phone to the network, then sign in again."
+    },
+    "offlineLicenceExpired": {
+      "title": "Licence has ended",
+      "text": "Tell your administrator. Once the licence is renewed, connect the phone to the network, then sign in again."
     },
     "offlinePeriodEnded": {
       "title": "Too long without a network",

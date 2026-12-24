@@ -1985,7 +1985,7 @@ async fn past_the_licence_period_the_sign_in_is_refused_until_the_next_contact()
     .await;
     assert_eq!(audited, 1);
 
-    // The refused attempt was recorded: seen from an earlier clock, the period is still over.
+    // The refused attempt was recorded: an earlier clock is seen.
     let device = crate::auth::device::derive_device_fingerprint().unwrap_or_else(|_| "unknown-fingerprint".into());
     let id = scalar_i64(
         &state.db,
@@ -1999,7 +1999,7 @@ async fn past_the_licence_period_the_sign_in_is_refused_until_the_next_contact()
         .expect("check");
     assert_eq!(
         set_back.map_err(|refusal| refusal.code()).err(),
-        Some("OFFLINE_PERIOD_ENDED")
+        Some("OFFLINE_CLOCK_BACK")
     );
 
     set_licence_contact_for_tests(&state.db, 72, &contact(0))

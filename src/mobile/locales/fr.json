@@ -57,7 +57,15 @@
     },
     "offlineLicence": {
       "title": "Licence à confirmer",
-      "text": "Connectez le téléphone au réseau, puis reconnectez-vous. Si le refus continue, prévenez votre administrateur."
+      "text": "Vérifiez la date et l'heure du téléphone, connectez-le au réseau, puis reconnectez-vous. Si le refus continue, prévenez votre administrateur."
+    },
+    "offlineLicenceRevoked": {
+      "title": "Licence révoquée ou suspendue",
+      "text": "Prévenez votre administrateur. Une fois la licence rétablie, connectez le téléphone au réseau, puis reconnectez-vous."
+    },
+    "offlineLicenceExpired": {
+      "title": "Licence arrivée à son terme",
+      "text": "Prévenez votre administrateur. Une fois la licence renouvelée, connectez le téléphone au réseau, puis reconnectez-vous."
     },
     "offlinePeriodEnded": {
       "title": "Trop longtemps sans réseau",

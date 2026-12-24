@@ -6,11 +6,13 @@
 //!
 //! 1. they already signed in on this device with a network, and the device is not revoked for them
 //!    (`trusted_devices`, PRD 6.1);
-//! 2. the licence is in force: stored as usable, its signed envelope active, its end date not reached;
+//! 2. the licence is in force: stored as usable, its signed envelope active, its signed end date not
+//!    reached (a phone keeps the end date of its enrolment beside it: a renewal is only signed);
 //! 3. the last contact with the licence server is not older than the licence's period: the signed
 //!    one, or the claim's when it is shorter, and never more than `device::MAX_OFFLINE_GRACE_HOURS`.
 //!    No signed period, no offline sign-in;
-//! 4. the clock did not go back before the last contact nor the last use of the app.
+//! 4. the clock did not go back before the last contact, the last use of the app, nor the time the
+//!    licence server last signed.
 //!
 //! A machine activation contract (`activation`), when one exists, can only add a refusal. Nothing
 //! here lengthens the period: only a contact with the licence server starts it again.
@@ -28,8 +30,8 @@ use crate::errors::AppResult;
 /// right by the system. It gives no extra time, the period being counted from the latest instant known.
 const CLOCK_TOLERANCE_MINUTES: i64 = 5;
 
-/// The last use of the app since the last contact with the licence server ([`LastUse`]), on this
-/// device only (`system_config` never syncs).
+/// The last use of the app under the signed licence in force ([`LastUse`]), on this device only
+/// (`system_config` never syncs).
 const LAST_USE_KEY: &str = "offline_sign_in.last_use";
 
 /// Why a sign-in without a network is refused. The screens translate it from its code.
@@ -92,21 +94,17 @@ pub struct OfflineAccess {
     pub until: DateTime<Utc>,
 }
 
-/// The latest instant the app was used at since the contact `contact_at`. A new contact makes it
-/// void: a clock that was once ahead does not shut the device out after the server was reached.
+/// The latest instant the app was used at under the licence signed at `licence_signed_at`. The next
+/// signed licence makes it void: one is only taken while this device's clock agrees with the server's
+/// (`license::security::validate_signed_timestamp_window`), so a clock that was once ahead does not
+/// shut the device out for good. A mere contact does not: it is dated by this device's own clock.
 #[derive(Serialize, Deserialize)]
 struct LastUse {
-    contact_at: String,
-    used_at: String,
+    licence_signed_at: DateTime<Utc>,
+    used_at: DateTime<Utc>,
 }
 
-fn instant(value: &str) -> Option<DateTime<Utc>> {
-    DateTime::parse_from_rfc3339(value)
-        .ok()
-        .map(|instant| instant.with_timezone(&Utc))
-}
-
-async fn last_use_since(db: &DatabaseConnection, contact_at: &str) -> AppResult<Option<DateTime<Utc>>> {
+async fn last_use_under(db: &DatabaseConnection, licence_signed_at: DateTime<Utc>) -> AppResult<Option<DateTime<Utc>>> {
     let Some(row) = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -119,25 +117,26 @@ async fn last_use_since(db: &DatabaseConnection, contact_at: &str) -> AppResult<
     };
     let stored: String = row.try_get("", "value")?;
     let Ok(last_use) = serde_json::from_str::<LastUse>(&stored) else {
-        tracing::warn!("offline_sign_in::last use unreadable, counted from the last contact");
+        tracing::warn!("offline_sign_in::last use unreadable, not counted");
         return Ok(None);
     };
-    Ok((last_use.contact_at == contact_at)
-        .then(|| instant(&last_use.used_at))
-        .flatten())
+    Ok((last_use.licence_signed_at == licence_signed_at).then_some(last_use.used_at))
 }
 
 /// Records that the app is used at `now`: at every sign-in without a network, accepted or not, and
-/// while a session is used (`touch_session`). The instant recorded only moves forward until the next
-/// contact with the licence server, so a clock set back later is seen.
+/// while a session is used (`touch_session`); or that the licence server says it is `now`. The instant
+/// recorded only moves forward under one signed licence, so a clock set back is seen. Without a signed
+/// licence nothing is recorded: no sign-in is accepted offline then.
 pub async fn record_use(db: &DatabaseConnection, now: DateTime<Utc>) -> AppResult<()> {
-    let Some(contact_at) = offline_licence(db).await?.and_then(|licence| licence.last_contact) else {
+    let Some(signed) = signed_offline_terms(db).await? else {
         return Ok(());
     };
-    let used_at = last_use_since(db, &contact_at).await?.map_or(now, |last| last.max(now));
+    let used_at = last_use_under(db, signed.issued_at)
+        .await?
+        .map_or(now, |last| last.max(now));
     let value = serde_json::to_string(&LastUse {
-        contact_at,
-        used_at: used_at.to_rfc3339(),
+        licence_signed_at: signed.issued_at,
+        used_at,
     })?;
     db.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
@@ -187,23 +186,25 @@ pub async fn check(
         _ => return Ok(Err(OfflineRefusal::LicenceExpired)),
     }
 
-    // The latest instant known here: a clock set back never gives time back.
-    let Some((contact_at, contact)) = licence
+    let Some(contact) = licence
         .last_contact
         .as_deref()
-        .and_then(|at| instant(at).map(|contact| (at, contact)))
+        .and_then(|at| DateTime::parse_from_rfc3339(at).ok())
+        .map(|at| at.with_timezone(&Utc))
     else {
         return Ok(Err(OfflineRefusal::LicenceUnconfirmed));
     };
-    let last_known = last_use_since(db, contact_at)
-        .await?
-        .map_or(contact, |used| used.max(contact));
+    let mut last_known = contact.max(signed.issued_at);
+    if let Some(used_at) = last_use_under(db, signed.issued_at).await? {
+        last_known = last_known.max(used_at);
+    }
+    // First: the end date and the period below cannot be judged on a clock known to be wrong.
+    if now + Duration::minutes(CLOCK_TOLERANCE_MINUTES) < last_known {
+        return Ok(Err(OfflineRefusal::ClockBack));
+    }
+    // The tolerance gives no extra time.
     let latest = now.max(last_known);
-
-    let ends_at = licence
-        .expires_at
-        .map_or(signed.valid_until, |expiry| expiry.min(signed.valid_until));
-    if latest >= ends_at {
+    if latest >= signed.valid_until {
         return Ok(Err(OfflineRefusal::LicenceExpired));
     }
     let period = licence
@@ -216,14 +217,11 @@ pub async fn check(
     if latest > period_end {
         return Ok(Err(OfflineRefusal::PeriodEnded));
     }
-    if now + Duration::minutes(CLOCK_TOLERANCE_MINUTES) < last_known {
-        return Ok(Err(OfflineRefusal::ClockBack));
-    }
     if crate::activation::queries::contract_refuses_offline(db, latest).await? {
         return Ok(Err(OfflineRefusal::DeviceRefused));
     }
     Ok(Ok(OfflineAccess {
-        until: period_end.min(ends_at),
+        until: period_end.min(signed.valid_until),
     }))
 }
 
@@ -248,9 +246,28 @@ pub(crate) async fn signed_licence_for_tests(
     last_contact: DateTime<Utc>,
     ends_at: Option<DateTime<Utc>>,
 ) {
+    crate::license::security::ensure_default_licensing_trust_keys(db)
+        .await
+        .expect("trust keys");
+    let envelope = signed_envelope_for_tests(state, hours, Utc::now(), ends_at);
+    crate::entitlements::queries::apply_entitlement_envelope(db, envelope)
+        .await
+        .expect("signed licence");
+    crate::commands::product_license::set_licence_contact_for_tests(db, hours, &last_contact.to_rfc3339())
+        .await
+        .expect("last contact");
+}
+
+/// Tests: a licence as the control plane signs it at `issued_at` (`resolveEnvelopeValidity`).
+#[cfg(test)]
+fn signed_envelope_for_tests(
+    state: &str,
+    hours: u32,
+    issued_at: DateTime<Utc>,
+    ends_at: Option<DateTime<Utc>>,
+) -> crate::entitlements::domain::EntitlementEnvelopeInput {
     use crate::entitlements::domain::{EntitlementEnvelopeInput, ENTITLEMENT_SIGNATURE_ALG};
-    let issued_at = Utc::now();
-    let envelope = crate::entitlements::test_support::sign_with_test_key(EntitlementEnvelopeInput {
+    crate::entitlements::test_support::sign_with_test_key(EntitlementEnvelopeInput {
         envelope_id: format!("env-offline-{}", uuid::Uuid::new_v4()),
         previous_envelope_id: None,
         lineage_version: 1,
@@ -266,20 +283,10 @@ pub(crate) async fn signed_licence_for_tests(
         policy_json: "{}".into(),
         issued_at: issued_at.to_rfc3339(),
         valid_from: issued_at.to_rfc3339(),
-        // As the control plane writes them (`resolveEnvelopeValidity`).
         valid_until: ends_at.map_or_else(|| "2099-01-01T00:00:00.000Z".to_string(), |end| end.to_rfc3339()),
         offline_grace_until: (ends_at.unwrap_or(issued_at) + Duration::hours(i64::from(hours))).to_rfc3339(),
         signature: String::new(),
-    });
-    crate::license::security::ensure_default_licensing_trust_keys(db)
-        .await
-        .expect("trust keys");
-    crate::entitlements::queries::apply_entitlement_envelope(db, envelope)
-        .await
-        .expect("signed licence");
-    crate::commands::product_license::set_licence_contact_for_tests(db, hours, &last_contact.to_rfc3339())
-        .await
-        .expect("last contact");
+    })
 }
 
 #[cfg(test)]

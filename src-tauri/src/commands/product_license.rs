@@ -465,7 +465,7 @@ fn extract_claim_and_envelope(
     Ok((claim, envelope))
 }
 
-async fn apply_claim_entitlement_envelope(
+pub(crate) async fn apply_claim_entitlement_envelope(
     db: &DatabaseConnection,
     envelope: Option<crate::entitlements::domain::EntitlementEnvelopeInput>,
 ) -> AppResult<()> {
@@ -488,6 +488,9 @@ async fn apply_claim_entitlement_envelope(
             "Failed to ensure licensing trust keys before envelope apply"
         );
     }
+    let server_time = envelope_signature_verified(&envelope)
+        .then(|| parse_instant(&envelope.issued_at))
+        .flatten();
     let result = match crate::entitlements::queries::apply_entitlement_envelope(db, envelope).await {
         Ok(result) => result,
         Err(e) => {
@@ -497,6 +500,10 @@ async fn apply_claim_entitlement_envelope(
                 error = %e,
                 "Entitlement envelope apply failed; keeping activation success"
             );
+            // Refused because this device's clock is wrong, it still says what time it is.
+            if let Some(server_time) = server_time {
+                crate::auth::offline_sign_in::record_use(db, server_time).await?;
+            }
             return Ok(());
         }
     };
@@ -747,9 +754,6 @@ fn stored_status_is_usable(record: &ProductLicenseStateRecord) -> bool {
 pub(crate) struct OfflineLicence {
     /// The status as recorded: the offline period is counted by the caller.
     pub status: ProductLicenseActivationStatus,
-    /// The licence's end date; `None` when it has none or it cannot be read (the signed envelope
-    /// carries it too).
-    pub expires_at: Option<DateTime<Utc>>,
     /// The claim's `offline_grace_hours`.
     pub period: Option<Duration>,
     /// Last successful contact with the control plane ([`last_contact_at`]), as recorded.
@@ -767,7 +771,6 @@ pub(crate) async fn offline_licence(db: &DatabaseConnection) -> AppResult<Option
         .filter(activation_claim_is_complete)
         .map(|claim| OfflineLicence {
             status: record.status,
-            expires_at: claim.expires_at.as_deref().and_then(parse_instant),
             period: claim.offline_grace_hours.map(|hours| Duration::hours(i64::from(hours))),
             last_contact,
         }))

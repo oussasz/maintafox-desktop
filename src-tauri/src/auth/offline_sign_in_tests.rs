@@ -158,19 +158,22 @@ async fn a_licence_past_its_end_date_is_refused() {
         at(&db, user, contact + Duration::hours(11)).await,
         Err(OfflineRefusal::LicenceExpired)
     );
+}
 
-    // The end date of the claim counts too, when it is the earlier one.
+/// A renewed licence reaches a phone in its signed envelope only: the end date of the enrolment stays
+/// beside it (`phone_terms_kept_or_reduced`) and must not refuse the phone.
+#[tokio::test]
+async fn a_renewed_licence_is_followed_whatever_the_date_kept_beside_it() {
+    let contact = Utc::now();
+    let (db, user) = licensed(contact, Some(contact + Duration::days(365))).await;
     edit_licence_record_for_tests(&db, |record| {
         if let Some(claim) = record.activation_claim.as_mut() {
-            claim.expires_at = Some((contact + Duration::hours(5)).to_rfc3339());
+            claim.expires_at = Some((contact - Duration::days(1)).to_rfc3339());
         }
     })
     .await
     .expect("edit");
-    assert_eq!(
-        at(&db, user, contact + Duration::hours(6)).await,
-        Err(OfflineRefusal::LicenceExpired)
-    );
+    assert!(at(&db, user, contact + Duration::hours(1)).await.is_ok());
 }
 
 /// The period is the signed one: a longer one written in the claim changes nothing, a shorter one is
@@ -293,21 +296,77 @@ async fn a_clock_set_back_before_the_last_contact_or_the_last_use_is_refused() {
     );
 }
 
-/// A use recorded past the period ends it: setting the clock back inside it gives nothing.
+/// Once the period was seen to end, setting the clock back inside it gives nothing.
 #[tokio::test]
-async fn a_period_seen_to_end_stays_ended_until_the_next_contact() {
+async fn a_period_seen_to_end_is_not_reopened_by_the_clock() {
     let contact = Utc::now();
     let (db, user) = licensed(contact, None).await;
     record_use(&db, contact + Duration::hours(100)).await.expect("used");
     assert_eq!(
-        at(&db, user, contact + Duration::hours(1)).await,
+        at(&db, user, contact + Duration::hours(100)).await,
         Err(OfflineRefusal::PeriodEnded)
     );
+    assert_eq!(
+        at(&db, user, contact + Duration::hours(1)).await,
+        Err(OfflineRefusal::ClockBack)
+    );
+}
 
-    let renewed = contact + Duration::minutes(1);
-    crate::commands::product_license::set_licence_contact_for_tests(&db, HOURS, &renewed.to_rfc3339())
+/// A clock once a year ahead, then set right: told to connect (never to renew a valid licence), and in
+/// order again with the next signed licence.
+#[tokio::test]
+async fn a_clock_once_ahead_is_put_right_by_the_next_signed_licence() {
+    let contact = Utc::now();
+    let ends_at = Some(contact + Duration::days(30));
+    let (db, user) = licensed(contact, ends_at).await;
+    record_use(&db, contact + Duration::days(365)).await.expect("used");
+    assert_eq!(
+        at(&db, user, contact + Duration::hours(1)).await,
+        Err(OfflineRefusal::ClockBack)
+    );
+    licence_in_force_for_tests(&db, HOURS, contact, ends_at).await;
+    assert!(at(&db, user, contact + Duration::hours(1)).await.is_ok());
+}
+
+/// A contact made while the clock is set back is dated by that clock: it does not hide the last use.
+#[tokio::test]
+async fn a_contact_under_a_clock_set_back_gives_no_time() {
+    let contact = Utc::now();
+    let (db, user) = licensed(contact, None).await;
+    record_use(&db, contact + Duration::hours(80)).await.expect("used");
+    let set_back = contact + Duration::hours(30);
+    crate::commands::product_license::set_licence_contact_for_tests(&db, HOURS, &set_back.to_rfc3339())
         .await
         .expect("contact");
+    assert_eq!(
+        at(&db, user, set_back + Duration::hours(1)).await,
+        Err(OfflineRefusal::ClockBack)
+    );
+}
+
+/// The licence server's answer is refused when this device's clock is behind it, but the time it was
+/// signed at counts: nobody used the app since, and the clock is still known to be behind.
+#[tokio::test]
+async fn the_time_signed_by_the_server_shows_a_clock_set_back() {
+    let contact = Utc::now();
+    let (db, user) = licensed(contact, None).await;
+    let real_time = contact + Duration::days(10);
+    let answer = signed_envelope_for_tests("active", HOURS, real_time, None);
+    crate::commands::product_license::apply_claim_entitlement_envelope(&db, Some(answer))
+        .await
+        .expect("answer");
+    assert_eq!(
+        at(&db, user, contact + Duration::hours(1)).await,
+        Err(OfflineRefusal::ClockBack)
+    );
+
+    // Not signed by the server: it says nothing.
+    let (db, user) = licensed(contact, None).await;
+    let mut forged = signed_envelope_for_tests("active", HOURS, contact, None);
+    forged.issued_at = real_time.to_rfc3339();
+    crate::commands::product_license::apply_claim_entitlement_envelope(&db, Some(forged))
+        .await
+        .expect("answer");
     assert!(at(&db, user, contact + Duration::hours(1)).await.is_ok());
 }
 
