@@ -186,6 +186,24 @@ describe("WoCloseOutPanel close confirmation", () => {
     );
   });
 
+  it("does not reopen when the paper permit is not in place yet", async () => {
+    stepUp.withStepUp.mockImplementation((fn: () => Promise<unknown>) => fn());
+    closeout.reopenWo.mockRejectedValue({
+      code: "VALIDATION_FAILED",
+      message: "x",
+      details: [{ code: "PAPER_PERMIT_TO_CONFIRM", params: {}, message: "x" }],
+    });
+    render(<WoCloseOutPanel wo={WO} canEdit onClosed={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText(new RegExp(enOt.closeout.reopenReason)), {
+      target: { value: "Seal leaking again after the restart." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: enOt.closeout.reopenSubmit }));
+    fireEvent.click(await screen.findByRole("button", { name: enOt.paperPermit.notYet }));
+    await waitFor(() => expect(screen.queryByTestId("paper-permit-question")).toBeNull());
+    expect(closeout.reopenWo).toHaveBeenCalledTimes(1);
+    expect(refreshActiveWo).not.toHaveBeenCalled();
+  });
+
   const CONFLICT = {
     code: "VALIDATION_FAILED",
     message:

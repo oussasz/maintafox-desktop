@@ -4,6 +4,7 @@
  * the button shows only to someone who may end that entry.
  */
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createRef } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import frErrors from "@/i18n/fr/errors.json";
@@ -12,7 +13,7 @@ import { useLicenceModulesStore } from "@/stores/licence-modules-store";
 import { mockInvoke } from "@/test/mocks/tauri";
 import type { WoIntervener, WorkOrder } from "@shared/ipc-types";
 
-import { WoExecutionControls } from "../WoExecutionControls";
+import { WoExecutionControls, type WoExecutionControlsHandle } from "../WoExecutionControls";
 
 function lookup(catalog: unknown, key: string): string | undefined {
   const value = key
@@ -174,6 +175,27 @@ describe("ending a running labour entry on the PC", () => {
     );
     expect(screen.queryByTestId("permit-gate-card")).toBeNull();
     expect(screen.getByTestId("wo-paper-permit")).toBeInTheDocument();
+  });
+
+  it("shows the paper permit question of its own start, then starts the order", async () => {
+    engine([]);
+    const others = mockInvoke.getMockImplementation();
+    mockInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
+      if (cmd !== "start_wo") return others?.(cmd, args as never);
+      if ((args as { input: { paper_permit_confirmed: boolean } }).input.paper_permit_confirmed) {
+        return order("in_progress");
+      }
+      throw { details: [{ code: "PAPER_PERMIT_TO_CONFIRM", params: null, message: "x" }] };
+    });
+    const starts = () => mockInvoke.mock.calls.filter(([cmd]) => cmd === "start_wo");
+    const controls = createRef<WoExecutionControlsHandle>();
+    render(<WoExecutionControls ref={controls} wo={order("ready")} canEdit />);
+    await waitFor(() => expect(controls.current).not.toBeNull());
+    act(() => void controls.current?.start());
+    expect(await screen.findByTestId("paper-permit-question")).toHaveTextContent("OT-0042");
+    expect(starts()).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: frOt.paperPermit.inPlace }));
+    await waitFor(() => expect(starts()).toHaveLength(2));
   });
 
   it("says who must correct a start recorded in the future", async () => {

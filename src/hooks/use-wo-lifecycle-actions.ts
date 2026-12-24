@@ -169,6 +169,9 @@ export function useWoLifecycleActions(wo: WorkOrder | null) {
       await refreshActiveWo();
     } catch (e) {
       setError(appErrorReason(e));
+      // The order may have changed since it was shown (the check itself can add a permit the
+      // plant's rules ask for): read again, so that the next try is made on what it is now.
+      await refreshActiveWo();
     } finally {
       setBusy(false);
     }
@@ -193,6 +196,8 @@ export function useWoLifecycleActions(wo: WorkOrder | null) {
         await refreshActiveWo();
       } catch (e) {
         setError(appErrorReason(e));
+        // As for the start: the next try is made on the order as it is now.
+        await refreshActiveWo();
       } finally {
         setBusy(false);
       }

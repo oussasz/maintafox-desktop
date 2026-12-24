@@ -15,6 +15,12 @@ vi.mock("@/services/wo-service", async (original) => ({
   ...service,
 }));
 
+const refreshActiveWo = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("@/stores/wo-store", () => ({
+  useWoStore: (sel: (s: { refreshActiveWo: () => Promise<void> }) => unknown) =>
+    sel({ refreshActiveWo }),
+}));
+
 const ASKED = {
   details: [{ code: "PAPER_PERMIT_TO_CONFIRM", params: null, message: "x" }],
 };
@@ -30,6 +36,7 @@ function Detail({ wo }: { wo: WorkOrder | null }) {
       <button type="button" onClick={() => void lifecycle.resume()}>
         resume
       </button>
+      {lifecycle.error ? <p role="alert">{lifecycle.error}</p> : null}
       {lifecycle.paperPermitDialog}
     </>
   );
@@ -39,6 +46,7 @@ beforeEach(async () => {
   if (!i18n.isInitialized) initI18n();
   await i18n.changeLanguage("fr");
   await i18n.loadNamespaces(["ot", "permits"]);
+  refreshActiveWo.mockClear();
   for (const call of Object.values(service)) {
     call.mockReset();
     call.mockImplementation(async (input: { paper_permit_confirmed: boolean }) => {
@@ -63,6 +71,27 @@ describe("the paper permit of the order on screen", () => {
       [1, true],
     ]);
   });
+
+  it.each([
+    ["start", service.startWo],
+    ["resume", service.resumeWo],
+  ])(
+    "%s refused after the yes: says why and reads the order again for the next try",
+    async (label, call) => {
+      call.mockReset();
+      call.mockRejectedValueOnce(ASKED).mockRejectedValueOnce({
+        code: "VALIDATION_FAILED",
+        message: "x",
+        details: [{ message: "Conflit de version" }],
+      });
+      render(<Detail wo={order(1)} />);
+      fireEvent.click(screen.getByText(label));
+      fireEvent.click(await screen.findByRole("button", { name: "Oui, permis en place" }));
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      await waitFor(() => expect(refreshActiveWo).toHaveBeenCalledTimes(1));
+      expect(call).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it("another order opened with the question open is not asked for, nor the first one started", async () => {
     const { rerender } = render(<Detail wo={order(1)} />);

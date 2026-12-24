@@ -321,6 +321,30 @@ describe("executing a work order", () => {
       expect(calls("start_wo")).toHaveLength(2);
     });
 
+    it("says why a confirmed start is refused, and books no time", async () => {
+      const question = asks("in_progress");
+      await open(
+        engine(ready({ status_code: "ready" }), {
+          start_wo: (args?: Record<string, unknown>) => {
+            if (!(args?.["input"] as { paper_permit_confirmed: boolean }).paper_permit_confirmed) {
+              return question(args);
+            }
+            throw {
+              code: "VALIDATION_FAILED",
+              message: "x",
+              details: [{ message: "Samir Benali ne détient pas l'habilitation B1V." }],
+            };
+          },
+        }),
+      );
+      fireEvent.click(await screen.findByRole("button", { name: /Démarrer l'intervention/ }));
+      expect(await screen.findByText(/Permis papier · /)).toBeTruthy();
+      fireEvent.click(await screen.findByRole("button", { name: "Oui, permis en place" }));
+      expect(await screen.findByText("Action refusée")).toBeTruthy();
+      expect(calls("start_wo")).toHaveLength(2);
+      expect(calls("add_labor")).toHaveLength(0);
+    });
+
     it("starts nothing on 'not yet'", async () => {
       await open(engine(ready({ status_code: "ready" }), { start_wo: asks("in_progress") }));
       fireEvent.click(await screen.findByRole("button", { name: /Démarrer l'intervention/ }));

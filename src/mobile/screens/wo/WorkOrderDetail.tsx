@@ -560,7 +560,7 @@ export function WorkOrderDetail({
           />
           <Sheet
             open={sheet === "paper"}
-            title={t("wo.paperPermitTitle")}
+            title={`${t("wo.paperPermitTitle")} · ${wo.code}`}
             onClose={closeSheet}
             closeLabel={t("common.close")}
           >
