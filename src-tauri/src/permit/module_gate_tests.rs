@@ -39,6 +39,16 @@ pub(crate) async fn licence(db: &DatabaseConnection, state: &str, off: &[&str]) 
     .await;
 }
 
+/// Signed in as `user`, who has already changed the seeded password: no command answers before that.
+async fn signed_in(db: &DatabaseConnection, user: i64) -> crate::state::AppState {
+    exec(
+        db,
+        &format!("UPDATE user_accounts SET force_password_change = 0 WHERE id = {user}"),
+    )
+    .await;
+    state_for(db, i32::try_from(user).expect("user id")).await
+}
+
 /// A request flagged "sécurité" converted to a work order that requires a permit, ready to start.
 async fn ready_order_from_a_safety_request(db: &DatabaseConnection, actor: i64) -> i64 {
     let result = convert_request(db, actor, true).await;
@@ -75,7 +85,7 @@ async fn without_the_permits_module_an_order_starts_once_the_paper_permit_is_con
     let actor = admin(&db).await;
     licence(&db, "active", &["permits"]).await;
     let wo_id = ready_order_from_a_safety_request(&db, actor).await;
-    let state = state_for(&db, i32::try_from(actor).expect("user id")).await;
+    let state = signed_in(&db, actor).await;
     let started = start_wo_impl(&state, start_input(&db, wo_id, true).await)
         .await
         .unwrap_or_else(|e| panic!("the order must start: {} {e:?}", code_of(&e)));
@@ -275,7 +285,7 @@ async fn without_the_training_module_the_technicians_hours_can_be_booked() {
     )
     .await;
     licence(&db, "active", &["training"]).await;
-    let state = state_for(&db, i32::try_from(actor).expect("user id")).await;
+    let state = signed_in(&db, actor).await;
     let people = list_wo_labor_people_impl(&state).await.expect("people");
     let names = format!("{people:?}");
     assert!(
@@ -295,7 +305,7 @@ async fn without_training_and_personnel_the_people_are_not_listed() {
     )
     .await;
     licence(&db, "active", &["training", "personnel"]).await;
-    let state = state_for(&db, i32::try_from(actor).expect("user id")).await;
+    let state = signed_in(&db, actor).await;
     let people = list_wo_labor_people_impl(&state).await.expect("people");
     assert!(!format!("{people:?}").contains("Technicien Un"), "{people:?}");
 }
