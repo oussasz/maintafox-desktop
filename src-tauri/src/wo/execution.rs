@@ -1583,6 +1583,7 @@ pub async fn complete_wo_mechanically(db: &DatabaseConnection, input: WoMechComp
     )
     .await?;
 
+    let who = crate::wo::closeout::who_did_the_work(&txn, input.wo_id).await?;
     emit_action_event(
         &txn,
         input.wo_id,
@@ -1590,7 +1591,7 @@ pub async fn complete_wo_mechanically(db: &DatabaseConnection, input: WoMechComp
         Some(input.actor_id),
         Some(&from_code),
         Some("completed"),
-        None,
+        Some(&who),
     )
     .await?;
 

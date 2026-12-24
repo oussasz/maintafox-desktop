@@ -3576,3 +3576,7 @@ async fn a_reopened_order_is_verified_again_under_the_rule_too() {
     let closed = crate::wo::closeout::close_wo(&db, close).await.expect("closed");
     assert_eq!(closed.status_code.as_deref(), Some("closed"));
 }
+
+/// Who did the work, over every cycle of the order (CMMS Advisor 2026-12-24).
+#[path = "verifier_rule_tests.rs"]
+mod verifier_rule;

@@ -1,9 +1,8 @@
 //! Verification of a work order by the person who did it (owner decision 2026-12-24, for a plant
 //! with one maintenance manager).
 //!
-//! The rule stays: the verifier is not the responsible of the work order, nor, without a
-//! responsible, someone who recorded labour on it (`wo::closeout::verifier_conflict`). A site may
-//! lift it with [`SELF_VERIFICATION_SETTING`] (off by default). The verification itself is still
+//! The rule stays: the verifier neither did the work nor was its responsible, in any cycle of the
+//! work order (`wo::closeout::verifier_conflict`). A site may lift it with [`SELF_VERIFICATION_SETTING`] (off by default). The verification itself is still
 //! required, and it stays visible as made by the person who did the work.
 //!
 //! Never lifted, whatever the site chose, for a work order that required a permit (also one lifted
@@ -13,13 +12,15 @@
 //!
 //! A recorded verification is judged by the value in force when it was made
 //! (`settings::site::site_setting_was_on`): switching the rule off later does not undo it, and
-//! switching it on later does not make an earlier one valid.
+//! switching it on later does not make an earlier one valid. On an ordinary order it also keeps the
+//! narrower rule it was made under (`verifier_conflict_before_095`); on a permit or safety order the
+//! full rule judges it.
 
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 
 use crate::errors::{AppError, AppResult};
 use crate::settings::site::{instant, site_setting, site_setting_was_on};
-use crate::wo::closeout::verifier_conflict;
+use crate::wo::closeout::{verifier_conflict, verifier_conflict_before_095};
 
 /// Site rule: the person who did the work may verify it.
 pub const SELF_VERIFICATION_SETTING: &str = "wo.allow_self_verification";
@@ -63,10 +64,17 @@ pub(crate) async fn judge_verifier(
     verifier_user_id: i64,
     at: VerifiedAt<'_>,
 ) -> AppResult<VerifierVerdict> {
-    let Some(code) = verifier_conflict(conn, wo_id, verifier_user_id).await? else {
+    let rules = rules_of(conn, wo_id).await?;
+    let conflict = match (at, &rules) {
+        (VerifiedAt::Recorded(_), Ok(_) | Err(SiteRule::NoSite)) => {
+            verifier_conflict_before_095(conn, wo_id, verifier_user_id).await?
+        }
+        _ => verifier_conflict(conn, wo_id, verifier_user_id).await?,
+    };
+    let Some(code) = conflict else {
         return Ok(VerifierVerdict::Independent);
     };
-    let sites = match rules_of(conn, wo_id).await? {
+    let sites = match rules {
         Ok(sites) => sites,
         Err(rule) => return Ok(VerifierVerdict::Refused { code, rule }),
     };
