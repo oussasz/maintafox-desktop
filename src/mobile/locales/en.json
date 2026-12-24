@@ -73,7 +73,7 @@
     },
     "passwordChange": {
       "title": "Password change needed",
-      "text": "Change your password on a Maintafox PC, then sign in again."
+      "text": "A new password is required. Sign out, then sign in again to choose it."
     },
     "licenseNotFound": {
       "title": "Unknown key",
@@ -273,11 +273,46 @@
     "password": "Password",
     "submit": "Sign in",
     "submitting": "Signing in…",
-    "passwordChangeTitle": "Password change required",
-    "passwordChangeBody": "Your password must be changed on a Maintafox PC before you use the phone.",
     "usernamePlaceholder": "Your username",
     "passwordPlaceholder": "Your password",
     "phoneOf": "Phone of {{person}} — {{site}}"
+  },
+  "setPassword": {
+    "title": "Choose your password",
+    "text": "It replaces your current password. Only you should know it.",
+    "new": "New password",
+    "repeat": "Repeat the password",
+    "submit": "Save",
+    "step": {
+      "connection": "Checking the connection…",
+      "saving": "Saving…"
+    },
+    "rulesLabel": "Password rules",
+    "rule": {
+      "length": "At least {{min}} characters",
+      "uppercase": "An uppercase letter",
+      "lowercase": "A lowercase letter",
+      "digit": "A digit",
+      "special": "A special character"
+    },
+    "ruleMet": "(met)",
+    "ruleMissing": "(missing)",
+    "notChanged": "Password not changed",
+    "refused": {
+      "weak": "This password does not follow all of your company's rules.",
+      "mismatch": "The two passwords are not the same.",
+      "unchanged": "This is the same as your current password. Choose another one.",
+      "signInAgain": "Sign out, sign in again with your current password, then try again.",
+      "notRequired": "This change is no longer asked for. Carry on with your current password."
+    },
+    "continue": "Continue"
+  },
+  "confirmation": {
+    "finishingTitle": "Stay connected, finishing…",
+    "finishingText": "Your password is being confirmed. You can work: everything is sent right after.",
+    "againTitle": "Password not confirmed yet",
+    "againText": "Your work stays on this phone. Check the connection, sign out, then sign in again with your password.",
+    "signOutText": "Your password is not confirmed yet: wait a moment while connected. Otherwise your work will only be sent after your next sign-in on this phone."
   },
   "lock": {
     "title": "Session locked",

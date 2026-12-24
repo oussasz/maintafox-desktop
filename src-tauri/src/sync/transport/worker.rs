@@ -136,7 +136,21 @@ pub const BLOCKER_ENROLMENT_NEEDED: &str = "enrolment_needed";
 pub const REMOVAL_PROBE_INTERVAL: Duration = Duration::from_secs(15 * 60);
 /// A read-only route every activated device may call: answered `device_wipe_required` or
 /// `activation_revoked` to a removed phone, and with the organisation to an accepted one.
-const REMOVAL_PROBE_PATH: &str = "/api/v1/activation/tenant-status";
+pub(super) const TENANT_STATUS_PATH: &str = "/api/v1/activation/tenant-status";
+
+/// The organisation a 2xx answer of [`TENANT_STATUS_PATH`] names, when it is the one this device is
+/// activated for; `None` for any other body (a captive portal's page, another organisation).
+pub(super) async fn names_own_organisation(db: &DatabaseConnection, body: &str) -> AppResult<Option<String>> {
+    use crate::commands::product_license::{get_activation_claim_tenant_id, ActivationTenantStatus};
+    let stored = get_activation_claim_tenant_id(db).await?;
+    let named = serde_json::from_str::<ActivationTenantStatus>(body)
+        .ok()
+        .map(|answer| answer.tenant_id);
+    Ok(match (named, stored) {
+        (Some(named), Some(stored)) if named.trim() == stored.trim() => Some(named),
+        _ => None,
+    })
+}
 
 /// How soon a phone may refresh its licence again after the server refused to (licence expired or
 /// organisation suspended: someone may put it right at any time), or while the refresh left it "not
@@ -1297,7 +1311,7 @@ impl SyncWorker {
     /// phone is activated for; it renews the phone's licence contact. Any other 2xx (a captive
     /// portal's page, another answer) says nothing.
     async fn probe_once(&self, token: &str) -> Probe {
-        match self.client.get_json_raw(REMOVAL_PROBE_PATH, Some(token)).await {
+        match self.client.get_json_raw(TENANT_STATUS_PATH, Some(token)).await {
             Ok((status, body)) if (200..300).contains(&status) => self.read_acceptance(token, &body).await,
             Ok((status, body)) => match removal::kind_of_refusal_body(status, &body) {
                 Some(kind) => Probe::Refused(kind),
@@ -1309,22 +1323,15 @@ impl SyncWorker {
 
     /// What a 2xx tenant-status answer to `token` says ([`Self::probe_once`]).
     async fn read_acceptance(&self, token: &str, body: &str) -> Probe {
-        use crate::commands::product_license::{get_activation_claim_tenant_id, ActivationTenantStatus};
-        let stored = match get_activation_claim_tenant_id(&self.db).await {
-            Ok(stored) => stored,
-            Err(e) => return Probe::Unanswered(local_error(&e)),
-        };
-        let named = serde_json::from_str::<ActivationTenantStatus>(body)
-            .ok()
-            .map(|answer| answer.tenant_id);
-        match (named, stored) {
-            (Some(named), Some(stored)) if named.trim() == stored.trim() => {
+        match names_own_organisation(&self.db, body).await {
+            Err(e) => Probe::Unanswered(local_error(&e)),
+            Ok(Some(named)) => {
                 self.renew_licence_contact(token, &named).await;
                 self.with_phone_refresh(|m| m.spent_on_probe = false);
                 Probe::Accepted
             }
-            _ => Probe::Unanswered(worker_error(&TransportError::Contract(format!(
-                "{REMOVAL_PROBE_PATH} answer does not name this phone's organisation"
+            Ok(None) => Probe::Unanswered(worker_error(&TransportError::Contract(format!(
+                "{TENANT_STATUS_PATH} answer does not name this phone's organisation"
             )))),
         }
     }

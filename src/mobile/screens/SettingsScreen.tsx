@@ -5,6 +5,7 @@ import { getAppInfo } from "@/services/app.service";
 import type { SessionInfo } from "@shared/ipc-types";
 
 import { LanguageSwitch } from "../components/LanguageSwitch";
+import { useSignOutWarning } from "../components/PasswordConfirmation";
 import { useMobileT } from "../i18n";
 import { type Appearance, setAppearance, storedAppearance } from "../lib/appearance";
 import { useBackStep } from "../lib/back-steps";
@@ -40,6 +41,7 @@ export function SettingsScreen({
   signOutError: UserError | null;
 }) {
   const { t } = useMobileT();
+  const signOutWarning = useSignOutWarning();
   const [appearance, setAppearanceState] = useState<Appearance>(storedAppearance);
   const [version, setVersion] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -181,7 +183,7 @@ export function SettingsScreen({
         closeLabel={t("common.cancel")}
       >
         <p className="mf-section__footer" style={{ textAlign: "center", marginBlockStart: -6 }}>
-          {t("settings.signOutText")}
+          {signOutWarning ?? t("settings.signOutText")}
         </p>
         <Section>
           <Row

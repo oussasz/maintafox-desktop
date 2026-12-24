@@ -1,4 +1,4 @@
-import { AlertTriangle, ClipboardList, KeyRound, ScanLine, Settings } from "lucide-react";
+import { AlertTriangle, ClipboardList, ScanLine, Settings } from "lucide-react";
 import { useState } from "react";
 
 import type { SessionInfo } from "@shared/ipc-types";
@@ -9,11 +9,10 @@ import { useMobileT } from "../i18n";
 import { useBackStep } from "../lib/back-steps";
 import { claimUnsentPhotos } from "../lib/unsent-photos";
 import { type UserError, toUserError } from "../lib/user-error";
-import { OnboardingScreen } from "../ui/OnboardingScreen";
-import { ErrorBanner } from "../ui/feedback";
-import { Actions, Button, Hero, TabBar, type TabItem } from "../ui/kit";
+import { TabBar, type TabItem } from "../ui/kit";
 
 import { ReportFaultScreen } from "./ReportFaultScreen";
+import { ChangeNotRequired, SetPasswordScreen } from "./SetPasswordScreen";
 import { SettingsScreen } from "./SettingsScreen";
 import { WorkOrdersScreen } from "./WorkOrdersScreen";
 import { ScanScreen } from "./scan/ScanScreen";
@@ -39,6 +38,10 @@ export function FieldApp({
   useState(() => claimUnsentPhotos(session.user_id ?? null));
   const [tab, setTab] = useState<FieldTab>(initialTab);
   const [signOutError, setSignOutError] = useState<UserError | null>(null);
+  const mustChange = session.force_password_change === true;
+  // Held here: the session may say "no change required" while the person still reads that nothing
+  // was changed.
+  const [notChanged, setNotChanged] = useState(false);
   // Android Back on another tab returns to "my work orders"; only from there does it leave the app.
   useBackStep(tab !== "work", () => setTab("work"));
 
@@ -51,23 +54,14 @@ export function FieldApp({
     }
   }
 
-  if (session.force_password_change === true) {
+  if (notChanged) return <ChangeNotRequired onDone={() => setNotChanged(false)} />;
+  if (mustChange) {
     return (
-      <OnboardingScreen title={t("signin.passwordChangeTitle")}>
-        <div role="alert">
-          <Hero
-            icon={<KeyRound size={40} strokeWidth={2.2} aria-hidden />}
-            title={t("signin.passwordChangeTitle")}
-            text={t("signin.passwordChangeBody")}
-          />
-        </div>
-        {signOutError ? <ErrorBanner error={signOutError} /> : null}
-        <Actions>
-          <Button variant="tinted" onClick={() => void onSignOut()}>
-            {t("settings.signOut")}
-          </Button>
-        </Actions>
-      </OnboardingScreen>
+      <SetPasswordScreen
+        onSignOut={onSignOut}
+        signOutError={signOutError}
+        onNotRequired={() => setNotChanged(true)}
+      />
     );
   }
 

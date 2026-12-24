@@ -44,6 +44,28 @@ function session(authenticated: boolean) {
   };
 }
 
+/** Someone signed in with a temporary password; `reach` is what the connection check answers. */
+function mustSetPassword(reach: Answer): Answers {
+  let changed = false;
+  const info = () => ({ ...session(true), force_password_change: !changed });
+  return {
+    get_session_info: info,
+    get_password_requirements: () => ({
+      min_length: 10,
+      require_uppercase: true,
+      require_lowercase: true,
+      require_digit: true,
+      require_special: false,
+    }),
+    check_password_change_connection: reach,
+    force_change_password: () => {
+      changed = true;
+      return { session_info: info() };
+    },
+    get_own_key_state: () => "waiting",
+  };
+}
+
 function onboarding(complete: boolean) {
   return {
     complete,
@@ -133,6 +155,7 @@ export function signedInAnswers(): Answers {
       screen_lock_present: true,
     }),
     get_last_startup_event: () => ({ stage: "ready" }),
+    get_own_key_state: () => "accepted",
     health_check: () => ({ status: "ok", version: "0.9.2", db_connected: true, locale: "fr" }),
     get_app_info: () => ({
       version: "0.9.2",
@@ -355,6 +378,14 @@ export const SCENARIO_ANSWERS: Record<string, Answers> = {
     login: () => {
       throw { code: "AUTH_ERROR", message: "Invalid credentials" };
     },
+  },
+  "set-password": mustSetPassword(() => ({ state: "reachable" })),
+  "set-password-offline": mustSetPassword(() => ({ state: "offline" })),
+  "password-finishing": {
+    get_own_key_state: () => "waiting",
+  },
+  "password-signout": {
+    get_own_key_state: () => "waiting",
   },
   "session-locked": {
     get_session_info: () => ({ ...session(true), is_authenticated: false, is_locked: true }),
