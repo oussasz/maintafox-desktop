@@ -185,7 +185,7 @@ export function WoNonStockPurchaseDialog({
           </div>
 
           {!chosen ? (
-            <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
+            <div className="field-row grid gap-3 sm:grid-cols-[2fr_1fr]">
               <div className="space-y-1">
                 <Label htmlFor="wo-hs-name">{t("nonStockPurchase.name")}</Label>
                 <Input
@@ -210,7 +210,7 @@ export function WoNonStockPurchaseDialog({
             </div>
           ) : null}
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="field-row grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="wo-hs-qty">
                 {t("nonStockPurchase.qty")}

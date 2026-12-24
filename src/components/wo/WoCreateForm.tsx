@@ -603,7 +603,7 @@ export function WoCreateForm({
       <section className="space-y-4">
         <h3 className="text-sm font-semibold text-text-primary">{t("detail.sections.planning")}</h3>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="field-row grid grid-cols-2 gap-4">
           {/* Planned Start */}
           <FormField name="plannedStart" label={t("form.plannedStart.label")}>
             <DateTimeField

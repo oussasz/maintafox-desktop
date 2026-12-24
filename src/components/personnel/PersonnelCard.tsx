@@ -145,7 +145,7 @@ export function PersonnelPickerCombobox({
   // Keep the whole list on screen when the field sits near the bottom of a scrolling dialog.
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (open) listRef.current?.scrollIntoView({ block: "nearest" });
+    if (open) listRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [open]);
 
   const selected = useMemo(() => items.find((p) => p.id === value) ?? null, [items, value]);
@@ -189,7 +189,7 @@ export function PersonnelPickerCombobox({
       {open ? (
         <div
           ref={listRef}
-          className="absolute left-0 right-0 top-full z-50 mt-1 rounded-card border border-surface-border bg-surface-1 p-2 shadow-lg"
+          className="scroll-mb-24 absolute left-0 right-0 top-full z-50 mt-1 rounded-card border border-surface-border bg-surface-1 p-2 shadow-lg"
         >
           <Input
             autoFocus

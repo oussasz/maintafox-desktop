@@ -568,11 +568,6 @@ export function TrainingSessionsPanel({
                           ))}
                       </SelectContent>
                     </Select>
-                    {peopleRestricted ? (
-                      <p className="mt-f5 text-xs text-text-muted">
-                        {t("sessions.peopleRestricted")}
-                      </p>
-                    ) : null}
                   </FormField>
                   <Button
                     variant="outline"
@@ -583,6 +578,9 @@ export function TrainingSessionsPanel({
                     {t("sessions.register")}
                   </Button>
                 </div>
+              ) : null}
+              {canManage && peopleRestricted ? (
+                <p className="text-xs text-text-muted">{t("sessions.peopleRestricted")}</p>
               ) : null}
 
               <DataTable
@@ -643,7 +641,7 @@ export function TrainingSessionsPanel({
       >
         {draft ? (
           <EntityFormSection title={t("sessions.formSection")}>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="field-row grid gap-3 sm:grid-cols-2">
               <FormField name="ts-cert" label={t("sessions.leadsTo")} className="sm:col-span-2">
                 <Select
                   value={draft.certification_type_id || "__none__"}

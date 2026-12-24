@@ -28,6 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ListAccessNote } from "@/components/ui/list-access-note";
+import { revealPopup } from "@/lib/reveal-popup";
 import { describeAppError } from "@/lib/app-error";
 import { parseAssetScan } from "@/lib/asset-qr";
 import { useCanReadList } from "@/lib/list-access";
@@ -535,9 +536,10 @@ export function AssetPicker({
 
       {open && (
         <div
+          ref={revealPopup}
           id={listId}
           role="listbox"
-          className="absolute z-50 left-0 right-0 mt-1 rounded-card border border-surface-border bg-surface-0 shadow-lg max-h-72 overflow-y-auto"
+          className="scroll-mb-24 absolute z-50 left-0 right-0 mt-1 rounded-card border border-surface-border bg-surface-0 shadow-lg max-h-72 overflow-y-auto"
         >
           {groupLabel && items.length > 0 && (
             <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-text-muted border-b border-surface-border">

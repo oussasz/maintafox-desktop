@@ -2849,7 +2849,7 @@ export const ProcurementRepairablePanel = forwardRef<
                 <section className="rounded-card border p-4">
                   <h3 className="mb-1 text-sm font-semibold">{t("procurement.lifecycle.title")}</h3>
                   <p className="mb-3 text-xs text-text-muted">{t("procurement.lifecycle.hint")}</p>
-                  <div className="mb-3 grid gap-2 md:grid-cols-4">
+                  <div className="mb-3 field-row grid gap-2 md:grid-cols-4">
                     <div className="space-y-1">
                       <Label htmlFor="inv-event-article" className="text-xs">
                         {t("procurement.lifecycle.filters.article")}
@@ -3439,7 +3439,7 @@ export const ProcurementRepairablePanel = forwardRef<
           <DialogHeader>
             <DialogTitle>{t("procurement.repairables.form.title")}</DialogTitle>
           </DialogHeader>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="field-row grid gap-3 md:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="inv-repair-article">
                 {t("procurement.repairables.form.article")}
@@ -3632,7 +3632,7 @@ export const ProcurementRepairablePanel = forwardRef<
               {supplierForm.id ? t("procurement.suppliers.edit") : t("procurement.suppliers.new")}
             </DialogTitle>
           </DialogHeader>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="field-row grid gap-3 md:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="inv-supplier-code">{t("procurement.suppliers.fields.code")}</Label>
               <Input
@@ -3714,15 +3714,17 @@ export const ProcurementRepairablePanel = forwardRef<
                 {t("procurement.suppliers.fields.currencyHint", { currency: currencyCode })}
               </p>
             </div>
-            <div className="flex items-center gap-2 pt-4">
-              <input
-                type="checkbox"
-                id="supplier-active"
-                className="h-4 w-4"
-                checked={supplierForm.isActive}
-                onChange={(e) => setSupplierForm((s) => ({ ...s, isActive: e.target.checked }))}
-              />
-              <Label htmlFor="supplier-active">{t("procurement.suppliers.fields.active")}</Label>
+            <div className="field-action">
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="supplier-active"
+                  className="h-4 w-4"
+                  checked={supplierForm.isActive}
+                  onChange={(e) => setSupplierForm((s) => ({ ...s, isActive: e.target.checked }))}
+                />
+                <Label htmlFor="supplier-active">{t("procurement.suppliers.fields.active")}</Label>
+              </div>
             </div>
           </div>
           <ActionReason className="text-right" data-testid="inv-supplier-blocker">

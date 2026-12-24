@@ -73,15 +73,22 @@ const STRENGTH_STYLES: Record<PasswordStrength, { bar: string }> = {
 
 function PasswordStrengthBar({ password }: { password: string }) {
   const { t } = useTranslation("admin");
-  if (!password) return null;
-  const strength = computeStrength(password);
-  const style = STRENGTH_STYLES[strength];
+  const strength = password ? computeStrength(password) : null;
+  // The room is kept while the field is empty: typing must not push the next field down.
   return (
-    <div className="space-y-1">
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
-        <div className={`h-full rounded-full transition-all ${style.bar}`} />
-      </div>
-      <p className="text-[10px] text-text-secondary">{t(`users.create.strength.${strength}`)}</p>
+    <div className="h-[25px] space-y-1">
+      {strength ? (
+        <>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
+            <div
+              className={`h-full rounded-full transition-all ${STRENGTH_STYLES[strength].bar}`}
+            />
+          </div>
+          <p className="text-[10px] text-text-secondary">
+            {t(`users.create.strength.${strength}`)}
+          </p>
+        </>
+      ) : null}
     </div>
   );
 }

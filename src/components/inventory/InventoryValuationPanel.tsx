@@ -460,7 +460,7 @@ export function InventoryValuationPanel({ reloadToken = 0 }: InventoryValuationP
             <DialogTitle>{t("valuation.close.title")}</DialogTitle>
             <DialogDescription>{t("valuation.close.description")}</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="field-row grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="inv-close-start">{t("valuation.close.start")}</Label>
               <DateField

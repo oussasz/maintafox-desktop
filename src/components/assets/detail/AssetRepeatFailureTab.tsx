@@ -430,7 +430,7 @@ function ActionsSection({
       )}
       {draft ? (
         <form
-          className="grid gap-3 rounded-tile border border-surface-border p-3 sm:grid-cols-2"
+          className="field-row grid gap-3 rounded-tile border border-surface-border p-3 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
             void save();

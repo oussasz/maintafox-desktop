@@ -666,7 +666,7 @@ export function NotificationInbox({
                 {t("filters.clear")}
               </Button>
             ) : null}
-            <label className="flex items-center gap-2 text-sm text-text-primary">
+            <label className="flex h-f34 items-center gap-2 text-sm text-text-primary">
               <Switch
                 checked={grouped}
                 onCheckedChange={setGrouped}

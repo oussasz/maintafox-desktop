@@ -312,7 +312,7 @@ export function PersonScheduleExceptions({ personnelId }: { personnelId: number 
                   className="w-32"
                 />
               </FormField>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="field-row grid grid-cols-2 gap-3">
                 <FormField name="exception-from" label={t("timetable.exceptions.from")} required>
                   <DateField
                     id="exception-from"

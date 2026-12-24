@@ -173,7 +173,7 @@ export function ProductionWindowDialog({
               </SelectContent>
             </Select>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="field-row grid gap-3 sm:grid-cols-2">
             <div>
               <Label>{t("windows.site")}</Label>
               <Select
@@ -200,7 +200,7 @@ export function ProductionWindowDialog({
               <p className="mt-1 text-xs text-text-muted">{t("windows.equipmentHint")}</p>
             </div>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="field-row grid gap-3 sm:grid-cols-2">
             <div>
               <Label>{t("windows.start")}</Label>
               <DateTimeField className="text-sm" value={start} onChange={(v) => setStart(v)} />

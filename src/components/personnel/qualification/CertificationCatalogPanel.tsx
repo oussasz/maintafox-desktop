@@ -217,7 +217,7 @@ export function CertificationCatalogPanel({
       >
         {draft ? (
           <EntityFormSection title={t("catalog.formSection")}>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="field-row grid gap-3 sm:grid-cols-2">
               <FormField name="ct-code" label={t("col.code")} required>
                 <Input
                   id="ct-code"

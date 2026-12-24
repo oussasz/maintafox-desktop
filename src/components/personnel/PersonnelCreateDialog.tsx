@@ -670,7 +670,7 @@ export function PersonnelCreateDialog() {
             {/* ── Identity ───────────────────────────────────────────── */}
             <SectionLabel>{t("create.section.identity", "Identity")}</SectionLabel>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="field-row grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="per-full-name">{t("field.fullName")} *</Label>
                 <Input
@@ -693,7 +693,7 @@ export function PersonnelCreateDialog() {
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="field-row grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>{t("field.employmentType")} *</Label>
                 <PersonnelListSelect
@@ -769,7 +769,7 @@ export function PersonnelCreateDialog() {
                   </select>
                   {!readable.companies ? <ListAccessNote list="companies" /> : null}
                 </div>
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="field-row grid gap-3 sm:grid-cols-3">
                   <div className="space-y-1.5">
                     <Label htmlFor="per-contract-no">
                       {t("field.contractNumber", "Contract No.")}
@@ -809,7 +809,7 @@ export function PersonnelCreateDialog() {
               {t("create.section.assignment", "Organizational Assignment")}
             </SectionLabel>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="field-row grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>{t("field.entity")} *</Label>
                 <select
@@ -850,7 +850,7 @@ export function PersonnelCreateDialog() {
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="field-row grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>{t("field.schedule")} *</Label>
                 <ReferenceCombobox
@@ -874,7 +874,7 @@ export function PersonnelCreateDialog() {
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="field-row grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>{t("field.employmentStatus", "Employment status")} *</Label>
                 <PersonnelListSelect
@@ -1029,7 +1029,7 @@ export function PersonnelCreateDialog() {
 
             {/* ── Contact ─────────────────────────────────────────────── */}
             <SectionLabel>{t("create.section.contact", "Contact")}</SectionLabel>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="field-row grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="per-email">{t("field.email")}</Label>
                 <Input
@@ -1055,7 +1055,7 @@ export function PersonnelCreateDialog() {
             {/* ── Labor rates ─────────────────────────────────────────── */}
             <SectionLabel>{t("create.section.rates")}</SectionLabel>
             <p className="text-[11px] text-text-muted">{t("create.ratesHint")}</p>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="field-row grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="per-labor-rate">
                   {t("field.laborRate")} ({currencyCode}/h)

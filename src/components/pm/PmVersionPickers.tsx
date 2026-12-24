@@ -61,7 +61,7 @@ export function PmToleranceFields({
     <fieldset className="grid gap-2 rounded-tile border p-3 md:col-span-2">
       <legend className="px-1 text-sm font-medium">{t("tolerance.title")}</legend>
       <p className="text-xs text-text-muted">{t("tolerance.hint")}</p>
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="field-row grid gap-2 sm:grid-cols-3">
         {/* Alone, the list has room for its whole "none" text. */}
         <div className={value ? "grid gap-1" : "grid gap-1 sm:col-span-2"}>
           <Label htmlFor="pm-tol-unit">{t("tolerance.unit")}</Label>
@@ -202,7 +202,7 @@ export function PmMeterSpecFields({
     (i18n.language.startsWith("fr") ? row.fr_label : row.en_label) || row.label;
 
   return (
-    <div className="grid gap-2 md:col-span-2 md:grid-cols-2">
+    <div className="field-row grid gap-2 md:col-span-2 md:grid-cols-2">
       {equipmentId != null ? (
         metersFailed ? (
           loadFailedNotice

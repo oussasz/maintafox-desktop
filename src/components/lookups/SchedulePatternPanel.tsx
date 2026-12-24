@@ -548,7 +548,7 @@ export function ClasseHoraireEditor({
             ) : null}
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="field-row grid gap-3 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="tt-from">{t("timetable.editor.effectiveFrom")}</Label>
               <DateField

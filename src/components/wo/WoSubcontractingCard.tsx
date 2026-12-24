@@ -156,7 +156,7 @@ export function WoSubcontractingCard({ wo, canEdit }: WoSubcontractingCardProps)
         ) : null}
       </div>
       <p className="text-xs text-text-muted">{t("subcontracting.hint")}</p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="field-row grid gap-3 sm:grid-cols-2">
         <FormField name="wo-sub-company" label={t("subcontracting.company")}>
           <Select value={companyId} onValueChange={setCompanyId} disabled={!editable}>
             <SelectTrigger id="wo-sub-company">
