@@ -30,6 +30,13 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 
 ### Changed
 
+- Settings › Working rules: two new rules per site, off by default. The author of a maintenance plan
+  may approve and publish it (until this rule is set, plans follow the shared self-approval rule as
+  before), and the author of a purchase request or order may approve it once every site has the rule
+  on, within their approval limit. "I decide alone" switches on at once the five rules one manager
+  needs; permits, isolations, reliability decisions and stock counts do not change.
+- A refusal that a working rule lifts (own request, breakdown, own verification, plan, purchase) opens
+  the rules page for an administrator and tells anyone else to ask one.
 - Spare parts: the VAT categories 9 % and 19 % are offered on every plant, new or installed; the
   existing categories and articles are unchanged.
 - Qualification overrides recorded before this version must be recorded again by the supervisor:

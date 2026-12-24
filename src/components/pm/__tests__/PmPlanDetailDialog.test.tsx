@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
 import { PmPlanDetailDialog } from "@/components/pm/PmPlanDetailDialog";
+import type * as PmService from "@/services/pm-service";
 import type { PmPlanRow } from "@/services/pm-service";
 import type {
   PmExecution,
@@ -18,6 +19,19 @@ vi.mock("@/hooks/use-permissions", () => ({
 // Every right at the plan's site (the site gating is tested in `pm-site-scope.test.tsx`).
 vi.mock("@/hooks/use-access-at", () => ({
   useAccessAt: () => ({ loading: false, can: () => true }),
+}));
+// The way out itself is tested in `working-rules-link.test.tsx`.
+vi.mock("@/components/settings/WorkingRulesLink", () => ({
+  WorkingRulesLink: () => <button type="button">workingRulesLink</button>,
+}));
+/** The server's answers before a plan is approved or a version published. */
+const checks = vi.hoisted(() => ({
+  checkPmPlanApproval: vi.fn().mockResolvedValue(undefined),
+  checkPmVersionPublish: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("@/services/pm-service", async (importOriginal) => ({
+  ...(await importOriginal<typeof PmService>()),
+  ...checks,
 }));
 vi.mock("@/services/reference-service", () => ({
   listPublishedReferenceValuesByDomainCode: vi
@@ -215,6 +229,42 @@ describe("PmPlanDetailDialog", () => {
     const del = screen.getByRole("button", { name: "Delete version" });
     expect(del).toBeDisabled();
     expect(del).toHaveAttribute("title", "Delete is available only for draft versions.");
+  });
+
+  it("says why the author cannot publish their version, with the way out", async () => {
+    const refused = (code: string) => ({
+      code: "VALIDATION_FAILED",
+      message: "Validation failed",
+      details: [{ field: "actor_id", message: "refused", code, params: {} }],
+    });
+    checks.checkPmVersionPublish.mockRejectedValueOnce(refused("PM_PUBLISHER_IS_AUTHOR"));
+    renderDialog({ versions: [{ ...version, id: 101, version_no: 3, status: "draft" }] });
+    openTab("Versions");
+    expect(await screen.findByTestId("pm-version-publish-refusal")).toBeInTheDocument();
+    expect(screen.getByText("workingRulesLink")).toBeInTheDocument();
+  });
+
+  it("offers no rules page when the plan's own state stops the publication", async () => {
+    renderDialog({
+      plan: { ...plan, lifecycle_status: "draft" },
+      versions: [{ ...version, id: 101, version_no: 3, status: "draft" }],
+    });
+    openTab("Versions");
+    expect(await screen.findByTestId("pm-version-publish-refusal")).toBeInTheDocument();
+    expect(screen.queryByText("workingRulesLink")).toBeNull();
+  });
+
+  it("offers the rules page to the author of a plan that waits for its approval", async () => {
+    checks.checkPmPlanApproval.mockRejectedValueOnce({
+      code: "VALIDATION_FAILED",
+      message: "Validation failed",
+      details: [
+        { field: "actor_id", message: "refused", code: "PM_APPROVER_IS_AUTHOR", params: {} },
+      ],
+    });
+    renderDialog({ plan: { ...plan, lifecycle_status: "proposed" } });
+    expect(await screen.findByTestId("pm-plan-approval-refusal")).toBeInTheDocument();
+    expect(screen.getByText("workingRulesLink")).toBeInTheDocument();
   });
 
   it("lists findings with translated type and severity and links the follow-ups", async () => {

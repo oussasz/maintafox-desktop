@@ -1666,10 +1666,35 @@ fn the_sql_list_of_safety_notice_categories_matches_the_constants() {
     }
 }
 
-/// The two rules of a plant with one manager (owner decision 2026-12-24) are announced like
-/// four-eyes, each under its own notice, with its own reason.
+/// Sets `key` at `site` on `db`, as its Settings screen does.
+async fn change_rule(db: &DatabaseConnection, site: i64, key: &str, value: bool, reason: &str) {
+    let version = crate::settings::site::list_site_settings(db, key)
+        .await
+        .expect("rules")
+        .iter()
+        .find(|s| s.site_node_id == site)
+        .expect("site")
+        .row_version;
+    crate::settings::site::set_site_setting(
+        db,
+        &crate::settings::site::SetSiteSettingInput {
+            site_node_id: site,
+            key: key.into(),
+            value,
+            reason: reason.into(),
+            expected_row_version: version,
+        },
+        i32::try_from(admin(db).await).expect("id"),
+        true,
+    )
+    .await
+    .expect("site rule");
+}
+
+/// The rules of a plant with one manager (owner decision 2026-12-24) are announced like four-eyes,
+/// each under its own notice, with its own reason.
 #[tokio::test]
-async fn own_requests_and_own_verification_switched_on_another_pc_are_announced() {
+async fn each_rule_of_a_lone_manager_switched_on_another_pc_is_announced() {
     let mut server = TestServer::new();
     let a = started_device_db().await;
     let b = started_device_db().await;
@@ -1681,28 +1706,13 @@ async fn own_requests_and_own_verification_switched_on_another_pc_are_announced(
                 crate::wo::self_verification::SELF_VERIFICATION_SETTING,
                 "self_verification_rule_received",
             ),
+            (crate::pm::four_eyes::PLAN_SELF_APPROVAL_SETTING, "plan_rule_received"),
+            (
+                crate::inventory::approvals::PURCHASE_SELF_APPROVAL_SETTING,
+                "purchase_rule_received",
+            ),
         ] {
-            let version = crate::settings::site::list_site_settings(&a, key)
-                .await
-                .expect("rules")
-                .iter()
-                .find(|s| s.site_node_id == site)
-                .expect("site")
-                .row_version;
-            crate::settings::site::set_site_setting(
-                &a,
-                &crate::settings::site::SetSiteSettingInput {
-                    site_node_id: site,
-                    key: key.into(),
-                    value,
-                    reason: format!("Raison {notice} {suffix}"),
-                    expected_row_version: version,
-                },
-                i32::try_from(admin(&a).await).expect("id"),
-                true,
-            )
-            .await
-            .expect("site rule");
+            change_rule(&a, site, key, value, &format!("Raison {notice} {suffix}")).await;
             server.exchange("A", &a).await;
             let report = server.exchange("B", &b).await;
             assert_eq!(report.materialized.conflicts, 0, "{report:?}");
@@ -1722,6 +1732,33 @@ async fn own_requests_and_own_verification_switched_on_another_pc_are_announced(
             }
         }
     }
-    assert_eq!(all_notices(&b).await, 4);
+    assert_eq!(all_notices(&b).await, 8);
     assert_eq!(all_notices(&a).await, 0);
+}
+
+/// Plans follow the shared rule while theirs is not set: their own rule received off takes away what
+/// the shared rule allowed, and says so. Where the shared rule is off, nothing changes.
+#[tokio::test]
+async fn the_plan_rule_switched_off_is_announced_where_plans_followed_the_shared_rule() {
+    let plan_rule = crate::pm::four_eyes::PLAN_SELF_APPROVAL_SETTING;
+    for (shared, announced) in [(true, 1), (false, 0)] {
+        let mut server = TestServer::new();
+        let a = started_device_db().await;
+        let b = started_device_db().await;
+        let site = planning_site(&a).await;
+        if shared {
+            set_opt_out(&a, site, true, None).await;
+        }
+        server.exchange("A", &a).await;
+        server.exchange("B", &b).await;
+        change_rule(&a, site, plan_rule, false, "Un deuxième responsable arrive").await;
+        server.exchange("A", &a).await;
+        let report = server.exchange("B", &b).await;
+        assert_eq!(report.materialized.conflicts, 0, "{report:?}");
+        assert_eq!(
+            notices(&b, "plan_rule_received_off").await,
+            announced,
+            "shared {shared}"
+        );
+    }
 }

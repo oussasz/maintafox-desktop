@@ -1,7 +1,10 @@
 //! Four-eyes on PM plans (owner four-eyes rule of 2026-10-17, CMMS Advisor 2026-11-06, migration
-//! 308), optional per site with the same opt-out as permits and reliability decisions
-//! (`reliability::study::decisions::SELF_APPROVAL_SETTING`, `settings::site`; no rule set at a site
-//! = four-eyes):
+//! 308), optional per site: the plan rule ([`PLAN_SELF_APPROVAL_SETTING`], CMMS Advisor 2026-12-24)
+//! decides alone once it is set at a site, on or off; where it was never set, the opt-out shared with
+//! permits and reliability decisions (`reliability::study::decisions::SELF_APPROVAL_SETTING`) is read
+//! as before (a rule left on the node a publish replaced counts as set, and is strict: see
+//! [`follows_shared_rule`]). The plan rule never lifts anything but the two acts below. No rule set
+//! at a site, or one that cannot be read = four-eyes:
 //! - **approval** of a plan (proposed → approved, `pm.approve`): the approver is neither the person
 //!   who created it nor the person who proposed it, and who proposed it is recorded (a plan proposed
 //!   before this version is sent back to draft and proposed again);
@@ -23,6 +26,10 @@ use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use crate::auth::scope::Anchor;
 use crate::errors::{AppError, AppResult};
 use crate::reliability::study::decisions::{site_rule, strictest, SelfApprovalRule};
+use crate::settings::site::{planning_sites, stored_rule, StoredRule};
+
+/// Per-site rule: the author of a plan may approve it and publish its versions.
+pub const PLAN_SELF_APPROVAL_SETTING: &str = "pm.allow_self_approval";
 
 /// Refusal codes (`pm:errors.<CODE>`).
 pub(crate) mod codes {
@@ -63,24 +70,45 @@ pub(crate) fn publisher_is_second_person<T: PartialEq>(authors: &[Option<&T>], p
     authors.iter().any(Option::is_some) && authors.iter().all(|a| *a != Some(publisher))
 }
 
-/// Every planning site (live nodes whose type can own work, outside a draft structure), strictest:
-/// self-approval only when each allows it; no site at all: four-eyes.
-async fn every_site_rule(db: &impl ConnectionTrait) -> AppResult<SelfApprovalRule> {
-    let rows = db
-        .query_all(Statement::from_string(
+/// Whether the plans of the planning site `site` follow the shared rule: the plan rule was never set
+/// there. A publish of the organisation moves the rules of a site to the node replacing it; an "off"
+/// made on another PC before that publish and received after it stays on, or goes back to, the former
+/// node (`settings::site::received_site_not_a_site`). The site did set its plan rule then: four-eyes
+/// until it is set again, never the shared rule.
+pub(crate) async fn follows_shared_rule(db: &impl ConnectionTrait, site: i64) -> AppResult<bool> {
+    if stored_rule(db, site, PLAN_SELF_APPROVAL_SETTING).await? != StoredRule::NotSet {
+        return Ok(false);
+    }
+    Ok(db
+        .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             format!(
-                "SELECT n.id AS id FROM org_nodes n \
-                 JOIN org_node_types t ON t.id = n.node_type_id AND t.can_own_work = 1 \
-                 WHERE n.deleted_at IS NULL AND {} ORDER BY n.id",
-                crate::settings::site::NOT_A_DRAFT_NODE_SQL
+                "SELECT 1 AS held FROM site_settings s WHERE s.setting_key = ? AND s.site_node_id IN ({}) LIMIT 1",
+                crate::org::validation::NODES_REPLACED_BY_SQL
             ),
+            [PLAN_SELF_APPROVAL_SETTING.into(), site.into()],
         ))
-        .await?;
+        .await?
+        .is_none())
+}
+
+/// Four-eyes or the opt-out for the plans of the planning site `site`: the plan rule where it is
+/// set, else the shared rule.
+pub(crate) async fn plan_rule_of_site(db: &impl ConnectionTrait, site: i64) -> AppResult<SelfApprovalRule> {
+    if follows_shared_rule(db, site).await? {
+        return site_rule(db, Some(site)).await;
+    }
+    Ok(match stored_rule(db, site, PLAN_SELF_APPROVAL_SETTING).await? {
+        StoredRule::Set(true) => SelfApprovalRule::Allowed,
+        StoredRule::Set(false) | StoredRule::Unreadable | StoredRule::NotSet => SelfApprovalRule::FourEyes,
+    })
+}
+
+/// Every planning site, strictest: self-approval only when each allows it; no site at all: four-eyes.
+async fn every_site_rule(db: &impl ConnectionTrait) -> AppResult<SelfApprovalRule> {
     let mut rule: Option<SelfApprovalRule> = None;
-    for r in rows {
-        let site: i64 = r.try_get("", "id")?;
-        let here = site_rule(db, Some(site)).await?;
+    for site in planning_sites(db).await? {
+        let here = plan_rule_of_site(db, site).await?;
         rule = Some(rule.map_or(here, |known| strictest(known, here)));
     }
     Ok(rule.unwrap_or(SelfApprovalRule::SiteUnresolved))
@@ -93,7 +121,7 @@ pub(crate) async fn rule_at(db: &impl ConnectionTrait, anchor: Anchor) -> AppRes
         Anchor::Unknown | Anchor::Plant => None,
     };
     match site {
-        Some(site) => site_rule(db, Some(site)).await,
+        Some(site) => plan_rule_of_site(db, site).await,
         None => every_site_rule(db).await,
     }
 }

@@ -777,6 +777,10 @@ pub struct ProcurementRequisition {
     pub requested_by_id: Option<i64>,
     /// Display name (or username) of `requested_by_id`.
     pub requested_by_name: Option<String>,
+    /// Approved by the person who requested it, as the sites allowed (`inventory::approvals`).
+    pub self_approved: bool,
+    /// The sites let the author approve it now (`inventory::approvals::author_may_approve`).
+    pub author_may_approve: bool,
     pub line_count: i64,
     /// Sum of requested quantity × estimated unit cost (tenant currency); None when no line is
     /// estimated. `estimate_complete` is false when some lines have no estimate.
@@ -823,6 +827,10 @@ pub struct PurchaseOrder {
     pub ordered_at: Option<String>,
     pub approved_by_id: Option<i64>,
     pub approved_at: Option<String>,
+    /// Approved by the person who ordered it, as the sites allowed (`inventory::approvals`).
+    pub self_approved: bool,
+    /// The sites let the author approve it now (`inventory::approvals::author_may_approve`).
+    pub author_may_approve: bool,
     pub expected_delivery_date: Option<String>,
     /// ISO 4217 currency of the PO prices (None = tenant currency).
     pub currency_code: Option<String>,

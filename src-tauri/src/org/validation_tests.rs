@@ -2602,6 +2602,79 @@ mod tests {
         );
     }
 
+    /// The plan rule turned off on another PC before a publish replaced the site, received after it:
+    /// the row stays on the former node. The plans of the copy are decided by two people, though the
+    /// shared rule, on there, was moved to it; the rule set again on the copy counts.
+    #[tokio::test]
+    async fn a_plan_rule_left_off_on_the_replaced_site_never_falls_back_to_the_shared_rule() {
+        use crate::auth::scope::Anchor;
+        use crate::pm::four_eyes::{rule_at, PLAN_SELF_APPROVAL_SETTING};
+        use crate::reliability::study::decisions::SelfApprovalRule;
+        let db = setup().await;
+        let (model_id, site_id, plant_id, zone_id) = create_base_active_model(&db).await;
+        let (_, old_plant, _) = create_live_nodes(&db, model_id, site_id, plant_id, zone_id).await;
+        site_rule_on(&db, old_plant).await;
+        let (draft_id, _, _, _) = create_matching_draft_model(&db).await;
+        validation::publish_model_with_remap(&db, draft_id as i64, 1)
+            .await
+            .expect("publish with remap");
+        let new_plant = active_node_id_by_code(&db, "PLT1").await;
+        let rule = || async { rule_at(&db, Anchor::Node(new_plant)).await.expect("rule") };
+        let shown = || async {
+            crate::settings::site::list_site_settings(&db, PLAN_SELF_APPROVAL_SETTING)
+                .await
+                .expect("rules")
+                .into_iter()
+                .find(|v| v.site_node_id == new_plant)
+                .map(|v| (v.value, v.default_value))
+        };
+        assert_eq!(
+            rule().await,
+            SelfApprovalRule::Allowed,
+            "never set: the shared rule, moved"
+        );
+        assert_eq!(shown().await, Some((None, true)));
+        // Received on the former node, the "off" takes something away here: it is announced.
+        let old_plant_sync = text(
+            &db,
+            &format!("SELECT entity_sync_id FROM org_nodes WHERE id = {old_plant}"),
+        )
+        .await;
+        let announced = || async {
+            crate::settings::received_notice::plans_followed_the_shared_rule(
+                &db,
+                PLAN_SELF_APPROVAL_SETTING,
+                false,
+                &old_plant_sync,
+            )
+            .await
+            .expect("notice")
+        };
+        assert!(announced().await);
+
+        exec(
+            &db,
+            &format!(
+                "INSERT INTO site_settings (entity_sync_id, site_node_id, setting_key, value_json) \
+                 VALUES ('plan-rule-left', {old_plant}, '{PLAN_SELF_APPROVAL_SETTING}', 'false')"
+            ),
+        )
+        .await;
+        assert_eq!(rule().await, SelfApprovalRule::FourEyes, "set off before the publish");
+        assert_eq!(shown().await, Some((None, false)), "and shown off");
+        assert!(!announced().await, "nothing left to take away");
+
+        exec(
+            &db,
+            &format!(
+                "INSERT INTO site_settings (entity_sync_id, site_node_id, setting_key, value_json) \
+                 VALUES ('plan-rule-again', {new_plant}, '{PLAN_SELF_APPROVAL_SETTING}', 'true')"
+            ),
+        )
+        .await;
+        assert_eq!(rule().await, SelfApprovalRule::Allowed, "set again on the copy");
+    }
+
     /// A crew moved by a received organisation publish from its deleted node to the node replacing
     /// it is no crew move (AU-129): its site change is not judged against the frozen weeks of its
     /// jobs, which it would otherwise cross.
