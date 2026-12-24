@@ -694,6 +694,27 @@ pub async fn current_local_key(conn: &impl ConnectionTrait, user_id: i64) -> App
     row.as_ref().map(row_to_key).transpose()
 }
 
+/// Where a user stands with their own signing key on this device: what they do leaves it only once
+/// the server accepted the key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OwnKeyState {
+    Accepted,
+    /// The server does not have it yet: a first sign-in, or a password just changed.
+    Waiting,
+    /// No key here: one is made at the next sign-in.
+    Missing,
+}
+
+/// [`OwnKeyState`] of a user on this device.
+pub async fn own_key_state(conn: &impl ConnectionTrait, user_id: i64) -> AppResult<OwnKeyState> {
+    Ok(match current_local_key(conn, user_id).await? {
+        Some(key) if key.enrolled_at.is_some() => OwnKeyState::Accepted,
+        Some(_) => OwnKeyState::Waiting,
+        None => OwnKeyState::Missing,
+    })
+}
+
 /// Marks the user's keys retired (a new one is created at the next unlock).
 pub async fn retire_local_keys(conn: &impl ConnectionTrait, user_id: i64, reason: &str) -> AppResult<()> {
     conn.execute(stmt(

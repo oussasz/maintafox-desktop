@@ -1661,3 +1661,202 @@ async fn the_app_closing_or_updating_signs_the_work_and_keeps_its_maker() {
         crate::auth::signing_keys::release_session_keys();
     }
 }
+
+// ── The password set on the phone: the connection asked first, then the key's acceptance ────
+
+/// A server on this machine giving every request the same answer; returns its address.
+async fn server_answering(status: u16, body: &'static str) -> String {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let base_url = format!("http://{}", listener.local_addr().expect("address"));
+    tokio::spawn(async move {
+        while let Ok((mut socket, _)) = listener.accept().await {
+            let mut request = Vec::new();
+            let mut chunk = [0_u8; 4096];
+            while !request.windows(4).any(|w| w == b"\r\n\r\n") {
+                match socket.read(&mut chunk).await {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => request.extend_from_slice(&chunk[..n]),
+                }
+            }
+            let answer = format!(
+                "HTTP/1.1 {status} STUB\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = socket.write_all(answer.as_bytes()).await;
+            let _ = socket.shutdown().await;
+        }
+    });
+    base_url
+}
+
+struct Access(crate::sync::transport::worker::SyncAccess);
+
+impl SyncAccessProvider for Access {
+    fn access<'a>(
+        &'a self,
+        _db: &'a DatabaseConnection,
+    ) -> std::pin::Pin<
+        Box<dyn std::future::Future<Output = AppResult<crate::sync::transport::worker::SyncAccess>> + Send + 'a>,
+    > {
+        let access = self.0.clone();
+        Box::pin(async move { Ok(access) })
+    }
+}
+
+fn granted() -> Access {
+    Access(crate::sync::transport::worker::SyncAccess::Granted {
+        token: "token-1".into(),
+    })
+}
+
+const OWN_ORGANISATION: &str = r#"{"tenant_id":"tenant-test","is_initialized":true}"#;
+
+/// Someone who must change their password, on a device activated for `tenant-test`.
+async fn must_change(username: &str) -> (AppState, i32, String) {
+    let db = crate::sync::test_support::started_db().await;
+    crate::commands::product_license::record_activation_claim_for_tests(&db, "tenant-test", "fp-1", "token-1")
+        .await
+        .expect("activation claim");
+    let state = AppState::new(db);
+    let (id, sync_id, _) = sign_in_with_key(&state, username, true, true).await;
+    (state, id, sync_id)
+}
+
+#[tokio::test]
+async fn the_connection_is_checked_before_a_forced_password_change() {
+    let (state, _, _) = must_change("reach_tech").await;
+    let mut commands = state.sync_worker.take_receiver().expect("receiver");
+    // An address nobody listens on.
+    let closed = {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        format!("http://{}", listener.local_addr().expect("address"))
+    };
+    let own = server_answering(200, OWN_ORGANISATION).await;
+    let cases = [
+        (own, ServerReach::Reachable),
+        (closed, ServerReach::Offline),
+        (
+            server_answering(200, "<html>Wi-Fi</html>").await,
+            ServerReach::ServerError,
+        ),
+        (
+            server_answering(200, r#"{"tenant_id":"another","is_initialized":true}"#).await,
+            ServerReach::ServerError,
+        ),
+        (server_answering(503, "{}").await, ServerReach::ServerError),
+        (server_answering(401, "{}").await, ServerReach::ServerError),
+    ];
+    for (base_url, expected) in cases {
+        let reach = check_password_change_connection_impl(&state, &granted(), &base_url)
+            .await
+            .expect("answer");
+        assert_eq!(reach, expected, "{base_url}");
+        // Not reached: the worker tries again at once. Reached: it is left alone.
+        assert_eq!(
+            commands.try_recv().ok(),
+            (expected != ServerReach::Reachable).then_some(SyncCommand::RunNow)
+        );
+    }
+    crate::auth::signing_keys::release_session_keys();
+}
+
+#[tokio::test]
+async fn a_device_that_may_not_send_is_told_so_before_the_change() {
+    use crate::sync::transport::worker::{SyncAccess, BLOCKER_NOT_CONFIGURED, BLOCKER_NOT_LICENSED};
+    let (state, _, _) = must_change("blocked_tech").await;
+    let own = server_answering(200, OWN_ORGANISATION).await;
+    let blocked = |reason: &str| ServerReach::Blocked { reason: reason.into() };
+    let refused = check_password_change_connection_impl(&state, &Access(SyncAccess::NotLicensed), &own)
+        .await
+        .expect("answer");
+    assert_eq!(refused, blocked(BLOCKER_NOT_LICENSED));
+    // The server answers, but the worker that would send the change is stopped.
+    state.sync_worker.publish_not_configured("test");
+    let stopped = check_password_change_connection_impl(&state, &granted(), &own)
+        .await
+        .expect("answer");
+    assert_eq!(stopped, blocked(BLOCKER_NOT_CONFIGURED));
+    crate::auth::signing_keys::release_session_keys();
+}
+
+/// Only for someone who must change their password: it asks the server without the sync right.
+#[tokio::test]
+async fn the_connection_check_is_refused_without_a_change_to_make() {
+    let (state, id, _) = must_change("done_tech").await;
+    let own = server_answering(200, OWN_ORGANISATION).await;
+    state
+        .db
+        .execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE user_accounts SET force_password_change = 0 WHERE id = ?",
+            [id.into()],
+        ))
+        .await
+        .expect("changed elsewhere");
+    let refused = check_password_change_connection_impl(&state, &granted(), &own).await;
+    assert!(
+        matches!(&refused, Err(AppError::ValidationFailed(errors))
+            if errors.iter().any(|e| e.starts_with("GATE_AUTH_PASSWORD_CHANGE_NOT_REQUIRED:"))),
+        "{refused:?}"
+    );
+    logout_impl(&state).await.expect("sign-out");
+    let signed_out = check_password_change_connection_impl(&state, &granted(), &own).await;
+    assert!(matches!(signed_out, Err(AppError::Auth(_))), "{signed_out:?}");
+    let signed_out = get_own_key_state_impl(&state).await;
+    assert!(matches!(signed_out, Err(AppError::Auth(_))), "{signed_out:?}");
+}
+
+/// First sign-in with a temporary password: the change is sent at once, and the new key is said to be
+/// waiting until the server accepted it, also after a sign-out and a new sign-in in between.
+#[tokio::test]
+async fn the_new_key_waits_until_the_server_accepts_it_even_across_a_sign_out() {
+    use crate::auth::signing_keys::{self, OwnKeyState};
+    let (state, id, sync_id) = must_change("first_tech").await;
+    assert_eq!(
+        get_own_key_state_impl(&state).await.expect("temporary key"),
+        OwnKeyState::Accepted
+    );
+    let mut commands = state.sync_worker.take_receiver().expect("receiver");
+    change_own_password(&state, true).await;
+    assert_eq!(commands.try_recv().ok(), Some(SyncCommand::RunNow));
+    assert_eq!(
+        get_own_key_state_impl(&state).await.expect("new key"),
+        OwnKeyState::Waiting
+    );
+
+    logout_impl(&state).await.expect("sign-out");
+    let hash = stored_hash(&state.db, id).await;
+    let key = signing_keys::unlock_or_create(&state.db, i64::from(id), &sync_id, NEW_PASSWORD, &hash)
+        .await
+        .expect("sign-in with the new password");
+    sign_in(&state, id, "first_tech").await;
+    assert_eq!(
+        get_own_key_state_impl(&state).await.expect("still waiting"),
+        OwnKeyState::Waiting
+    );
+    signing_keys::mark_enrolled(&state.db, key.key_id())
+        .await
+        .expect("accepted");
+    assert_eq!(
+        get_own_key_state_impl(&state).await.expect("accepted"),
+        OwnKeyState::Accepted
+    );
+    signing_keys::release_session_keys();
+}
+
+/// The answer is about the signed-in person only: another person's accepted key says nothing.
+#[tokio::test]
+async fn a_person_without_a_key_here_is_told_so() {
+    use crate::auth::signing_keys::{self, OwnKeyState};
+    let db = crate::sync::test_support::started_db().await;
+    let state = AppState::new(db.clone());
+    sign_in_with_key(&state, "keyed_tech", false, true).await;
+    signing_keys::release_session_keys();
+    let other = technician(&db, "keyless_tech").await;
+    sign_in(&state, other, "keyless_tech").await;
+    assert_eq!(
+        get_own_key_state_impl(&state).await.expect("answer"),
+        OwnKeyState::Missing
+    );
+}

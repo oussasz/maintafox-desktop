@@ -11,11 +11,14 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 use tracing::warn;
 
-use crate::auth::{lockout, password, password_policy, pin, session_manager};
+use crate::auth::{lockout, password, password_policy, pin, session_manager, signing_keys};
 use crate::errors::{AppError, AppResult};
 use crate::require_session;
 use crate::state::AppState;
 use crate::sync::signing::LastWork;
+use crate::sync::transport::reach::{ask_server, ServerReach, REACH_TIMEOUTS};
+use crate::sync::transport::worker::SyncAccessProvider;
+use crate::sync::transport::{self, SyncCommand};
 
 fn tenant_mismatch_recovery_message(activated_tenant: &str) -> String {
     format!(
@@ -1354,6 +1357,38 @@ pub(crate) fn refuse_unchanged_password(new_password: &str, stored_hash: &str) -
     Ok(())
 }
 
+/// The stored account no longer asks for a password change (made on another device): the in-memory
+/// flag is lowered, and the refusal tells the shell to leave the change screen.
+async fn password_change_no_longer_required(state: &AppState, session_db_id: &str) -> AppError {
+    let mut sm = state.session.write().await;
+    if let Some(session) = sm.current.as_mut().filter(|s| s.session_db_id == session_db_id) {
+        session.user.force_password_change = false;
+    }
+    AppError::ValidationFailed(vec![
+        "GATE_AUTH_PASSWORD_CHANGE_NOT_REQUIRED: Le changement de mot de passe n'est plus requis : continuez avec votre mot de passe actuel.".into(),
+    ])
+}
+
+/// The signed-in person, also while they must change their password (`require_session!` refuses that
+/// state), with what the stored rows say. A revoked session or a disabled account is refused.
+async fn signed_in_whatever_the_password(
+    state: &AppState,
+) -> AppResult<(
+    session_manager::AuthenticatedUser,
+    String,
+    session_manager::StoredSessionState,
+)> {
+    let (user, session_db_id) = {
+        let sm = state.session.read().await;
+        match &sm.current {
+            Some(s) if !s.is_expired() => (s.user.clone(), s.session_db_id.clone()),
+            _ => return Err(AppError::Auth("Non authentifi\u{00e9}.".into())),
+        }
+    };
+    let stored = session_manager::enforce_session_alive(&state.db, &state.session, &user, Some(&session_db_id)).await?;
+    Ok((user, session_db_id, stored))
+}
+
 pub(crate) async fn force_change_password_impl(
     state: &AppState,
     payload: ForceChangePasswordRequest,
@@ -1377,13 +1412,7 @@ pub(crate) async fn force_change_password_impl(
     };
     let stored = session_manager::enforce_session_alive(&state.db, &state.session, &user, Some(&session_db_id)).await?;
     if !stored.must_change_password {
-        let mut sm = state.session.write().await;
-        if let Some(session) = sm.current.as_mut().filter(|s| s.session_db_id == session_db_id) {
-            session.user.force_password_change = false;
-        }
-        return Err(AppError::ValidationFailed(vec![
-            "GATE_AUTH_PASSWORD_CHANGE_NOT_REQUIRED: Le changement de mot de passe n'est plus requis : continuez avec votre mot de passe actuel.".into(),
-        ]));
+        return Err(password_change_no_longer_required(state, &session_db_id).await);
     }
 
     // Validate password strength (minimum 8 characters)
@@ -1420,6 +1449,8 @@ pub(crate) async fn force_change_password_impl(
     .await;
 
     tracing::info!(user_id = user.user_id, "force_change_password completed");
+    // The server takes the new signing key only once it has the change: send it now.
+    state.sync_worker.send(SyncCommand::RunNow);
 
     let info = sm.session_info();
     Ok(ForceChangePasswordResponse { session_info: info })
@@ -1443,15 +1474,7 @@ pub struct PasswordRequirements {
 /// `get_password_policy` (`adm.settings`).
 #[tauri::command]
 pub async fn get_password_requirements(state: State<'_, AppState>) -> AppResult<PasswordRequirements> {
-    let (user, session_db_id) = {
-        let sm = state.session.read().await;
-        match &sm.current {
-            Some(s) if !s.is_expired() => (s.user.clone(), s.session_db_id.clone()),
-            _ => return Err(AppError::Auth("Non authentifi\u{00e9}.".into())),
-        }
-    };
-    // A revoked session or a disabled account reads nothing.
-    session_manager::enforce_session_alive(&state.db, &state.session, &user, Some(&session_db_id)).await?;
+    signed_in_whatever_the_password(state.inner()).await?;
     let policy = crate::commands::rbac::password_policy_settings(&state.db).await;
     Ok(PasswordRequirements {
         min_length: policy.min_length,
@@ -1460,6 +1483,57 @@ pub async fn get_password_requirements(state: State<'_, AppState>) -> AppResult<
         require_digit: policy.require_digit,
         require_special: policy.require_special,
     })
+}
+
+/// Whether the change of a temporary password can reach the server now. The phone asks before it
+/// changes the password: until the server took the change, nothing the person does leaves the phone.
+///
+/// For someone who must change their password only (the sync status and "sync now" are refused to
+/// them). It changes nothing here; when the answer is not "reachable" the sync worker is asked to try
+/// again at once, so that the next question finds a renewed activation or a restored connection.
+#[tauri::command]
+pub async fn check_password_change_connection(state: State<'_, AppState>) -> AppResult<ServerReach> {
+    check_password_change_connection_impl(
+        state.inner(),
+        &transport::LicenseSyncAccess,
+        env!("MAINTAFOX_CONTROL_PLANE_API_BASE_URL"),
+    )
+    .await
+}
+
+pub(crate) async fn check_password_change_connection_impl(
+    state: &AppState,
+    access: &dyn SyncAccessProvider,
+    base_url: &str,
+) -> AppResult<ServerReach> {
+    let (_, session_db_id, stored) = signed_in_whatever_the_password(state).await?;
+    if !stored.must_change_password {
+        return Err(password_change_no_longer_required(state, &session_db_id).await);
+    }
+    let mut reach = ask_server(&state.db, access, base_url, REACH_TIMEOUTS).await?;
+    if reach == ServerReach::Reachable {
+        // The server answers, but the worker that would send the change is stopped.
+        if let Some(reason) = state.sync_worker.status().blocker {
+            reach = ServerReach::Blocked { reason };
+        }
+    }
+    if reach != ServerReach::Reachable {
+        state.sync_worker.send(SyncCommand::RunNow);
+    }
+    Ok(reach)
+}
+
+/// Whether the server accepted the signed-in person's own signing key on this device. Until it did
+/// (a password just changed, a first sign-in), what they do waits here. Their own state only, and
+/// never the key or its id.
+#[tauri::command]
+pub async fn get_own_key_state(state: State<'_, AppState>) -> AppResult<signing_keys::OwnKeyState> {
+    get_own_key_state_impl(state.inner()).await
+}
+
+pub(crate) async fn get_own_key_state_impl(state: &AppState) -> AppResult<signing_keys::OwnKeyState> {
+    let (user, _, _) = signed_in_whatever_the_password(state).await?;
+    signing_keys::own_key_state(&state.db, i64::from(user.user_id)).await
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
