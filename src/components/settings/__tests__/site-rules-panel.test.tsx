@@ -11,6 +11,7 @@ import {
   SELF_VERIFICATION_SITE_RULE,
   SiteRulesPanel,
 } from "@/components/settings/SiteRulesPanel";
+import { P } from "@shared/rbac/permissions.generated";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -26,7 +27,7 @@ vi.mock("@/services/settings-service", () => svc);
 const rights = vi.hoisted(() => ({ administrator: true }));
 vi.mock("@/hooks/use-permissions", () => ({
   usePermissions: () => ({
-    can: (right: string) => right === "adm.settings" || rights.administrator,
+    can: (right: string) => right !== P.ADM_ROLES || rights.administrator,
   }),
 }));
 

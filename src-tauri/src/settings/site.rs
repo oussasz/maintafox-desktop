@@ -88,10 +88,16 @@ fn get<T: sea_orm::TryGetable>(r: &QueryResult, col: &str) -> AppResult<T> {
 /// it): sending it again, or "keep mine", makes another outbox row of the same change, and it stays
 /// refused until one of them is acknowledged. One received from the server was accepted there.
 fn server_refused_sql(table: &str, alias: &str, time: &str) -> String {
+    refused_at_sql(table, alias, time, &format!("{alias}.{time}"))
+}
+
+/// [`server_refused_sql`] for the change of the row `alias` made at `moment` (an SQL expression), which
+/// the row may no longer record.
+fn refused_at_sql(table: &str, alias: &str, time: &str, moment: &str) -> String {
     let same = |other: &str| {
         format!(
             "{other}.entity_type = '{table}' AND {other}.entity_sync_id = {alias}.entity_sync_id \
-             AND json_extract({other}.payload_json, '$.{time}') = {alias}.{time}"
+             AND json_extract({other}.payload_json, '$.{time}') = {moment}"
         )
     };
     format!(
@@ -117,6 +123,18 @@ fn rule_refused_sql() -> String {
         server_refused_sql("site_settings", "s", "updated_at"),
         crate::org::validation::NODES_REPLACED_BY_SQL.replace('?', "s.site_node_id"),
         server_refused_sql("site_setting_events", "se", "changed_at"),
+    )
+}
+
+/// SQL condition: the server refused the audited change `e` (`site_setting_events`), or the rule
+/// written with it at the same moment, held at the site bound to its one `?`. The past reads as the
+/// present does ([`rule_refused_sql`]).
+fn event_refused_sql() -> String {
+    format!(
+        "({} OR EXISTS (SELECT 1 FROM site_settings sc \
+                         WHERE sc.site_node_id = ? AND sc.setting_key = e.setting_key AND {}))",
+        server_refused_sql("site_setting_events", "e", "changed_at"),
+        refused_at_sql("site_settings", "sc", "updated_at", "e.changed_at"),
     )
 }
 
@@ -168,7 +186,7 @@ pub async fn site_setting<C: ConnectionTrait>(db: &C, site_node_id: i64, key: &s
 ///
 /// Strict when it is not known: no change recorded, or one whose time cannot be read. A stored
 /// "off" whose own change has not arrived yet counts from its time. A rule switched on here that the
-/// server refused was never on ([`server_refused_sql`]).
+/// server refused was never on ([`event_refused_sql`]).
 pub(crate) async fn site_setting_was_on<C: ConnectionTrait>(
     db: &C,
     site_node_id: i64,
@@ -185,10 +203,11 @@ pub(crate) async fn site_setting_was_on<C: ConnectionTrait>(
                  UNION ALL \
                  SELECT s.updated_at, s.value_json, 1, 0, 0 FROM site_settings s \
                   WHERE s.site_node_id = ? AND s.setting_key = ?",
-                server_refused_sql("site_setting_events", "e", "changed_at"),
+                event_refused_sql(),
                 crate::org::validation::NODES_REPLACED_BY_SQL
             ),
             [
+                site_node_id.into(),
                 site_node_id.into(),
                 site_node_id.into(),
                 key.into(),
@@ -451,10 +470,11 @@ pub async fn list_site_setting_events(
                  FROM site_setting_events e LEFT JOIN user_accounts u ON u.id = e.changed_by_id \
                  WHERE (e.site_node_id = ? OR e.site_node_id IN ({})) AND e.setting_key = ? \
                  ORDER BY e.changed_at DESC, e.id DESC LIMIT ?",
-                server_refused_sql("site_setting_events", "e", "changed_at"),
+                event_refused_sql(),
                 crate::org::validation::NODES_REPLACED_BY_SQL
             ),
             [
+                site_node_id.into(),
                 site_node_id.into(),
                 site_node_id.into(),
                 key.into(),

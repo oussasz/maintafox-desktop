@@ -621,6 +621,10 @@
       "title": "Règle de travail refusée par le serveur",
       "body": "Le serveur a refusé un changement de règle de travail fait sur ce poste. Une règle activée ainsi ne s'applique pas. Voir Paramètres › Règles de travail."
     },
+    "applied": {
+      "title": "Changement reçu à vérifier",
+      "body": "Un changement reçu d'un autre poste a été appliqué ici, mais quelqu'un doit le vérifier. Ouvrez la synchronisation pour en voir la raison."
+    },
     "notApplied": {
       "title": "Changement non synchronisé à examiner",
       "body": "Un changement n'a pas pu être envoyé ou appliqué. Ouvrez la synchronisation pour en voir la raison."

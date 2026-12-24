@@ -57,6 +57,10 @@ describe("notification text", () => {
     expect(title(params("work_orders", "signature_invalid", "outbox"))).toBe(
       "syncKind.refused.title",
     );
+    // Received and applied, to review.
+    expect(title(params("work_permits", "PERMIT_ENDED_DURING_WORK", "inbound"))).toBe(
+      "syncKind.applied.title",
+    );
     // Not sent, a received row not applied, or a notice written before the scope was stored.
     expect(title(params("work_orders", "OUTBOX_DEAD_LETTER", "outbox"))).toBe(
       "syncKind.notApplied.title",

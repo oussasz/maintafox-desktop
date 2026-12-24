@@ -621,6 +621,10 @@
       "title": "Working rule refused by the server",
       "body": "The server refused a change of a working rule made on this PC. A rule switched on this way does not apply. See Settings › Working rules."
     },
+    "applied": {
+      "title": "Received change to check",
+      "body": "A change received from another PC was applied here, but someone must check it. Open synchronisation to see why."
+    },
     "notApplied": {
       "title": "Change not synchronised, to review",
       "body": "A change could not be sent or applied. Open synchronisation to see why."

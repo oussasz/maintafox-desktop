@@ -149,7 +149,7 @@
       "DECISION_APPLIER_UNAUTHORISED": "A reliability decision applied by someone without the rights to apply it (ram.manage and pm.edit or ot.create) here. The conflict closes by itself if the rights arrive; otherwise keep this PC's decision",
       "RCM_RUN_TO_FAILURE_CRITICAL": "An RCM decision received from another PC leaves a critical FMECA mode (RPN at or above the plant's critical threshold) to run to failure, which is refused here: check the decision with the reliability analyst before deciding",
       "WO_PART_LINE_HAS_USE": "A planned part line was cancelled on another device, but parts were already used or issued from the store for it here: check the line with the planner and the store before deciding",
-      "site_rule_right_required": "The server refused this change of a working rule: it does not know the right of the person who made it. A rule switched on this way does not apply on this PC. The plant's first administrator can make this change.",
+      "site_rule_right_required": "The server refused to switch a working rule on: it does not know the right of the person who did it. The rule does not apply on this PC. The plant's first administrator must switch it on.",
       "SITE_SETTING_UNAUDITED": "A site rule switched on without its audited change (step-up, reason), or by someone who is not an administrator",
       "SITE_SETTING_INVALID": "A site rule with an unreadable value or time",
       "SITE_SETTING_EVENT_INVALID": "An incomplete or future-dated change of a site rule",

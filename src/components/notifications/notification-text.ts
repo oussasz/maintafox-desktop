@@ -161,7 +161,7 @@ export interface NotificationText {
 }
 
 /** What a `sync_conflict` notification is about (`notifications:syncKind.*`). */
-export type SyncKind = "twoPcs" | "refused" | "ruleRefused" | "notApplied";
+export type SyncKind = "twoPcs" | "refused" | "ruleRefused" | "applied" | "notApplied";
 
 /** Two PCs changed the same record. */
 const TWO_PCS_CONFLICTS: ReadonlySet<string> = new Set([
@@ -169,6 +169,13 @@ const TWO_PCS_CONFLICTS: ReadonlySet<string> = new Set([
   "CONCURRENT_EDIT",
   "STALE_INBOUND",
   "EQUAL_VERSION_DIVERGENCE",
+]);
+/** Received and applied here, for a person to review (the engine's review-only conflicts). */
+const APPLIED_CONFLICTS: ReadonlySet<string> = new Set([
+  "PERMIT_ENDED_BEFORE_START",
+  "PERMIT_ENDED_DURING_WORK",
+  "WO_EXECUTION_UNAUTHORISED_APPLIED",
+  "WO_EXECUTION_RIGHT_ENDED_SINCE",
 ]);
 /** This PC's own changes that never reached the server's judgement. */
 const NOT_SENT_CONFLICTS: ReadonlySet<string> = new Set(["OUTBOX_DEAD_LETTER", "STAGE_ERROR"]);
@@ -179,6 +186,7 @@ export function syncKind(row: Pick<NotificationSummary, "message_params">): Sync
   const params = row.message_params ?? {};
   const type = String(params["conflict_type"] ?? "");
   if (TWO_PCS_CONFLICTS.has(type)) return "twoPcs";
+  if (APPLIED_CONFLICTS.has(type)) return "applied";
   if (params["source_scope"] !== "outbox" || NOT_SENT_CONFLICTS.has(type)) return "notApplied";
   return SITE_RULE_ENTITIES.has(String(params["entity_type"] ?? "")) ? "ruleRefused" : "refused";
 }

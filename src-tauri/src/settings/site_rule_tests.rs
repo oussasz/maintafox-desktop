@@ -263,6 +263,30 @@ async fn only_an_administrator_switches_a_rule_on() {
     }
 }
 
+/// The upgrade cancels nothing: a rule switched on earlier by a role made in the plant with the
+/// settings right alone stays on, and its holder can still switch it off.
+#[tokio::test]
+async fn a_rule_switched_on_before_the_upgrade_stays_on() {
+    let db = crate::db::test_db::seeded().await;
+    crate::wo::closeout_tests::tests::seed_test_equipment(&db).await;
+    role_with(&db, "Réglages", &[crate::rbac::permissions::ADM_SETTINGS]).await;
+    let holder = person(&db, "reglages", "Réglages", false).await;
+    for rule in SITE_SETTINGS {
+        set_rule_at(&db, 1, rule.key, true, Utc::now() - Duration::days(30)).await;
+    }
+    for change in [
+        "UPDATE site_settings SET updated_by_id = ?",
+        "UPDATE site_setting_events SET changed_by_id = ?",
+    ] {
+        exec(&db, change, vec![holder.into()]).await;
+    }
+    for rule in SITE_SETTINGS {
+        assert_eq!(on_everywhere(&db, 1, rule.key).await, [true; 3], "{}", rule.key);
+        change(&db, rule.key, false, holder).await.expect("switched off");
+        assert_eq!(site_setting(&db, 1, rule.key).await.expect("read"), Some(false));
+    }
+}
+
 /// The same rule on arrival, without judging again a rule already held here.
 #[tokio::test]
 async fn a_received_change_is_judged_by_the_same_right() {
@@ -452,13 +476,14 @@ async fn on_everywhere(db: &DatabaseConnection, site: i64, key: &str) -> [bool; 
     ]
 }
 
-/// The server refused the rule, or its audited change alone: it does not count here, before and after
+/// The server refused the rule, its audited change, or only one of the two: it does not count here, before and after
 /// it is sent again, until the server takes it.
 #[tokio::test]
 async fn a_rule_the_server_refused_is_off_until_it_is_accepted() {
     for refused in [
         &["site_settings", "site_setting_events"][..],
         &["site_setting_events"][..],
+        &["site_settings"][..],
     ] {
         let (db, site, admin) = synced_site().await;
         let key = SELF_VERIFICATION_SETTING;
