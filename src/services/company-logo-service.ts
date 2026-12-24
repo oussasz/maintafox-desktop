@@ -6,29 +6,57 @@ import { z } from "zod";
 
 import { invoke } from "@/lib/ipc-invoke";
 
-const StoredCompanyLogoSchema = z.object({
+const StoredPictureSchema = z.object({
   png_base64: z.string().min(1),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
   mark_width: z.number().int().positive().nullable(),
-  show_name: z.boolean(),
-  white_plate: z.boolean(),
 });
 
-export interface CompanyLogo {
+const StoredCompanyLogoSchema = StoredPictureSchema.extend({
+  show_name: z.boolean(),
+  menu_style: z.enum(["original", "white", "name"]),
+  white: StoredPictureSchema.nullable(),
+});
+
+export interface LogoPicture {
   /** Ready for an `<img>`: `data:image/png;base64,...`. */
   dataUrl: string;
   width: number;
   height: number;
   /** Width of the icon at the left of a long logo (picture pixels): all the folded menu shows. */
   markWidth: number | null;
+}
+
+/** Side menu: the logo's own colours, its white version, or the company's name alone. */
+export type LogoMenuStyle = "original" | "white" | "name";
+
+/** The picture itself is always the original colours: the one the printed documents use. */
+export interface CompanyLogo extends LogoPicture {
   /** Side menu: the company name is written beside the logo. */
   showName: boolean;
-  /** Side menu: the logo stands on a white plate. */
-  whitePlate: boolean;
+  menuStyle: LogoMenuStyle;
+  /** For the side menu; null when no clean one could be made and none was given. */
+  white: LogoPicture | null;
 }
 
 const PNG_PREFIX = "data:image/png;base64,";
+
+function fromStored(stored: z.infer<typeof StoredPictureSchema>): LogoPicture {
+  return {
+    dataUrl: `${PNG_PREFIX}${stored.png_base64}`,
+    width: stored.width,
+    height: stored.height,
+    markWidth: stored.mark_width,
+  };
+}
+
+function toStored(picture: LogoPicture) {
+  return {
+    png_base64: picture.dataUrl.slice(PNG_PREFIX.length),
+    mark_width: picture.markWidth,
+  };
+}
 
 /** The company's logo, or null when none is set. Any signed-in person. */
 export async function getCompanyLogo(): Promise<CompanyLogo | null> {
@@ -36,12 +64,10 @@ export async function getCompanyLogo(): Promise<CompanyLogo | null> {
   if (raw == null) return null;
   const stored = StoredCompanyLogoSchema.parse(raw);
   return {
-    dataUrl: `${PNG_PREFIX}${stored.png_base64}`,
-    width: stored.width,
-    height: stored.height,
-    markWidth: stored.mark_width,
+    ...fromStored(stored),
     showName: stored.show_name,
-    whitePlate: stored.white_plate,
+    menuStyle: stored.menu_style,
+    white: stored.white && fromStored(stored.white),
   };
 }
 
@@ -50,15 +76,12 @@ export async function setCompanyLogo(logo: CompanyLogo | null): Promise<void> {
   await invoke<void>(
     "set_company_logo",
     {
-      logo:
-        logo === null
-          ? null
-          : {
-              png_base64: logo.dataUrl.slice(PNG_PREFIX.length),
-              mark_width: logo.markWidth,
-              show_name: logo.showName,
-              white_plate: logo.whitePlate,
-            },
+      logo: logo && {
+        ...toStored(logo),
+        show_name: logo.showName,
+        menu_style: logo.menuStyle,
+        white: logo.white && toStored(logo.white),
+      },
     },
     { notifyOnError: false },
   );

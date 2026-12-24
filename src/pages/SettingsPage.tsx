@@ -14,9 +14,9 @@ import { MessagingGroupsHost } from "@/components/lookups/adapters/MessagingGrou
 import { ActivityLogSettingsSection } from "@/components/settings/ActivityLogSettingsSection";
 import { AppearanceSettingsPanel } from "@/components/settings/AppearanceSettingsPanel";
 import { BackupOperationsPanel } from "@/components/settings/BackupOperationsPanel";
+import { CompanyLogoSettingsPanel } from "@/components/settings/CompanyLogoSettingsPanel";
 import { ConnectionProfilesPanel } from "@/components/settings/ConnectionProfilesPanel";
 import { DatabaseRecoveryKeyPanel } from "@/components/settings/DatabaseRecoveryKeyPanel";
-import { CompanyLogoSettingsPanel } from "@/components/settings/CompanyLogoSettingsPanel";
 import { DocumentHeaderSettingsPanel } from "@/components/settings/DocumentHeaderSettingsPanel";
 import { MessagingSettingsPanel } from "@/components/settings/MessagingSettingsPanel";
 import { NotificationsSettingsPanel } from "@/components/settings/NotificationsSettingsPanel";
@@ -90,6 +90,7 @@ function isGeneratedSummary(summary: string): boolean {
   return (
     /^Setting '.+' updated via IPC$/.test(summary) ||
     summary === "Notification retention changed" ||
+    /^(Company|Document branding) logo (set|uploaded|cleared|removed)$/.test(summary) ||
     summary === "tenant activation bootstrap updated"
   );
 }

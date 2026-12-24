@@ -335,28 +335,57 @@ const COMPANY_LOGO_MAX_BYTES: usize = 150_000;
 const COMPANY_LOGO_MAX_WIDTH: u32 = 600;
 const COMPANY_LOGO_MAX_HEIGHT: u32 = 240;
 
+/// What the side menu, navy, shows of the logo.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum LogoMenuStyle {
+    /// The logo in its own colours.
+    Original,
+    /// Its white version.
+    White,
+    /// The company's name alone.
+    Name,
+}
+
+/// One picture as the administrator sets it.
+#[derive(Debug, Clone, Deserialize)]
+pub struct LogoPictureInput {
+    pub png_base64: String,
+    pub mark_width: Option<u32>,
+}
+
 /// The logo as the administrator sets it.
 #[derive(Debug, Clone, Deserialize)]
 pub struct CompanyLogoInput {
-    pub png_base64: String,
-    pub mark_width: Option<u32>,
+    /// In its own colours: the picture the printed documents use.
+    #[serde(flatten)]
+    pub picture: LogoPictureInput,
     pub show_name: bool,
-    pub white_plate: bool,
+    pub menu_style: LogoMenuStyle,
+    /// The white version for the side menu, when there is a clean one.
+    pub white: Option<LogoPictureInput>,
 }
 
-/// The company's logo, checked: a PNG and how the side menu shows it.
+/// One checked picture.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct CompanyLogo {
+pub struct LogoPicture {
     pub png_base64: String,
     /// Size of the picture, read from the PNG itself.
     pub width: u32,
     pub height: u32,
     /// Width of the icon at the left of a long logo: all the folded menu shows.
     pub mark_width: Option<u32>,
+}
+
+/// The company's logo, checked: its picture, its white version and how the side menu shows it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CompanyLogo {
+    #[serde(flatten)]
+    pub picture: LogoPicture,
     /// Side menu: the company's name is written beside the logo.
     pub show_name: bool,
-    /// Side menu: the logo stands on a white plate.
-    pub white_plate: bool,
+    pub menu_style: LogoMenuStyle,
+    pub white: Option<LogoPicture>,
 }
 
 /// Width and height of a PNG, from its header chunk; `None` when the bytes are not a PNG.
@@ -369,41 +398,56 @@ fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
     Some((read(16)?, read(20)?))
 }
 
-/// The same checks when the logo is set and when it is read (a value received from another PC).
-fn check_company_logo(input: CompanyLogoInput) -> AppResult<CompanyLogo> {
-    let refused = |message: String| AppError::ValidationFailed(vec![message]);
+fn logo_invalid() -> AppError {
+    AppError::ValidationFailed(vec![
+        "GATE_COMPANY_LOGO_INVALID: the logo is not a readable PNG picture".into(),
+    ])
+}
+
+fn check_logo_picture(input: LogoPictureInput) -> AppResult<LogoPicture> {
     let max_kb = COMPANY_LOGO_MAX_BYTES / 1000;
     let too_large = || {
-        refused(format!(
+        AppError::ValidationFailed(vec![format!(
             "GATE_COMPANY_LOGO_TOO_LARGE:max_kb={max_kb}: the logo is too large"
-        ))
+        )])
     };
     // Base64 is a third longer than the picture: refused before it is decoded.
     if input.png_base64.len() > COMPANY_LOGO_MAX_BYTES / 3 * 4 + 4 {
         return Err(too_large());
     }
-    let invalid = || refused("GATE_COMPANY_LOGO_INVALID: the logo is not a readable PNG picture".into());
-    let bytes = B64.decode(input.png_base64.as_bytes()).map_err(|_| invalid())?;
+    let bytes = B64.decode(input.png_base64.as_bytes()).map_err(|_| logo_invalid())?;
     if bytes.len() > COMPANY_LOGO_MAX_BYTES {
         return Err(too_large());
     }
-    let (width, height) = png_size(&bytes).ok_or_else(invalid)?;
+    let (width, height) = png_size(&bytes).ok_or_else(logo_invalid)?;
     if width == 0 || height == 0 {
-        return Err(invalid());
+        return Err(logo_invalid());
     }
     if width > COMPANY_LOGO_MAX_WIDTH || height > COMPANY_LOGO_MAX_HEIGHT {
         return Err(too_large());
     }
     if input.mark_width.is_some_and(|mark| mark == 0 || mark > width) {
-        return Err(invalid());
+        return Err(logo_invalid());
     }
-    Ok(CompanyLogo {
+    Ok(LogoPicture {
         png_base64: input.png_base64,
         width,
         height,
         mark_width: input.mark_width,
+    })
+}
+
+/// The same checks when the logo is set and when it is read (a value received from another PC).
+fn check_company_logo(input: CompanyLogoInput) -> AppResult<CompanyLogo> {
+    let white = input.white.map(check_logo_picture).transpose()?;
+    if input.menu_style == LogoMenuStyle::White && white.is_none() {
+        return Err(logo_invalid());
+    }
+    Ok(CompanyLogo {
+        picture: check_logo_picture(input.picture)?,
         show_name: input.show_name,
-        white_plate: input.white_plate,
+        menu_style: input.menu_style,
+        white,
     })
 }
 
@@ -430,7 +474,8 @@ pub async fn set_company_logo(
 }
 
 /// The company's logo; `None` when none is set. A stored value that fails the checks is logged and
-/// read as none: a picture never stops a screen or a print.
+/// read as none, so it never stops a screen. The checks read the PNG's header, not its pixels: a
+/// screen or a print that cannot draw the picture goes on without it.
 pub async fn company_logo(db: &impl sea_orm::ConnectionTrait) -> AppResult<Option<CompanyLogo>> {
     let Some(row) = get_setting(db, COMPANY_LOGO_SETTING_KEY, COMPANY_LOGO_SCOPE).await? else {
         return Ok(None);
@@ -579,7 +624,10 @@ mod print_header_tests {
 mod company_logo_tests {
     use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
 
-    use super::{company_logo, set_company_logo, CompanyLogoInput, COMPANY_LOGO_MAX_BYTES, COMPANY_LOGO_SETTING_KEY};
+    use super::{
+        company_logo, set_company_logo, CompanyLogoInput, LogoMenuStyle, LogoPictureInput, COMPANY_LOGO_MAX_BYTES,
+        COMPANY_LOGO_SETTING_KEY,
+    };
     use crate::sync::test_support::{exec, scalar_i64, scalar_opt_text, started_device_db, TestServer};
 
     /// The first bytes of a PNG of that size, padded to `len`: all the engine reads of it.
@@ -593,10 +641,25 @@ mod company_logo_tests {
 
     fn input(png_base64: String) -> CompanyLogoInput {
         CompanyLogoInput {
-            png_base64,
-            mark_width: Some(120),
+            picture: LogoPictureInput {
+                png_base64,
+                mark_width: Some(120),
+            },
             show_name: false,
-            white_plate: true,
+            menu_style: LogoMenuStyle::Original,
+            white: None,
+        }
+    }
+
+    /// Shown in white, from a white version of its own.
+    fn in_white(png_base64: String, white: String) -> CompanyLogoInput {
+        CompanyLogoInput {
+            menu_style: LogoMenuStyle::White,
+            white: Some(LogoPictureInput {
+                png_base64: white,
+                mark_width: None,
+            }),
+            ..input(png_base64)
         }
     }
 
@@ -626,14 +689,42 @@ mod company_logo_tests {
                 .to_string();
             assert!(error.contains(code), "{error}");
         }
+        // The white version passes the same checks, and is there when the menu shows it.
+        for (refused, code) in [
+            (
+                in_white(png(600, 120, 40), png(601, 120, 40)),
+                "GATE_COMPANY_LOGO_TOO_LARGE",
+            ),
+            (
+                CompanyLogoInput {
+                    white: None,
+                    ..in_white(png(600, 120, 40), String::new())
+                },
+                "GATE_COMPANY_LOGO_INVALID",
+            ),
+        ] {
+            let error = set_company_logo(&db, Some(refused), user)
+                .await
+                .expect_err("refused")
+                .to_string();
+            assert!(error.contains(code), "{error}");
+        }
         assert_eq!(company_logo(&db).await.expect("read"), None, "nothing was written");
+
+        // Only its own command writes it, never the general settings.
+        let definition = crate::settings::catalog::definition(COMPANY_LOGO_SETTING_KEY).expect("catalog entry");
+        assert!(crate::settings::catalog::validate_value(definition, "{}").is_err());
 
         set_company_logo(&db, Some(input(png(600, 157, COMPANY_LOGO_MAX_BYTES))), user)
             .await
             .expect("set");
         let logo = company_logo(&db).await.expect("read").expect("a logo");
-        assert_eq!((logo.width, logo.height, logo.mark_width), (600, 157, Some(120)));
-        assert!(logo.white_plate && !logo.show_name);
+        let picture = &logo.picture;
+        assert_eq!(
+            (picture.width, picture.height, picture.mark_width),
+            (600, 157, Some(120))
+        );
+        assert!(logo.menu_style == LogoMenuStyle::Original && !logo.show_name && logo.white.is_none());
 
         // The history says who changed it, never the picture.
         assert_eq!(
@@ -665,14 +756,17 @@ mod company_logo_tests {
         let b = started_device_db().await;
         let (admin_a, admin_b) = (admin(&a).await, admin(&b).await);
 
-        let first = png(600, 157, 2_000);
-        set_company_logo(&a, Some(input(first.clone())), admin_a)
+        let (first, white) = (png(600, 157, 2_000), png(600, 157, 1_000));
+        set_company_logo(&a, Some(in_white(first.clone(), white.clone())), admin_a)
             .await
             .expect("set on A");
         server.exchange("A", &a).await;
         let report = server.exchange("B", &b).await;
         assert_eq!(report.materialized.conflicts, 0, "{report:?}");
-        assert_eq!(company_logo(&b).await.expect("read").expect("on B").png_base64, first);
+        let on_b = company_logo(&b).await.expect("read").expect("on B");
+        assert_eq!(on_b.picture.png_base64, first);
+        assert_eq!(on_b.menu_style, LogoMenuStyle::White);
+        assert_eq!(on_b.white.expect("its white version").png_base64, white);
 
         let second = png(240, 240, 3_000);
         set_company_logo(&b, Some(input(second.clone())), admin_b)
@@ -680,7 +774,8 @@ mod company_logo_tests {
             .expect("replace on B");
         server.exchange("B", &b).await;
         server.exchange("A", &a).await;
-        assert_eq!(company_logo(&a).await.expect("read").expect("on A").png_base64, second);
+        let on_a = company_logo(&a).await.expect("read").expect("on A");
+        assert_eq!((on_a.picture.png_base64, on_a.white), (second, None));
 
         set_company_logo(&a, None, admin_a).await.expect("remove on A");
         server.exchange("A", &a).await;

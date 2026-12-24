@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { i18n } from "@/i18n/config";
-import { invoke } from "@/lib/ipc-invoke";
+import { type InvokeOptions, invoke } from "@/lib/ipc-invoke";
 import { toErrorMessage } from "@/utils/errors";
 
 /** The activation calls show their failure inline in the licence gate: no global toast as well. */
@@ -715,8 +715,12 @@ export async function getActivationBootstrapState(): Promise<ActivationBootstrap
   return ActivationBootstrapStateSchema.parse(raw);
 }
 
-export async function getActivationLicenseMetadata(): Promise<ActivationLicenseMetadata | null> {
-  const raw = await invoke<unknown>("get_activation_license_metadata");
+export async function getActivationLicenseMetadata(
+  options?: InvokeOptions,
+): Promise<ActivationLicenseMetadata | null> {
+  const raw = await (options
+    ? invoke<unknown>("get_activation_license_metadata", undefined, options)
+    : invoke<unknown>("get_activation_license_metadata"));
   if (raw == null) return null;
   return ActivationLicenseMetadataSchema.parse(raw);
 }

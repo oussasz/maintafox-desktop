@@ -101,7 +101,8 @@ describe("what the header and footer panel stores", () => {
       height: 32,
       markWidth: null,
       showName: true,
-      whitePlate: false,
+      menuStyle: "original" as const,
+      white: null,
     };
     sharedLogo.mockResolvedValue(logo);
     act(() => useCompanyLogoStore.setState({ logo }));

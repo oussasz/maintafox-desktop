@@ -18,6 +18,7 @@ import {
 } from "../dashboard-service";
 import {
   HOME_PERIODS,
+  getFirstSteps,
   getHomeMyWork,
   getHomePlanning,
   getHomeSupervision,
@@ -356,5 +357,32 @@ describe("dashboard service", () => {
     await expect(getOverviewKpis()).resolves.toEqual(payload);
     mockInvoke.mockResolvedValueOnce({ horizon_days: 30, cells: [{ semantic_key: "DI_OPEN" }] });
     await expect(getOverviewKpis()).rejects.toThrow();
+  });
+});
+
+describe("first steps", () => {
+  const step = { done: true, done_with: "PMP-01" };
+  const answer = {
+    new_plant: true,
+    not_started: true,
+    machine_exists: true,
+    list: {
+      site: null,
+      machine: step,
+      team: step,
+      technician: step,
+      only_administrator_person: null,
+      order: step,
+      close_order: step,
+      order_to_close_id: null,
+    },
+  };
+
+  it("keeps the steps the user cannot do as null and refuses a malformed answer", async () => {
+    mockInvoke.mockResolvedValueOnce(answer);
+    await expect(getFirstSteps()).resolves.toEqual(answer);
+    expect(mockInvoke).toHaveBeenCalledWith("get_first_steps", undefined);
+    mockInvoke.mockResolvedValueOnce({ ...answer, new_plant: undefined });
+    await expect(getFirstSteps()).rejects.toThrow();
   });
 });
