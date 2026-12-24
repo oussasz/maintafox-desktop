@@ -61,6 +61,7 @@ import {
   WoExecutionControls,
   type WoExecutionControlsHandle,
 } from "@/components/wo/WoExecutionControls";
+import { WoNoTechnicianWarning } from "@/components/wo/WoNoTechnicianWarning";
 import { WoPartsRequisitionEntry } from "@/components/wo/WoPartsRequisitionEntry";
 import { WoPlanningPanel } from "@/components/wo/WoPlanningPanel";
 import { printWoFiche } from "@/components/wo/WoPrintFiche";
@@ -346,6 +347,8 @@ export function WoDetailDialog({
                 {lifecycle.error}
               </div>
             )}
+
+            <WoNoTechnicianWarning wo={wo} canEdit={canEditWo} />
 
             {wo.description?.trim() ? (
               <section aria-labelledby="wo-detail-description" className="space-y-1">
