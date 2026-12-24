@@ -47,6 +47,34 @@
       "title": "Sign-in refused",
       "text": "Wrong username or password."
     },
+    "offlineFirstSignIn": {
+      "title": "First sign-in on this phone",
+      "text": "Connect the phone to the network, then sign in again. Once is enough."
+    },
+    "offlineDevice": {
+      "title": "Phone not allowed without a network",
+      "text": "Connect the phone to the network, then sign in again. If it is still refused, tell your administrator."
+    },
+    "offlineLicence": {
+      "title": "Licence to be confirmed",
+      "text": "Check the phone's date and time, connect it to the network, then sign in again. If it is still refused, tell your administrator."
+    },
+    "offlineLicenceRevoked": {
+      "title": "Licence revoked or suspended",
+      "text": "Tell your administrator. Once the licence is restored, connect the phone to the network, then sign in again."
+    },
+    "offlineLicenceExpired": {
+      "title": "Licence has ended",
+      "text": "First check the phone's date. If it is right, tell your administrator. Once the licence is renewed, connect the phone to the network, then sign in again."
+    },
+    "offlinePeriodEnded": {
+      "title": "Too long without a network",
+      "text": "Connect the phone to the network, then sign in again."
+    },
+    "offlineClockBack": {
+      "title": "Wrong date or time",
+      "text": "Correct the phone's date and time, or connect it to the network, then sign in again."
+    },
     "wrongPassword": {
       "title": "Wrong password",
       "text": "Try again."

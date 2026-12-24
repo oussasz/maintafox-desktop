@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 
 import { AdminRecoveryCodeDialog } from "@/components/auth/AdminRecoveryCodeDialog";
 import { ForgotPasswordDialog } from "@/components/auth/ForgotPasswordDialog";
+import { OfflineRefusalAlert } from "@/components/auth/OfflineRefusalAlert";
 import { formatLicenseDate } from "@/components/auth/activation/OrganizationLicenseCard";
 import { AuthField } from "@/components/auth/shell/AuthField";
 import { AuthAlert, AuthButton, AuthStatusChip } from "@/components/auth/shell/AuthPrimitives";
@@ -29,6 +30,7 @@ import { useSession } from "@/hooks/use-session";
 import { i18n } from "@/i18n";
 import { appErrorText } from "@/lib/app-error";
 import { editionLabel } from "@/lib/edition-label";
+import { offlineRefusalKey } from "@/lib/offline-refusal";
 import { cn } from "@/lib/utils";
 import {
   type ActivationLicenseMetadata,
@@ -94,6 +96,7 @@ export function LoginPage() {
 
   const tenantScopeDenied = session.errorCode === "TENANT_SCOPE_VIOLATION";
   const staleSessionClaims = session.errorCode === "SESSION_CLAIM_INVALID";
+  const offlineRefusal = offlineRefusalKey(session.errorCode);
 
   const revalidateActivation = useCallback(async () => {
     setActivationCheckLoading(true);
@@ -348,6 +351,8 @@ export function LoginPage() {
           <AuthAlert tone="warning" title={t("login.passwordNotReceived.title")}>
             <p>{t("login.passwordNotReceived.message")}</p>
           </AuthAlert>
+        ) : session.error && offlineRefusal ? (
+          <OfflineRefusalAlert code={session.errorCode ?? ""} />
         ) : session.error && session.errorCode === AUTH_UPDATE_IN_PROGRESS ? (
           // An update is installing (pre-update backup until the restart): no sign-in now.
           <AuthAlert tone="info">{t("login.updateInProgress")}</AuthAlert>

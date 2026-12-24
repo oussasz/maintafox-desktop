@@ -465,7 +465,7 @@ fn extract_claim_and_envelope(
     Ok((claim, envelope))
 }
 
-async fn apply_claim_entitlement_envelope(
+pub(crate) async fn apply_claim_entitlement_envelope(
     db: &DatabaseConnection,
     envelope: Option<crate::entitlements::domain::EntitlementEnvelopeInput>,
 ) -> AppResult<()> {
@@ -488,6 +488,9 @@ async fn apply_claim_entitlement_envelope(
             "Failed to ensure licensing trust keys before envelope apply"
         );
     }
+    let server_time = envelope_signature_verified(&envelope)
+        .then(|| parse_instant(&envelope.issued_at))
+        .flatten();
     let result = match crate::entitlements::queries::apply_entitlement_envelope(db, envelope).await {
         Ok(result) => result,
         Err(e) => {
@@ -497,6 +500,12 @@ async fn apply_claim_entitlement_envelope(
                 error = %e,
                 "Entitlement envelope apply failed; keeping activation success"
             );
+            // Refused because this device's clock is wrong, it still says what time it is.
+            if let Some(server_time) = server_time {
+                if let Err(e) = crate::auth::offline_sign_in::record_use(db, server_time).await {
+                    tracing::warn!(error = %e, "The licence server's time could not be recorded");
+                }
+            }
             return Ok(());
         }
     };
@@ -741,6 +750,32 @@ fn stored_status_is_usable(record: &ProductLicenseStateRecord) -> bool {
         record.status,
         ProductLicenseActivationStatus::Active | ProductLicenseActivationStatus::DegradedApiUnavailable
     )
+}
+
+/// What the licence stored here says about signing in without a network (`auth::offline_sign_in`).
+pub(crate) struct OfflineLicence {
+    /// The status as recorded: the offline period is counted by the caller.
+    pub status: ProductLicenseActivationStatus,
+    /// The claim's `offline_grace_hours`.
+    pub period: Option<Duration>,
+    /// Last successful contact with the control plane ([`last_contact_at`]), as recorded.
+    pub last_contact: Option<String>,
+}
+
+/// [`OfflineLicence`] of this device; `None` when it holds no complete activation.
+pub(crate) async fn offline_licence(db: &DatabaseConnection) -> AppResult<Option<OfflineLicence>> {
+    let Some(record) = load_state_record_from_db(db).await? else {
+        return Ok(None);
+    };
+    let last_contact = last_contact_at(&record).map(str::to_string);
+    Ok(record
+        .activation_claim
+        .filter(activation_claim_is_complete)
+        .map(|claim| OfflineLicence {
+            status: record.status,
+            period: claim.offline_grace_hours.map(|hours| Duration::hours(i64::from(hours))),
+            last_contact,
+        }))
 }
 
 /// Status as enforced now: a usable activation (active or degraded) whose offline grace window has
@@ -3176,8 +3211,9 @@ const PHONE_POLICY_REFRESH_HOURS: i64 = 24;
 /// The activation a phone may refresh now ([`phone_licence_to_refresh`]).
 pub(crate) struct PhoneLicence {
     pub token: String,
-    /// The last recorded refresh is a day old or more ([`phone_refresh_due`]), or the update a forced
-    /// update asked for is installed: only a refresh can end that denial.
+    /// The last recorded refresh is a day old or more ([`phone_refresh_due`]), the update a forced
+    /// update asked for is installed (only a refresh can end that denial), or only a new signed licence
+    /// can allow the sign-in without a network again (`offline_sign_in::needs_signed_licence`).
     pub refresh_due: bool,
 }
 
@@ -3213,7 +3249,10 @@ pub(crate) async fn phone_licence_to_refresh(db: &DatabaseConnection) -> AppResu
     if !refreshable || !record_has_valid_activation_claim(&record) {
         return Ok(None);
     }
-    let refresh_due = phone_refresh_due(&record, Utc::now()) || forced_minimum_met(&record);
+    let now = Utc::now();
+    let refresh_due = phone_refresh_due(&record, now)
+        || forced_minimum_met(&record)
+        || crate::auth::offline_sign_in::needs_signed_licence(db, now).await?;
     Ok(record.activation_claim.map(|claim| PhoneLicence {
         token: claim.activation_token.trim().to_string(),
         refresh_due,

@@ -169,6 +169,10 @@ mod errors_tests {
                 AppError::UpdateInProgress("installing".into()),
                 "AUTH_UPDATE_IN_PROGRESS",
             ),
+            (
+                AppError::OfflineSignInRefused(crate::auth::offline_sign_in::OfflineRefusal::PeriodEnded),
+                "OFFLINE_PERIOD_ENDED",
+            ),
             (AppError::Internal(anyhow::anyhow!("boom")), "INTERNAL_ERROR"),
         ];
 

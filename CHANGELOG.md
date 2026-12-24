@@ -40,6 +40,11 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 
 ### Changed
 
+- Sign-in without a network works for a person who already signed in on this PC or phone with one,
+  while the licence is valid and its offline period runs (72 hours by default, 7 days at most, counted
+  from the last contact with the licence server). It was always refused before. A first sign-in, an
+  expired or revoked licence, a revoked device and a clock set back stay refused, and each refusal says
+  what to do.
 - Settings › Working rules: two new rules per site, off by default. The author of a maintenance plan
   may approve and publish it (until this rule is set, plans follow the shared self-approval rule as
   before), and the author of a purchase request or order may approve it once every site has the rule

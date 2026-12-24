@@ -11,6 +11,8 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { i18n, initI18n, issueNamespacesReady } from "@/i18n";
+import enAuth from "@/i18n/en/auth.json";
+import frAuth from "@/i18n/fr/auth.json";
 
 import { LoginPage } from "../LoginPage";
 
@@ -178,6 +180,41 @@ describe("LoginPage: account received without its password", () => {
     } finally {
       session.error = null;
       session.errorCode = null;
+    }
+  });
+});
+
+describe("LoginPage: sign-in refused without a network", () => {
+  beforeEach(() => {
+    ipc.calls.length = 0;
+    ipc.bootstrap = { tenant_id: "tenant-plant", has_tenant_admin: true, plant_join: "sign_in" };
+  });
+
+  it.each([
+    ["OFFLINE_FIRST_SIGN_IN", "firstSignIn"],
+    ["OFFLINE_DEVICE_REFUSED", "deviceRefused"],
+    ["OFFLINE_LICENCE_UNCONFIRMED", "licenceUnconfirmed"],
+    ["OFFLINE_LICENCE_REVOKED", "licenceRevoked"],
+    ["OFFLINE_LICENCE_EXPIRED", "licenceExpired"],
+    ["OFFLINE_LICENCE_REFUSED", "licenceRefused"],
+    ["OFFLINE_PERIOD_ENDED", "periodEnded"],
+    ["OFFLINE_CLOCK_BACK", "clockBack"],
+  ])("%s says why and what to do, in both languages", async (code, key) => {
+    session.error = `${code}: texte du moteur`;
+    session.errorCode = code;
+    try {
+      renderLogin();
+      expect(await screen.findByText(`login.offline.${key}.title`)).toBeInTheDocument();
+      expect(screen.getByText(`login.offline.${key}.message`)).toBeInTheDocument();
+      expect(screen.queryByText(/texte du moteur/)).not.toBeInTheDocument();
+    } finally {
+      session.error = null;
+      session.errorCode = null;
+    }
+    for (const texts of [frAuth, enAuth]) {
+      const offline = texts.login.offline as Record<string, { title: string; message: string }>;
+      expect(offline[key]?.title).toBeTruthy();
+      expect(offline[key]?.message).toBeTruthy();
     }
   });
 });

@@ -83,6 +83,20 @@ describe("session-lost overlay: modal focus and inert", () => {
     expect(container.hasAttribute("aria-hidden")).toBe(false);
   });
 
+  it("says in words why a sign-in without a network was refused", () => {
+    renderApp();
+    openLock();
+    act(() =>
+      useSessionStore.setState({
+        error: "OFFLINE_PERIOD_ENDED: texte du moteur",
+        errorCode: "OFFLINE_PERIOD_ENDED",
+      }),
+    );
+    expect(screen.getByText("login.offline.periodEnded.title")).toBeInTheDocument();
+    expect(screen.getByText("login.offline.periodEnded.message")).toBeInTheDocument();
+    expect(screen.queryByText(/texte du moteur/)).not.toBeInTheDocument();
+  });
+
   it("makes every other body child inert and hidden, including portals added later", () => {
     const { container } = renderApp();
     openLock();
