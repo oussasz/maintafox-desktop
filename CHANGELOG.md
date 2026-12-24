@@ -16,6 +16,16 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 The 0.9.5 test version, for internal test PCs only (not for plant data). Release notes for users:
 `docs/release/notes/0.9.5.en.md` and `0.9.5.fr.md` (everything merged since the 0.9.4 bump).
 
+### Added
+
+- First steps for a new plant: a short welcome, then a list on the home page (site, machine, team,
+  technician, order, closing) whose ticks come from the plant's own records; it can be hidden and
+  opened again from the new "?" menu.
+- Guided tours of 3 to 5 stops for the home page, organisation, equipment, requests, work orders,
+  planning, preventive maintenance, stock and personnel: offered once per person in a new plant,
+  skippable at every stop, and opened again from "?" or the help page. A plant that already existed
+  is never greeted as new.
+
 ### Changed
 
 - Spare parts: the VAT categories 9 % and 19 % are offered on every plant, new or installed; the

@@ -62,6 +62,7 @@ import { AI_ANSWERS } from "./ai-data";
 import { AI_HISTORY_ANSWERS } from "./ai-history-data";
 import { COMPLIANCE_ANSWERS } from "./compliance-data";
 import { EQUIPMENT_ANSWERS } from "./equipment-data";
+import { GUIDANCE_ANSWERS, NEW_PLANT } from "./guidance-data";
 import { IMPORTS_ANSWERS } from "./imports-data";
 import { MESSAGING_ANSWERS } from "./messaging-data";
 import { OVERVIEW_ANSWERS } from "./overview-data";
@@ -87,9 +88,14 @@ installFakeEngine(
     ...IMPORTS_ANSWERS,
     ...SYSTEM_ANSWERS,
     ...SETTINGS_TAB_ANSWERS,
+    ...GUIDANCE_ANSWERS,
   }),
 );
 initI18n();
+// `?lang=en` draws the screens in English.
+if (new URLSearchParams(window.location.search).get("lang") === "en") {
+  void i18n.changeLanguage("en");
+}
 // The module texts load on demand in the app; here they are all loaded up front.
 void i18n.loadNamespaces([...ALL_NAMESPACES]);
 
@@ -147,7 +153,10 @@ function PreviewMain() {
     <main className={fullScreen ? "hidden" : "min-h-0 min-w-0 flex-1 overflow-hidden"}>
       <Suspense fallback={null}>
         <Routes>
-          <Route path="/" element={<Navigate to="/requests" replace />} />
+          <Route
+            path="/"
+            element={NEW_PLANT ? <DashboardPage /> : <Navigate to="/requests" replace />}
+          />
           <Route path="/home" element={<DashboardPage />} />
           <Route path="/pm" element={<PmPage />} />
           <Route path="/budget" element={<BudgetPage />} />

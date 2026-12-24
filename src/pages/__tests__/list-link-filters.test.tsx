@@ -3,7 +3,7 @@
  * came from: the link's filter reaches the list query (backend rule), not a frontend look-alike.
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/hooks/use-permissions", () => ({
@@ -144,6 +144,23 @@ describe("a list that is still narrowed after coming back", () => {
     expect(resetButton()).toBeEnabled();
     fireEvent.click(resetButton());
     await waitFor(() => expect(useDiStore.getState().filter.search).toBeNull());
+  });
+
+  it("personnel: ?new=team opens the team form over its tab, once", async () => {
+    let address = "";
+    function Address() {
+      address = useLocation().search;
+      return null;
+    }
+    render(
+      <MemoryRouter initialEntries={["/personnel?tab=teams&new=team"]}>
+        <PersonnelPage />
+        <Address />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    // Gone from the address: closing the form or coming back does not open it again.
+    expect(address).toBe("?tab=teams");
   });
 
   it("personnel: shows the searched text and lets it be reset", async () => {

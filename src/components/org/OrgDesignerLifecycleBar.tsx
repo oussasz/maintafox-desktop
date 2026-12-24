@@ -68,6 +68,7 @@ function PublishDraftButton({ draftModelId }: { draftModelId: number }) {
         onClick={() => void handlePublish()}
         className="gap-1.5"
         data-testid="publish-button"
+        data-guide="org-publish"
       >
         {validationLoading ? (
           <Loader2 className="animate-spin" aria-hidden />
@@ -221,7 +222,7 @@ export function OrgDesignerLifecycleBar() {
         <div className="rounded-tile border border-surface-border bg-surface-0 p-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-text-primary max-w-prose">{t("lifecycle.publishedNoDraft")}</p>
           <PermissionGate permission={P.ORG_ADMIN}>
-            <Button className="gap-1.5" onClick={() => setForkOpen(true)}>
+            <Button className="gap-1.5" onClick={() => setForkOpen(true)} data-guide="org-draft">
               <Plus aria-hidden />
               {t("lifecycle.startVersionFromPublished")}
             </Button>

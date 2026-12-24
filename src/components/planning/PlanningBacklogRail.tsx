@@ -66,10 +66,10 @@ export function PlanningBacklogRail({
       >
         <div className="border-b border-surface-border px-3 pt-3 pb-2">
           <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="ready" className="text-xs">
+            <TabsTrigger value="ready" className="text-xs" data-guide="planning-ready">
               {t("backlog.readyColumn")} ({ready.length})
             </TabsTrigger>
-            <TabsTrigger value="blocked" className="text-xs">
+            <TabsTrigger value="blocked" className="text-xs" data-guide="planning-blocked">
               {t("backlog.blockedColumn")} ({blocked.length})
             </TabsTrigger>
           </TabsList>

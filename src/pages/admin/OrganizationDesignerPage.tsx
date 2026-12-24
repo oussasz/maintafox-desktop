@@ -127,6 +127,7 @@ export function OrganizationDesignerPage() {
       <PermissionGate permission={P.ORG_ADMIN}>
         <Button
           variant="outline"
+          data-guide="org-levels"
           onClick={() => canOpenTypeManager && setTypesPanelOpen(true)}
           disabled={!canOpenTypeManager}
           title={
@@ -251,6 +252,7 @@ export function OrganizationDesignerPage() {
             tree={
               <section
                 id="org-tree-container"
+                data-guide="org-tree"
                 aria-label={t("designer.treeLabel")}
                 className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
               >
