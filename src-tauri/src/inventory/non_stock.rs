@@ -663,7 +663,7 @@ pub async fn review_non_stock_article(
             if open.is_some() {
                 return Err(refusal(
                     codes::PROMOTE_OPEN_PURCHASE,
-                    "A work-order purchase of this article is still open: receive or cancel it before moving the article to stock.",
+                    "A work-order purchase of this article is still open: receive it, or cancel its order if there is one, then cancel or close its request, before moving the article to stock.",
                 ));
             }
             let stocked = stocking_type_value_id(&tx, STOCKED_CODE).await?;

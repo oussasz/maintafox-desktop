@@ -235,7 +235,7 @@
     "GATE_INV_NON_STOCK_TYPE_MISSING": "Le type de stockage « Article non stocké » est absent ou inactif dans Données de référence.",
     "GATE_INV_NON_STOCK_REVIEW_ACTION": "Revue impossible : choisissez garder, passer en stock, ou doublon d’un autre article actif.",
     "GATE_INV_NON_STOCK_NOT_IN_STORE": "Une pièce hors stock n’entre jamais en magasin : elle est réceptionnée sur son OT.",
-    "GATE_INV_NON_STOCK_PROMOTE_OPEN_PURCHASE": "Un achat de cette pièce pour un OT est encore ouvert : réceptionnez-le ou annulez-le avant de la passer en stock.",
+    "GATE_INV_NON_STOCK_PROMOTE_OPEN_PURCHASE": "Un achat de cette pièce pour un OT est encore ouvert. Avant de la passer en stock, réceptionnez-le, ou annulez la commande s'il y en a une, puis annulez ou clôturez la demande d'achat.",
     "GATE_INV_NON_STOCK_PERSON_UNKNOWN": "La personne à qui la pièce a été remise est inconnue.",
     "GATE_CLOSEOUT_NON_STOCK_OPEN": "Clôture bloquée : {{count}} achat(s) hors stock encore ouvert(s). Réceptionnez-les ; si la pièce n'arrive pas, annulez la commande s'il y en a une, puis annulez ou clôturez la demande d'achat.",
     "GATE_CLOSEOUT_CND_NOT_ALLOWED": "Clôture bloquée : la politique de l'usine n'autorise pas de clôturer avec une cause non déterminée.",

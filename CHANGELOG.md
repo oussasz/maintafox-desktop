@@ -101,8 +101,8 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 - Finance: « Imputer les coûts tardifs » and the automatic booking of late costs no longer wait for
   received rows that are never applied, such as a user's signing key (#585).
 - Non-stock parts: the completion check names the purchase that is waited for, the return to the
-  supplier is no longer offered where it is always refused, and every refusal says how to end a
-  purchase: its order, then its request (#585 and its text follow-up).
+  supplier is no longer offered where it is always refused, and the refusals about an open purchase say
+  how to end it: its order, then its request (#585 and its text follow-up).
 - The company's logo prints on documents from a Linux PC too: it was left out there, and the message
   wrongly said that the picture was too heavy. A picture that cannot be placed now gives the true
   reason, and the document still prints.

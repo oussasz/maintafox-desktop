@@ -235,7 +235,7 @@
     "GATE_INV_NON_STOCK_TYPE_MISSING": "The stocking type \"Non-stock item\" is missing or inactive in Reference data.",
     "GATE_INV_NON_STOCK_REVIEW_ACTION": "Review not possible: choose keep, move to stock, or duplicate of another active article.",
     "GATE_INV_NON_STOCK_NOT_IN_STORE": "A non-stock part never enters the store: it is received on its work order.",
-    "GATE_INV_NON_STOCK_PROMOTE_OPEN_PURCHASE": "A work-order purchase of this part is still open: receive or cancel it before moving it to stock.",
+    "GATE_INV_NON_STOCK_PROMOTE_OPEN_PURCHASE": "A work-order purchase of this part is still open. Before moving it to stock, receive it, or cancel the order if there is one, then cancel or close the purchase requisition.",
     "GATE_INV_NON_STOCK_PERSON_UNKNOWN": "The person the part was handed to is unknown.",
     "GATE_CLOSEOUT_NON_STOCK_OPEN": "Close-out blocked: {{count}} non-stock purchase(s) still open. Receive them; if the part is not coming, cancel the order if there is one, then cancel or close the purchase requisition.",
     "GATE_CLOSEOUT_CND_NOT_ALLOWED": "Close-out blocked: the plant policy does not allow closing with an undetermined cause.",

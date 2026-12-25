@@ -1492,7 +1492,7 @@ pub(crate) async fn close_preflight(
         preflight.add(format!(
             "GATE_CLOSEOUT_NON_STOCK_OPEN:count={open_purchases}: Clôture bloquée : {open_purchases} \
              achat(s) hors stock encore ouvert(s). Réceptionnez-les, ou annulez la commande \
-             s'il y en a une, puis la demande d'achat. ({open_purchases} hors-stock purchase(s) still open.)"
+             s'il y en a une, puis annulez ou clôturez la demande d'achat. ({open_purchases} hors-stock purchase(s) still open.)"
         ));
     }
 
