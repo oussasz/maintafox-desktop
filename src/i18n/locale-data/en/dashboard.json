@@ -5,7 +5,7 @@
     "pm": "Overdue PM occurrences",
     "pmHint": "Due queue, filtered on \"overdue\".",
     "wo": "Overdue work orders",
-    "woHint": "Open work orders whose planned end has passed.",
+    "woHint": "Open work orders whose due day has passed.",
     "di": "Requests waiting 7 days or more",
     "diHint": "Requests being handled that were submitted at least 7 days ago."
   },
@@ -14,7 +14,7 @@
     "welcome": "Welcome, {{name}}"
   },
   "kpi": {
-    "openDis": "Open DIs",
+    "openDis": "Open requests",
     "openWos": "Open WOs",
     "totalAssets": "Assets",
     "overdueItems": "Overdue",
@@ -60,7 +60,7 @@
   },
   "quickActions": {
     "title": "Quick Actions",
-    "newDi": "+ New DI",
+    "newDi": "+ New request",
     "newWo": "+ New WO",
     "newAsset": "+ New Asset",
     "openAnalytics": "Open dashboards →"
@@ -124,7 +124,7 @@
     "reorderAlert": "Reorder alerts",
     "contextOpenQueue": "Live operational queue",
     "contextExecution": "Active execution",
-    "contextWoOverdue": "WO past planned end",
+    "contextWoOverdue": "WO past due day",
     "contextPmPipeline": "PM pipeline risk (overdue count)",
     "contextPmDue": "Due on today's calendar",
     "contextBacklog": "Planned hours on open WOs",
@@ -201,7 +201,7 @@
       "blocked": {
         "title": "Blocked work orders",
         "empty": "No work order blocked in planning.",
-        "def": "Work orders planning cannot commit, with the reason (parts, permit, technician, prerequisites...). Same list as the Blocked tab of planning."
+        "def": "Work orders planning cannot commit, with the reason (parts, permit, technician, prerequisites...). These are the work orders of planning's Blocked tab; its other work (plan dates…) is not listed here."
       },
       "people": {
         "title": "Available today",
@@ -235,7 +235,7 @@
         "next7": "Next 7 days",
         "listAria": "My rounds to do",
         "empty": "No round to do is assigned to you.",
-        "notLinked": "Your account is linked to no personnel record, so no round can be assigned to you. Ask the administrator to link your account (Personnel)."
+        "notLinked": "Rounds need a personnel record linked to your account."
       },
       "pm": {
         "title": "My PM",
@@ -413,7 +413,7 @@
     },
     "def": {
       "myWoOpen": "Work orders you are primary responsible for whose work is still ahead (draft, planning, ready, in progress, on hold).",
-      "woOverdue": "Work orders whose work is still ahead (draft to on hold) and whose planned end is past — the work order module's one rule.",
+      "woOverdue": "Work orders whose work is still ahead (draft to on hold) and whose due day is past: the plan date (tolerance included) for an order made from a plan date, else the planned end, or the planned start without one. Late from the next day; the work order module's one rule.",
       "myWoToday": "Work orders whose planned period includes today (local day), and orders from a plan date reached by today that have no planned start; overdue ones are not included.",
       "myWoDeisolation": "Completed work orders with a lock still fitted under their permits, that you are responsible for or whose lock you fitted: they stay here until the removal of the last lock is verified.",
       "myDiOpen": "Requests you submitted, neither closed nor turned into a work order (queue “My requests”).",
@@ -423,6 +423,7 @@
       "roundNext7": "Rounds to do planned in the next 7 days, after today.",
       "pmOverdue": "Pending PM occurrences past the end of their tolerance window (or their due date when they have none) — same rule as the PM page.",
       "pmNext7": "Pending PM occurrences due in the next 7 days.",
+      "myPmNext7": "Pending PM occurrences, not overdue, due within 7 days, today included.",
       "pmToday": "Pending PM occurrences due today.",
       "pmCompliance": "SMRP indicator: occurrences done inside their tolerance window ÷ occurrences due in the period whose outcome is known (cancelled excluded) — the PM page's figure. Period: the last N days, today included.",
       "toAck": "Notifications whose rule asks for an acknowledgement, not resolved and not acknowledged yet.",
@@ -436,7 +437,7 @@
       "slaPaused": "Open requests waiting for the requester or deferred: the clock is paused.",
       "slaClosing": "Requests closed in the period (with or without a work order) with no target missed, pauses excluded ÷ closed requests that had a target. Period: the last N days, today included.",
       "backlogOpen": "Work orders whose work is still ahead (draft to on hold), by the EN 13306 nature of their type and by urgency level.",
-      "woOverdueAll": "Of the work orders to do, those past their planned end — the work order module's one rule (a completed work order is no longer overdue).",
+      "woOverdueAll": "Of the work orders to do, those past their due day — the work order module's one rule (a completed work order is no longer overdue).",
       "planned": "Work orders of a preventive or improvement nature (SMRP planned work).",
       "reactive": "Work orders of a corrective nature (immediate or deferred).",
       "emergency": "Immediate corrective maintenance work orders (part of reactive).",
@@ -460,6 +461,7 @@
     "attention": {
       "title": "Needs action now",
       "subtitle": "What needs action today",
+      "criticalDownHint": "Status counted as down, or stopped by a breakdown",
       "criticalDown": "Critical assets down",
       "overdueAll": "Overdue work orders",
       "overdueMine": "My overdue work orders",

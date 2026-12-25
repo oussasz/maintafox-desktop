@@ -408,9 +408,7 @@ describe("HomeAttentionPanel", () => {
     svc.getHomeSupervision.mockResolvedValue(stoppedByBreakdown);
     renderAt(<HomeAttentionPanel />);
     const figure = (await screen.findByText("home.attention.criticalDown")).closest("button");
-    expect(figure?.textContent).toContain(
-      "Out of service · home.supervision.assets.stoppedByBreakdown",
-    );
+    expect(figure?.textContent).toContain("home.attention.criticalDownHint");
     const detail = screen.getByTestId("home-equipment-detail");
     expect(detail.textContent).toContain("home.supervision.assets.stoppedByBreakdown");
     expect(detail.textContent).not.toContain("In service");

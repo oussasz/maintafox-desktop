@@ -11,7 +11,7 @@
       "lateWorkOrders": {
         "title_one": "{{count}} OT en retard",
         "title_other": "{{count}} OT en retard",
-        "body": "Leur fin prévue est dépassée et ils ne sont pas terminés.",
+        "body": "Leur échéance est dépassée et ils ne sont pas terminés.",
         "action": "Ouvrir les OT en retard"
       },
       "overdueRequests": {
@@ -255,6 +255,10 @@
     "wo_overdue": {
       "title": "OT {{code}} en retard",
       "body": "{{title}} · fin prévue {{planned_end}}"
+    },
+    "wo_overdue_day": {
+      "title": "OT {{code}} en retard",
+      "body": "{{title}} · à faire au plus tard le {{due_day}}"
     },
     "inspection_round_missed": {
       "title": "Ronde d'inspection manquée — {{code}}",

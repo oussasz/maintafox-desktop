@@ -230,6 +230,8 @@ export const WorkOrderSchema = z.object({
   source_pm_plan_title: z.string().nullable().optional(),
   source_pm_occurrence_id: z.number().nullable().optional(),
   pm_due_at: z.string().nullable().optional(),
+  overdue: z.boolean().optional(),
+  due_day: z.string().nullable().optional(),
   asset_class_code: z.string().nullable().optional(),
 });
 

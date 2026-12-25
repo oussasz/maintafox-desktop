@@ -353,7 +353,7 @@
   "personnelLink": {
     "message": {
       "rounds": "Your account is not linked to a personnel record: you cannot save round readings (readings are attributed to a person). Link your account to a record first.",
-      "myWork": "Your account is not linked to a personnel record: \"My work\" cannot find your work orders, requests and rounds, which is why the figures stay at zero."
+      "myWork": "Your account is not linked to a personnel record: your work orders, requests and PM are counted, but inspection rounds need that link."
     },
     "linkAccount": "Link my account to a record (Administration > Users)",
     "openPersonnel": "Open Personnel (create the record)",
