@@ -139,6 +139,10 @@ export function NotificationPreferencesPanel() {
       if (timers[row.category_code]) clearTimeout(timers[row.category_code]);
       timers[row.category_code] = setTimeout(() => {
         delete timers[row.category_code];
+        // A time that cannot be read in this row must not lift the pause that is stored. Nothing is
+        // taken from the person typing: the field says why once they leave it.
+        const unread = `[data-mute-row="${row.category_code}"] input[data-bad-time]:not(:disabled)`;
+        if (document.querySelector(unread)) return;
         setMuteDrafts((prev) => {
           const next = { ...prev };
           delete next[row.category_code];
@@ -274,13 +278,15 @@ export function NotificationPreferencesPanel() {
         cell: ({ row }) => {
           const r = row.original;
           return (
-            <DateTimeField
-              className="w-[7.75rem] max-[1399px]:flex-col min-[1400px]:w-[13.75rem]"
-              disabled={!r.is_user_configurable}
-              aria-label={`${t("preferences.col.muteUntil")} ${categoryLabel(r.category_code, t)}`}
-              value={muteDrafts[r.category_code] ?? toDatetimeLocalValue(r.muted_until)}
-              onChange={(v) => typeMuteUntil(r, v)}
-            />
+            <div data-mute-row={r.category_code}>
+              <DateTimeField
+                className="w-[7.75rem] max-[1399px]:flex-col min-[1400px]:w-[13.75rem]"
+                disabled={!r.is_user_configurable}
+                aria-label={`${t("preferences.col.muteUntil")} ${categoryLabel(r.category_code, t)}`}
+                value={muteDrafts[r.category_code] ?? toDatetimeLocalValue(r.muted_until)}
+                onChange={(v) => typeMuteUntil(r, v)}
+              />
+            </div>
           );
         },
       },

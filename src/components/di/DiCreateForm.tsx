@@ -39,6 +39,7 @@ import { Separator } from "@/components/ui/separator";
 import { StatusChip } from "@/components/ui/status-chip";
 import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { Textarea } from "@/components/ui/textarea";
+import { holdForBadTime } from "@/components/ui/time-input";
 import { useUnsavedFormGuard } from "@/components/ui/unsaved-changes-guard";
 import { DI_STATUS_TONE, mfTone, toneOf } from "@/design-system/tone";
 import { useSession } from "@/hooks/use-session";
@@ -347,6 +348,7 @@ export function DiCreateForm({
   // ── Submit ────────────────────────────────────────────────────────────
 
   const handleSubmit = useCallback(async () => {
+    if (holdForBadTime()) return;
     // Mark all fields as touched to show all errors
     setTouched(
       new Set([

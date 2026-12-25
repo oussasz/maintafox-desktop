@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { StatusChip } from "@/components/ui/status-chip";
+import { holdForBadTime } from "@/components/ui/time-input";
 import { mfLayout } from "@/design-system/tokens";
 import type { Tone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
@@ -197,6 +198,7 @@ export function TrainingSessionsPanel({
     Number(draft.min_pass_score) <= 100;
 
   const saveSession = async () => {
+    if (holdForBadTime()) return;
     if (!draft || !draftValid) return;
     setSaving(true);
     try {

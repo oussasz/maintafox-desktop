@@ -166,11 +166,8 @@ export function DecideAlonePanel({
         open={open}
         onOpenChange={setOpen}
         title={t("siteRules.decideAlone.confirmTitle")}
-        description={
-          siteCount === 1
-            ? t("siteRules.decideAlone.confirmBody")
-            : t("siteRules.decideAlone.confirmBodySites", { n: siteCount })
-        }
+        // Every unit that carries work orders is switched: no count, one plant reads as one.
+        description={t("siteRules.decideAlone.confirmBody")}
         confirmLabel={t("siteRules.decideAlone.confirm")}
         destructive
         confirmDisabled={reason.trim().length < MIN_REASON_CHARS}

@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/select";
 import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { Textarea } from "@/components/ui/textarea";
+import { holdForBadTime } from "@/components/ui/time-input";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useSession } from "@/hooks/use-session";
 import { describeAppError } from "@/lib/app-error";
@@ -221,6 +222,7 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
   const [waitsOnPaper, setWaitsOnPaper] = useState(false);
 
   const submit = async () => {
+    if (holdForBadTime()) return;
     setTriedSubmit(true);
     setError(null);
     if (!valid || equipmentId == null || machineStopped === null) return;

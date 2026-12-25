@@ -28,6 +28,7 @@ import { DateTimeLocalField } from "@/components/ui/date-time-local-field";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListAccessNote } from "@/components/ui/list-access-note";
 import { StatusChip } from "@/components/ui/status-chip";
+import { holdForBadTime } from "@/components/ui/time-input";
 import { toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -390,6 +391,7 @@ export function ScheduleRoundDialog({ open, onOpenChange, onScheduled }: Schedul
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (holdForBadTime()) return;
     if (!templateId) return;
     setBusy(true);
     try {

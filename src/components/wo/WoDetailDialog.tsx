@@ -68,6 +68,7 @@ import {
 } from "@/components/wo/WoExecutionControls";
 import { WoNoTechnicianWarning } from "@/components/wo/WoNoTechnicianWarning";
 import { WoPartsRequisitionEntry } from "@/components/wo/WoPartsRequisitionEntry";
+import { permitRuleName } from "@/components/wo/WoPermitRuleNote";
 import { WoPlanningPanel } from "@/components/wo/WoPlanningPanel";
 import { printWoFiche } from "@/components/wo/WoPrintFiche";
 import { WoReportSection } from "@/components/wo/WoReportSection";
@@ -442,7 +443,9 @@ export function WoDetailDialog({
                       ? permitOnPaper(wo)
                         ? t("paperPermit.short")
                         : wo.permit_rule_code != null && wo.permit_rule_cleared_at == null
-                          ? t("permitRule.requiredShort", { rule: wo.permit_rule_code })
+                          ? t("permitRule.requiredShort", {
+                              rule: permitRuleName(wo.permit_rule_code, t),
+                            })
                           : t("permitRequirement.required")
                       : t("permitRequirement.notRequired")
                   }
@@ -666,11 +669,28 @@ export function WoDetailDialog({
           ) : null}
           {/* Single footer action line */}
           <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-3">
-            <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5">
-              <Printer />
-              {t("action.print")}
-            </Button>
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5">
+                <Printer />
+                {t("action.print")}
+              </Button>
+              {/* Kept away from the next step: a second click on "Démarrer" must not reach it. */}
+              {!CANCELLABLE_DENY.has(wo.status_code ?? "") && can(P.OT_EDIT) && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setShowCancelDialog(true)}
+                  disabled={footerBusy || execution.cancelBlocker !== null}
+                  title={execution.cancelBlocker ?? undefined}
+                  aria-describedby={execution.cancelBlocker ? "wo-execution-blocker" : undefined}
+                  className="gap-1.5 text-destructive"
+                >
+                  <XCircle />
+                  {t("action.cancelWo")}
+                </Button>
+              )}
+            </div>
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
               <FooterActions
                 wo={wo}
                 busy={footerBusy}
@@ -712,7 +732,6 @@ export function WoDetailDialog({
                   goToCloseout(WO_VERIFICATION_ANCHOR);
                 }}
                 onGoToClose={() => goToCloseout(WO_CLOSURE_ANCHOR)}
-                onCancel={() => setShowCancelDialog(true)}
                 onJoin={() => {
                   if (joining) return;
                   setJoining(true);
@@ -803,7 +822,6 @@ interface FooterActionsProps {
   checkAgain: boolean;
   onVerify: () => void;
   onGoToClose: () => void;
-  onCancel: () => void;
   /** "Rejoindre": start one's own labour on a work order one does not carry out. */
   onJoin: () => void;
 }
@@ -828,7 +846,6 @@ function FooterActions({
   checkAgain,
   onVerify,
   onGoToClose,
-  onCancel,
   onJoin,
 }: FooterActionsProps) {
   const s = (wo.status_code ?? "") as WoStatus;
@@ -975,21 +992,6 @@ function FooterActions({
         <Button size="sm" onClick={onGoToClose} className="gap-1.5" data-testid="wo-next-step">
           <ArrowRight />
           {t("footer.goToClose")}
-        </Button>
-      )}
-
-      {!CANCELLABLE_DENY.has(s) && can(P.OT_EDIT) && (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={onCancel}
-          disabled={busy || cancelBlocker !== null}
-          title={cancelBlocker ?? undefined}
-          aria-describedby={cancelBlocker ? "wo-execution-blocker" : undefined}
-          className="gap-1.5 text-destructive"
-        >
-          <XCircle />
-          {t("action.cancelWo")}
         </Button>
       )}
     </>

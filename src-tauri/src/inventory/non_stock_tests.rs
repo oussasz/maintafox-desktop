@@ -13,6 +13,11 @@ use crate::inventory::domain::{
 };
 use crate::inventory::non_stock::{self, CreateWoNonStockPurchaseInput, ReviewNonStockArticleInput};
 use crate::inventory::procurement;
+use crate::rbac::permissions::{INV_MANAGE, OT_APPROVE, OT_EDIT};
+use crate::sync::queries::{record_sync_conflict, NewSyncConflict};
+use crate::sync::test_support::{started_device_db, TestServer};
+
+use super::negative_stock_tests::user_with;
 
 async fn scalar_i64(db: &DatabaseConnection, sql: &str, values: Vec<sea_orm::Value>) -> i64 {
     db.query_one(Statement::from_sql_and_values(DbBackend::Sqlite, sql, values))
@@ -664,4 +669,494 @@ async fn hors_stock_articles_are_reused_reviewed_and_never_deleted() {
             .expect("kind"),
         "now a stocked article"
     );
+}
+
+// ── Two PCs ──────────────────────────────────────────────────────────────────────────────────
+
+/// A hors-stock part asked for on PC A.
+struct TwoPcs {
+    server: TestServer,
+    a: DatabaseConnection,
+    b: DatabaseConnection,
+    wo_id: i64,
+    /// Asks for the part and orders it: holds the work-order and store rights.
+    buyer: i64,
+    /// The seeded administrator, the same account on every PC: approves and receives.
+    admin: i64,
+    asked: non_stock::WoNonStockPurchase,
+    part_sync: String,
+}
+
+async fn text(db: &DatabaseConnection, sql: &str, values: Vec<sea_orm::Value>) -> String {
+    crate::sync::test_support::scalar_opt_text(db, sql, values)
+        .await
+        .expect("text")
+}
+
+async fn admin_id(db: &DatabaseConnection) -> i64 {
+    scalar_i64(db, "SELECT id FROM user_accounts WHERE username = 'admin'", vec![]).await
+}
+
+/// One exchange that leaves nothing refused and nothing waiting.
+async fn sync_clean(server: &mut TestServer, device: &str, db: &DatabaseConnection) {
+    let report = server.exchange(device, db).await;
+    assert_eq!(report.conflicts, 0, "{device}: server conflicts");
+    assert!(
+        report.materialized.errors.is_empty(),
+        "{device}: {:?}",
+        report.materialized.errors
+    );
+    assert_eq!(report.materialized.conflicts, 0, "{device}: apply conflicts");
+    assert_eq!(report.materialized.deferred, 0, "{device}: waiting rows");
+    assert_eq!(open_conflicts(db).await, 0, "{device}: to examine");
+}
+
+async fn open_conflicts(db: &DatabaseConnection) -> i64 {
+    scalar_i64(
+        db,
+        "SELECT COUNT(*) FROM sync_conflicts WHERE status IN ('new', 'triaged', 'escalated')",
+        vec![],
+    )
+    .await
+}
+
+/// Two PCs that know the same people; A asks for a hors-stock part on a work order. B numbers its
+/// work-order lines from 7001, so a local id sent as it is would name no line there.
+async fn asked_on_a() -> TwoPcs {
+    let a = started_device_db().await;
+    let b = started_device_db().await;
+    let mut server = TestServer::new();
+    let buyer = i64::from(user_with(&a, "hs-buyer", &[OT_EDIT, OT_APPROVE, INV_MANAGE]).await);
+    exec(
+        &b,
+        "DELETE FROM sqlite_sequence WHERE name = 'work_order_parts'",
+        vec![],
+    )
+    .await;
+    exec(
+        &b,
+        "INSERT INTO sqlite_sequence (name, seq) VALUES ('work_order_parts', 7000)",
+        vec![],
+    )
+    .await;
+    sync_clean(&mut server, "A", &a).await;
+    sync_clean(&mut server, "B", &b).await;
+
+    let wo_id = work_order(&a, "OT-HS-SYNC", "in_progress").await;
+    // The other PC refuses work in progress that does not say when it started.
+    exec(
+        &a,
+        "UPDATE work_orders SET actual_start = updated_at WHERE id = ?",
+        vec![wo_id.into()],
+    )
+    .await;
+    let unit = unit_id(&a).await;
+    let asked =
+        non_stock::create_wo_non_stock_purchase(&a, request(wo_id, "Joint torique 212", unit, 3.0, Some(40.0)), buyer)
+            .await
+            .expect("ask for the part");
+    let part_sync = text(
+        &a,
+        "SELECT entity_sync_id FROM work_order_parts WHERE id = ?",
+        vec![asked.part.id.into()],
+    )
+    .await;
+    let admin = admin_id(&a).await;
+    TwoPcs {
+        server,
+        a,
+        b,
+        wo_id,
+        buyer,
+        admin,
+        asked,
+        part_sync,
+    }
+}
+
+/// The purchase lines on `db` (requisition, then order) that name the work-order line `part_sync`.
+async fn lines_naming(db: &DatabaseConnection, part_sync: &str) -> (i64, i64) {
+    let mut found = Vec::new();
+    for table in ["procurement_requisition_lines", "purchase_order_lines"] {
+        found.push(
+            scalar_i64(
+                db,
+                &format!(
+                    "SELECT COUNT(*) FROM {table} l JOIN work_order_parts w ON w.id = l.demand_source_line_id
+                      WHERE w.entity_sync_id = ?"
+                ),
+                vec![part_sync.into()],
+            )
+            .await,
+        );
+    }
+    (found[0], found[1])
+}
+
+/// The purchase of a hors-stock part, its order and its receipt reach the other PC with their link
+/// to the work-order line: the same cost and the same open purchase there, and what is still to
+/// receive can be received there.
+#[tokio::test]
+async fn a_hors_stock_purchase_reaches_the_other_pc_with_its_work_order_line() {
+    let TwoPcs {
+        mut server,
+        a,
+        b,
+        wo_id,
+        buyer,
+        admin,
+        asked,
+        part_sync,
+    } = asked_on_a().await;
+    let po = order(&a, &asked.requisition, buyer, admin).await;
+    sync_clean(&mut server, "A", &a).await;
+    sync_clean(&mut server, "B", &b).await;
+
+    assert_eq!(
+        lines_naming(&b, &part_sync).await,
+        (1, 1),
+        "requisition and order lines linked on B"
+    );
+    let part_on_b = scalar_i64(
+        &b,
+        "SELECT id FROM work_order_parts WHERE entity_sync_id = ?",
+        vec![part_sync.clone().into()],
+    )
+    .await;
+    assert_ne!(part_on_b, asked.part.id, "B names the line by its own local id");
+    let wo_on_b = scalar_i64(&b, "SELECT id FROM work_orders WHERE code = 'OT-HS-SYNC'", vec![]).await;
+    let open = |db: DatabaseConnection, wo: i64| async move {
+        non_stock::open_purchase_line_count(&db, wo)
+            .await
+            .expect("open purchases")
+    };
+    assert_eq!(
+        open(b.clone(), wo_on_b).await,
+        1,
+        "B knows the work order waits for a purchase"
+    );
+
+    receive(&a, &po, asked.article.id, 2.0, admin).await;
+    sync_clean(&mut server, "A", &a).await;
+    sync_clean(&mut server, "B", &b).await;
+    let part = crate::wo::parts::load_part_in(&b, part_on_b).await.expect("part on B");
+    assert!(close(part.non_stock_received_qty, 2.0));
+    let costs = crate::finance::wo_costing::compute_wo_cost_breakdown(&b, wo_on_b)
+        .await
+        .expect("costs on B");
+    assert!(close(costs.parts.actual, 80.0), "{}", costs.parts.actual);
+    assert_eq!(open(b.clone(), wo_on_b).await, 1, "one still to receive");
+
+    // The rest is received on B, from the lines it was sent.
+    let po_on_b = PurchaseOrder {
+        id: scalar_i64(
+            &b,
+            "SELECT id FROM purchase_orders WHERE po_number = ?",
+            vec![po.po_number.clone().into()],
+        )
+        .await,
+        ..po
+    };
+    let article_on_b = scalar_i64(
+        &b,
+        "SELECT article_id FROM work_order_parts WHERE id = ?",
+        vec![part_on_b.into()],
+    )
+    .await;
+    let admin_on_b = admin_id(&b).await;
+    receive(&b, &po_on_b, article_on_b, 1.0, admin_on_b).await;
+    sync_clean(&mut server, "B", &b).await;
+    sync_clean(&mut server, "A", &a).await;
+    let part = crate::wo::parts::load_part_in(&a, asked.part.id)
+        .await
+        .expect("part on A");
+    assert!(close(part.non_stock_received_qty, 3.0));
+    assert_eq!(open(a.clone(), wo_id).await, 0);
+    assert_eq!(open(b.clone(), wo_on_b).await, 0);
+}
+
+/// The purchase lines arrive before their work-order line: they wait for it, nothing to examine,
+/// and apply when it arrives.
+#[tokio::test]
+async fn hors_stock_purchase_lines_wait_for_their_work_order_line() {
+    let TwoPcs {
+        mut server,
+        a,
+        b,
+        buyer,
+        admin,
+        asked,
+        part_sync,
+        ..
+    } = asked_on_a().await;
+    order(&a, &asked.requisition, buyer, admin).await;
+    sync_clean(&mut server, "A", &a).await;
+    server.hold_back_only("B", &part_sync);
+    let report = server.exchange("B", &b).await;
+    assert!(
+        report.materialized.errors.is_empty(),
+        "{:?}",
+        report.materialized.errors
+    );
+    assert_eq!(open_conflicts(&b).await, 0);
+    assert_eq!(
+        scalar_i64(
+            &b,
+            "SELECT COUNT(*) FROM sync_inbox
+              WHERE apply_status = 'deferred' AND entity_type = 'procurement_requisition_lines'
+                AND waits_for_entity_type = 'work_order_parts' AND waits_for_sync_id = ?",
+            vec![part_sync.clone().into()],
+        )
+        .await,
+        1,
+        "the Sync Center names the line it waits for"
+    );
+
+    server.release("B");
+    sync_clean(&mut server, "B", &b).await;
+    assert_eq!(lines_naming(&b, &part_sync).await, (1, 1));
+}
+
+/// A PC that bought hors-stock parts before the update: its lines, never sent, go out at its first
+/// synchronisation and their conflicts close, without anyone touching them.
+#[tokio::test]
+async fn hors_stock_purchase_lines_never_sent_before_the_update_go_out_after_it() {
+    let TwoPcs {
+        mut server,
+        a,
+        b,
+        buyer,
+        admin,
+        asked,
+        part_sync,
+        ..
+    } = asked_on_a().await;
+    order(&a, &asked.requisition, buyer, admin).await;
+    // What the version before made of them: the change kept in the capture journal, a conflict.
+    let mut refused = Vec::new();
+    for table in ["procurement_requisition_lines", "purchase_order_lines"] {
+        let sync_id = text(
+            &a,
+            &format!("SELECT entity_sync_id FROM {table} WHERE demand_source_line_id = ?"),
+            vec![asked.part.id.into()],
+        )
+        .await;
+        let error = format!(
+            "{table}: demand_source_line_id holds local id {}, which has no synchronised meaning; it must be empty",
+            asked.part.id
+        );
+        record_sync_conflict(
+            &a,
+            NewSyncConflict {
+                source_scope: "outbox",
+                source_batch_id: None,
+                linked_outbox_id: None,
+                linked_inbox_id: None,
+                entity_type: table.to_string(),
+                entity_sync_id: sync_id.clone(),
+                operation: "upsert".to_string(),
+                conflict_type: "STAGE_ERROR".to_string(),
+                local_payload_json: None,
+                inbound_payload_json: None,
+                checkpoint_token: None,
+                local_row_version: None,
+                inbound_row_version: None,
+                detail_message: Some(error),
+            },
+        )
+        .await
+        .expect("conflict as recorded before the update");
+        refused.push(sync_id);
+    }
+    assert_eq!(open_conflicts(&a).await, 2);
+
+    sync_clean(&mut server, "A", &a).await;
+    for sync_id in refused {
+        assert_eq!(
+            text(
+                &a,
+                "SELECT status || ':' || resolution_action FROM sync_conflicts WHERE entity_sync_id = ?",
+                vec![sync_id.into()],
+            )
+            .await,
+            "resolved_local:auto_restaged"
+        );
+    }
+    sync_clean(&mut server, "B", &b).await;
+    assert_eq!(lines_naming(&b, &part_sync).await, (1, 1));
+}
+
+/// A PC that received such lines before its update refused them ("À examiner"): after the update
+/// they are applied at the next synchronisation and their conflicts close.
+#[tokio::test]
+async fn hors_stock_purchase_lines_refused_before_the_update_are_applied_after_it() {
+    let TwoPcs {
+        mut server,
+        a,
+        b,
+        buyer,
+        admin,
+        asked,
+        part_sync,
+        ..
+    } = asked_on_a().await;
+    order(&a, &asked.requisition, buyer, admin).await;
+    sync_clean(&mut server, "A", &a).await;
+    server.hold_back_only("B", &part_sync);
+    server.exchange("B", &b).await;
+    assert_eq!(lines_naming(&b, &part_sync).await, (0, 0), "not applied yet");
+    // What the version before made of the two lines.
+    for table in ["procurement_requisition_lines", "purchase_order_lines"] {
+        let error = format!(
+            "Sync error: {table}: demand_source_line_id: a value was sent for a reference that must stay empty"
+        );
+        exec(
+            &b,
+            "UPDATE sync_inbox SET apply_status = 'conflict', rejection_code = 'MATERIALIZE_ERROR',
+                    rejection_message = ?, waits_for_entity_type = NULL, waits_for_sync_id = NULL
+              WHERE entity_type = ? AND apply_status = 'deferred'",
+            vec![error.clone().into(), table.into()],
+        )
+        .await;
+        let inbox_id = scalar_i64(
+            &b,
+            "SELECT id FROM sync_inbox WHERE entity_type = ? AND apply_status = 'conflict'",
+            vec![table.into()],
+        )
+        .await;
+        let sync_id = text(
+            &b,
+            "SELECT entity_sync_id FROM sync_inbox WHERE id = ?",
+            vec![inbox_id.into()],
+        )
+        .await;
+        record_sync_conflict(
+            &b,
+            NewSyncConflict {
+                source_scope: "inbound",
+                source_batch_id: Some("batch_before_update".to_string()),
+                linked_outbox_id: None,
+                linked_inbox_id: Some(inbox_id),
+                entity_type: table.to_string(),
+                entity_sync_id: sync_id,
+                operation: "insert".to_string(),
+                conflict_type: "MATERIALIZE_ERROR".to_string(),
+                local_payload_json: None,
+                inbound_payload_json: None,
+                checkpoint_token: None,
+                local_row_version: None,
+                inbound_row_version: Some(1),
+                detail_message: Some(error),
+            },
+        )
+        .await
+        .expect("conflict as recorded before the update");
+    }
+    assert_eq!(open_conflicts(&b).await, 2);
+
+    // The next synchronisation after the update, as the program runs it; no one touches the conflicts.
+    server.release("B");
+    server.exchange("B", &b).await;
+    let report = crate::sync::materialize::materialize_inbox(&b, 200, true)
+        .await
+        .expect("materialize");
+    assert!(report.errors.is_empty(), "{:?}", report.errors);
+    assert_eq!(report.deferred, 0, "nothing waits any more");
+    assert_eq!(open_conflicts(&b).await, 0);
+    assert_eq!(lines_naming(&b, &part_sync).await, (1, 1));
+    assert_eq!(
+        scalar_i64(
+            &b,
+            "SELECT COUNT(*) FROM sync_conflicts
+              WHERE status = 'resolved_remote' AND resolution_action = 'received_again_after_update'",
+            vec![],
+        )
+        .await,
+        2
+    );
+}
+
+/// A part asked for while both PCs were connected, then ordered, received and its work order closed
+/// on A while B was off. The request reads as not ordered on B until the order line is applied, so the
+/// close waits for it instead of being refused, then applies.
+#[tokio::test]
+async fn a_close_received_with_the_order_of_its_hors_stock_part_waits_for_it() {
+    let TwoPcs {
+        mut server,
+        a,
+        b,
+        wo_id,
+        buyer,
+        admin,
+        asked,
+        part_sync,
+    } = asked_on_a().await;
+    sync_clean(&mut server, "A", &a).await;
+    sync_clean(&mut server, "B", &b).await;
+    assert_eq!(lines_naming(&b, &part_sync).await, (1, 0), "B knows the request");
+
+    let po = order(&a, &asked.requisition, buyer, admin).await;
+    receive(&a, &po, asked.article.id, 3.0, admin).await;
+    assert_eq!(
+        non_stock::open_purchase_line_count(&a, wo_id).await.expect("open"),
+        0,
+        "nothing open on A: the close is allowed there"
+    );
+    exec(
+        &a,
+        "INSERT INTO work_order_verifications (work_order_id, verified_by_id, verified_at, result,
+             return_to_service_confirmed)
+         VALUES (?, ?, strftime('%Y-%m-%dT%H:%M:%SZ','now'), 'pass', 1)",
+        vec![wo_id.into(), admin.into()],
+    )
+    .await;
+    // Preventive work: no failure coding is asked of it.
+    exec(
+        &a,
+        "UPDATE work_orders
+         SET type_id = (SELECT v.id FROM reference_values v JOIN reference_sets s ON s.id = v.set_id
+                          JOIN reference_domains d ON d.id = s.domain_id
+                         WHERE d.code = 'WORK.ORDER_TYPES' AND v.code = 'preventive'),
+             status_id = (SELECT id FROM work_order_statuses WHERE code = 'closed'),
+             active_labor_hours = 1.5,
+             mechanically_completed_at = strftime('%Y-%m-%dT%H:%M:%SZ','now'),
+             closed_at = strftime('%Y-%m-%dT%H:%M:%SZ','now'),
+             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now'),
+             row_version = row_version + 1
+         WHERE id = ?",
+        vec![wo_id.into()],
+    )
+    .await;
+    sync_clean(&mut server, "A", &a).await;
+
+    let status_on_b = || {
+        text(
+            &b,
+            "SELECT s.code FROM work_orders w JOIN work_order_statuses s ON s.id = w.status_id
+              WHERE w.code = 'OT-HS-SYNC'",
+            vec![],
+        )
+    };
+    // The order header is late: its line waits for it, and the close for the line.
+    let po_sync = text(
+        &a,
+        "SELECT entity_sync_id FROM purchase_orders WHERE id = ?",
+        vec![po.id.into()],
+    )
+    .await;
+    server.hold_back_only("B", &po_sync);
+    let report = server.exchange("B", &b).await;
+    assert!(
+        report.materialized.errors.is_empty(),
+        "{:?}",
+        report.materialized.errors
+    );
+    assert_eq!(open_conflicts(&b).await, 0, "the close is not refused");
+    assert_eq!(status_on_b().await, "in_progress");
+    assert_eq!(lines_naming(&b, &part_sync).await, (1, 0));
+
+    server.release("B");
+    sync_clean(&mut server, "B", &b).await;
+    assert_eq!(lines_naming(&b, &part_sync).await, (1, 1));
+    assert_eq!(status_on_b().await, "closed");
 }

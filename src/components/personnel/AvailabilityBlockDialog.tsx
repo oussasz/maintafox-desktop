@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { holdForBadTime } from "@/components/ui/time-input";
 import { mfInput } from "@/design-system/tokens";
 import { appErrorReason } from "@/lib/app-error";
 import {
@@ -136,6 +137,7 @@ export function AvailabilityBlockDialog({
   );
 
   const submit = async (confirmOverlap: boolean) => {
+    if (holdForBadTime()) return;
     if (mode === "create" && personnelId == null) {
       setError(t("availability.form.errors.personnelRequired"));
       return;
