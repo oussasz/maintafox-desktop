@@ -769,28 +769,44 @@ pub async fn post_late_costs<C: ConnectionTrait>(db: &C, wo_id: i64, actor_id: i
     if refresh_pending_costs(db, wo_id, actor_id).await?.is_some() {
         return Ok(0.0);
     }
-    book_late_costs(db, wo_id, actor_id).await
+    Ok(match book_late_costs(db, wo_id, actor_id).await? {
+        LateCostBooking::Booked(amount) => amount,
+        LateCostBooking::NotBookable { .. } => 0.0,
+    })
+}
+
+/// What [`book_late_costs`] did with the late costs of one settled OT.
+enum LateCostBooking {
+    /// Amount booked, 0 when nothing was due.
+    Booked(f64),
+    /// Late costs are due and the budget of `fiscal_year` cannot take them now: `reason` is one of
+    /// the `PENDING_*` codes. Nothing was booked.
+    NotBookable { reason: &'static str, fiscal_year: i64 },
 }
 
 /// The booking part of [`post_late_costs`], for a posted settlement.
-async fn book_late_costs<C: ConnectionTrait>(db: &C, wo_id: i64, actor_id: i64) -> AppResult<f64> {
+async fn book_late_costs<C: ConnectionTrait>(db: &C, wo_id: i64, actor_id: i64) -> AppResult<LateCostBooking> {
     let Some(due) = late_cost_due(db, wo_id).await? else {
-        return Ok(0.0);
+        return Ok(LateCostBooking::Booked(0.0));
     };
     if due.deltas.is_empty() {
-        return Ok(0.0);
+        return Ok(LateCostBooking::Booked(0.0));
     }
     let currency = crate::inventory::fx::tenant_currency(db).await?;
     let fiscal_start = fiscal::fiscal_start_month(db).await?;
     let (year, month) = posting_period(None, fiscal_start);
+    let not_bookable = |reason| LateCostBooking::NotBookable {
+        reason,
+        fiscal_year: year,
+    };
     let Some((version_id, version_currency)) = posting_budget_version(db, year).await? else {
-        return Ok(0.0);
+        return Ok(not_bookable(PENDING_NO_BUDGET_VERSION));
     };
     if version_currency != currency {
-        return Ok(0.0);
+        return Ok(not_bookable(PENDING_CURRENCY_MISMATCH));
     }
     let Some(period) = periods::first_open_month_from(db, year, month).await? else {
-        return Ok(0.0);
+        return Ok(not_bookable(PENDING_PERIOD_CLOSED));
     };
     let mut total = 0.0;
     for delta in &due.deltas {
@@ -823,7 +839,7 @@ async fn book_late_costs<C: ConnectionTrait>(db: &C, wo_id: i64, actor_id: i64) 
     if total.abs() >= 0.005 {
         write_back_wo_costs(db, &due.breakdown, true).await?;
     }
-    Ok(round_money(total))
+    Ok(LateCostBooking::Booked(round_money(total)))
 }
 
 /// A cost that reached an OT whose settlement is pending (no approved budget, no cost centre, hours
@@ -1447,6 +1463,19 @@ pub struct LateCostCatchUp {
     pub work_orders_booked: i64,
     /// OTs whose settlement is pending and whose stored total was brought up to date, nothing booked.
     pub work_orders_refreshed: i64,
+    /// Settled OTs whose late costs still wait because the budget cannot take them now.
+    pub not_booked: Option<LateCostsNotBooked>,
+}
+
+/// Late costs a catch-up had to leave, and why. Late costs are booked on the day of the catch-up, so
+/// the budget year and the reason are the same for every OT of one run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LateCostsNotBooked {
+    pub work_orders: i64,
+    /// [`PENDING_NO_BUDGET_VERSION`], [`PENDING_CURRENCY_MISMATCH`] or [`PENDING_PERIOD_CLOSED`].
+    pub reason: &'static str,
+    /// Fiscal year whose budget has to be put right.
+    pub fiscal_year: i64,
 }
 
 /// Catch-up for every settled OT: books the late costs not yet booked, and brings the stored figures
@@ -1477,11 +1506,19 @@ pub async fn post_all_late_costs_except<C: ConnectionTrait>(
         match refresh_pending_costs(db, wo_id, actor_id).await? {
             Some(true) => done.work_orders_refreshed += 1,
             Some(false) => {}
-            None => {
-                if book_late_costs(db, wo_id, actor_id).await?.abs() >= 0.005 {
-                    done.work_orders_booked += 1;
+            None => match book_late_costs(db, wo_id, actor_id).await? {
+                LateCostBooking::Booked(amount) if amount.abs() >= 0.005 => done.work_orders_booked += 1,
+                LateCostBooking::Booked(_) => {}
+                LateCostBooking::NotBookable { reason, fiscal_year } => {
+                    done.not_booked
+                        .get_or_insert(LateCostsNotBooked {
+                            work_orders: 0,
+                            reason,
+                            fiscal_year,
+                        })
+                        .work_orders += 1;
                 }
-            }
+            },
         }
     }
     Ok(done)

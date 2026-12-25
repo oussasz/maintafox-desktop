@@ -377,6 +377,19 @@
     "lateNone": "Aucun coût tardif à imputer.",
     "lateRefreshed_one": "{{count}} OT à l'imputation en attente : total mis à jour, sans imputation. Les rapports montrent ce nouveau total.",
     "lateRefreshed_other": "{{count}} OT à l'imputation en attente : totaux mis à jour, sans imputation. Les rapports montrent ces nouveaux totaux.",
+    "lateNotBooked": {
+      "no_budget_version_one": "{{count}} OT attend : le budget {{year}} n'est pas approuvé.",
+      "no_budget_version_other": "{{count}} OT attendent : le budget {{year}} n'est pas approuvé.",
+      "currency_mismatch_one": "{{count}} OT attend : le budget {{year}} n'est pas dans la devise de l'entreprise.",
+      "currency_mismatch_other": "{{count}} OT attendent : le budget {{year}} n'est pas dans la devise de l'entreprise.",
+      "period_closed_one": "{{count}} OT attend : le budget {{year}} n'a plus de mois ouvert.",
+      "period_closed_other": "{{count}} OT attendent : le budget {{year}} n'a plus de mois ouvert."
+    },
+    "lateNotBookedFix": {
+      "no_budget_version": "Créez le budget {{year}} s'il n'existe pas, faites-le approuver (onglet Budget), puis relancez « Imputer les coûts tardifs ».",
+      "currency_mismatch": "Faites approuver une version du budget {{year}} dans la devise de l'entreprise (onglet Budget), puis relancez « Imputer les coûts tardifs ».",
+      "period_closed": "Rouvrez le mois en cours (onglet Clôtures), puis relancez « Imputer les coûts tardifs »."
+    },
     "howTitle": "Comment fonctionne l'imputation ?",
     "how": {
       "once": "Un OT annulé est aussi imputé s'il a consommé de la main-d'œuvre, des pièces ou des prestations.",

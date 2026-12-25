@@ -562,7 +562,11 @@ describe("SettlementWorklist", () => {
   it("flags a duplicate settlement and books late costs on demand", async () => {
     perms.granted = new Set([P.FIN_POST]);
     svc.listWoSettlements.mockResolvedValue([settlement({ duplicate_active: true })]);
-    svc.postLateWoCosts.mockResolvedValue({ work_orders_booked: 2, work_orders_refreshed: 0 });
+    svc.postLateWoCosts.mockResolvedValue({
+      work_orders_booked: 2,
+      work_orders_refreshed: 0,
+      not_booked: null,
+    });
     const onChanged = vi.fn();
     render(
       <MemoryRouter>
@@ -578,7 +582,11 @@ describe("SettlementWorklist", () => {
   it("tells the totals brought up to date apart from what was booked", async () => {
     perms.granted = new Set([P.FIN_POST]);
     svc.listWoSettlements.mockResolvedValue([settlement()]);
-    svc.postLateWoCosts.mockResolvedValue({ work_orders_booked: 0, work_orders_refreshed: 3 });
+    svc.postLateWoCosts.mockResolvedValue({
+      work_orders_booked: 0,
+      work_orders_refreshed: 3,
+      not_booked: null,
+    });
     const onChanged = vi.fn();
     render(
       <MemoryRouter>
@@ -594,6 +602,48 @@ describe("SettlementWorklist", () => {
         "3 work orders with a pending settlement: totals updated, nothing settled. Reports show the new totals.",
       variant: "success",
     });
+  });
+
+  it.each([
+    [
+      "no_budget_version",
+      "3 work orders are waiting: the 2027 budget is not approved.",
+      'Create the 2027 budget if there is none, have it approved (Budget tab), then run "Settle late costs" again.',
+    ],
+    [
+      "currency_mismatch",
+      "3 work orders are waiting: the 2027 budget is not in the company currency.",
+      'Have a version of the 2027 budget approved in the company currency (Budget tab), then run "Settle late costs" again.',
+    ],
+    [
+      "period_closed",
+      "3 work orders are waiting: the 2027 budget has no open month left.",
+      'Reopen the current month (Period close tab), then run "Settle late costs" again.',
+    ],
+  ])("says why late costs still wait and what to do: %s", async (reason, title, fix) => {
+    perms.granted = new Set([P.FIN_POST]);
+    svc.listWoSettlements.mockResolvedValue([settlement()]);
+    svc.postLateWoCosts.mockResolvedValue({
+      work_orders_booked: 0,
+      work_orders_refreshed: 1,
+      not_booked: { work_orders: 3, reason, fiscal_year: 2027 },
+    });
+    render(
+      <MemoryRouter>
+        <SettlementWorklist fiscalYear={2026} />
+      </MemoryRouter>,
+    );
+    await screen.findByText("No cost centre for this work order.");
+    fireEvent.click(screen.getByRole("button", { name: "Settle late costs" }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          title,
+          description: `${fix} 1 work order with a pending settlement: total updated, nothing settled. Reports show the new total.`,
+          variant: "default",
+        }),
+      ),
+    );
   });
 
   it("shows how many settled work orders have costs waiting for the catch-up", async () => {

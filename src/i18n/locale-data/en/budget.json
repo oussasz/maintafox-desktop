@@ -377,6 +377,19 @@
     "lateNone": "No late cost to settle.",
     "lateRefreshed_one": "{{count}} work order with a pending settlement: total updated, nothing settled. Reports show the new total.",
     "lateRefreshed_other": "{{count}} work orders with a pending settlement: totals updated, nothing settled. Reports show the new totals.",
+    "lateNotBooked": {
+      "no_budget_version_one": "{{count}} work order is waiting: the {{year}} budget is not approved.",
+      "no_budget_version_other": "{{count}} work orders are waiting: the {{year}} budget is not approved.",
+      "currency_mismatch_one": "{{count}} work order is waiting: the {{year}} budget is not in the company currency.",
+      "currency_mismatch_other": "{{count}} work orders are waiting: the {{year}} budget is not in the company currency.",
+      "period_closed_one": "{{count}} work order is waiting: the {{year}} budget has no open month left.",
+      "period_closed_other": "{{count}} work orders are waiting: the {{year}} budget has no open month left."
+    },
+    "lateNotBookedFix": {
+      "no_budget_version": "Create the {{year}} budget if there is none, have it approved (Budget tab), then run \"Settle late costs\" again.",
+      "currency_mismatch": "Have a version of the {{year}} budget approved in the company currency (Budget tab), then run \"Settle late costs\" again.",
+      "period_closed": "Reopen the current month (Period close tab), then run \"Settle late costs\" again."
+    },
     "howTitle": "How does settlement work?",
     "how": {
       "once": "A cancelled work order is also settled if it consumed labour, parts or services.",
