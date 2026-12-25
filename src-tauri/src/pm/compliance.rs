@@ -156,6 +156,11 @@ async fn judged_occurrences(
                         (SELECT MIN(t.transitioned_at) FROM pm_occurrence_transitions t
                          WHERE t.pm_occurrence_id = po.id AND t.to_status = 'completed'),
                         po.updated_at) END)";
+    // Finished work of an order not yet closed is judged at the closing, not "not done".
+    let closed = format!(
+        "({}) AND (po.status = 'missed' OR NOT {PM_WORK_FINISHED_SQL})",
+        calendar.late_sql()
+    );
     let mut sql = format!(
         "SELECT po.window_start_meter, po.window_end_meter, {days}, ({closed}) AS window_closed,
                 done.timing_status, done.meter_reading,
@@ -174,11 +179,6 @@ async fn judged_occurrences(
          WHERE po.due_at IS NOT NULL AND po.status <> 'cancelled'
            AND datetime(po.due_at) >= datetime(?) AND datetime(po.due_at) < datetime(?)",
         days = calendar.timing_columns_sql(done_at),
-        // Finished work of an order not yet closed is judged at the closing, not "not done".
-        closed = format!(
-            "({}) AND (po.status = 'missed' OR NOT {PM_WORK_FINISHED_SQL})",
-            calendar.late_sql()
-        ),
     );
     let mut binds: Vec<sea_orm::Value> = vec![rfc3339(from).into(), rfc3339(until).into()];
     sql.push_str(" AND ");
