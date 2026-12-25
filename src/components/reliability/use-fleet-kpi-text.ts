@@ -5,6 +5,9 @@
  */
 import { useTranslation } from "react-i18next";
 
+import { useFormatters } from "@/hooks/use-formatters";
+import type { ObservedFigures } from "@/services/reliability-study-service";
+
 /** Shortest window giving MTBF / MTTR / Aₒ (`fleet_kpis::MIN_RATE_WINDOW_DAYS`). */
 export const MIN_RATE_WINDOW_DAYS = 90;
 
@@ -17,6 +20,12 @@ export interface FleetBasisCounts {
 /** What a rate card needs of the live figures (`FleetKpis` has it all). */
 export interface FleetRateCounts extends FleetBasisCounts {
   window_too_short: boolean;
+  observation_too_short: boolean;
+  rates_available_from: string | null;
+  partly_observed_count: number;
+  exposure_hours: number;
+  eligible_failure_count: number;
+  mtbf_excluded_opening: number;
   mtbf_excluded_missing_date: number;
   mtbf_excluded_outside_service: number;
   restore_excluded_missing_failed_at: number;
@@ -29,6 +38,33 @@ export type FleetRateFigure = "mtbf" | "mttr" | "availability";
 
 export function useFleetKpiText() {
   const { t } = useTranslation("reliability");
+  const { formatDate, formatNumber } = useFormatters();
+  const counted = (hours: number, failures: number): string =>
+    t("rams.observed.counted", { hours: formatNumber(Math.round(hours)), count: failures });
+  /** "disponible à partir du …", or why it never will be (out of service before 90 days). */
+  const availableFrom = (at: string | null): string =>
+    at == null
+      ? t("rams.observed.neverAvailable", { days: MIN_RATE_WINDOW_DAYS })
+      : t("rams.observed.availableFrom", { date: formatDate(at) });
+  /** What the fleet MTBF was divided from, and how many equipment were observed only in part. */
+  const observedNotes = (k: FleetRateCounts | null | undefined): string[] =>
+    k == null
+      ? []
+      : [
+          counted(k.exposure_hours, k.eligible_failure_count),
+          ...(k.partly_observed_count > 0
+            ? [t("rams.observed.partly", { count: k.partly_observed_count })]
+            : []),
+        ];
+  /** One equipment: since when, on what, and the failure left out of its MTBF. */
+  const assetNotes = (o: ObservedFigures, failures: number): string[] => [
+    ...(o.since == null ? [] : [t("rams.observed.since", { date: formatDate(o.since) })]),
+    ...(o.too_short ? [availableFrom(o.rates_available_from)] : []),
+    counted(o.hours, o.mtbf_failures),
+    ...(failures > o.mtbf_failures
+      ? [t("rams.kpi.excluded.opening", { count: failures - o.mtbf_failures })]
+      : []),
+  ];
   /** "sur heures de marche", "sur heures calendaires …" or the mix of both. */
   const basis = (k: FleetBasisCounts | null | undefined): string =>
     k == null
@@ -58,12 +94,22 @@ export function useFleetKpiText() {
     period: string,
   ): string => {
     if (k?.window_too_short) return `${period} · ${tooShort()}`;
+    if (k?.observation_too_short) {
+      return [period, availableFrom(k.rates_available_from), ...observedNotes(k)].join(" · ");
+    }
     const b = basis(k);
+    // Only when the observed time differs from the plain period × equipment.
+    const observed =
+      k != null && (k.partly_observed_count > 0 || k.mtbf_excluded_opening > 0)
+        ? observedNotes(k)
+        : [];
     switch (figure) {
       case "mtbf":
         return [
           t("rams.kpi.mtbfHint", { period, basis: b }),
+          ...observed,
           ...exclusions([
+            ["opening", k?.mtbf_excluded_opening ?? 0],
             ["outsideService", k?.mtbf_excluded_outside_service ?? 0],
             ["missingDate", k?.mtbf_excluded_missing_date ?? 0],
           ]),
@@ -78,8 +124,17 @@ export function useFleetKpiText() {
           ]),
         ].join(" · ");
       case "availability":
-        return t("rams.kpi.availabilityHint", { period, basis: b });
+        return [t("rams.kpi.availabilityHint", { period, basis: b }), ...observed].join(" · ");
     }
   };
-  return { basis, exclusions, tooShort, months, rateContext };
+  return {
+    basis,
+    exclusions,
+    tooShort,
+    months,
+    rateContext,
+    availableFrom,
+    observedNotes,
+    assetNotes,
+  };
 }

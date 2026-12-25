@@ -8,9 +8,9 @@
 //! deleted, dated by `COALESCE(failed_at, detected_at, created_at)` inside `[start, end]` (`end`
 //! clipped to now), of the equipment class when one is chosen, installed at the org node or below
 //! it when one is chosen, and dated inside the equipment's own service period
-//! `[commissioning_date, decommissioned_at]` (the same clipping as its hours, see below). The
-//! fleet = the equipment of the class / org node (with or without failures) in service during the
-//! window: every one of them adds its hours.
+//! `[commissioning_date, decommissioned_at]`. The fleet = the equipment of the class / org node
+//! (with or without failures) observed during the window: every one of them adds its hours, over
+//! its own observed window only (`study::observation`).
 //!
 //! A failure dated in the window but outside its equipment's service period (before
 //! commissioning, after decommissioning) sits on no hours: it is out of the scope entirely — MTBF,
@@ -24,14 +24,15 @@
 //! For a record raised from a work order `failed_at` is the work start (`actual_start`), so such a
 //! failure is dated at the work start, not at its detection.
 //!
-//! The decisions also ask to clip the window to the observation start of imported history
-//! ("Historique complet depuis le"); no such date is stored anywhere yet, so the window is not
-//! clipped (nothing is invented in its place).
+//! The decisions also ask for a stated start of the imported history ("Historique complet depuis
+//! le"); no such date is stored yet: the window starts at the first record imported on the
+//! equipment, and gaps after it are still counted as observed.
 //!
 //! # Definitions
-//! - **Hours (T)** per equipment, over its own window = the scope window clipped to
-//!   `[equipment.commissioning_date, equipment.decommissioned_at]` where they are set and
-//!   readable (equipment not in service at all during the window is not part of the fleet):
+//! - **Hours (T)** per equipment, over its own observed window (`study::observation`): from the
+//!   latest of the scope start, its commissioning date and its first trace in Maintafox, to the
+//!   scope end or its decommissioning (equipment not observed at all during the window is not part
+//!   of the fleet):
 //!   operating hours when it has run-hour data (meter, runtime log, operating schedule;
 //!   `study::clock`) covering at least [`MIN_OPERATING_COVERAGE`] of its window, calendar hours
 //!   of its window otherwise (a meter or runtime log that does not cover the window would
@@ -49,7 +50,8 @@
 //!   readable date (`mtbf_excluded_missing_date`: unplanned records of the class / org node whose
 //!   `COALESCE(failed_at, detected_at, created_at)` cannot be read, so they belong to no window:
 //!   counted over all periods) and a failure outside its equipment's service period
-//!   (`mtbf_excluded_outside_service`, see Scope).
+//!   (`mtbf_excluded_outside_service`, see Scope) and the failure that starts the clock of its
+//!   equipment (`mtbf_excluded_opening`: still in `failure_count`, the MTTR and the downtime).
 //!   No action exists for a person to exclude a failure from the MTBF, so none is read.
 //! - **MTTR** = mean time to RESTORE (EN 13306): mean of `restored_at − failed_at` over the
 //!   failures that have both times in the right order. Failures without `failed_at`, without
@@ -80,7 +82,9 @@
 //!   delay (RAMS G4).
 //!   Undefined when either is undefined.
 //! - MTBF, MTTR, mean repair person-hours and A_o are given only for windows of at least
-//!   [`MIN_RATE_WINDOW_DAYS`] days; shorter windows give counts only (`window_too_short`).
+//!   [`MIN_RATE_WINDOW_DAYS`] days; shorter windows give counts only (`window_too_short`). The same
+//!   minimum holds for the time observed: per equipment for its own figures, for at least one
+//!   equipment for those of a fleet (`observation_too_short`, `rates_available_from`).
 //! - **Complete record** (data quality): a failure mode (a reference code) and a cause or "cause not
 //!   determined". The mechanism is optional: the records without one are counted for information
 //!   (`records_missing_mechanism`) and do not lower the figure. The coding of the work order
@@ -95,6 +99,7 @@ use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, Value};
 use crate::errors::AppResult;
 use crate::reliability::study::clock::{load_clock, parse_instant, parse_instant_opt, StudyClock, SOURCE_CALENDAR};
 use crate::reliability::study::domain::{FilterOption, FleetKpis};
+use crate::reliability::study::observation::{observations, Observation};
 use crate::reliability::study::store::{get, opt_i64};
 
 /// Shortest window, in days, for which MTBF, MTTR and A_o are given (Advisor Q2: 7 / 30 days give
@@ -183,11 +188,11 @@ impl FleetScope {
 }
 
 /// Failure date of a record (SQL, normalised by SQLite `datetime`).
-const FAILURE_DATE_SQL: &str = "datetime(COALESCE(fe.failed_at, fe.detected_at, fe.created_at))";
+pub(crate) const FAILURE_DATE_SQL: &str = "datetime(COALESCE(fe.failed_at, fe.detected_at, fe.created_at))";
 
 /// The record's failure date lies in its equipment's service period. `datetime()` reads a bare
 /// date as the start of the day (UTC) and gives NULL for an unreadable date (no clipping): the
-/// same reading [`fleet_hours`] uses for the hours window ([`asset_window`]). Never NULL for a
+/// same reading the observed window uses ([`observations`]). Never NULL for a
 /// record of a scope (its failure date is readable).
 fn in_service_sql() -> String {
     format!(
@@ -396,7 +401,7 @@ pub const MIN_OPERATING_COVERAGE: f64 = 0.95;
 
 /// A stored instant: RFC 3339, SQLite `YYYY-MM-DD HH:MM:SS` or a bare `YYYY-MM-DD` (start of the
 /// day, UTC). Unreadable or empty values give `None` (no clipping).
-fn stored_instant(raw: Option<&str>) -> Option<DateTime<Utc>> {
+pub(crate) fn stored_instant(raw: Option<&str>) -> Option<DateTime<Utc>> {
     let raw = raw?.trim();
     parse_instant_opt(Some(raw)).or_else(|| {
         chrono::NaiveDate::parse_from_str(raw, "%Y-%m-%d")
@@ -404,18 +409,6 @@ fn stored_instant(raw: Option<&str>) -> Option<DateTime<Utc>> {
             .and_then(|d| d.and_hms_opt(0, 0, 0))
             .map(|n| n.and_utc())
     })
-}
-
-/// The scope window of one equipment: clipped to its commissioning and decommissioning dates.
-/// `None` when it was not in service at any time of the window.
-pub(crate) fn asset_window(
-    scope: &FleetScope,
-    commissioned: Option<DateTime<Utc>>,
-    decommissioned: Option<DateTime<Utc>>,
-) -> Option<(DateTime<Utc>, DateTime<Utc>)> {
-    let lo = commissioned.map_or(scope.start, |c| c.max(scope.start));
-    let hi = decommissioned.map_or(scope.end, |d| d.min(scope.end));
-    (hi > lo).then_some((lo, hi))
 }
 
 /// Hours of one equipment over its window: operating hours when its clock covers the window
@@ -434,41 +427,30 @@ pub(crate) fn asset_hours(clock: &StudyClock, lo: DateTime<Utc>, hi: DateTime<Ut
     }
 }
 
-/// Every equipment of the scope's fleet in service during the window (with or without failures)
-/// and its hours.
-pub(crate) async fn fleet_hours(db: &DatabaseConnection, scope: &FleetScope) -> AppResult<HashMap<i64, AssetHours>> {
-    let fleet = db
-        .query_all(Statement::from_sql_and_values(
-            DbBackend::Sqlite,
-            // Dates read by SQLite `datetime()`, as for the failures ([`in_service_sql`]).
-            "SELECT e.id, datetime(e.commissioning_date) AS commissioning_date,
-                    datetime(e.decommissioned_at) AS decommissioned_at
-             FROM equipment e LEFT JOIN org_nodes n ON n.id = e.installed_at_node_id
-             WHERE e.deleted_at IS NULL
-               AND (? IS NULL OR e.class_id = ?)
-               AND (? IS NULL OR n.ancestor_path LIKE '%/' || ? || '/%')",
-            [
-                opt_i64(scope.equipment_class_id),
-                opt_i64(scope.equipment_class_id),
-                opt_i64(scope.org_node_id),
-                opt_i64(scope.org_node_id),
-            ],
-        ))
-        .await?;
-    let mut out = HashMap::with_capacity(fleet.len());
-    for r in &fleet {
-        let id: i64 = get(r, "id")?;
-        let commissioned: Option<String> = get(r, "commissioning_date")?;
-        let decommissioned: Option<String> = get(r, "decommissioned_at")?;
-        let Some((lo, hi)) = asset_window(
-            scope,
-            stored_instant(commissioned.as_deref()),
-            stored_instant(decommissioned.as_deref()),
-        ) else {
-            continue;
-        };
+/// Hours of one equipment and the part of the period they cover.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ObservedHours {
+    pub hours: f64,
+    pub source: &'static str,
+    pub observed: Observation,
+}
+
+/// Every equipment of the scope's fleet observed during the window (with or without failures) and
+/// its hours over its own observed window ([`observations`]).
+pub(crate) async fn fleet_hours(db: &DatabaseConnection, scope: &FleetScope) -> AppResult<HashMap<i64, ObservedHours>> {
+    let observed = observations(db, scope).await?;
+    let mut out = HashMap::with_capacity(observed.len());
+    for (id, observed) in observed {
         let clock = load_clock(db, id).await?;
-        out.insert(id, asset_hours(&clock, lo, hi));
+        let AssetHours { hours, source } = asset_hours(&clock, observed.start, observed.end);
+        out.insert(
+            id,
+            ObservedHours {
+                hours,
+                source,
+                observed,
+            },
+        );
     }
     Ok(out)
 }
@@ -531,7 +513,7 @@ fn mean(sum: f64, n: i64) -> Option<f64> {
 pub(crate) fn kpis_of(
     scope: &FleetScope,
     aggs: &[AssetAgg],
-    hours: &HashMap<i64, AssetHours>,
+    hours: &HashMap<i64, ObservedHours>,
     missing_date: i64,
     outside_service: i64,
 ) -> FleetKpis {
@@ -540,11 +522,21 @@ pub(crate) fn kpis_of(
     let exposure: f64 = hours.values().map(|h| h.hours.max(0.0)).sum();
     let operating = hours.values().filter(|h| h.source != SOURCE_CALENDAR).count() as i64;
     let failures = sum_i(|a| a.failures);
-    // Every unplanned failure of the scope counts (CMMS Advisor ruling 2026-11-05).
-    let eligible = failures;
+    // Every unplanned failure of the scope counts (CMMS Advisor ruling 2026-11-05), except the one
+    // that starts the clock of its equipment: no time was observed before it (`study::observation`).
+    let opening = hours.values().map(|h| h.observed.opening_failures).sum::<i64>();
+    let eligible = failures - opening;
     let coding = CodingCounts::of(aggs);
     let too_short = scope.window_too_short();
-    let rate = |v: Option<f64>| if too_short { None } else { v };
+    // The same minimum for the time really observed: at least one equipment must reach it, so a
+    // class of one equipment says what the equipment itself says.
+    let observation_too_short = !too_short && !hours.is_empty() && !hours.values().any(|h| h.observed.long_enough());
+    let rates_available_from = hours
+        .values()
+        .filter(|_| observation_too_short)
+        .filter_map(|h| h.observed.rates_available_from())
+        .min();
+    let rate = |v: Option<f64>| if too_short || observation_too_short { None } else { v };
 
     let mtbf = rate((eligible > 0 && exposure > 0.0).then(|| exposure / eligible as f64));
     let mttr = rate(mean(sum_f(|a| a.restore_hours), sum_i(|a| a.restore_count)));
@@ -559,6 +551,9 @@ pub(crate) fn kpis_of(
         period_start: scope.start.to_rfc3339(),
         period_end: scope.end.to_rfc3339(),
         window_too_short: too_short,
+        observation_too_short,
+        rates_available_from: rates_available_from.map(|t| t.to_rfc3339()),
+        partly_observed_count: hours.values().filter(|h| h.observed.from_first_trace).count() as i64,
         equipment_count: hours.len() as i64,
         failure_count: failures,
         downtime_hours: sum_f(|a| a.downtime),
@@ -569,6 +564,7 @@ pub(crate) fn kpis_of(
         restore_close_fallback_count: sum_i(|a| a.restore_close_fallback),
         mtbf_hours: mtbf,
         eligible_failure_count: eligible,
+        mtbf_excluded_opening: opening,
         mtbf_excluded_missing_date: missing_date,
         mtbf_excluded_outside_service: outside_service,
         mttr_hours: mttr,

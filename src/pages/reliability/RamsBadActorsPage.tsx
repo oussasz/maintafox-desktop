@@ -26,6 +26,7 @@ import {
   useRamsScope,
 } from "@/components/reliability/rams-nav";
 import { useRamsRight } from "@/components/reliability/study/rams-ui";
+import { useFleetKpiText } from "@/components/reliability/use-fleet-kpi-text";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ErrorState, LoadingState, TruncationNotice } from "@/components/ui/data-state";
@@ -64,6 +65,7 @@ export function RamsBadActorsPage() {
   const navigate = useNavigate();
   const { can } = usePermissions();
   const { reasonFor } = useRamsRight();
+  const fleetText = useFleetKpiText();
   const scope = useRamsScope();
   const { period, orgNodeId, classId } = scope;
   const [searchParams, setSearchParams] = useSearchParams();
@@ -321,8 +323,22 @@ export function RamsBadActorsPage() {
       header: t("rams.fleet.colMtbf"),
       sortDescFirst: false,
       meta: { className: numeric },
-      cell: ({ row }) =>
-        row.original.mtbf_hours == null ? "—" : formatNumber(Math.round(row.original.mtbf_hours)),
+      cell: ({ row }) => {
+        const { mtbf_hours: mtbf, observed, failures } = row.original;
+        const note = observed.too_short
+          ? fleetText.availableFrom(observed.rates_available_from)
+          : observed.since == null
+            ? null
+            : t("rams.observed.sinceShort", { date: formatDate(observed.since) });
+        return (
+          <span title={fleetText.assetNotes(observed, failures).join(" · ")}>
+            {mtbf != null ? formatNumber(Math.round(mtbf)) : note == null ? "—" : null}
+            {note == null ? null : (
+              <span className="block font-sans text-xs text-text-muted">{note}</span>
+            )}
+          </span>
+        );
+      },
     },
     {
       id: "mttr",

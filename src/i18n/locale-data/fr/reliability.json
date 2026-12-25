@@ -745,6 +745,16 @@
         "year": "an(s)"
       }
     },
+    "observed": {
+      "since": "Observé depuis le {{date}}",
+      "sinceShort": "depuis le {{date}}",
+      "availableFrom": "disponible à partir du {{date}}",
+      "neverAvailable": "observé moins de {{days}} jours avant sa mise hors service",
+      "counted_one": "{{hours}} h observées, {{count}} défaillance comptée",
+      "counted_other": "{{hours}} h observées, {{count}} défaillances comptées",
+      "partly_one": "{{count}} équipement observé sur une partie de la période seulement",
+      "partly_other": "{{count}} équipements observés sur une partie de la période seulement"
+    },
     "kpi": {
       "availability": "Disponibilité opérationnelle",
       "availabilityHint": "Aₒ = MTBF / (MTBF + MTTR), {{period}}, {{basis}}",
@@ -762,6 +772,8 @@
       "dataQualityHint": "{{period}} ; complètes = mode + cause (ou « non déterminée ») ; {{mode}} sans mode, {{cause}} sans cause ; mécanisme (facultatif) : {{mechanism}} non renseignés",
       "tooShort": "période trop courte pour le MTBF (moins de {{days}} jours)",
       "excluded": {
+        "opening_one": "{{count}} défaillance non comptée dans le MTBF : elle a lancé le comptage des heures",
+        "opening_other": "{{count}} défaillances non comptées dans le MTBF : elles ont lancé le comptage des heures",
         "outsideService": "{{count}} exclus : hors période de service",
         "missingDate": "{{count}} exclus (toutes périodes) : date de panne manquante",
         "failedAt": "{{count}} exclus : heure de panne manquante",
@@ -771,7 +783,7 @@
       },
       "formula": {
         "availability": "Disponibilité opérationnelle Aₒ = MTBF ÷ (MTBF + MTTR), sur la période et le périmètre choisis. L'arrêt compte de l'arrêt de la machine saisi sur l'OT de dépannage (de l'heure de la panne si aucun arrêt n'est saisi ; pour les autres OT correctifs, du début des travaux) jusqu'à la remise en service ; les arrêts préventifs n'y sont pas.",
-        "mtbf": "MTBF (temps moyen entre défaillances) = temps observé (sur la base indiquée sous la valeur) ÷ nombre de défaillances non planifiées.",
+        "mtbf": "MTBF (temps moyen entre défaillances) = temps observé (sur la base indiquée sous la valeur) ÷ nombre de défaillances non planifiées, sans celle qui a lancé le comptage. Un équipement est observé à partir de sa mise en service ou de sa première trace dans Maintafox, si elle est plus tardive.",
         "mttr": "MTTR (temps moyen de remise en service) = moyenne de (remise en service − début de l'arrêt), le début étant l'arrêt de la machine saisi sur l'OT de dépannage ou, si aucun arrêt n'est saisi, l'heure de la panne ; pour les autres OT correctifs, le début des travaux ; en heures d'horloge. Ce n'est pas le temps de réparation actif seul.",
         "repair": "Heures-homme de réparation moyennes = heures pointées par les intervenants sur les OT de défaillance ÷ nombre de défaillances.",
         "failures": "Nombre d'OT correctifs non planifiés sur la période ; cliquez pour ouvrir la liste des OT.",
@@ -1716,6 +1728,7 @@
       "equipment": "Équipement",
       "equipmentOption": "{{code}} — MTBF {{mtbf}} h ({{failures}} défaillances)",
       "equipmentNoFailure": "{{code}} — aucune défaillance sur la période",
+      "equipmentTooShort": "{{code}} — observé moins de {{days}} jours",
       "beta": "β (forme)",
       "eta": "η (h)",
       "mtbf": "MTBF (h)",
@@ -1765,6 +1778,7 @@
         "no_source": "{{node}} : valeur à saisir.",
         "no_fit": "{{node}} : l'étude n'a pas d'analyse de durée de vie.",
         "no_failures": "{{node}} : aucune défaillance enregistrée, le MTBF est inconnu.",
+        "observed_too_short": "{{node}} : équipement observé moins de 90 jours, le MTBF n'est pas encore donné.",
         "unknown_equipment": "{{node}} : équipement hors de l'étude.",
         "invalid_value": "{{node}} : valeur invalide.",
         "invalid_k": "{{node}} : nombre d'éléments requis invalide.",

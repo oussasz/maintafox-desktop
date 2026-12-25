@@ -18,10 +18,12 @@ import {
   warrantyState,
 } from "@/components/assets/detail/warranty";
 import { DetailFieldRow, DetailSectionCard } from "@/components/detail";
+import { useFleetKpiText } from "@/components/reliability/use-fleet-kpi-text";
 import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useFormatters } from "@/hooks/use-formatters";
 import { listLinks } from "@/lib/list-links";
+import { useAssetStore } from "@/stores/asset-store";
 import type { Asset } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
 
@@ -35,6 +37,14 @@ export function AssetOverviewTab({ asset, onEditCommercial }: AssetOverviewTabPr
   const { formatDate, formatCurrency, formatDecimal, formatNumber } = useFormatters();
   const navigate = useNavigate();
   const ram = useAssetRamFigures(asset.id);
+  const fleetText = useFleetKpiText();
+  const openEditForm = useAssetStore((s) => s.openEditForm);
+  const observed = ram.data?.observed ?? null;
+  // Observed under 90 days: the figure's place says when it will be available.
+  const pending =
+    ram.data && !ram.data.window_too_short && observed?.too_short
+      ? fleetText.availableFrom(observed.rates_available_from)
+      : null;
   const today = new Date();
   const warranty = warrantyState(asset.warranty_expiry_date, today);
   const daysLeft = warrantyDaysLeft(asset.warranty_expiry_date, today);
@@ -154,7 +164,7 @@ export function AssetOverviewTab({ asset, onEditCommercial }: AssetOverviewTabPr
               value={
                 ram.data?.mtbf_hours != null
                   ? `${formatNumber(Math.round(ram.data.mtbf_hours))} ${t("rams.hoursUnit")}`
-                  : "—"
+                  : (pending ?? "—")
               }
             />
             <DetailFieldRow
@@ -162,13 +172,36 @@ export function AssetOverviewTab({ asset, onEditCommercial }: AssetOverviewTabPr
               value={
                 ram.data?.mttr_hours != null
                   ? `${formatNumber(Math.round(ram.data.mttr_hours * 10) / 10)} ${t("rams.hoursUnit")}`
-                  : "—"
+                  : (pending ?? "—")
               }
             />
             {ram.data?.window_too_short ? (
               <p className="text-xs text-text-muted">{t("rams.tooShort")}</p>
-            ) : ram.data && ram.data.mtbf_hours == null ? (
+            ) : ram.data && ram.data.failures === 0 ? (
               <p className="text-xs text-text-muted">{t("rams.noMtbf")}</p>
+            ) : null}
+            {ram.data && observed && (observed.since != null || ram.data.failures > 0) ? (
+              <p className="text-xs text-text-muted">
+                {fleetText
+                  .assetNotes(observed, ram.data.failures)
+                  .filter((x) => x !== pending)
+                  .join(" · ")}
+              </p>
+            ) : null}
+            {observed?.since != null && observed.commissioning_missing ? (
+              <div className="flex flex-wrap items-center gap-f5 text-xs text-text-muted">
+                <span>{t("rams.commissioningMissing")}</span>
+                <PermissionGate permission={P.EQ_MANAGE}>
+                  <Button
+                    variant="link"
+                    size="compact"
+                    className="px-0"
+                    onClick={() => openEditForm(asset)}
+                  >
+                    {t("rams.commissioningFill")}
+                  </Button>
+                </PermissionGate>
+              </div>
             ) : null}
             <div className="flex justify-end pt-1">
               <Button

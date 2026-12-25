@@ -52,8 +52,10 @@ const equipment: EquipmentLife[] = [
     asset_code: "PMP-001",
     asset_name: "Pump",
     failures: 3,
+    mtbf_failures: 3,
     hours: 4000,
     mtbf_hours: 1300,
+    observed_too_short: false,
     mttr_hours: 6,
   },
 ];

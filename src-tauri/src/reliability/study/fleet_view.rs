@@ -12,10 +12,12 @@ use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 
 use crate::errors::{AppError, AppResult};
 use crate::reliability::study::clock::SOURCE_CALENDAR;
-use crate::reliability::study::domain::{AssetReliabilityFigures, FleetAssetRow, FleetView, FleetViewFilter};
+use crate::reliability::study::domain::{
+    AssetReliabilityFigures, FleetAssetRow, FleetView, FleetViewFilter, ObservedFigures,
+};
 use crate::reliability::study::fleet_kpis::{
     filter_options, fleet_hours, kpis_of, load_asset_aggs, missing_date_count, outside_service_count, scope_from_sql,
-    AssetAgg, AssetHours, FleetScope,
+    AssetAgg, FleetScope, ObservedHours,
 };
 use crate::reliability::study::store::get;
 
@@ -24,10 +26,32 @@ const MAX_LIMIT: i64 = 200;
 /// Columns the ranking can be sorted by.
 const SORT_KEYS: [&str; 4] = ["failures", "downtime", "mtbf", "cost"];
 
-/// MTBF of one equipment: its hours / its unplanned failures (the fleet-figure definition).
-fn asset_mtbf(a: &AssetAgg, hours: &HashMap<i64, AssetHours>, too_short: bool) -> Option<f64> {
-    let h = hours.get(&a.equipment_id).map_or(0.0, |h| h.hours);
-    (!too_short && a.failures > 0 && h > 0.0).then(|| h / a.failures as f64)
+/// What the figures of one equipment with `failures` failures rest on.
+fn observed_figures(scope: &FleetScope, failures: i64, h: &ObservedHours) -> ObservedFigures {
+    let o = &h.observed;
+    ObservedFigures {
+        since: (o.start > scope.start).then(|| o.start.to_rfc3339()),
+        hours: h.hours,
+        mtbf_failures: failures - o.opening_failures,
+        too_short: !o.long_enough(),
+        rates_available_from: o.rates_available_from().map(|t| t.to_rfc3339()),
+        commissioning_missing: o.commissioning_missing,
+    }
+}
+
+/// MTBF of one equipment, same definition as the fleet figure: its observed hours / the failures
+/// counted. Not given under the minimum window, of the period or observed.
+fn asset_mtbf(scope: &FleetScope, a: &AssetAgg, hours: &HashMap<i64, ObservedHours>) -> Option<f64> {
+    let o = observed_figures(scope, a.failures, hours.get(&a.equipment_id)?);
+    (!scope.window_too_short() && !o.too_short && o.mtbf_failures > 0 && o.hours > 0.0)
+        .then(|| o.hours / o.mtbf_failures as f64)
+}
+
+/// MTTR of one equipment, under the same minimum window.
+fn asset_mttr(scope: &FleetScope, a: &AssetAgg, hours: &HashMap<i64, ObservedHours>) -> Option<f64> {
+    let observed = hours.get(&a.equipment_id)?.observed;
+    (!scope.window_too_short() && observed.long_enough() && a.restore_count > 0)
+        .then(|| a.restore_hours / a.restore_count as f64)
 }
 
 /// Cost of the work behind the failure records of the scope, per equipment (work-order total
@@ -68,18 +92,19 @@ pub async fn asset_figures(
     let scope = FleetScope::new(period_start, period_end, None, None)?;
     let aggs = load_asset_aggs(db, &scope).await?;
     let hours = fleet_hours(db, &scope).await?;
-    let too_short = scope.window_too_short();
     let agg = aggs.iter().find(|a| a.equipment_id == equipment_id);
     Ok(AssetReliabilityFigures {
         equipment_id,
         period_start: scope.start.to_rfc3339(),
         period_end: scope.end.to_rfc3339(),
-        window_too_short: too_short,
+        window_too_short: scope.window_too_short(),
         failures: agg.map_or(0, |a| a.failures),
         downtime_hours: agg.map_or(0.0, |a| a.downtime),
-        mtbf_hours: agg.and_then(|a| asset_mtbf(a, &hours, too_short)),
-        mttr_hours: agg
-            .and_then(|a| (!too_short && a.restore_count > 0).then(|| a.restore_hours / a.restore_count as f64)),
+        observed: hours
+            .get(&equipment_id)
+            .map(|h| observed_figures(&scope, agg.map_or(0, |a| a.failures), h)),
+        mtbf_hours: agg.and_then(|a| asset_mtbf(&scope, a, &hours)),
+        mttr_hours: agg.and_then(|a| asset_mttr(&scope, a, &hours)),
     })
 }
 
@@ -107,7 +132,6 @@ pub async fn fleet_view(db: &DatabaseConnection, filter: FleetViewFilter) -> App
     let outside_service = outside_service_count(db, &scope).await?;
     let kpis = kpis_of(&scope, &aggs, &hours, missing_date, outside_service);
     let downtime_total = kpis.downtime_hours;
-    let too_short = scope.window_too_short();
 
     // The ranking is ordered before it is paged, so a page is the Nth slice of the chosen column.
     // Without a chosen column the default order (downtime, failures, code) is kept.
@@ -118,7 +142,7 @@ pub async fn fleet_view(db: &DatabaseConnection, filter: FleetViewFilter) -> App
                 "failures" => Some(a.failures as f64),
                 "downtime" => Some(a.downtime),
                 "cost" => Some(costs.get(&a.equipment_id).copied().unwrap_or(0.0)),
-                _ => asset_mtbf(a, &hours, too_short),
+                _ => asset_mtbf(&scope, a, &hours),
             }
         };
         aggs.sort_by(|x, y| match (value(x), value(y)) {
@@ -136,9 +160,8 @@ pub async fn fleet_view(db: &DatabaseConnection, filter: FleetViewFilter) -> App
     let mut out_rows = Vec::new();
     // Pages of the ranking: the fleet KPIs above always cover every asset.
     for a in aggs.iter().skip(offset as usize).take(limit as usize) {
-        let (asset_hours, source) = hours
-            .get(&a.equipment_id)
-            .map_or((0.0, SOURCE_CALENDAR), |h| (h.hours, h.source));
+        let observed = hours.get(&a.equipment_id);
+        let source = observed.map_or(SOURCE_CALENDAR, |h| h.source);
         let last = db
             .query_one(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
@@ -156,6 +179,7 @@ pub async fn fleet_view(db: &DatabaseConnection, filter: FleetViewFilter) -> App
             class_id: a.class_id,
             class_name: a.class_name.clone(),
             failures: a.failures,
+            observed: observed.map_or_else(ObservedFigures::default, |h| observed_figures(&scope, a.failures, h)),
             downtime_hours: a.downtime,
             downtime_share: if downtime_total > 0.0 {
                 a.downtime / downtime_total
@@ -163,8 +187,8 @@ pub async fn fleet_view(db: &DatabaseConnection, filter: FleetViewFilter) -> App
                 0.0
             },
             // Same definitions as the fleet figures (every unplanned failure, time to restore).
-            mtbf_hours: (!too_short && a.failures > 0 && asset_hours > 0.0).then(|| asset_hours / a.failures as f64),
-            mttr_hours: (!too_short && a.restore_count > 0).then(|| a.restore_hours / a.restore_count as f64),
+            mtbf_hours: asset_mtbf(&scope, a, &hours),
+            mttr_hours: asset_mttr(&scope, a, &hours),
             failure_cost: costs.get(&a.equipment_id).copied().filter(|c| *c > 0.0),
             time_basis: source.to_string(),
             data_quality: if source == SOURCE_CALENDAR {

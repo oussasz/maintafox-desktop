@@ -418,8 +418,12 @@ const EquipmentLifeSchema = z.object({
   asset_code: z.string(),
   asset_name: z.string(),
   failures: num,
+  /** Failures counted in the MTBF: `failures` less the one that started the clock. */
+  mtbf_failures: num,
   hours: num,
   mtbf_hours: optNum,
+  /** Observed under 90 days: no MTBF. */
+  observed_too_short: z.boolean(),
   mttr_hours: optNum,
   /** Mean down time: failure → return to service, waiting included (IEC 61703). */
   mean_down_time_hours: optNum.optional(),

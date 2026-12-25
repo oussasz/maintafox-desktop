@@ -359,3 +359,41 @@ async fn a_flagless_part_line_received_by_sync_is_required() {
         "1"
     );
 }
+
+/// equipment: the day it was entered arrives unchanged on the other computers. The observed hours
+/// of an equipment start from it (`reliability::study::observation`), so every computer gives the
+/// same MTBF.
+#[tokio::test]
+async fn the_day_an_equipment_was_entered_travels_unchanged() {
+    let from = crate::db::test_db::seeded().await;
+    exec(
+        &from,
+        "INSERT INTO equipment (entity_sync_id, asset_id_code, name, lifecycle_status, created_at, updated_at) \
+         VALUES ('hk-eq-entered', 'HK-ENT', 'Pump', 'active_in_service', '2024-03-05T08:00:00+00:00', '2024-03-05T08:00:00+00:00')",
+    )
+    .await;
+    let payload = crate::sync::test_support::current_payload(&from, "equipment", "hk-eq-entered", &Default::default())
+        .await
+        .expect("payload")
+        .expect("row");
+    let to = crate::db::test_db::seeded().await;
+    let outcome = apply_inbound_payload(
+        &to,
+        "equipment",
+        "hk-eq-entered",
+        "upsert",
+        1,
+        &serde_json::Value::Object(payload).to_string(),
+    )
+    .await
+    .expect("apply");
+    assert!(matches!(outcome, ApplyOutcome::Applied), "{outcome:?}");
+    assert_eq!(
+        text(
+            &to,
+            "SELECT created_at FROM equipment WHERE entity_sync_id = 'hk-eq-entered'"
+        )
+        .await,
+        "2024-03-05T08:00:00+00:00"
+    );
+}

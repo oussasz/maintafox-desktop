@@ -318,8 +318,16 @@ export const EQUIPMENT_ANSWERS: Record<string, Answer> = {
     period_end: String(args?.["periodEnd"] ?? at(0)),
     window_too_short: false,
     failures: 4,
+    observed: {
+      since: at(-200),
+      hours: 4800,
+      mtbf_failures: 3,
+      too_short: false,
+      rates_available_from: null,
+      commissioning_missing: true,
+    },
     downtime_hours: 36.5,
-    mtbf_hours: 2190,
+    mtbf_hours: 1600,
     mttr_hours: 9.1,
   }),
   list_repeat_failure_assets: () => ({

@@ -745,6 +745,16 @@
         "year": "year(s)"
       }
     },
+    "observed": {
+      "since": "Observed since {{date}}",
+      "sinceShort": "since {{date}}",
+      "availableFrom": "available from {{date}}",
+      "neverAvailable": "observed for under {{days}} days before it was taken out of service",
+      "counted_one": "{{hours}} h observed, {{count}} failure counted",
+      "counted_other": "{{hours}} h observed, {{count}} failures counted",
+      "partly_one": "{{count}} equipment observed for only part of the period",
+      "partly_other": "{{count}} equipment observed for only part of the period"
+    },
     "kpi": {
       "availability": "Operational availability",
       "availabilityHint": "Aₒ = MTBF / (MTBF + MTTR), {{period}}, {{basis}}",
@@ -762,6 +772,8 @@
       "dataQualityHint": "{{period}}; complete = mode + cause (or \"not determined\"); {{mode}} without mode, {{cause}} without cause; mechanism (optional): {{mechanism}} not filled in",
       "tooShort": "period too short for the MTBF (under {{days}} days)",
       "excluded": {
+        "opening_one": "{{count}} failure not counted in the MTBF: it started the count of hours",
+        "opening_other": "{{count}} failures not counted in the MTBF: they started the count of hours",
         "outsideService": "{{count}} excluded: outside service period",
         "missingDate": "{{count}} excluded (all periods): failure date missing",
         "failedAt": "{{count}} excluded: failure time missing",
@@ -771,7 +783,7 @@
       },
       "formula": {
         "availability": "Operational availability Aₒ = MTBF ÷ (MTBF + MTTR), over the chosen period and scope. Downtime runs from the machine stop recorded on the breakdown work order (the time of the breakdown if no stop is recorded; on other corrective work orders, the work start) to back in service; preventive stops are not in it.",
-        "mtbf": "MTBF (mean time between failures) = observed time (on the basis shown under the value) ÷ number of unplanned failures.",
+        "mtbf": "MTBF (mean time between failures) = observed time (on the basis shown under the value) ÷ number of unplanned failures, without the one that started the count. Equipment is observed from its commissioning or its first trace in Maintafox, whichever is later.",
         "mttr": "MTTR (mean time to restore) = mean of (back in service − start of the stop), the start being the machine stop recorded on the breakdown work order or, if no stop is recorded, the time of the breakdown; on other corrective work orders, the work start; in clock hours. It is not the active repair time alone.",
         "repair": "Mean repair man-hours = hours booked by technicians on failure work orders ÷ number of failures.",
         "failures": "Number of unplanned corrective work orders in the period; click to open the work order list.",
@@ -1716,6 +1728,7 @@
       "equipment": "Equipment",
       "equipmentOption": "{{code}} — MTBF {{mtbf}} h ({{failures}} failures)",
       "equipmentNoFailure": "{{code}} — no failure in the period",
+      "equipmentTooShort": "{{code}} — observed for under {{days}} days",
       "beta": "β (shape)",
       "eta": "η (h)",
       "mtbf": "MTBF (h)",
@@ -1765,6 +1778,7 @@
         "no_source": "{{node}}: value to enter.",
         "no_fit": "{{node}}: the study has no life analysis.",
         "no_failures": "{{node}}: no failure recorded, the MTBF is unknown.",
+        "observed_too_short": "{{node}}: equipment observed for under 90 days, the MTBF is not given yet.",
         "unknown_equipment": "{{node}}: equipment outside the study.",
         "invalid_value": "{{node}}: invalid value.",
         "invalid_k": "{{node}}: invalid number of required elements.",

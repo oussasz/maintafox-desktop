@@ -114,10 +114,10 @@ async fn seed_dataset(db: &DatabaseConnection) -> Data {
          datetime('now'), datetime('now'), 1, '/2/')",
         "INSERT INTO equipment (entity_sync_id, asset_id_code, name, lifecycle_status, installed_at_node_id, \
          created_at, updated_at) VALUES ('an-eq-1', 'PMP-01', 'Pompe 1', 'active_in_service', 1, \
-         datetime('now'), datetime('now'))",
+         datetime('now', '-3 years'), datetime('now'))",
         "INSERT INTO equipment (entity_sync_id, asset_id_code, name, lifecycle_status, installed_at_node_id, \
          created_at, updated_at) VALUES ('an-eq-2', 'CMP-02', 'Compresseur 2', 'active_in_service', 2, \
-         datetime('now'), datetime('now'))",
+         datetime('now', '-3 years'), datetime('now'))",
         "INSERT INTO equipment (entity_sync_id, asset_id_code, name, lifecycle_status, installed_at_node_id, \
          created_at, updated_at, deleted_at) VALUES ('an-eq-3', 'OLD-03', 'Retired', 'decommissioned', 1, \
          datetime('now'), datetime('now'), datetime('now'))",

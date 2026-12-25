@@ -23,6 +23,12 @@ export const FleetKpisSchema = z.object({
   period_end: z.string(),
   /** Window under 90 days: MTBF, MTTR, active repair and Aₒ are not given. */
   window_too_short: z.boolean(),
+  /** No equipment observed for 90 days yet: the same figures are not given. */
+  observation_too_short: z.boolean(),
+  /** With `observation_too_short`: when they will be; null when never (all out of service). */
+  rates_available_from: optStr,
+  /** Equipment whose hours start at their first trace in Maintafox, after the period start. */
+  partly_observed_count: num,
   equipment_count: num,
   failure_count: num,
   downtime_hours: num,
@@ -35,9 +41,12 @@ export const FleetKpisSchema = z.object({
   mean_repair_time_hours: optNum.optional(),
   /** Failures in the MTTR restored at the work-order close (no return to service recorded). */
   restore_close_fallback_count: num.optional(),
-  /** Σ hours / every unplanned failure of the scope, whatever its coding. */
+  /** Σ observed hours / `eligible_failure_count`. */
   mtbf_hours: optNum,
+  /** Every unplanned failure of the scope less `mtbf_excluded_opening`. */
   eligible_failure_count: num,
+  /** Failures that started the clock of their equipment: in `failure_count`, not in the MTBF. */
+  mtbf_excluded_opening: num,
   /** Unplanned records of the class / site left out of the MTBF: failure date unreadable. */
   mtbf_excluded_missing_date: num,
   /** Records of the window dated outside their equipment's service period: out of every figure. */
@@ -62,6 +71,22 @@ export const FleetKpisSchema = z.object({
   calendar_basis_count: num,
 });
 
+/** The observed part of a period behind the figures of one equipment. */
+const ObservedFiguresSchema = z.object({
+  /** Start of its hours when later than the period start. */
+  since: optStr,
+  hours: num,
+  /** Failures counted in its MTBF: its failures less the one that started the clock. */
+  mtbf_failures: num,
+  /** Observed under 90 days: MTBF and MTTR are not given. */
+  too_short: z.boolean(),
+  /** With `too_short`: when they will be; null once out of service. */
+  rates_available_from: optStr,
+  commissioning_missing: z.boolean(),
+});
+
+export type ObservedFigures = z.infer<typeof ObservedFiguresSchema>;
+
 const FleetAssetRowSchema = z.object({
   equipment_id: num,
   asset_code: z.string(),
@@ -69,6 +94,7 @@ const FleetAssetRowSchema = z.object({
   class_id: optNum,
   class_name: optStr,
   failures: num,
+  observed: ObservedFiguresSchema,
   downtime_hours: num,
   downtime_share: num,
   mtbf_hours: optNum,
@@ -121,6 +147,8 @@ const AssetFiguresSchema = z.object({
   /** Window under the minimum for rates: MTBF and MTTR are not given. */
   window_too_short: z.boolean(),
   failures: num,
+  /** Null when the equipment was not observed at any time of the period. */
+  observed: ObservedFiguresSchema.nullable(),
   downtime_hours: num,
   mtbf_hours: optNum,
   mttr_hours: optNum,
