@@ -119,7 +119,6 @@
   },
   "woCost": {
     "varianceNegligible": "Negligible gap (under 2% of the reference).",
-    "title": "Work order costs",
     "loading": "Loading costs…",
     "loadError": "The work order costs could not be loaded.",
     "costCenter": "Cost centre: {{code}} — {{name}} ({{source}})",
@@ -196,7 +195,17 @@
       "laborHidden": "The per-technician detail (names, hourly rates) is reserved for Finance; the labour total stays visible.",
       "rateCard": "rate card"
     },
-    "total": "Total"
+    "total": "Total",
+    "summary": {
+      "title": "Costs",
+      "detail": "Details",
+      "noCostCenter": "No cost centre",
+      "warnings_one": "{{count}} warning",
+      "warnings_other": "{{count}} warnings",
+      "otherWarnings_one": "{{count}} other warning",
+      "otherWarnings_other": "{{count}} other warnings",
+      "duplicateSettlement": "Duplicate settlement: to be checked"
+    }
   },
   "estimate": {
     "title": "Estimate for work order {{code}}",

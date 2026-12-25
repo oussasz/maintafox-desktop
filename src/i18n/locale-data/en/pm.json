@@ -46,7 +46,8 @@
     "removePart": "Remove {{code}}",
     "revisePlan": "Revise the plan",
     "recordReading": "Record a meter reading",
-    "createWorkOrder": "Create the work order"
+    "createWorkOrder": "Create the work order",
+    "setFrequency": "Set the frequency"
   },
   "views": {
     "plans": "Plans",
@@ -119,7 +120,7 @@
     "requiredTools": "Required tools (comma-separated)",
     "estimatedDurationHours": "Estimated duration (h)",
     "plannedCrewSize": "Crew size (people)",
-    "plannedCrewSizeHint": "Copied onto the work order this PM generates; planning books duration × crew size.",
+    "plannedCrewSizeHint": "Copied onto the work order this PM generates; planning books duration × crew size. Without a crew size the due dates stay blocked in Planning.",
     "plannedCrewSizeInvalid": "The crew size is a whole number of people from 1 to {{max}}.",
     "estimatedLaborCost": "Estimated labor cost",
     "estimatedPartsCost": "Estimated parts cost",
@@ -244,7 +245,9 @@
     "followUps": "Follow-ups",
     "window": "Window {{from}} – {{to}}",
     "meterWindow": "Meter window {{from}} – {{to}}",
-    "scopeOf": "{{scope}}: {{value}}"
+    "scopeOf": "{{scope}}: {{value}}",
+    "draftVersion": "version {{number}}, not in force yet",
+    "noFrequency": "Not set yet"
   },
   "reasons": {
     "capacity_constraint": "Capacity constraint",

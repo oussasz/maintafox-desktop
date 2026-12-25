@@ -395,4 +395,33 @@ describe("PmPlanDetailDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: /retry|ds\./i }));
     expect(props.onRetryDetail).toHaveBeenCalled();
   });
+
+  it("says on the overview how often the plan comes back", () => {
+    renderDialog({
+      versions: [
+        {
+          ...version,
+          trigger_definition_json: JSON.stringify({ interval_unit: "week", interval_value: 2 }),
+        },
+      ],
+    });
+    expect(screen.getByTestId("pm-plan-frequency")).toHaveTextContent(/2 weeks/i);
+  });
+
+  it("offers to set the frequency of a plan without a version", () => {
+    const props = renderDialog({
+      plan: { ...plan, lifecycle_status: "draft", current_version_id: null },
+      versions: [],
+    });
+    expect(screen.getByTestId("pm-plan-frequency")).toHaveTextContent("Not set yet");
+    fireEvent.click(screen.getByRole("button", { name: "Set the frequency" }));
+    expect(props.onNewVersion).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the plan's next step in view on every tab", () => {
+    const props = renderDialog({ plan: { ...plan, lifecycle_status: "draft" } });
+    openTab("Versions");
+    fireEvent.click(screen.getByRole("button", { name: "Propose" }));
+    expect(props.onLifecycle).toHaveBeenCalledWith("proposed");
+  });
 });

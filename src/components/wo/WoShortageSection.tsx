@@ -13,12 +13,16 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { usePlantWideAccess } from "@/components/wo/WoSiteScope";
 import { describeAppError } from "@/lib/app-error";
+import { notifyWoCostChanged } from "@/lib/wo-cost-events";
 import {
   createProcurementRequisitionFromWoPart,
   listWorkOrderRequisitionNumbers,
 } from "@/services/inventory-service";
 import type { WoMaterialReadiness } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
+
+/** The block on screen, for the cost line's button to scroll to. */
+export const WO_SHORTAGE_ANCHOR = "wo-parts-shortage";
 
 interface WoShortageSectionProps {
   woId: number;
@@ -58,7 +62,10 @@ export function WoShortageSection({ woId, readiness }: WoShortageSectionProps) {
       setCreating(articleId);
       setLocalError(null);
       void createProcurementRequisitionFromWoPart(woId, articleId, qty, locationId)
-        .then((req) => setCreated((prev) => ({ ...prev, [articleId]: req.req_number })))
+        .then((req) => {
+          setCreated((prev) => ({ ...prev, [articleId]: req.req_number }));
+          notifyWoCostChanged(woId);
+        })
         .catch((err) => {
           setLocalError(describeAppError(err).title);
         })
@@ -70,7 +77,10 @@ export function WoShortageSection({ woId, readiness }: WoShortageSectionProps) {
   if (!readiness || readiness.is_fully_available || readiness.shortages.length === 0) return null;
 
   return (
-    <section className="space-y-2 rounded-tile border border-tone-warning-border bg-tone-warning-bg p-3">
+    <section
+      id={WO_SHORTAGE_ANCHOR}
+      className="space-y-2 rounded-tile border border-tone-warning-border bg-tone-warning-bg p-3"
+    >
       <h3 className="text-sm font-semibold text-tone-warning-fg">{t("planning.shortage.title")}</h3>
       <p className="text-xs text-tone-warning-fg">{t("planning.shortage.description")}</p>
       <div className="space-y-1.5">

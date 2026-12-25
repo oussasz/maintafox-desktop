@@ -119,7 +119,6 @@
   },
   "woCost": {
     "varianceNegligible": "Écart négligeable (moins de 2 % de la référence).",
-    "title": "Coûts de l'OT",
     "loading": "Chargement des coûts…",
     "loadError": "Les coûts de l'OT n'ont pas pu être chargés.",
     "costCenter": "Centre de coût : {{code}} — {{name}} ({{source}})",
@@ -196,7 +195,17 @@
       "laborHidden": "Le détail par intervenant (noms, taux horaires) est réservé à la Finance ; le total de main-d'œuvre reste affiché.",
       "rateCard": "fiche de taux"
     },
-    "total": "Total"
+    "total": "Total",
+    "summary": {
+      "title": "Coûts",
+      "detail": "Détail",
+      "noCostCenter": "Sans centre de coût",
+      "warnings_one": "{{count}} alerte",
+      "warnings_other": "{{count}} alertes",
+      "otherWarnings_one": "{{count}} autre alerte",
+      "otherWarnings_other": "{{count}} autres alertes",
+      "duplicateSettlement": "Imputation en double : à vérifier"
+    }
   },
   "estimate": {
     "title": "Estimation de l'OT {{code}}",

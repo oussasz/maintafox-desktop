@@ -168,7 +168,7 @@ function CandidateCardBody({
   summary: CandidateConflictSummary | undefined;
 }) {
   const { t } = useTranslation("planning");
-  const { formatDecimal } = useFormatters();
+  const { formatDecimal, formatDate } = useFormatters();
   const code = candidateDisplayCode(candidate);
   const title = candidateDisplayTitle(candidate);
   // One badge per kind of conflict: red when one of its reasons blocks, amber when all warn.
@@ -195,6 +195,13 @@ function CandidateCardBody({
           <div className="truncate text-sm font-semibold text-text-primary">{code}</div>
           {title ? (
             <div className="line-clamp-3 break-words text-xs text-text-secondary">{title}</div>
+          ) : null}
+          {/* A preventive card's slot starts on its due date: without it the four weeks of one
+              plan read the same (walk A9). */}
+          {candidate.source_type === "pm_occurrence" && candidate.window_start ? (
+            <div className="text-xs font-medium text-text-primary">
+              {t("backlog.dueOn", { date: formatDate(candidate.window_start) })}
+            </div>
           ) : null}
         </div>
         <Badge variant="outline" className="shrink-0 text-[10px] font-normal">

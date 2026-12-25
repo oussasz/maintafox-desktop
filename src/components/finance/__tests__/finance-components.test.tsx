@@ -356,8 +356,13 @@ describe("WoCostPanel", () => {
         <WoCostPanel woId={42} status="in_progress" rowVersion={3} />
       </MemoryRouter>,
     );
-    expect(await screen.findByText("Work order costs")).toBeInTheDocument();
+    expect(await screen.findByText("Costs")).toBeInTheDocument();
     expect(svc.getWoCostView).toHaveBeenCalledWith(42);
+    // Closed: one line that already says what needs attention.
+    expect(screen.getByText("No cost centre")).toBeInTheDocument();
+    expect(screen.getByText("1 other warning")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Estimate/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
     const text = document.body.textContent ?? "";
     expect(text).toContain(money(460, "DZD"));
     expect(text).toContain(money(80, "DZD"));
@@ -365,6 +370,18 @@ describe("WoCostPanel", () => {
     expect(text).toContain("Without a cost centre the settlement will stay pending");
     expect(text).toContain("Overtime is not yet distinguished");
     expect(screen.getByRole("button", { name: /Estimate/ })).toBeInTheDocument();
+  });
+
+  it("names a double settlement on the closed line", async () => {
+    svc.getWoCostView.mockResolvedValue(
+      costView({ status_code: "closed" }, [settlement({ duplicate_active: true })]),
+    );
+    render(
+      <MemoryRouter>
+        <WoCostPanel woId={42} status="closed" rowVersion={3} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("Duplicate settlement: to be checked")).toBeInTheDocument();
   });
 
   it("reads the cost again after a plan or an assignment is saved, the status unchanged", async () => {
@@ -376,7 +393,7 @@ describe("WoCostPanel", () => {
       </MemoryRouter>
     );
     const { rerender } = render(panel(3));
-    await screen.findByText("Work order costs");
+    await screen.findByText("Costs");
     rerender(panel(3));
     expect(svc.getWoCostView).toHaveBeenCalledTimes(1);
     rerender(panel(4));
@@ -394,6 +411,7 @@ describe("WoCostPanel", () => {
       </MemoryRouter>,
     );
     expect(await screen.findByText("Settlement pending")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
     expect(document.body.textContent).toContain("Set the cost centre on the asset");
     expect(screen.queryByRole("button", { name: /Estimate/ })).not.toBeInTheDocument();
   });
@@ -421,6 +439,7 @@ describe("WoCostPanel", () => {
       </MemoryRouter>,
     );
     expect(await screen.findByText("Settled")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
     const text = document.body.textContent ?? "";
     expect(text).toContain(
       `Costs that arrived after the close, settled on top: ${money(75, "DZD")}`,
