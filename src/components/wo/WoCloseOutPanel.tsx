@@ -67,7 +67,6 @@ import { PERMIT_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useSession } from "@/hooks/use-session";
 import { useStepUp } from "@/hooks/use-step-up";
-import { failureModeFitsClass } from "@/lib/failure-families";
 import {
   type RefusalReason,
   appErrorReason,
@@ -75,6 +74,7 @@ import {
   describeAppError,
 } from "@/lib/app-error";
 import { formatPersonLabel } from "@/lib/display";
+import { failureModeFitsClass } from "@/lib/failure-families";
 import { permitOnPaper } from "@/lib/paper-permit";
 import { usePermissionText } from "@/lib/permission-labels";
 import { cn } from "@/lib/utils";
