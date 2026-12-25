@@ -229,6 +229,24 @@ describe("DecisionsWorkspace cards and panel", () => {
     );
     expect(within(effects).queryByText("Open to me")).not.toBeInTheDocument();
   });
+
+  it("says why an applied decision without an MTBF before it shows no change", async () => {
+    mockRegister([
+      ...register,
+      makeDecision({
+        id: 9,
+        title: "New machine",
+        status: "applied",
+        effect: { ...measured, mtbf_before: null, change: null },
+      }),
+    ]);
+    render(<Harness />);
+    await loaded();
+    const row = within(card("effects")).getByRole("button", { name: /New machine/ });
+    expect(row).toHaveTextContent("MTBF before not available");
+    expect(row.title).toContain("followed for 90 days");
+    expect(row.title).toContain("1,200 h");
+  });
 });
 
 describe("DecisionsWorkspace selection and facts", () => {

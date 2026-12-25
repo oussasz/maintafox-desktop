@@ -10399,7 +10399,6 @@ export interface AnalyticsExecutiveDashboard {
   workload_days: AnalyticsWorkloadDay[];
   workload_quality_badge: string | null;
   di_status_segments: AnalyticsDiStatusSegment[];
-  /** Trend series from the stored KPI snapshots (not the live calculation). */
   bad_actor_assets: AnalyticsBadActorAsset[];
 }
 

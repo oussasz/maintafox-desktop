@@ -106,13 +106,23 @@ export function useDecisionTexts() {
     };
   };
 
+  /** Why a measured effect gives no change: the decision has no MTBF before it. */
+  const noBefore = (d: StudyDecision): string | undefined =>
+    d.effect.state === "measured" && d.effect.change == null
+      ? t("rams.decisions.effectNoBefore", { after: hours(d.effect.mtbf_after) })
+      : undefined;
+
   const effect = (d: StudyDecision) => {
     const m = measured(d);
     if (m) return <StatusChip tone={m.up ? "success" : "danger"} label={m.label} title={m.title} />;
-    return <span className="text-text-muted">{t(`rams.decisions.effect.${d.effect.state}`)}</span>;
+    return (
+      <span className="text-text-muted" title={noBefore(d)}>
+        {t(`rams.decisions.effect.${d.effect.state}`)}
+      </span>
+    );
   };
 
-  return { evidence, intervalText, measured, effect };
+  return { evidence, intervalText, measured, noBefore, effect };
 }
 
 /** One key figure of the summary card. */
@@ -292,7 +302,7 @@ export function DecisionsEffects({
             <button
               type="button"
               aria-pressed={d.id === reg.selectedId}
-              title={m?.title}
+              title={m?.title ?? texts.noBefore(d)}
               onClick={() => onPick(d.id)}
               className={cn(
                 "grid w-full grid-cols-[minmax(72px,120px)_minmax(0,1fr)] items-center gap-f8 rounded-tile px-f8 py-f3 text-start hover:bg-surface-2",

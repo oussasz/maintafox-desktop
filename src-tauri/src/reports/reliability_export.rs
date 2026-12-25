@@ -56,6 +56,8 @@ fn kpi_rows(f: &AssetReliabilityFigures) -> Vec<Vec<String>> {
             None => "not available: followed for less than 90 days".to_string(),
         }
     };
+    // Two decimals of a ratio would print 0.997 as 1.
+    let percent = |ratio: f64| format!("{:.2} %", ratio * 100.0);
     let no_failure = "no failure counted";
     let no_restore = "needs an MTBF and the restore time of a failure";
     row(
@@ -90,13 +92,11 @@ fn kpi_rows(f: &AssetReliabilityFigures) -> Vec<Vec<String>> {
     );
     row(
         "A_i",
-        f.availability_inherent
-            .map_or_else(|| missing(no_restore), format_number),
+        f.availability_inherent.map_or_else(|| missing(no_restore), percent),
     );
     row(
         "A_o",
-        f.availability_operational
-            .map_or_else(|| missing(no_restore), format_number),
+        f.availability_operational.map_or_else(|| missing(no_restore), percent),
     );
     rows
 }

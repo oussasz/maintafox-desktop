@@ -283,6 +283,10 @@ async fn reliability_report_exports_excel_with_every_section() {
         .expect("mtbf row");
     assert!((printed - live.mtbf_hours.expect("mtbf")).abs() < 0.02, "{printed}");
     assert!(!rows.iter().flatten().any(|c| c.contains("98765")), "{rows:?}");
+    // A percentage: 0.998 rounded to two decimals would read as a perfect 1.
+    let a_o = live.availability_operational.expect("availability");
+    let shown = rows.iter().find(|r| r[0] == "A_o").map(|r| r[1].clone());
+    assert_eq!(shown, Some(format!("{:.2} %", a_o * 100.0)));
     let fmeca = wb.worksheet_range(&names[2]).expect("fmeca sheet");
     let cells: Vec<String> = fmeca.cells().map(|(_, _, c)| c.to_string()).collect();
     assert!(cells.iter().any(|c| c == "Grippage du roulement"), "{cells:?}");

@@ -958,7 +958,7 @@ pub struct FmecaCriticalityInput {
     /// α; taken from the failure history when omitted.
     #[serde(default)]
     pub mode_ratio: Option<f64>,
-    /// λp (failures per hour); taken from the latest KPI snapshot when omitted.
+    /// λp (failures per hour); when omitted, the rate already on the row, else the proposal.
     #[serde(default)]
     pub failure_rate_per_hour: Option<f64>,
     pub operating_hours: f64,
