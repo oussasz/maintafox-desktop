@@ -78,7 +78,7 @@ jobs:
       - name: Reuse the seeding build
         if: matrix.seed
         id: seed
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: seed/maintafox.exe
           key: seed-build-v0.9.3-1
@@ -115,6 +115,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::tauri build failed."; exit 1 }
           New-Item -ItemType Directory -Force ../seed | Out-Null
           Copy-Item src-tauri/target/release/maintafox.exe ../seed/
+
+      # Saved at once: a check that fails must not cost the next run another build.
+      - name: Keep the seeding build
+        if: matrix.seed && steps.seed.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: seed/maintafox.exe
+          key: seed-build-v0.9.3-1
 
       - name: Check
         shell: pwsh
