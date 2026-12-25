@@ -633,10 +633,14 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
     }, [laborDate, laborStart, laborEnd, laborBreakMin]);
 
     const openLaborDialog = useCallback(() => {
-      // The signed-in person first (a technician books himself); planners can pick anyone.
+      // The signed-in person first (a technician books himself), else the order's assigned
+      // technician; planners can pick anyone.
       const self = intervenerOptions.find((opt) => opt.isSelf);
+      const assignee = intervenerOptions.find(
+        (opt) => opt.userId != null && opt.userId === wo.primary_responsible_id,
+      );
       const only = intervenerOptions.length === 1 ? intervenerOptions[0] : undefined;
-      setLaborTechId(self?.value ?? only?.value ?? "");
+      setLaborTechId(self?.value ?? assignee?.value ?? only?.value ?? "");
       setLaborTeamFilter("");
       // Work just done: ends now, starts an hour earlier on the same day (never before midnight).
       const now = new Date();
@@ -651,7 +655,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
       setLaborOvertime(false);
       setLaborFormError(null);
       setShowLaborDialog(true);
-    }, [intervenerOptions]);
+    }, [intervenerOptions, wo.primary_responsible_id]);
 
     const submitLaborDialog = useCallback(async () => {
       if (!actorId) return;

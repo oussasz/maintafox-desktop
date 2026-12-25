@@ -45,7 +45,7 @@
     "boardCrew": "Équipe du tableau",
     "teamNone": "Sélectionner une équipe",
     "teamRequired": "Sélectionnez une équipe du tableau pour charger son calendrier",
-    "searchPlaceholder": "Rechercher le backlog par code ou titre",
+    "searchPlaceholder": "Rechercher un travail à planifier par code ou titre",
     "readiness": "Disponibilité",
     "readinessReady": "Prêt",
     "readinessBlocked": "Bloqué",
@@ -58,13 +58,13 @@
     }
   },
   "actions": {
-    "refreshBacklog": "Rafraîchir le backlog",
+    "refreshBacklog": "Actualiser les travaux",
     "lockPeriod": "Verrouiller une période (fenêtre / arrêt)",
     "exportPdf": "Exporter le Gantt PDF",
     "commit": "Créer l'engagement",
     "notifyTeams": "Notifier les équipes",
     "plannerTools": "Outils planificateur",
-    "requiresCommitments": "Aucun OT engagé sur la période Du–Au : engagez un OT du backlog, ou élargissez les dates, pour utiliser cet outil."
+    "requiresCommitments": "Aucun OT engagé sur la période Du–Au : engagez un OT de la liste « Prêt », ou élargissez les dates, pour utiliser cet outil."
   },
   "state": {
     "loading": "Chargement des données planning..."
@@ -323,7 +323,7 @@
     "noRight": "Vous n'avez pas le droit d'engager un OT."
   },
   "deepLink": {
-    "woNotInBacklog": "Cet ordre de travail n'est pas dans le backlog de planification (pas encore prêt à planifier, déjà engagé, démarré, clôturé, annulé ou hors filtre).",
+    "woNotInBacklog": "Cet ordre de travail n'est pas dans les travaux à planifier (pas encore prêt à planifier, déjà engagé, démarré, clôturé, annulé ou hors filtre).",
     "openWo": "Ouvrir l'ordre de travail",
     "dismiss": "Fermer"
   },

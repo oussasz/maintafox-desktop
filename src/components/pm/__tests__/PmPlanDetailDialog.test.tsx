@@ -280,6 +280,15 @@ describe("PmPlanDetailDialog", () => {
     expect(screen.queryByTestId("pm-remaining-steps")).toBeNull();
   });
 
+  it("never calls a plan active before it is put in service", () => {
+    const active = () => screen.getByText("Active", { selector: "dt" }).nextElementSibling;
+    renderDialog({ plan: { ...plan, lifecycle_status: "draft", current_version_id: null } });
+    expect(active()).toHaveTextContent("No");
+    cleanup();
+    renderDialog();
+    expect(active()).toHaveTextContent("Yes");
+  });
+
   it("shows each version's frequency in words", () => {
     renderDialog({
       versions: [

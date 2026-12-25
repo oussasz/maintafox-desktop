@@ -258,6 +258,9 @@ export function WoDetailDialog({
   }, [computedDefaultTab]);
 
   /** The footer's next step: the closing tab, at the block to fill in. */
+  const [verificationAsked, setVerificationAsked] = useState(false);
+  const verificationOpened = useCallback(() => setVerificationAsked(false), []);
+
   const goToCloseout = useCallback((anchor: string) => {
     setActiveTab("closeout");
     const show = () =>
@@ -352,6 +355,8 @@ export function WoDetailDialog({
                 />
                 {/* L1-33: the lifecycle badge only when it says more than the status. */}
                 {isWoLifecycleState(wo.lifecycle_state) &&
+                // "Terminé" and "Terminé mécaniquement" are one state.
+                !(statusKey === "completed" && wo.lifecycle_state === "mechanically_complete") &&
                 t(`lifecycle.${wo.lifecycle_state}`) !== t(`status.${statusKey}` as const) ? (
                   <StatusChip
                     label={t(`lifecycle.${wo.lifecycle_state}`)}
@@ -614,7 +619,13 @@ export function WoDetailDialog({
 
               {showCloseout && (
                 <TabsContent value="closeout" className="pt-3">
-                  <WoCloseOutPanel wo={wo} canEdit={canEditWo} onClosed={onClose} />
+                  <WoCloseOutPanel
+                    wo={wo}
+                    canEdit={canEditWo}
+                    onClosed={onClose}
+                    openVerification={verificationAsked}
+                    onVerificationOpened={verificationOpened}
+                  />
                 </TabsContent>
               )}
 
@@ -696,7 +707,10 @@ export function WoDetailDialog({
                 }}
                 onComplete={openCompletionDialog}
                 checkAgain={checkAgain}
-                onVerify={() => goToCloseout(WO_VERIFICATION_ANCHOR)}
+                onVerify={() => {
+                  setVerificationAsked(true);
+                  goToCloseout(WO_VERIFICATION_ANCHOR);
+                }}
                 onGoToClose={() => goToCloseout(WO_CLOSURE_ANCHOR)}
                 onCancel={() => setShowCancelDialog(true)}
                 onJoin={() => {
