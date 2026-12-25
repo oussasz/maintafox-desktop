@@ -75,6 +75,22 @@ impl Template {
     }
 }
 
+/// A private in-memory copy of `db` as it is now: a second PC that already holds everything the
+/// first one does (same rows, same sync ids).
+pub(crate) async fn copy_of(db: &DatabaseConnection) -> DatabaseConnection {
+    let image = {
+        let mut conn = db.get_sqlite_connection_pool().acquire().await.expect("acquire source");
+        conn.serialize(None).await.expect("serialize database").to_vec()
+    };
+    let copy = empty_memory_db().await;
+    {
+        let mut conn = copy.get_sqlite_connection_pool().acquire().await.expect("acquire copy");
+        let buf = SqliteOwnedBuf::try_from(image.as_slice()).expect("copy database image");
+        conn.deserialize(None, buf, false).await.expect("deserialize database");
+    }
+    copy
+}
+
 /// A private in-memory database on a single connection that lives as long as the pool, opened
 /// like `Database::connect("sqlite::memory:")` does (sqlx defaults, so `foreign_keys = ON`).
 pub(crate) async fn empty_memory_db() -> DatabaseConnection {

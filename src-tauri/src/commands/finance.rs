@@ -711,9 +711,10 @@ pub async fn get_late_wo_cost_summary(
 /// (for instance receipts or movements brought by a sync), in the name of the user who runs it.
 /// Refused until this PC has completed a sync since it started and applied what it received
 /// (`finance::settlement::ensure_complete_copy_for_late_costs`); the OTs whose received cost
-/// documents still wait here are left for a later catch-up. Returns the number of OTs updated.
+/// documents still wait here are left for a later catch-up. A pending settlement books nothing: its
+/// OT's stored total is brought up to date. Returns how many OTs were booked, and how many updated.
 #[tauri::command]
-pub async fn post_late_wo_costs(state: State<'_, AppState>) -> AppResult<i64> {
+pub async fn post_late_wo_costs(state: State<'_, AppState>) -> AppResult<crate::finance::settlement::LateCostCatchUp> {
     let user = require_session!(state);
     require_fin_post(&state, user.user_id).await?;
     let synced_since_start = state.sync_worker.synced_since_start();
@@ -721,11 +722,11 @@ pub async fn post_late_wo_costs(state: State<'_, AppState>) -> AppResult<i64> {
     // booking.
     let txn = sea_orm::TransactionTrait::begin(&state.db).await?;
     let waits = crate::finance::settlement::ensure_complete_copy_for_late_costs(&txn, synced_since_start).await?;
-    let touched =
+    let done =
         crate::finance::settlement::post_all_late_costs_except(&txn, i64::from(user.user_id), &waits.work_orders)
             .await?;
     txn.commit().await?;
-    Ok(touched)
+    Ok(done)
 }
 
 #[tauri::command]

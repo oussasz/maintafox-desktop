@@ -133,13 +133,18 @@ export function SettlementWorklist({
   const catchUpLateCosts = useCallback(async () => {
     setCatchingUp(true);
     try {
-      const touched = await postLateWoCosts();
+      const { work_orders_booked: booked, work_orders_refreshed: refreshed } =
+        await postLateWoCosts();
       pushAppToast({
         title:
-          touched > 0 ? t("settlements.lateBooked", { count: touched }) : t("settlements.lateNone"),
-        variant: touched > 0 ? "success" : "default",
+          booked > 0 ? t("settlements.lateBooked", { count: booked }) : t("settlements.lateNone"),
+        // Told apart from what was booked: these totals also change in the reports.
+        ...(refreshed > 0
+          ? { description: t("settlements.lateRefreshed", { count: refreshed }) }
+          : {}),
+        variant: booked > 0 || refreshed > 0 ? "success" : "default",
       });
-      if (touched > 0) onChanged?.();
+      onChanged?.();
       await load();
     } catch {
       // The IPC layer already toasts the translated failure (describeAppError).
