@@ -832,6 +832,10 @@ export async function evaluateWoCompletionGates(woId: number): Promise<WoComplet
           .object({ allowed: z.boolean(), notes_min: z.number() })
           .nullable()
           .optional(),
+        awaiting_purchase: z
+          .object({ lines: z.number(), other_lines: z.number() })
+          .nullable()
+          .optional(),
       }),
     )
     .parse(raw) as WoCompletionGate[];

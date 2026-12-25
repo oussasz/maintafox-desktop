@@ -716,6 +716,7 @@
       },
       "return": {
         "action": "Retourner au fournisseur",
+        "nonStock": "Pièce non stockée : elle va directement sur son OT, il n'y a donc rien à sortir du stock. Non conforme à la livraison : saisissez-la en quantité refusée, avec le motif, au moment de la réception. Déjà acceptée : voyez le retour avec le fournisseur ; son coût reste sur l'OT.",
         "title": "Retourner des marchandises au fournisseur",
         "description": "{{article}} — jusqu'à {{max}} peuvent encore être retournés (quantité acceptée pas encore retournée). La pièce sort du stock.",
         "quantity": "Quantité retournée",

@@ -716,6 +716,7 @@
       },
       "return": {
         "action": "Return to supplier",
+        "nonStock": "Non-stock part: it goes straight to its work order, so there is nothing to take out of stock. Non-conforming on delivery: enter it as rejected quantity, with the reason, when you receive it. Already accepted: arrange the return with the supplier; its cost stays on the work order.",
         "title": "Return goods to the supplier",
         "description": "{{article}} — up to {{max}} can still be returned (accepted quantity not yet returned). The part leaves the stock.",
         "quantity": "Quantity returned",

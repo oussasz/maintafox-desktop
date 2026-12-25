@@ -3503,6 +3503,8 @@ export interface GoodsReceiptLine {
   returned_qty: number;
   return_reason: string | null;
   returned_at: string | null;
+  /** Non-stock article: received on its work order, never in the store. */
+  article_is_non_stock: boolean;
 }
 
 export interface ReceivePurchaseOrderLineInput {
@@ -6306,6 +6308,14 @@ export interface WoCompletionGate {
   detail?: string | null;
   /** On the `ROOT_CAUSE` gate only: the close-out policy on "Cause non encore connue". */
   undetermined_cause?: UndeterminedCauseRule | null;
+  /** On the `PARTS` gate only: the non-stock purchases it waits for. */
+  awaiting_purchase?: AwaitingPurchase | null;
+}
+
+/** Non-stock lines still being bought, and the other planned lines still to be marked. */
+export interface AwaitingPurchase {
+  lines: number;
+  other_lines: number;
 }
 
 /** Whether a cause not yet known is accepted, and the description the close then asks for. */

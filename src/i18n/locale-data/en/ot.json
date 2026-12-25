@@ -604,6 +604,8 @@
       "title": "Work order completion",
       "fix": {
         "PARTS": "Execution tab, Parts used section: confirm the quantity actually used on each line.",
+        "PARTS_AWAITING_PURCHASE_one": "Non-stock part still being purchased: its quantity is confirmed by the receipt (Inventory & procurement, Goods receipts). If it is not coming, cancel the request or the order with a reason.",
+        "PARTS_AWAITING_PURCHASE_other": "{{count}} non-stock parts still being purchased: their quantity is confirmed by the receipt (Inventory & procurement, Goods receipts). If they are not coming, cancel the request or the order with a reason.",
         "TASKS": "Execution tab, Task execution section: complete or cancel each open task.",
         "OPEN_LABOR": "Execution tab, Labor section: stop the time entries still running.",
         "OPEN_DOWNTIME": "Execution tab, Downtime section: close the open production stops.",

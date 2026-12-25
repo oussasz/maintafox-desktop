@@ -3,6 +3,7 @@
 //! Option B lifecycle. Schedule/assign are non-status saves; start/hold/complete
 //! drive status. Readiness gate is `mark_wo_ready` in `workflow::actions`.
 
+use crate::entitlements::module_gate::{self, ModuleGate};
 use crate::errors::{AppError, AppResult};
 use crate::permit::paper::{pass_permit_gate, PermitPassed};
 use crate::wo::queries;
@@ -1155,6 +1156,26 @@ pub async fn set_waiting_for_prerequisite(db: &DatabaseConnection, input: WoHold
 // G) complete_wo_mechanically — in_progress → mechanically_complete
 // ═══════════════════════════════════════════════════════════════════════════════
 
+/// The hors-stock purchases the `PARTS` gate waits for. With planned lines pending, only a planned
+/// line holds the gate; without, a part bought during execution does. `None` when no purchase is
+/// open, or without the inventory module (nobody could receive or cancel it).
+async fn parts_awaiting_purchase(
+    conn: &impl ConnectionTrait,
+    wo_id: i64,
+    pending_planned: i64,
+) -> AppResult<Option<AwaitingPurchase>> {
+    if !module_gate::applies(conn, ModuleGate::NonStockPurchase).await? {
+        return Ok(None);
+    }
+    let open = crate::inventory::non_stock::unused_lines_with_open_purchase(conn, wo_id).await?;
+    let (lines, other_lines) = if pending_planned > 0 {
+        (open.planned, pending_planned - open.planned)
+    } else {
+        (open.all, 0)
+    };
+    Ok((lines > 0).then_some(AwaitingPurchase { lines, other_lines }))
+}
+
 /// Structured completion gate for technician checklist UX.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WoCompletionGate {
@@ -1171,6 +1192,19 @@ pub struct WoCompletionGate {
     /// encore connue", so the screens offer the box only where it is accepted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub undetermined_cause: Option<UndeterminedCauseRule>,
+    /// On the `PARTS` gate only, while it waits for the receipt of hors-stock parts: no quantity is
+    /// entered by hand for them, so the screens name the purchase instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub awaiting_purchase: Option<AwaitingPurchase>,
+}
+
+/// What the `PARTS` gate waits for when hors-stock purchases hold it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AwaitingPurchase {
+    /// Hors-stock lines whose purchase is still open.
+    pub lines: i64,
+    /// Other planned lines still to be marked used or not used.
+    pub other_lines: i64,
 }
 
 /// The policy on closing with an undetermined cause (`closeout_validation_policies`).
@@ -1215,6 +1249,7 @@ pub(crate) async fn collect_completion_gates(
             None
         },
         undetermined_cause: None,
+        awaiting_purchase: None,
     });
 
     // ── Tasks: every mandatory task closed with an accepted result (D3) ────
@@ -1230,6 +1265,7 @@ pub(crate) async fn collect_completion_gates(
             Some(incomplete_descs.join(", "))
         },
         undetermined_cause: None,
+        awaiting_purchase: None,
     });
 
     // ── Parts disposition ─────────────────────────────────────────────────
@@ -1272,6 +1308,11 @@ pub(crate) async fn collect_completion_gates(
     } else {
         !(planned_count == 0 && used_count == 0 && parts_confirmed == 0)
     };
+    let awaiting_purchase = if parts_ok {
+        None
+    } else {
+        parts_awaiting_purchase(conn, wo_id, pending_planned).await?
+    };
     gates.push(WoCompletionGate {
         code: "PARTS".into(),
         passed: parts_ok,
@@ -1285,6 +1326,7 @@ pub(crate) async fn collect_completion_gates(
             None
         },
         undetermined_cause: None,
+        awaiting_purchase,
     });
 
     // ── Downtime open segments ────────────────────────────────────────────
@@ -1322,6 +1364,7 @@ pub(crate) async fn collect_completion_gates(
             None
         },
         undetermined_cause: None,
+        awaiting_purchase: None,
     });
 
     // ── RAMS (real failures only: corrective nature, EN 13306, not declared "pas une vraie
@@ -1428,6 +1471,7 @@ pub(crate) async fn collect_completion_gates(
         not_applicable: failure_mode_waived,
         detail: None,
         undetermined_cause: None,
+        awaiting_purchase: None,
     });
     gates.push(WoCompletionGate {
         code: "SYMPTOM".into(),
@@ -1436,6 +1480,7 @@ pub(crate) async fn collect_completion_gates(
         not_applicable: false,
         detail: None,
         undetermined_cause: None,
+        awaiting_purchase: None,
     });
     gates.push(WoCompletionGate {
         code: "ROOT_CAUSE".into(),
@@ -1444,6 +1489,7 @@ pub(crate) async fn collect_completion_gates(
         not_applicable: root_cause_waived,
         detail: None,
         undetermined_cause,
+        awaiting_purchase: None,
     });
 
     Ok(gates)

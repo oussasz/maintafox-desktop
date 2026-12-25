@@ -188,6 +188,37 @@ pub async fn open_purchase_line_count<C: ConnectionTrait>(conn: &C, work_order_i
     Ok(row.map(|r| r.try_get::<i64>("", "n")).transpose()?.unwrap_or(0))
 }
 
+/// Part lines of a work order with nothing used yet whose purchase is still open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OpenPurchaseLines {
+    pub all: i64,
+    /// Those planned before the work (the others were bought during it).
+    pub planned: i64,
+}
+
+pub async fn unused_lines_with_open_purchase<C: ConnectionTrait>(
+    conn: &C,
+    work_order_id: i64,
+) -> AppResult<OpenPurchaseLines> {
+    let row = conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!(
+                "SELECT COUNT(*) AS n, COALESCE(SUM(COALESCE(wop.origin, 'planned') = 'planned'), 0) AS planned \
+                 FROM work_order_parts wop \
+                 WHERE wop.work_order_id = ? AND COALESCE(wop.consumption_status, 'pending') = 'pending' \
+                   AND COALESCE(wop.quantity_used, 0) <= 0 AND {OPEN_PURCHASE_SQL}"
+            ),
+            [work_order_id.into()],
+        ))
+        .await?
+        .ok_or_else(|| AppError::Internal(anyhow::anyhow!("open purchase line count returned no row")))?;
+    Ok(OpenPurchaseLines {
+        all: row.try_get("", "n")?,
+        planned: row.try_get("", "planned")?,
+    })
+}
+
 /// Receipt of a hors-stock order line: no stock movement, the accepted quantity is booked on its
 /// work-order line at the receipt cost (tenant currency), which costing counts as parts actual.
 /// Without an agreed price the received quantity stays unvalued (no cost is invented).
