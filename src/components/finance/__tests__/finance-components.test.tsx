@@ -49,6 +49,9 @@ const svc = vi.hoisted(() => ({
 }));
 vi.mock("@/services/finance-cost-service", () => svc);
 
+const toast = vi.hoisted(() => vi.fn());
+vi.mock("@/store/app-toast-store", () => ({ pushAppToast: toast }));
+
 const perms = vi.hoisted(() => ({ granted: new Set<string>() }));
 vi.mock("@/hooks/use-permissions", () => ({
   usePermissions: () => ({
@@ -559,7 +562,7 @@ describe("SettlementWorklist", () => {
   it("flags a duplicate settlement and books late costs on demand", async () => {
     perms.granted = new Set([P.FIN_POST]);
     svc.listWoSettlements.mockResolvedValue([settlement({ duplicate_active: true })]);
-    svc.postLateWoCosts.mockResolvedValue(2);
+    svc.postLateWoCosts.mockResolvedValue({ work_orders_booked: 2, work_orders_refreshed: 0 });
     const onChanged = vi.fn();
     render(
       <MemoryRouter>
@@ -572,11 +575,10 @@ describe("SettlementWorklist", () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
   });
 
-  it("reloads the amounts after a catch-up that booked nothing", async () => {
-    // It may still have brought the amounts of pending settlements up to date.
+  it("tells the totals brought up to date apart from what was booked", async () => {
     perms.granted = new Set([P.FIN_POST]);
     svc.listWoSettlements.mockResolvedValue([settlement()]);
-    svc.postLateWoCosts.mockResolvedValue(0);
+    svc.postLateWoCosts.mockResolvedValue({ work_orders_booked: 0, work_orders_refreshed: 3 });
     const onChanged = vi.fn();
     render(
       <MemoryRouter>
@@ -586,6 +588,12 @@ describe("SettlementWorklist", () => {
     await screen.findByText("No cost centre for this work order.");
     fireEvent.click(screen.getByRole("button", { name: "Settle late costs" }));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(toast).toHaveBeenLastCalledWith({
+      title: "No late cost to settle.",
+      description:
+        "3 work orders with a pending settlement: totals updated, nothing settled. Reports show the new totals.",
+      variant: "success",
+    });
   });
 
   it("shows how many settled work orders have costs waiting for the catch-up", async () => {

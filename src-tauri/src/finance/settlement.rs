@@ -766,10 +766,14 @@ fn settlement_rows(breakdown: &WoCostBreakdown) -> [(&'static str, Option<&'stat
 /// While the settlement is pending nothing is booked: the stored figures follow the cost instead
 /// ([`refresh_pending_costs`]), and 0 is returned.
 pub async fn post_late_costs<C: ConnectionTrait>(db: &C, wo_id: i64, actor_id: i64) -> AppResult<f64> {
-    if let Some(pending) = active_settlement(db, wo_id).await?.filter(|s| s.status == "pending") {
-        refresh_pending_costs(db, &pending).await?;
+    if refresh_pending_costs(db, wo_id, actor_id).await?.is_some() {
         return Ok(0.0);
     }
+    book_late_costs(db, wo_id, actor_id).await
+}
+
+/// The booking part of [`post_late_costs`], for a posted settlement.
+async fn book_late_costs<C: ConnectionTrait>(db: &C, wo_id: i64, actor_id: i64) -> AppResult<f64> {
     let Some(due) = late_cost_due(db, wo_id).await? else {
         return Ok(0.0);
     };
@@ -829,9 +833,15 @@ pub async fn post_late_costs<C: ConnectionTrait>(db: &C, wo_id: i64, actor_id: i
 /// Nothing is written when the figures are already right, nor before the tenant has the currency its
 /// settlement is valued in. Like the late costs, it runs only on a complete copy (the callers check
 /// it): a PC missing a document would store a lower total than the PC that has it.
-async fn refresh_pending_costs<C: ConnectionTrait>(db: &C, pending: &WoCostSettlement) -> AppResult<()> {
+///
+/// A changed amount is written to the audit trail in the name of `actor_id`, with the old and new
+/// total. Returns whether an amount changed, `None` when the OT has no pending settlement.
+async fn refresh_pending_costs<C: ConnectionTrait>(db: &C, wo_id: i64, actor_id: i64) -> AppResult<Option<bool>> {
+    let Some(pending) = active_settlement(db, wo_id).await?.filter(|s| s.status == "pending") else {
+        return Ok(None);
+    };
     if crate::inventory::fx::tenant_currency(db).await.ok().as_deref() != Some(pending.currency_code.as_str()) {
-        return Ok(());
+        return Ok(Some(false));
     }
     let breakdown = compute_wo_cost_breakdown(db, pending.work_order_id).await?;
     let differs = |stored: f64, now: f64| (stored - now).abs() >= 0.005;
@@ -844,6 +854,7 @@ async fn refresh_pending_costs<C: ConnectionTrait>(db: &C, pending: &WoCostSettl
             [pending.work_order_id.into()],
         ))
         .await?;
+    let mut old_total = None;
     if let Some(row) = stored {
         let services = round_money(breakdown.services.actual + breakdown.other.actual);
         if differs(decode(&row, "labor")?, breakdown.labor.actual)
@@ -852,13 +863,18 @@ async fn refresh_pending_costs<C: ConnectionTrait>(db: &C, pending: &WoCostSettl
             || differs(decode(&row, "total")?, breakdown.total.actual)
         {
             write_back_wo_costs(db, &breakdown, true).await?;
+            old_total = Some(decode::<f64>(&row, "total")?);
         }
     }
-    if differs(pending.labor_amount, breakdown.labor.actual)
+    let settlement_amounts_change = differs(pending.labor_amount, breakdown.labor.actual)
         || differs(pending.parts_amount, breakdown.parts.actual)
         || differs(pending.services_amount, breakdown.services.actual)
         || differs(pending.other_amount, breakdown.other.actual)
-        || differs(pending.total_amount, breakdown.total.actual)
+        || differs(pending.total_amount, breakdown.total.actual);
+    if settlement_amounts_change {
+        old_total = old_total.or(Some(pending.total_amount));
+    }
+    if settlement_amounts_change
         || differs(pending.unpriced_labor_hours, breakdown.unpriced_labor_hours)
         || differs(pending.unvalued_parts_qty, breakdown.unvalued_parts_qty)
     {
@@ -884,7 +900,31 @@ async fn refresh_pending_costs<C: ConnectionTrait>(db: &C, pending: &WoCostSettl
         ))
         .await?;
     }
-    Ok(())
+    let Some(old_total) = old_total else {
+        return Ok(Some(false));
+    };
+    crate::audit::writer::write_audit_event_in(
+        db,
+        crate::audit::writer::AuditEventInput {
+            action_code: "wo.pending_total_refreshed".to_string(),
+            target_type: Some("work_order".to_string()),
+            target_id: Some(wo_id.to_string()),
+            actor_id: Some(actor_id),
+            auth_context: "session".to_string(),
+            result: "success".to_string(),
+            before_hash: None,
+            after_hash: None,
+            retention_class: "standard".to_string(),
+            details_json: Some(serde_json::json!({
+                "summary": "Total of a closed work order brought up to date while its settlement is pending; nothing booked",
+                "work_order_code": pending.work_order_code,
+                "currency": pending.currency_code,
+                "changes": [{ "field": "total_cost", "old": old_total, "new": breakdown.total.actual }],
+            })),
+        },
+    )
+    .await?;
+    Ok(Some(true))
 }
 
 /// One bucket (and labour lane) of a settled OT whose current cost differs from what is booked.
@@ -1400,9 +1440,18 @@ pub async fn late_cost_total<C: ConnectionTrait>(db: &C, settlement_sync_id: &st
     })
 }
 
+/// What a catch-up did, shown to the person who ran it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct LateCostCatchUp {
+    /// Settled OTs on which a late cost was booked.
+    pub work_orders_booked: i64,
+    /// OTs whose settlement is pending and whose stored total was brought up to date, nothing booked.
+    pub work_orders_refreshed: i64,
+}
+
 /// Catch-up for every settled OT: books the late costs not yet booked, and brings the stored figures
-/// of the pending ones up to date (see [`post_late_costs`]). Returns the number of OTs booked.
-pub async fn post_all_late_costs<C: ConnectionTrait>(db: &C, actor_id: i64) -> AppResult<i64> {
+/// of the pending ones up to date (see [`post_late_costs`]).
+pub async fn post_all_late_costs<C: ConnectionTrait>(db: &C, actor_id: i64) -> AppResult<LateCostCatchUp> {
     post_all_late_costs_except(db, actor_id, &std::collections::BTreeSet::new()).await
 }
 
@@ -1412,24 +1461,30 @@ pub async fn post_all_late_costs_except<C: ConnectionTrait>(
     db: &C,
     actor_id: i64,
     waiting: &std::collections::BTreeSet<i64>,
-) -> AppResult<i64> {
+) -> AppResult<LateCostCatchUp> {
     let rows = db
         .query_all(Statement::from_string(
             DbBackend::Sqlite,
             "SELECT DISTINCT work_order_id FROM wo_cost_settlements WHERE status IN ('posted', 'pending')".to_string(),
         ))
         .await?;
-    let mut touched = 0;
+    let mut done = LateCostCatchUp::default();
     for r in rows {
         let wo_id: i64 = decode(&r, "work_order_id")?;
         if waiting.contains(&wo_id) {
             continue;
         }
-        if post_late_costs(db, wo_id, actor_id).await?.abs() >= 0.005 {
-            touched += 1;
+        match refresh_pending_costs(db, wo_id, actor_id).await? {
+            Some(true) => done.work_orders_refreshed += 1,
+            Some(false) => {}
+            None => {
+                if book_late_costs(db, wo_id, actor_id).await?.abs() >= 0.005 {
+                    done.work_orders_booked += 1;
+                }
+            }
         }
     }
-    Ok(touched)
+    Ok(done)
 }
 
 /// Period a reversal lands in: the first open month of the settlement's fiscal year from today

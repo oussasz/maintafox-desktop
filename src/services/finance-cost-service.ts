@@ -205,12 +205,21 @@ export function retryWoSettlement(settlementId: number): Promise<WoCostSettlemen
   return invokeParsed("retry_wo_settlement", { settlementId }, SettlementSchema);
 }
 
+const LateWoCostCatchUpSchema = z.object({
+  /** Settled OTs on which a late cost was booked. */
+  work_orders_booked: z.number(),
+  /** OTs with a pending settlement whose total was brought up to date, nothing booked. */
+  work_orders_refreshed: z.number(),
+});
+export type LateWoCostCatchUp = z.infer<typeof LateWoCostCatchUpSchema>;
+
 /**
  * Books late costs on settled OTs in the current user's name (catch-up: a sync books nothing by
- * itself); returns the number of OTs updated. Refused until this PC has finished synchronising.
+ * itself), and brings the total of the pending ones up to date. Refused until this PC has finished
+ * synchronising.
  */
-export function postLateWoCosts(): Promise<number> {
-  return invokeParsed("post_late_wo_costs", {}, z.number());
+export function postLateWoCosts(): Promise<LateWoCostCatchUp> {
+  return invokeParsed("post_late_wo_costs", {}, LateWoCostCatchUpSchema);
 }
 
 const LateWoCostSummarySchema = z.object({

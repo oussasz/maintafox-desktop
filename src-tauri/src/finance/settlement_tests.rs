@@ -1124,7 +1124,13 @@ async fn s9_a_receipt_after_the_close_is_booked_once_as_a_late_cost() {
     let rows = actual_rows(&db, wo_id).await;
     // The hook and the catch-up run again: nothing is booked twice.
     settlement::post_late_costs_best_effort(&db, &[wo_id], actor, true).await;
-    assert_eq!(settlement::post_all_late_costs(&db, actor).await.expect("catch-up"), 0);
+    assert_eq!(
+        settlement::post_all_late_costs(&db, actor)
+            .await
+            .expect("catch-up")
+            .work_orders_booked,
+        0
+    );
     assert_eq!(actual_rows(&db, wo_id).await, rows);
     assert!(close_to(net_actuals(&db, wo_id).await, 580.0));
     assert!(close_to(
@@ -1421,7 +1427,10 @@ async fn s13_an_issue_made_offline_before_the_close_and_synced_after_it_is_booke
     // Finance's catch-up books it, in the name of the person who runs it.
     let finance = admin_id(&db).await;
     assert_eq!(
-        settlement::post_all_late_costs(&db, finance).await.expect("catch-up"),
+        settlement::post_all_late_costs(&db, finance)
+            .await
+            .expect("catch-up")
+            .work_orders_booked,
         1
     );
     assert!(
@@ -1433,7 +1442,10 @@ async fn s13_an_issue_made_offline_before_the_close_and_synced_after_it_is_booke
     // The catch-up again, the inventory hook: still booked once.
     let rows = actual_rows(&db, wo_id).await;
     assert_eq!(
-        settlement::post_all_late_costs(&db, finance).await.expect("catch-up"),
+        settlement::post_all_late_costs(&db, finance)
+            .await
+            .expect("catch-up")
+            .work_orders_booked,
         0
     );
     settlement::post_late_costs_best_effort(&db, &[wo_id], finance, true).await;
@@ -1650,7 +1662,10 @@ async fn s15_a_settlement_synced_before_its_actuals_books_no_delta_until_they_ar
     offline_issue(&db, wo_id).await;
     let finance = admin_id(&db).await;
     assert_eq!(
-        settlement::post_all_late_costs(&db, finance).await.expect("catch-up"),
+        settlement::post_all_late_costs(&db, finance)
+            .await
+            .expect("catch-up")
+            .work_orders_booked,
         0
     );
     assert_eq!(actual_rows(&db, wo_id).await, 0, "no delta against missing actuals");
@@ -1658,11 +1673,17 @@ async fn s15_a_settlement_synced_before_its_actuals_books_no_delta_until_they_ar
     // The actuals arrive: only the issue is a difference, once.
     exec(&db, "INSERT INTO budget_actuals SELECT * FROM held_actuals", vec![]).await;
     assert_eq!(
-        settlement::post_all_late_costs(&db, finance).await.expect("catch-up"),
+        settlement::post_all_late_costs(&db, finance)
+            .await
+            .expect("catch-up")
+            .work_orders_booked,
         1
     );
     assert_eq!(
-        settlement::post_all_late_costs(&db, finance).await.expect("catch-up"),
+        settlement::post_all_late_costs(&db, finance)
+            .await
+            .expect("catch-up")
+            .work_orders_booked,
         0
     );
     assert!(close_to(late_parts(&db, wo_id).await, 25.0));
@@ -1805,7 +1826,10 @@ async fn s18_a_sync_pass_books_no_late_cost_by_itself() {
     // Finance's catch-up books the difference, in the name of the person who runs it.
     let finance = admin_id(&db).await;
     assert_eq!(
-        settlement::post_all_late_costs(&db, finance).await.expect("catch-up"),
+        settlement::post_all_late_costs(&db, finance)
+            .await
+            .expect("catch-up")
+            .work_orders_booked,
         1
     );
     assert!(close_to(late_parts(&db, wo_id).await, 25.0));
@@ -1979,7 +2003,8 @@ async fn s19_the_catch_up_waits_for_a_complete_copy_and_the_waiting_costs_are_co
     assert_eq!(
         settlement::post_all_late_costs_except(&db, finance, &waits.work_orders)
             .await
-            .expect("catch-up"),
+            .expect("catch-up")
+            .work_orders_booked,
         0,
         "the OT waiting for its documents is left for later"
     );
@@ -2188,7 +2213,8 @@ async fn s19_the_catch_up_waits_for_a_complete_copy_and_the_waiting_costs_are_co
     assert_eq!(
         settlement::post_all_late_costs_except(&db, finance, &waits.work_orders)
             .await
-            .expect("catch-up"),
+            .expect("catch-up")
+            .work_orders_booked,
         0
     );
     assert_eq!(summary(db.clone()).await, settlement::LateCostSummary::default());
@@ -2291,13 +2317,46 @@ async fn s20_a_late_receipt_on_a_pending_settlement_leaves_one_total() {
     assert!(close_to(s.total_amount, 580.0), "pending amount {}", s.total_amount);
     assert_eq!(scalar_i64(&db, "SELECT COUNT(*) FROM budget_actuals", vec![]).await, 0);
 
+    // The audit trail says who changed the total, from what to what.
+    let details: String = db
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT details_json FROM audit_events
+              WHERE action_code = 'wo.pending_total_refreshed' AND target_type = 'work_order'
+                AND target_id = ? AND actor_id = ?",
+            [wo_id.to_string().into(), admin_id(&db).await.into()],
+        ))
+        .await
+        .expect("audit")
+        .expect("one audit event")
+        .try_get_by_index(0)
+        .expect("details");
+    let details: serde_json::Value = serde_json::from_str(&details).expect("json");
+    assert_eq!(details["changes"][0]["field"], "total_cost");
+    assert_eq!(details["changes"][0]["old"], 460.0);
+    assert_eq!(details["changes"][0]["new"], 580.0);
+
     // Run again with nothing new: neither row is written, so nothing more is sent to other PCs.
     let ot_version = wo_row_version(&db, wo_id).await;
-    let touched = settlement::post_all_late_costs(&db, admin_id(&db).await)
+    let done = settlement::post_all_late_costs(&db, admin_id(&db).await)
         .await
         .expect("catch-up");
-    assert_eq!(touched, 0, "a pending settlement is never counted as booked");
+    assert_eq!(
+        done,
+        settlement::LateCostCatchUp::default(),
+        "nothing booked, nothing left to update"
+    );
     assert_eq!(wo_row_version(&db, wo_id).await, ot_version);
+    assert_eq!(
+        scalar_i64(
+            &db,
+            "SELECT COUNT(*) FROM audit_events WHERE action_code = 'wo.pending_total_refreshed'",
+            vec![]
+        )
+        .await,
+        1,
+        "no second trace without a change"
+    );
     let again = settlement::active_settlement(&db, wo_id)
         .await
         .expect("query")
@@ -2336,9 +2395,16 @@ async fn s20_an_issue_synced_after_the_close_on_a_pending_settlement_leaves_one_
     let db = setup().await;
     let wo_id = closed_without_a_budget(&db).await;
     offline_issue(&db, wo_id).await;
-    settlement::post_all_late_costs(&db, admin_id(&db).await)
+    let done = settlement::post_all_late_costs(&db, admin_id(&db).await)
         .await
         .expect("catch-up");
+    assert_eq!(
+        done,
+        settlement::LateCostCatchUp {
+            work_orders_booked: 0,
+            work_orders_refreshed: 1,
+        }
+    );
     assert_one_total(&db, wo_id, 485.0, "after the issue made offline arrived").await;
 }
 
@@ -2388,13 +2454,14 @@ async fn s20_a_pending_settlement_waits_for_the_documents_still_to_be_applied() 
 }
 
 /// Sends to `to` every row `from` changed since its journal was emptied, as the sync does: each
-/// row's current state into the inbox, then the inbox applied.
+/// row's current state into the inbox, then the inbox applied. The audit trail is left out: it
+/// travels sealed, with its own tests (`sync::audit_targets_tests`).
 async fn sync_changes(from: &DatabaseConnection, to: &DatabaseConnection, batch: &str) {
     let changed = from
         .query_all(Statement::from_string(
             DbBackend::Sqlite,
             "SELECT entity_type, entity_sync_id FROM sync_capture_journal
-              WHERE entity_sync_id IS NOT NULL AND operation = 'upsert'
+              WHERE entity_sync_id IS NOT NULL AND operation = 'upsert' AND entity_type <> 'audit_events'
               GROUP BY entity_type, entity_sync_id ORDER BY MIN(id)"
                 .to_string(),
         ))
