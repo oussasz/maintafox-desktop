@@ -21,7 +21,8 @@
 //!   the no-downtime attestation and the FMECA parts override read from the row, the closer from
 //!   the `close` transition of this close (dated at its `closed_at`); the override signer's
 //!   password cannot be checked again on this PC (the signer, the role and "distinct from the
-//!   closer" are) -> `WO_CLOSE_GATE`.
+//!   closer" are) -> `WO_CLOSE_GATE`. A hors-stock purchase whose order line is still in the inbox
+//!   here makes the close wait for it (`inventory::non_stock::order_line_still_arriving`).
 //!   Its permits are judged there too (AU-02, owner decision D4): a permit not closed, handed back,
 //!   cancelled or expired, or a lock fitted under one without a verified removal, refuses the close.
 //!   A refused completion or close writes nothing: the work order and its group are rolled back.
@@ -440,6 +441,15 @@ pub(crate) async fn judge_closeout(
         // The signer password outcome is `None` here: not checked on a received close (no lockout
         // counter of this PC is touched).
         let (errors, _, _) = crate::wo::closeout::close_preflight(conn, wo_id, &evidence, rpn).await?;
+        // A hors-stock purchase ordered since is still a request here until its order line, applied
+        // after the work orders, is: the close waits for that line and is judged with it.
+        if errors.iter().any(|e| e.starts_with("GATE_CLOSEOUT_NON_STOCK_OPEN"))
+            && crate::inventory::non_stock::order_line_still_arriving(conn, wo_id).await?
+        {
+            return Ok(crate::sync::grant_check::wait(format!(
+                "work order {code} received as closed: the order of a part bought for it is not applied yet"
+            )));
+        }
         if !errors.is_empty() {
             return Ok(Some(ApplyOutcome::Conflict {
                 code: codes::CLOSE_GATE.into(),

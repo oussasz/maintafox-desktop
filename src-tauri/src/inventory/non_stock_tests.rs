@@ -743,6 +743,13 @@ async fn asked_on_a() -> TwoPcs {
     sync_clean(&mut server, "B", &b).await;
 
     let wo_id = work_order(&a, "OT-HS-SYNC", "in_progress").await;
+    // The other PC refuses work in progress that does not say when it started.
+    exec(
+        &a,
+        "UPDATE work_orders SET actual_start = updated_at WHERE id = ?",
+        vec![wo_id.into()],
+    )
+    .await;
     let unit = unit_id(&a).await;
     let asked =
         non_stock::create_wo_non_stock_purchase(&a, request(wo_id, "Joint torique 212", unit, 3.0, Some(40.0)), buyer)
@@ -1047,8 +1054,15 @@ async fn hors_stock_purchase_lines_refused_before_the_update_are_applied_after_i
     }
     assert_eq!(open_conflicts(&b).await, 2);
 
+    // The next synchronisation after the update, as the program runs it; no one touches the conflicts.
     server.release("B");
-    sync_clean(&mut server, "B", &b).await;
+    server.exchange("B", &b).await;
+    let report = crate::sync::materialize::materialize_inbox(&b, 200, true)
+        .await
+        .expect("materialize");
+    assert!(report.errors.is_empty(), "{:?}", report.errors);
+    assert_eq!(report.deferred, 0, "nothing waits any more");
+    assert_eq!(open_conflicts(&b).await, 0);
     assert_eq!(lines_naming(&b, &part_sync).await, (1, 1));
     assert_eq!(
         scalar_i64(
@@ -1060,4 +1074,85 @@ async fn hors_stock_purchase_lines_refused_before_the_update_are_applied_after_i
         .await,
         2
     );
+}
+
+/// A part asked for while both PCs were connected, then ordered, received and its work order closed
+/// on A while B was off: B receives all of it at once. The request reads as not ordered until the
+/// order line is applied, so the close waits for it instead of being refused, then applies.
+#[tokio::test]
+async fn a_close_received_with_the_order_of_its_hors_stock_part_waits_for_it() {
+    let TwoPcs {
+        mut server,
+        a,
+        b,
+        wo_id,
+        buyer,
+        admin,
+        asked,
+        part_sync,
+    } = asked_on_a().await;
+    sync_clean(&mut server, "A", &a).await;
+    sync_clean(&mut server, "B", &b).await;
+    assert_eq!(lines_naming(&b, &part_sync).await, (1, 0), "B knows the request");
+
+    let po = order(&a, &asked.requisition, buyer, admin).await;
+    receive(&a, &po, asked.article.id, 3.0, admin).await;
+    assert_eq!(
+        non_stock::open_purchase_line_count(&a, wo_id).await.expect("open"),
+        0,
+        "nothing open on A: the close is allowed there"
+    );
+    exec(
+        &a,
+        "INSERT INTO work_order_verifications (work_order_id, verified_by_id, verified_at, result,
+             return_to_service_confirmed)
+         VALUES (?, ?, strftime('%Y-%m-%dT%H:%M:%SZ','now'), 'pass', 1)",
+        vec![wo_id.into(), admin.into()],
+    )
+    .await;
+    // Preventive work: no failure coding is asked of it.
+    exec(
+        &a,
+        "UPDATE work_orders
+         SET type_id = (SELECT v.id FROM reference_values v JOIN reference_sets s ON s.id = v.set_id
+                          JOIN reference_domains d ON d.id = s.domain_id
+                         WHERE d.code = 'WORK.ORDER_TYPES' AND v.code = 'preventive'),
+             status_id = (SELECT id FROM work_order_statuses WHERE code = 'closed'),
+             active_labor_hours = 1.5,
+             mechanically_completed_at = strftime('%Y-%m-%dT%H:%M:%SZ','now'),
+             closed_at = strftime('%Y-%m-%dT%H:%M:%SZ','now'),
+             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now'),
+             row_version = row_version + 1
+         WHERE id = ?",
+        vec![wo_id.into()],
+    )
+    .await;
+    sync_clean(&mut server, "A", &a).await;
+
+    let status_on_b = || {
+        text(
+            &b,
+            "SELECT s.code FROM work_orders w JOIN work_order_statuses s ON s.id = w.status_id
+              WHERE w.code = 'OT-HS-SYNC'",
+            vec![],
+        )
+    };
+    // One pass: the work order comes before the order line, and waits.
+    let report = server.exchange("B", &b).await;
+    assert!(
+        report.materialized.errors.is_empty(),
+        "{:?}",
+        report.materialized.errors
+    );
+    assert_eq!(open_conflicts(&b).await, 0, "the close is not refused");
+    assert_eq!(status_on_b().await, "in_progress");
+    assert_eq!(lines_naming(&b, &part_sync).await, (1, 1));
+
+    // The program's run goes over the waiting rows again.
+    let report = crate::sync::materialize::materialize_inbox(&b, 200, true)
+        .await
+        .expect("materialize");
+    assert!(report.errors.is_empty(), "{:?}", report.errors);
+    assert_eq!(open_conflicts(&b).await, 0);
+    assert_eq!(status_on_b().await, "closed");
 }

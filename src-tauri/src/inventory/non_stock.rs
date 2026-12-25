@@ -247,6 +247,27 @@ pub async fn book_receipt_to_work_order<C: ConnectionTrait>(
 
 // ── Synchronisation ──────────────────────────────────────────────────────────────────────────
 
+/// Whether an order line received for a part of this work order still waits to be applied while the
+/// request line it was made from is here: until then the request reads as not ordered
+/// ([`OPEN_PURCHASE_SQL`]) whatever became of the order. The request line being here means its part
+/// line is too, so the order line never waits for this work order in return.
+pub(crate) async fn order_line_still_arriving<C: ConnectionTrait>(conn: &C, work_order_id: i64) -> AppResult<bool> {
+    Ok(conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT 1 AS hit FROM sync_inbox i
+             JOIN procurement_requisition_lines prl
+               ON prl.entity_sync_id = json_extract(i.payload_json, '$.requisition_line_sync_id')
+             JOIN work_order_parts wop ON wop.id = prl.demand_source_line_id
+             WHERE i.entity_type = 'purchase_order_lines' AND i.apply_status IN ('pending', 'deferred')
+               AND i.operation NOT IN ('delete', 'archive') AND wop.work_order_id = ?
+             LIMIT 1",
+            [work_order_id.into()],
+        ))
+        .await?
+        .is_some())
+}
+
 /// How an earlier version refused a received purchase line naming its work-order line
 /// (`sync::row_codec`): it took the column for one that is never filled.
 const LINE_REFUSED_BEFORE_UPDATE: &str = "demand_source_line_id: a value was sent for a reference that must stay empty";
