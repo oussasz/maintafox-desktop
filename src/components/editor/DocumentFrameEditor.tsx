@@ -49,7 +49,11 @@ import {
   type DocumentField,
 } from "@/export/templates/document-page";
 import { FRAME_LAYOUTS, applyFrameLayout } from "@/lib/document-frame-layout";
-import { headerPicture, headerPictureHtml } from "@/lib/document-header-image";
+import {
+  type HeaderPictureProblem,
+  headerPicture,
+  headerPictureHtml,
+} from "@/lib/document-header-image";
 
 export type FramePart = "header" | "footer";
 
@@ -63,7 +67,7 @@ export interface DocumentFrameEditorProps {
   logo: string | null;
   disabled?: boolean;
   /** A picture could not be shrunk enough to fit: it was not added. */
-  onImageRejected: () => void;
+  onImageRejected: (problem: HeaderPictureProblem) => void;
 }
 
 const FONT_SIZES = [7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36];
@@ -224,11 +228,11 @@ export function DocumentFrameEditor({
     [t],
   );
 
-  /** Inserts a picture re-encoded to fit; one message when it cannot fit. */
+  /** Inserts a picture re-encoded to fit; one message with the reason when it cannot. */
   async function insertPicture(editor: Editor, source: Blob | string, alt: string) {
     const picture = await headerPicture(source);
-    if (!picture) {
-      handlers.current.onImageRejected();
+    if ("problem" in picture) {
+      handlers.current.onImageRejected(picture.problem);
       return;
     }
     editor
@@ -337,7 +341,9 @@ export function DocumentFrameEditor({
 
   const applyLayout = async (layout: (typeof FRAME_LAYOUTS)[number]) => {
     const own = part === "header" && logo ? await headerPicture(logo) : null;
-    const logoHtml = own ? headerPictureHtml(own, t("documentHeader.logoLabel")) : null;
+    if (own && "problem" in own) handlers.current.onImageRejected(own.problem);
+    const logoHtml =
+      own && "src" in own ? headerPictureHtml(own, t("documentHeader.logoLabel")) : null;
     chain()
       .setContent(applyFrameLayout(editor.getHTML(), layout, logoHtml), {
         emitUpdate: true,

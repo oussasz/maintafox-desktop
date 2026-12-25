@@ -135,7 +135,12 @@
     "saveError": "Failed to save document header",
     "loadError": "Failed to load document header",
     "imageRejectedTitle": "Image not added to the header",
-    "imageRejectedBody": "This image is too heavy for the header, even shrunk (limit: {{max_kb}} KB per image). Choose a smaller image.",
+    "imageProblems": {
+      "tooHeavy": "This image is too heavy for the header, even shrunk (limit: {{max_kb}} KB per image). Choose a smaller image.",
+      "unreadable": "This file is empty, damaged, or not a picture. Choose another file.",
+      "conversion": "This PC could not prepare the picture for printing. Restart Maintafox, then try again."
+    },
+    "logoNotPrinted": "Company logo missing from documents",
     "invalidShape": "Stored header value is invalid. Resetting to an empty template.",
     "toolbar": {
       "bold": "Bold",

@@ -23,8 +23,7 @@ vi.mock("@/services/product-license-service", () => ({
 }));
 vi.mock("@/lib/document-header-image", async (original) => ({
   ...(await original<object>()),
-  headerPicture: (url: string) => Promise.resolve({ dataUrl: url, width: 64, height: 32 }),
-  headerPictureHtml: (picture: { dataUrl: string }) => `<img src="${picture.dataUrl}" width="64">`,
+  headerPicture: (url: string) => Promise.resolve({ src: url, width: 64 }),
 }));
 /** The editor itself has its own tests; here it is two plain text fields. */
 vi.mock("@/components/editor/DocumentFrameEditor", () => ({
@@ -32,6 +31,7 @@ vi.mock("@/components/editor/DocumentFrameEditor", () => ({
     headerHtml: string;
     footerHtml: string;
     onChange: (part: string, html: string) => void;
+    onImageRejected: (problem: string) => void;
   }) => (
     <>
       <output data-testid="header">{props.headerHtml}</output>
@@ -43,6 +43,9 @@ vi.mock("@/components/editor/DocumentFrameEditor", () => ({
       </button>
       <button type="button" onClick={() => props.onChange("footer", "<p>RC 00</p>")}>
         write footer
+      </button>
+      <button type="button" onClick={() => props.onImageRejected("unreadable")}>
+        reject picture
       </button>
     </>
   ),
@@ -108,5 +111,13 @@ describe("what the header and footer panel stores", () => {
     act(() => useCompanyLogoStore.setState({ logo }));
     await waitFor(() => expect(screen.getByTestId("header").textContent).toContain("base64,NEW"));
     expect(setSetting).not.toHaveBeenCalled();
+  });
+
+  it("gives the true reason when a picture cannot be placed", async () => {
+    render(<DocumentHeaderSettingsPanel onToast={onToast} />);
+    fireEvent.click(await screen.findByText("reject picture"));
+    expect(onToast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ description: expect.stringContaining("abîmé") as string }),
+    );
   });
 });
