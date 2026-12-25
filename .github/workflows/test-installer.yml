@@ -180,6 +180,10 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         run: |
           set -euo pipefail
+          # Held to 14 GiB as in ci.yml (PR 579): the runner keeps its own memory and is not lost.
+          if sudo mkdir -p /sys/fs/cgroup/build && echo 14G | sudo tee /sys/fs/cgroup/build/memory.max >/dev/null \
+             && echo $$ | sudo tee /sys/fs/cgroup/build/cgroup.procs >/dev/null; then echo "Build held to 14 GB."
+          else echo "::warning::The build memory could not be limited."; fi
           conf="$RUNNER_TEMP/test.conf.json"
           printf '%s\n' '{"bundle":{"createUpdaterArtifacts":false}}' > "$conf"
           pnpm tauri build --bundles appimage --config "$conf"
