@@ -412,7 +412,6 @@ export function WoDetailDialog({
                   wo={wo}
                   canEdit={can(P.OT_EDIT)}
                   canApprove={can(P.OT_APPROVE)}
-                  canReadRules={canGlobal(P.ADM_SETTINGS)}
                   userId={sessionInfo?.user_id ?? null}
                   onChanged={(updated) => void reopenWo(updated.id)}
                 />

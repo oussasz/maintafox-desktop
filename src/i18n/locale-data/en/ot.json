@@ -1027,6 +1027,13 @@
     "closureWarning": "Closure is irreversible (except via supervised reopen flow).",
     "pinLabel": "PIN code (step-up auth)",
     "pinPlaceholder": "Enter PIN…",
+    "otherVerifier": {
+      "title": "What to do",
+      "account": "Choose someone who neither did this work nor was responsible for it. If they have no account, an administrator creates it in \"Users & roles\": the \"Maintenance technician\" role is enough.",
+      "signIn": "That person signs in, opens this work order and verifies it. Their first sign-in on this PC needs the network.",
+      "close": "Then the person who closes work orders comes back to close this one.",
+      "openUsers": "Open Users & roles"
+    },
     "blockingConditions": "Blocking conditions:",
     "mechCompleteBlocked": "Mechanical completion blocked.",
     "noDowntimeProductionHint": "Production impact is recorded. Add a downtime segment or attest no production downtime with a justification (minimum 8 characters).",

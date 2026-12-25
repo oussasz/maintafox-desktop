@@ -52,6 +52,7 @@ import {
 import { StatusChip } from "@/components/ui/status-chip";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { OtherVerifierHelp } from "@/components/wo/OtherVerifierHelp";
 import { WoCodingAssist } from "@/components/wo/WoCodingAssist";
 import {
   WoCompletionGatesChecklist,
@@ -193,6 +194,11 @@ const LIFTED_BY_A_RULE = new Set([
 const liftedByARule = (reasons: readonly RefusalReason[]) =>
   reasons.some((r) => r.code != null && LIFTED_BY_A_RULE.has(r.code));
 
+/** A permit or safety order: always verified by another person (`wo::self_verification`). */
+const ALWAYS_ANOTHER_PERSON = "GATE_CLOSEOUT_VERIFIER_ALWAYS_OTHER";
+const needsAnotherPerson = (reasons: readonly RefusalReason[]) =>
+  reasons.some((r) => r.code === ALWAYS_ANOTHER_PERSON);
+
 function ErrorBanner({ message }: { message: string }) {
   return (
     <div
@@ -310,6 +316,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   const [verificationError, setVerificationError] = useState<{
     title: string;
     lifted: boolean;
+    anotherPerson: boolean;
   } | null>(null);
 
   // ── S4 — Close ────────────────────────────────────────────────────────
@@ -710,6 +717,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
         setVerificationError({
           title: reasons.map((r) => r.text).join(" ") || describeAppError(err).title,
           lifted: liftedByARule(reasons),
+          anotherPerson: needsAnotherPerson(reasons),
         });
       })
       .finally(() => setSavingVerification(false));
@@ -1440,6 +1448,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
                     <WorkingRulesLink />
                   </div>
                 ) : null}
+                {verificationError?.anotherPerson ? <OtherVerifierHelp /> : null}
 
                 <Button
                   onClick={() => setConfirmAction("verify")}

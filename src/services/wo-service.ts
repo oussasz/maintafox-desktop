@@ -754,6 +754,7 @@ const DepannageTimesSchema = z.object({
   active_repair_hours: z.number().nullable(),
   restore_hours: z.number().nullable(),
   stopped_hours: z.number().nullable(),
+  approved_at_close: z.boolean(),
 });
 
 /** The times of a dépannage (response, active repair, time to restore); null: not a dépannage. */

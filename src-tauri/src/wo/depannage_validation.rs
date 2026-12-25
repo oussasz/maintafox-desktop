@@ -195,6 +195,10 @@ pub(crate) async fn mark_auto_approved(conn: &impl ConnectionTrait, wo_id: i64) 
 ///   close);
 /// - `stopped_hours`: when the machine was stopped at the breakdown, breakdown → return to service
 ///   (else the downtime segments recorded tell it).
+///
+/// `approved_at_close` says what the close will do about the validation ([`close_validation`]): true
+/// when nobody validated the dépannage and the rule of its site approves it automatically. Whoever
+/// sees the work order reads it, so a technician and an administrator are told the same.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct DepannageTimes {
     pub breakdown_at: Option<String>,
@@ -204,6 +208,7 @@ pub struct DepannageTimes {
     pub active_repair_hours: Option<f64>,
     pub restore_hours: Option<f64>,
     pub stopped_hours: Option<f64>,
+    pub approved_at_close: bool,
 }
 
 pub(crate) fn hours_between(from: Option<&str>, to: Option<&str>) -> Option<f64> {
@@ -273,6 +278,7 @@ pub async fn depannage_times(conn: &impl ConnectionTrait, wo_id: i64) -> AppResu
         breakdown_at: breakdown,
         downtime_start,
         restored_at,
+        approved_at_close: close_validation(conn, wo_id).await? == CloseValidation::AutoApproved,
     }))
 }
 

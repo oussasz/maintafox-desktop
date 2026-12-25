@@ -20,8 +20,6 @@ const svc = vi.hoisted(() => ({
   validateDepannageWo: vi.fn(),
 }));
 vi.mock("@/services/wo-service", () => svc);
-const rules = vi.hoisted(() => ({ listSiteSettings: vi.fn() }));
-vi.mock("@/services/settings-service", () => rules);
 
 const base = {
   id: 7,
@@ -36,42 +34,47 @@ const base = {
   validation_auto_approved: null,
 } as unknown as WorkOrder;
 
+const TIMES = {
+  breakdown_at: "2026-11-01T08:00:00Z",
+  downtime_start: "2026-11-01T08:00:00Z",
+  restored_at: null,
+  response_hours: 1.5,
+  active_repair_hours: null,
+  restore_hours: null,
+  stopped_hours: null,
+  approved_at_close: false,
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
-  svc.getDepannageTimes.mockResolvedValue({
-    breakdown_at: "2026-11-01T08:00:00Z",
-    downtime_start: "2026-11-01T08:00:00Z",
-    restored_at: null,
-    response_hours: 1.5,
-    active_repair_hours: null,
-    restore_hours: null,
-    stopped_hours: null,
-  });
+  svc.getDepannageTimes.mockResolvedValue(TIMES);
 });
 
 describe("WoDepannageFacts", () => {
-  it("asks for nobody else when the site approves the dépannage at the close", async () => {
-    rules.listSiteSettings.mockResolvedValue([{ site_node_id: 5, value: true }]);
-    const wo = { ...base, entity_id: 5 } as unknown as WorkOrder;
-    render(
-      <WoDepannageFacts wo={wo} canEdit canApprove canReadRules userId={1} onChanged={vi.fn()} />,
-    );
+  it.each([
+    ["the administrator who started it", { canApprove: true, userId: 1 }],
+    ["a technician without the approval right", { canApprove: false, userId: 2 }],
+  ])("tells %s that the site approves it at the close", async (_who, person) => {
+    svc.getDepannageTimes.mockResolvedValue({ ...TIMES, approved_at_close: true });
+    render(<WoDepannageFacts wo={base} canEdit {...person} onChanged={vi.fn()} />);
     expect(await screen.findByText("depannage.validation.autoAtClose")).toBeInTheDocument();
+    expect(screen.queryByText("depannage.validation.pending")).toBeNull();
     expect(screen.queryByText("depannage.validation.notStarter")).toBeNull();
     expect(screen.queryByText("depannage.validation.badgeToValidate")).toBeNull();
-    expect(rules.listSiteSettings).toHaveBeenCalledWith("wo.depannage.auto_validation");
   });
 
-  it("keeps asking for an approver when the site does not have the rule", async () => {
-    rules.listSiteSettings.mockResolvedValue([{ site_node_id: 5, value: null }]);
-    const wo = { ...base, entity_id: 5 } as unknown as WorkOrder;
-    render(
-      <WoDepannageFacts wo={wo} canEdit canApprove canReadRules userId={1} onChanged={vi.fn()} />,
-    );
-    await waitFor(() => expect(rules.listSiteSettings).toHaveBeenCalled());
-    expect(screen.getByText("depannage.validation.notStarter")).toBeInTheDocument();
-    expect(screen.getByText("depannage.validation.pending")).toBeInTheDocument();
-  });
+  it.each([
+    ["the administrator who started it", { canApprove: true, userId: 1 }],
+    ["a technician without the approval right", { canApprove: false, userId: 2 }],
+  ])(
+    "tells %s that an approver is awaited when the site has no such rule",
+    async (_who, person) => {
+      render(<WoDepannageFacts wo={base} canEdit {...person} onChanged={vi.fn()} />);
+      expect(await screen.findByTestId("wo-depannage-times")).toBeInTheDocument();
+      expect(screen.getByText("depannage.validation.pending")).toBeInTheDocument();
+      expect(screen.queryByText("depannage.validation.autoAtClose")).toBeNull();
+    },
+  );
 
   it("shows a dépannage to validate and lets another approver validate it", async () => {
     const updated = { ...base, row_version: 4, validated_by_id: 2 } as unknown as WorkOrder;

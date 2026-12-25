@@ -1027,6 +1027,13 @@
     "closureWarning": "La fermeture est irréversible (sauf via le flux de réouverture supervisé).",
     "pinLabel": "Code PIN (authentification renforcée)",
     "pinPlaceholder": "Saisir le PIN…",
+    "otherVerifier": {
+      "title": "Que faire ?",
+      "account": "Choisissez une personne qui n'a pas fait ce travail et n'en était pas responsable. Si elle n'a pas de compte, un administrateur le crée dans « Utilisateurs et rôles » : le rôle « Technicien de maintenance » suffit.",
+      "signIn": "Cette personne se connecte, ouvre cet OT et le vérifie. Sa première connexion sur ce poste demande le réseau.",
+      "close": "Ensuite, la personne qui clôture les OT revient fermer celui-ci.",
+      "openUsers": "Ouvrir Utilisateurs et rôles"
+    },
     "blockingConditions": "Conditions bloquantes :",
     "mechCompleteBlocked": "La fin des travaux est bloquée.",
     "noDowntimeProductionHint": "Impact production enregistré. Ajoutez un segment d'arrêt ou atteste l'absence d'arrêt production avec une justification (minimum 8 caractères).",

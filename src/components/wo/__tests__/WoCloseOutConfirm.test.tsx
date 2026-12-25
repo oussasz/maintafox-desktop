@@ -50,6 +50,9 @@ beforeAll(async () => {
 vi.mock("@/components/settings/WorkingRulesLink", () => ({
   WorkingRulesLink: () => <button type="button">workingRulesLink</button>,
 }));
+vi.mock("@/components/wo/OtherVerifierHelp", () => ({
+  OtherVerifierHelp: () => <p>otherVerifierHelp</p>,
+}));
 const closeout = vi.hoisted(() => ({
   saveFailureDetail: vi.fn(),
   saveVerification: vi.fn(),
@@ -218,8 +221,24 @@ describe("WoCloseOutPanel close confirmation", () => {
     fireEvent.click(screen.getByRole("button", { name: enOt.closeout.submitVerification }));
     fireEvent.click(await screen.findByRole("button", { name: enOt.closeout.confirmVerifyAction }));
     expect(await screen.findByText("workingRulesLink")).toBeInTheDocument();
+    expect(screen.queryByText("otherVerifierHelp")).toBeNull();
     // The reason itself, not only "Action not possible".
     expect(screen.getByText(/someone else must verify it/)).toBeInTheDocument();
+  });
+
+  it("says what to do, and offers no rule, when a permit or safety order needs another person", async () => {
+    closeout.saveVerification.mockRejectedValue({
+      code: "VALIDATION_FAILED",
+      message: "Validation failed",
+      details: [{ message: "refused", code: "GATE_CLOSEOUT_VERIFIER_ALWAYS_OTHER", params: {} }],
+    });
+    render(<WoCloseOutPanel wo={WO} canEdit onClosed={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("radio", { name: enOt.closeout.resultFail }));
+    fireEvent.click(screen.getByRole("button", { name: enOt.closeout.submitVerification }));
+    fireEvent.click(await screen.findByRole("button", { name: enOt.closeout.confirmVerifyAction }));
+    expect(await screen.findByText("otherVerifierHelp")).toBeInTheDocument();
+    expect(screen.getByText(/no rule lifts this/)).toBeInTheDocument();
+    expect(screen.queryByText("workingRulesLink")).toBeNull();
   });
 
   it("says why a reopening is refused, not only that it is", async () => {
