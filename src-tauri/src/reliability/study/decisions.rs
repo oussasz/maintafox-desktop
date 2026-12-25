@@ -12,6 +12,8 @@
 //! approved by its own proposer is flagged `self_approved` wherever it is listed, and the same rule
 //! is checked when a decision arrives by synchronisation (`inbound_self_approval_check`).
 
+use std::collections::HashSet;
+
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, QueryResult, Statement, TransactionTrait};
 
 use crate::errors::{AppError, AppResult};
@@ -19,15 +21,17 @@ use crate::reliability::rcm_loop::{
     create_pm_revision_from_source_in, create_wo_from_source_in, PmRevisionFromSourceInput, WoFromSourceInput,
     SOURCE_RELIABILITY_DECISION,
 };
-use crate::reliability::study::analysis::{life_analysis, meter_counts_hours, operating_ratios};
+use crate::reliability::study::analysis::{counts_in_trend, life_analysis, meter_counts_hours, operating_ratios};
 use crate::reliability::study::clock::parse_instant_opt;
 use crate::reliability::study::domain::{
     ApproverOption, CreateDecisionInput, DecideDecisionInput, DecisionEffect, DecisionEvidence, LifeAnalysisRequest,
     StudyDecision, DECISION_MODIFICATION_WO, DECISION_ONE_OFF_WO, DECISION_PM_INTERVAL, STATUS_APPLIED,
     STATUS_APPROVED, STATUS_PROPOSED, STATUS_REJECTED,
 };
+use crate::reliability::study::fleet_kpis::{FleetScope, FAILURE_DATE_SQL};
+use crate::reliability::study::observation::observations;
 use crate::reliability::study::pm_interval::PlanTrigger;
-use crate::reliability::study::records::{failures_since, study_clocks, BASIS_OPERATING};
+use crate::reliability::study::records::{failures_since, study_clocks, BuiltDataset, BASIS_OPERATING};
 use crate::reliability::study::store::{get, get_study, opt_f64, opt_i64, opt_str, STUDY_ACTIVE};
 
 /// An effect is measured once the scope has run at least this multiple of the MTBF before, or
@@ -232,6 +236,63 @@ fn map_decision(r: &QueryResult, effect: DecisionEffect) -> AppResult<StudyDecis
         sync_refused_at: get(r, "sync_refused_at")?,
         sync_refused_reason: get(r, "sync_refused_reason")?,
         row_version: get(r, "row_version")?,
+    })
+}
+
+/// "MTBF before" of a new decision; it is stored with it and never worked out again.
+struct Baseline {
+    failures: i64,
+    hours: f64,
+    mtbf_hours: Option<f64>,
+}
+
+/// MTBF of the study's equipment before a decision, in the study's time base: the hours of the
+/// observed part of the study period ([`observations`], as in every live MTBF) / the failures of the
+/// study that fall in it, those of unknown age included: they have no place in the Weibull, but
+/// leaving them out here would raise the MTBF, and the MTBF after counts them. The failure that
+/// starts the clock of an equipment is not counted, and no MTBF is given when no equipment was
+/// observed for the shortest window that gives one.
+async fn baseline_of(db: &DatabaseConnection, built: &BuiltDataset) -> AppResult<Baseline> {
+    let scope = FleetScope {
+        start: built.period_start,
+        end: built.period_end,
+        equipment_class_id: None,
+        org_node_id: None,
+    };
+    let observed = observations(db, &scope).await?;
+    let used: HashSet<i64> = built
+        .dataset
+        .records
+        .iter()
+        .filter(|r| counts_in_trend(r))
+        .filter_map(|r| r.failure_event_id)
+        .collect();
+    let (mut failures, mut hours, mut long_enough) = (0_i64, 0.0, false);
+    for (id, clock) in &built.clocks {
+        let Some(o) = observed.get(id) else {
+            continue;
+        };
+        hours += clock.hours_between(o.start, o.end);
+        long_enough |= o.long_enough();
+        let from = if o.opening_failures > 0 { ">" } else { ">=" };
+        let rows = db
+            .query_all(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                format!(
+                    "SELECT fe.id FROM failure_events fe WHERE fe.equipment_id = ?
+                       AND {FAILURE_DATE_SQL} {from} datetime(?) AND {FAILURE_DATE_SQL} <= datetime(?)"
+                ),
+                [(*id).into(), o.start.to_rfc3339().into(), o.end.to_rfc3339().into()],
+            ))
+            .await?;
+        for r in &rows {
+            failures += i64::from(used.contains(&get::<i64>(r, "id")?));
+        }
+    }
+    Ok(Baseline {
+        failures,
+        hours,
+        mtbf_hours: (long_enough && failures > 0 && hours > 0.0).then(|| hours / failures as f64),
     })
 }
 
@@ -567,12 +628,7 @@ async fn record_decision(
         rpn,
         rcm_tactic,
     };
-    // MTBF of the scope before the decision: study hours / failures used (all study equipment,
-    // or the equipment the decision acts on).
-    let baseline_failures = built.failures_used;
-    let baseline_hours = built.total_hours;
-    let baseline_mtbf =
-        (baseline_failures > 0 && baseline_hours > 0.0).then(|| baseline_hours / baseline_failures as f64);
+    let baseline = baseline_of(db, &built).await?;
 
     let ts = crate::clock::now().to_rfc3339();
     let sync_id = crate::sync::identity::new_entity_sync_id();
@@ -600,9 +656,9 @@ async fn record_decision(
             opt_str(wo_type),
             justification.into(),
             serde_json::to_string(&evidence)?.into(),
-            opt_f64(baseline_mtbf),
-            baseline_failures.into(),
-            baseline_hours.into(),
+            opt_f64(baseline.mtbf_hours),
+            baseline.failures.into(),
+            baseline.hours.into(),
             opt_i64(input.approver_id),
             actor_id.into(),
             ts.clone().into(),

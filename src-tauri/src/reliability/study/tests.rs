@@ -2612,6 +2612,9 @@ async fn hours_start_when_the_equipment_is_first_known() {
     let own = figures(&f, f.p101).await;
     close(own.mtbf_hours.expect("mtbf"), 146.0 * 24.0 / 3.0, 1e-6);
     close(own.mttr_hours.expect("mttr"), 8.0, 1e-6);
+    let mtbf = 146.0 * 24.0 / 3.0;
+    close(own.availability_operational.expect("A_o"), mtbf / (mtbf + 8.0), 1e-9);
+    assert!(own.availability_inherent.expect("A_i") >= own.availability_operational.expect("A_o"));
 }
 
 /// The failure that starts the clock stays in the number of failures and the restore time, not in
@@ -2666,6 +2669,113 @@ async fn the_failure_that_starts_the_clock_is_not_in_the_mtbf() {
     let o = own.observed.clone().expect("observed");
     assert_eq!(o.since.as_deref(), Some("2025-04-01T00:00:00+00:00"));
     assert_eq!((own.failures, o.mtbf_failures), (2, 2));
+}
+
+/// A study of the pumps over [`year_2025`].
+async fn study_2025(f: &Fixture, equipment_ids: Vec<i64>) -> i64 {
+    create_study(
+        &f.db,
+        CreateStudyInput {
+            title: None,
+            equipment_ids,
+            period_start: "2024-12-25T00:00:00Z".into(),
+            period_end: "2025-12-25T00:00:00Z".into(),
+            failure_mode_id: None,
+            accept_mixed_classes: false,
+            method: None,
+        },
+        f.admin,
+    )
+    .await
+    .expect("study")
+    .id
+}
+
+/// The "MTBF before" of a new decision follows the observed period: no hours before the first
+/// trace, the failure that starts the clock not counted, no value under 90 days. A decision already
+/// stored keeps its own.
+#[tokio::test]
+async fn the_mtbf_before_a_new_decision_follows_the_observed_period() {
+    let f = setup().await;
+    let m = Some(f.mode_id);
+    entered(&f, f.p101, "2025-11-01T00:00:00+00:00").await;
+    failure(&f.db, "open", f.p101, "2025-05-01T00:00:00Z", None, m, None, 6.0).await;
+    failure(&f.db, "next", f.p101, "2025-08-01T00:00:00Z", None, m, None, 6.0).await;
+    let study = study_2025(&f, vec![f.p101]).await;
+    let stored = |id: i64| {
+        let db = f.db.clone();
+        async move {
+            let r = db
+                .query_one(Statement::from_string(
+                    DbBackend::Sqlite,
+                    format!(
+                        "SELECT baseline_failures AS n, baseline_exposure_hours AS h, baseline_mtbf_hours AS m \
+                         FROM reliability_study_decisions WHERE id = {id}"
+                    ),
+                ))
+                .await
+                .expect("query")
+                .expect("decision");
+            (
+                r.try_get::<i64>("", "n").expect("n"),
+                r.try_get::<f64>("", "h").expect("h"),
+                r.try_get::<Option<f64>>("", "m").expect("m"),
+            )
+        }
+    };
+
+    // May 1 (the failure that starts the clock) to December 25: 238 days, one failure.
+    let first = wo_decision(&f, study, None).await;
+    let (n, h, mtbf) = stored(first.id).await;
+    assert_eq!(n, 1);
+    close(h, 238.0 * 24.0, 1e-6);
+    close(mtbf.expect("mtbf"), 238.0 * 24.0, 1e-6);
+    close(first.effect.mtbf_before.expect("before"), 238.0 * 24.0, 1e-6);
+
+    // Without its earlier traces the pump is followed from November 1: 54 days, no MTBF.
+    exec(&f.db, "DELETE FROM failure_events").await;
+    failure(&f.db, "late", f.p101, "2025-11-20T00:00:00Z", None, m, None, 6.0).await;
+    let second = wo_decision(&f, study, None).await;
+    let (n, h, mtbf) = stored(second.id).await;
+    assert_eq!((n, mtbf), (1, None));
+    close(h, 54.0 * 24.0, 1e-6);
+    assert!(second.effect.mtbf_before.is_none());
+    close(stored(first.id).await.2.expect("kept"), 238.0 * 24.0, 1e-6);
+
+    // With a pump followed all year, both count: 365 + 54 days, one failure.
+    let both = study_2025(&f, vec![f.p101, f.p102]).await;
+    let (n, h, mtbf) = stored(wo_decision(&f, both, None).await.id).await;
+    assert_eq!(n, 1);
+    close(h, 419.0 * 24.0, 1e-6);
+    close(mtbf.expect("mtbf"), 419.0 * 24.0, 1e-6);
+}
+
+/// The pooled repair time of a study needs one equipment observed for 90 days; then every repair
+/// counts.
+#[tokio::test]
+async fn the_repair_time_of_a_study_needs_an_equipment_observed_long_enough() {
+    let f = setup().await;
+    let m = Some(f.mode_id);
+    entered(&f, f.p101, "2025-11-01T00:00:00+00:00").await;
+    // Active repair time = half the downtime in these records.
+    failure(&f.db, "a", f.p101, "2025-11-20T00:00:00Z", None, m, None, 8.0).await;
+    let pooled = |id: i64| {
+        let db = f.db.clone();
+        async move {
+            let study = crate::reliability::study::store::get_study(&db, id)
+                .await
+                .expect("study");
+            crate::reliability::study::system_model::load_source_data(&db, &study)
+                .await
+                .expect("sources")
+                .0
+                .study_mttr_hours
+        }
+    };
+    let alone = study_2025(&f, vec![f.p101]).await;
+    assert_eq!(pooled(alone).await, None);
+    let both = study_2025(&f, vec![f.p101, f.p102]).await;
+    close(pooled(both).await.expect("pooled"), 4.0, 1e-9);
 }
 
 /// Dates that cannot be a trace do not move the start: an event in the future, or before the

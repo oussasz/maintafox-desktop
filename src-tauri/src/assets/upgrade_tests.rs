@@ -850,7 +850,7 @@ async fn registry_strip_reads_reference_tags_and_module_open_rules() {
 }
 
 #[tokio::test]
-async fn life_summary_availability_is_the_latest_reliability_snapshot_not_the_health_score() {
+async fn life_summary_availability_is_the_live_figure_not_a_stored_one_nor_the_health_score() {
     let db = setup().await;
     let site = site_with_cost_center(&db).await;
     let asset = identity::create_asset(&db, payload("PMP-AV1", site, None), 1)
@@ -862,28 +862,47 @@ async fn life_summary_availability_is_the_latest_reliability_snapshot_not_the_he
     assert_eq!(
         (none.availability_percent, none.availability_period_end),
         (None, None),
-        "no reliability analysis: no availability (never the health score)"
+        "no failure counted: no availability (never the health score)"
     );
-    for (sid, end, availability) in [
-        ("av-1", "2026-08-31T00:00:00Z", 0.91),
-        ("av-2", "2026-09-30T00:00:00Z", 0.97),
+    assert!(
+        none.availability_available_from.is_some(),
+        "entered today: the date it will have one"
+    );
+
+    // In Maintafox for three years, one failure restored after 10 h; a stored snapshot is not read.
+    for sql in [
+        format!(
+            "UPDATE equipment SET created_at = datetime('now', '-3 years') WHERE id = {}",
+            asset.id
+        ),
+        format!(
+            "INSERT INTO reliability_kpi_snapshots (entity_sync_id, equipment_id, period_start, period_end, \
+             availability, event_count, data_quality_score) \
+             VALUES ('av-1', {}, '2026-01-01T00:00:00Z', '2026-09-30T00:00:00Z', 0.5, 1, 1.0)",
+            asset.id
+        ),
+        format!(
+            "INSERT INTO failure_events (entity_sync_id, source_type, source_id, equipment_id, failed_at, restored_at, \
+             downtime_duration_hours, is_planned, created_at, updated_at) \
+             VALUES ('av-fe', 'manual', 1, {}, datetime('now', '-50 days'), \
+             datetime('now', '-50 days', '+10 hours'), 10.0, 0, datetime('now'), datetime('now'))",
+            asset.id
+        ),
     ] {
-        exec(
-            &db,
-            &format!(
-                "INSERT INTO reliability_kpi_snapshots (entity_sync_id, equipment_id, period_start, period_end, \
-                 availability, event_count, data_quality_score) \
-                 VALUES ('{sid}', {id}, '2026-01-01T00:00:00Z', '{end}', {availability}, 1, 1.0)",
-                id = asset.id
-            ),
-        )
-        .await;
+        exec(&db, &sql).await;
     }
     let s = crate::assets::history::get_asset_history_summary(&db, asset.id)
         .await
         .expect("summary");
-    assert!((s.availability_percent.expect("availability") - 97.0).abs() < 1e-9);
-    assert_eq!(s.availability_period_end.as_deref(), Some("2026-09-30T00:00:00Z"));
+    let now = crate::clock::now();
+    let start = crate::reliability::study::fleet_kpis::months_before(now, 12);
+    let mtbf = (now - start).num_seconds() as f64 / 3600.0;
+    let availability = s.availability_percent.expect("availability");
+    assert!(
+        (availability - 100.0 * mtbf / (mtbf + 10.0)).abs() < 1e-3,
+        "{availability}"
+    );
+    assert!(s.availability_period_end.is_some() && s.availability_available_from.is_none());
 
     // The status list carries its availability tags for the screens.
     crate::assets::taxonomy_reference::ensure_equipment_taxonomy_reference_integrity(&db)

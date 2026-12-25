@@ -152,6 +152,8 @@ const AssetFiguresSchema = z.object({
   downtime_hours: num,
   mtbf_hours: optNum,
   mttr_hours: optNum,
+  availability_operational: optNum,
+  availability_inherent: optNum,
 });
 
 export type AssetReliabilityFigures = z.infer<typeof AssetFiguresSchema>;

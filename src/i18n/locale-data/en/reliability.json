@@ -321,7 +321,7 @@
     "alpha": "Failure mode ratio α",
     "lambda": "Failure rate λp (per hour)",
     "hours": "Operating time t (hours)",
-    "evidence": "From history: {{mode}} of {{total}} failures for this mode; λp from the KPI snapshot of {{date}}.",
+    "evidence": "From history: {{mode}} of {{total}} failures for this mode; λp calculated over 12 months, to {{date}}.",
     "noEvidence": "No failure history for this mode: enter α and λp.",
     "compute": "Compute",
     "cm": "Mode criticality Cm = {{cm}} — analysis total Cr = {{cr}}",
@@ -1377,10 +1377,12 @@
       "nothingYet": "Nothing yet",
       "effect": {
         "not_applied": "—",
-        "not_yet_measured": "Not measured yet"
+        "not_yet_measured": "Not measured yet",
+        "measured": "MTBF before not available"
       },
       "effectMeasured": "MTBF {{change}} %",
       "effectAtLeast": "MTBF at least {{change}} %",
+      "effectNoBefore": "No equipment of the study had been followed for 90 days, or no failure was counted. MTBF since the decision: {{after}} h",
       "effectDetail": "MTBF before {{before}} h, since the decision {{after}} h ({{failures}} failure(s))",
       "approve": "Approve",
       "reject": "Reject",
@@ -2448,7 +2450,7 @@
         "fit": "Weibull β {{beta}}, η {{eta}} h",
         "noFit": "No fit",
         "mttr": "Study MTTR",
-        "mttrHelp": "Mean time to repair recorded on the study’s equipment; each block can have its own."
+        "mttrHelp": "Mean time to repair recorded on the study’s equipment; each block can have its own. Empty when no equipment was followed for 90 days, or without a failure."
       },
       "assume": {
         "colWhat": "Assumption",

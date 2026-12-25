@@ -16,8 +16,8 @@ use crate::reliability::study::domain::{
     AssetReliabilityFigures, FleetAssetRow, FleetView, FleetViewFilter, ObservedFigures,
 };
 use crate::reliability::study::fleet_kpis::{
-    filter_options, fleet_hours, kpis_of, load_asset_aggs, missing_date_count, outside_service_count, scope_from_sql,
-    AssetAgg, FleetScope, ObservedHours,
+    availability_of, filter_options, fleet_hours, kpis_of, load_asset_aggs, missing_date_count, outside_service_count,
+    scope_from_sql, AssetAgg, FleetScope, ObservedHours,
 };
 use crate::reliability::study::store::get;
 
@@ -47,11 +47,15 @@ fn asset_mtbf(scope: &FleetScope, a: &AssetAgg, hours: &HashMap<i64, ObservedHou
         .then(|| o.hours / o.mtbf_failures as f64)
 }
 
-/// MTTR of one equipment, under the same minimum window.
-fn asset_mttr(scope: &FleetScope, a: &AssetAgg, hours: &HashMap<i64, ObservedHours>) -> Option<f64> {
+/// Mean of `sum` over the restored failures of one equipment, under the same minimum window.
+fn per_restore(scope: &FleetScope, a: &AssetAgg, hours: &HashMap<i64, ObservedHours>, sum: f64) -> Option<f64> {
     let observed = hours.get(&a.equipment_id)?.observed;
-    (!scope.window_too_short() && observed.long_enough() && a.restore_count > 0)
-        .then(|| a.restore_hours / a.restore_count as f64)
+    (!scope.window_too_short() && observed.long_enough() && a.restore_count > 0).then(|| sum / a.restore_count as f64)
+}
+
+/// MTTR of one equipment (mean time to restore).
+fn asset_mttr(scope: &FleetScope, a: &AssetAgg, hours: &HashMap<i64, ObservedHours>) -> Option<f64> {
+    per_restore(scope, a, hours, a.restore_hours)
 }
 
 /// Cost of the work behind the failure records of the scope, per equipment (work-order total
@@ -90,22 +94,47 @@ pub async fn asset_figures(
     period_end: &str,
 ) -> AppResult<AssetReliabilityFigures> {
     let scope = FleetScope::new(period_start, period_end, None, None)?;
-    let aggs = load_asset_aggs(db, &scope).await?;
-    let hours = fleet_hours(db, &scope).await?;
-    let agg = aggs.iter().find(|a| a.equipment_id == equipment_id);
-    Ok(AssetReliabilityFigures {
-        equipment_id,
-        period_start: scope.start.to_rfc3339(),
-        period_end: scope.end.to_rfc3339(),
-        window_too_short: scope.window_too_short(),
-        failures: agg.map_or(0, |a| a.failures),
-        downtime_hours: agg.map_or(0.0, |a| a.downtime),
-        observed: hours
-            .get(&equipment_id)
-            .map(|h| observed_figures(&scope, agg.map_or(0, |a| a.failures), h)),
-        mtbf_hours: agg.and_then(|a| asset_mtbf(&scope, a, &hours)),
-        mttr_hours: agg.and_then(|a| asset_mttr(&scope, a, &hours)),
-    })
+    let mut figures = figures_of(db, &scope, &[equipment_id]).await?;
+    figures
+        .pop()
+        .ok_or_else(|| AppError::Internal(anyhow::anyhow!("no figures for the equipment asked for")))
+}
+
+/// The same figures for several equipment of one scope, in the order asked for.
+pub(crate) async fn figures_of(
+    db: &DatabaseConnection,
+    scope: &FleetScope,
+    equipment_ids: &[i64],
+) -> AppResult<Vec<AssetReliabilityFigures>> {
+    let aggs: HashMap<i64, AssetAgg> = load_asset_aggs(db, scope)
+        .await?
+        .into_iter()
+        .map(|a| (a.equipment_id, a))
+        .collect();
+    let hours = fleet_hours(db, scope).await?;
+    Ok(equipment_ids
+        .iter()
+        .map(|id| {
+            let agg = aggs.get(id);
+            let failures = agg.map_or(0, |a| a.failures);
+            let mtbf = agg.and_then(|a| asset_mtbf(scope, a, &hours));
+            let mttr = agg.and_then(|a| asset_mttr(scope, a, &hours));
+            let repair = agg.and_then(|a| per_restore(scope, a, &hours, a.repair_time_hours));
+            AssetReliabilityFigures {
+                equipment_id: *id,
+                period_start: scope.start.to_rfc3339(),
+                period_end: scope.end.to_rfc3339(),
+                window_too_short: scope.window_too_short(),
+                failures,
+                downtime_hours: agg.map_or(0.0, |a| a.downtime),
+                observed: hours.get(id).map(|h| observed_figures(scope, failures, h)),
+                mtbf_hours: mtbf,
+                mttr_hours: mttr,
+                availability_operational: availability_of(mtbf, mttr),
+                availability_inherent: availability_of(mtbf, repair),
+            }
+        })
+        .collect())
 }
 
 pub async fn fleet_view(db: &DatabaseConnection, filter: FleetViewFilter) -> AppResult<FleetView> {

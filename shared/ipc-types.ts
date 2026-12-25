@@ -2884,10 +2884,12 @@ export interface AssetHistorySummary {
   wo_count: number;
   pm_count: number;
   failure_count: number;
-  /** Operational availability (%) of the latest reliability snapshot; null until computed. */
+  /** Operational availability (%) of the last 12 months, as on the RAMS screens; null when not given. */
   availability_percent: number | null;
   /** End of the period that availability covers. */
   availability_period_end: string | null;
+  /** When an asset followed for less than 90 days gets its availability. */
+  availability_available_from: string | null;
 }
 
 export type AssetHistoryPeriod = "today" | "last_7_days" | "last_30_days" | "this_year" | "all";
@@ -10346,20 +10348,15 @@ export interface AnalyticsDiStatusSegment {
   count: number;
 }
 
-export interface AnalyticsReliabilitySeriesPoint {
-  date: string;
-  avg_mtbf: number | null;
-  avg_mttr: number | null;
-  avg_availability: number | null;
-  avg_data_quality: number | null;
-  maintenance_cost: number | null;
-}
-
 export interface AnalyticsBadActorAsset {
   equipment_id: number;
   asset_code: string;
   asset_label: string;
+  /** Unplanned failures of the horizon. */
   event_count: number;
+  /** Observed under 90 days: no MTBF nor availability of its own before `rates_available_from`. */
+  observation_too_short: boolean;
+  rates_available_from: string | null;
   mtbf_hours: number | null;
   availability: number | null;
   maintenance_cost: number;
@@ -10404,8 +10401,6 @@ export interface AnalyticsExecutiveDashboard {
   workload_days: AnalyticsWorkloadDay[];
   workload_quality_badge: string | null;
   di_status_segments: AnalyticsDiStatusSegment[];
-  /** Trend series from the stored KPI snapshots (not the live calculation). */
-  reliability_series: AnalyticsReliabilitySeriesPoint[];
   bad_actor_assets: AnalyticsBadActorAsset[];
 }
 

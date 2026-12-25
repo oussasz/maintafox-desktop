@@ -7,8 +7,8 @@ use crate::errors::AppError;
 use crate::pm::domain::{CreatePmPlanInput, CreatePmPlanVersionInput};
 use crate::reliability::rcm_loop::{
     apply_rcm_decision_logic, compute_fmeca_criticality, create_pm_revision_from_source, create_wo_from_source,
-    list_rcm_decision_logic, ApplyRcmLogicInput, FmecaCriticalityInput, PmRevisionFromSourceInput, RcmAnswers,
-    WoFromSourceInput,
+    fmeca_criticality_evidence, list_rcm_decision_logic, ApplyRcmLogicInput, FmecaCriticalityInput,
+    PmRevisionFromSourceInput, RcmAnswers, WoFromSourceInput,
 };
 
 async fn scalar(db: &DatabaseConnection, sql: &str) -> i64 {
@@ -421,6 +421,70 @@ async fn criticality_number_from_inputs_and_from_history() {
     assert!((c.criticality_number - 0.03).abs() < 1e-12);
     assert!((c.analysis_criticality - 0.03).abs() < 1e-12);
     assert_eq!(c.row_version, 2);
+}
+
+/// The proposed λp is the live 12-month figure of the reliability screens, never a stored snapshot,
+/// and it never replaces a rate the row already holds.
+#[tokio::test]
+async fn the_proposed_failure_rate_is_live_and_never_replaces_a_stored_one() {
+    let f = setup().await;
+    let eq = scalar(&f.db, "SELECT id FROM equipment WHERE asset_id_code = 'FAN-07'").await;
+    let failure = |n: i64, days: i64| {
+        format!(
+            "INSERT INTO failure_events (entity_sync_id, source_type, source_id, equipment_id, failed_at, is_planned, \
+             created_at, updated_at) VALUES ('rl-fe-{n}', 'manual', {n}, {eq}, datetime('now', '-{days} days'), 0, \
+             datetime('now'), datetime('now'))"
+        )
+    };
+    let run = |sql: String| {
+        let db = f.db.clone();
+        async move {
+            db.execute(Statement::from_string(DbBackend::Sqlite, sql.clone()))
+                .await
+                .unwrap_or_else(|e| panic!("{sql}: {e}"));
+        }
+    };
+    run(format!(
+        "INSERT INTO reliability_kpi_snapshots (entity_sync_id, equipment_id, period_start, period_end, failure_rate, \
+         event_count, data_quality_score) \
+         VALUES ('rl-snap', {eq}, '2026-01-01T00:00:00Z', '2026-09-30T00:00:00Z', 0.5, 2, 1.0)"
+    ))
+    .await;
+    run(failure(1, 200)).await;
+    run(failure(2, 40)).await;
+
+    // First seen 200 days ago by its first failure, which starts the clock: 1 failure in 200 days.
+    let e = fmeca_criticality_evidence(&f.db, f.item_id).await.expect("evidence");
+    assert_eq!(e.total_failures, 2);
+    let rate = e.failure_rate_per_hour.expect("rate");
+    assert!((rate * 200.0 * 24.0 - 1.0).abs() < 1e-3, "{rate}");
+    assert!(e.kpi_period_end.is_some());
+
+    let input = |version: i64, rate: Option<f64>| FmecaCriticalityInput {
+        item_id: f.item_id,
+        expected_row_version: version,
+        effect_probability: 1.0,
+        mode_ratio: Some(1.0),
+        failure_rate_per_hour: rate,
+        operating_hours: 1000.0,
+    };
+    let proposed = compute_fmeca_criticality(&f.db, input(1, None))
+        .await
+        .expect("proposed rate");
+    assert!((proposed.failure_rate_per_hour - rate).abs() < 1e-8);
+    let entered = compute_fmeca_criticality(&f.db, input(2, Some(5e-4)))
+        .await
+        .expect("entered rate");
+    assert_eq!(entered.failure_rate_per_hour, 5e-4);
+    let kept = compute_fmeca_criticality(&f.db, input(3, None))
+        .await
+        .expect("kept rate");
+    assert_eq!(kept.failure_rate_per_hour, 5e-4, "the entered rate stays");
+
+    // Followed for 40 days only: nothing is proposed.
+    run("DELETE FROM failure_events WHERE entity_sync_id = 'rl-fe-1'".into()).await;
+    let e = fmeca_criticality_evidence(&f.db, f.item_id).await.expect("evidence");
+    assert_eq!((e.failure_rate_per_hour, e.kpi_period_end), (None, None));
 }
 
 /// Owner decision D2 (a), audit finding AU-04: a work order raised from a reliability action gets

@@ -149,7 +149,6 @@ function executiveDashboard(args: Args) {
       { status: "approved_for_planning", count: 3 },
       { status: "deferred", count: 2 },
     ],
-    reliability_series: [],
     bad_actor_assets: [],
     smrp: smrp(days),
   };

@@ -194,9 +194,10 @@
       "ageYm": "{{years}}a {{months}}m",
       "ageM": "{{months}}m",
       "ageD": "{{days}}j",
-      "availabilityAsOf": "Dernière analyse de fiabilité, au {{date}}",
+      "availabilityAsOf": "Sur 12 mois, au {{date}}",
+      "availabilityFrom": "Disponible à partir du {{date}} (90 jours de suivi)",
       "failuresRams": "Même calcul que le module RAMS, sur les {{months}} derniers mois",
-      "availabilityNone": "Aucune analyse de fiabilité calculée pour cet actif"
+      "availabilityNone": "Calculée après une panne avec sa remise en service, sur 12 mois"
     },
     "today": "Aujourd'hui",
     "empty": "Aucun événement d'historique sur cette période.",

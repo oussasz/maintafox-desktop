@@ -234,10 +234,10 @@ pub async fn life_analysis(
     Ok((analysis, built))
 }
 
-/// Failure records counted in the trend: the failures of the analysis, plus failures left out of
+/// Failure records counted in the trend and in the "MTBF before" of a decision: the failures of the analysis, plus failures left out of
 /// the Weibull only because their age is unknown or zero (their instant still dates a failure of
 /// the equipment) when they carry a failure mode, as the analysis requires by default.
-fn counts_in_trend(r: &StudyRecord) -> bool {
+pub(crate) fn counts_in_trend(r: &StudyRecord) -> bool {
     if r.kind != RECORD_FAILURE {
         return false;
     }

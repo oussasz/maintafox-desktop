@@ -11,6 +11,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 
 use crate::errors::{AppError, AppResult};
+use crate::reliability::study::fleet_kpis::months_before;
+use crate::reliability::study::fleet_view::asset_figures;
 
 use super::bindings;
 
@@ -59,11 +61,13 @@ pub struct AssetHistorySummary {
     pub wo_count: i64,
     pub pm_count: i64,
     pub failure_count: i64,
-    /// Operational availability (%) of the latest reliability snapshot of the asset (RAMS), None
-    /// until reliability has been computed for it. Not an estimate: no other figure is shown.
+    /// Operational availability (%) of the last 12 months (`study::fleet_view`, as on the RAMS
+    /// screens). None without a counted failure and its restore time, or before 90 days followed.
     pub availability_percent: Option<f64>,
     /// End of the period that availability covers.
     pub availability_period_end: Option<String>,
+    /// When an asset followed for less than 90 days gets its availability.
+    pub availability_available_from: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -312,27 +316,11 @@ pub async fn get_asset_history_summary(db: &DatabaseConnection, asset_id: i64) -
         .map(|dt| (crate::clock::now() - dt).num_days().max(0));
 
     let binding = bindings::get_asset_binding_summary(db, asset_id).await?;
-    // Real availability (reliability snapshot), never the indicative health score.
-    let snapshot = db
-        .query_one(Statement::from_sql_and_values(
-            DbBackend::Sqlite,
-            "SELECT availability, period_end FROM reliability_kpi_snapshots \
-             WHERE equipment_id = ? AND availability IS NOT NULL \
-             ORDER BY period_end DESC, id DESC LIMIT 1",
-            [asset_id.into()],
-        ))
-        .await?;
-    let (availability_percent, availability_period_end) = match snapshot {
-        Some(r) => (
-            r.try_get::<f64>("", "availability")
-                .map(|a| a * 100.0)
-                .map_err(|e| AppError::Internal(anyhow::anyhow!("asset availability decode: {e}")))?
-                .into(),
-            r.try_get::<Option<String>>("", "period_end")
-                .map_err(|e| AppError::Internal(anyhow::anyhow!("asset availability period decode: {e}")))?,
-        ),
-        None => (None, None),
-    };
+    // Measured availability (the live figure of the reliability screens over 12 months), never the
+    // indicative health score.
+    let now = crate::clock::now();
+    let figures = asset_figures(db, asset_id, &months_before(now, 12).to_rfc3339(), &now.to_rfc3339()).await?;
+    let availability_percent = figures.availability_operational.map(|a| a * 100.0);
 
     Ok(AssetHistorySummary {
         asset_id,
@@ -343,7 +331,8 @@ pub async fn get_asset_history_summary(db: &DatabaseConnection, asset_id: i64) -
         pm_count: binding.linked_pm_plan_count.count.unwrap_or(0),
         failure_count: binding.linked_failure_event_count.count.unwrap_or(0),
         availability_percent,
-        availability_period_end,
+        availability_period_end: availability_percent.map(|_| figures.period_end),
+        availability_available_from: figures.observed.and_then(|o| o.rates_available_from),
     })
 }
 

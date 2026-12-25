@@ -18,9 +18,9 @@ function humanizeAge(days: number | null, t: Translator) {
 
 /**
  * Life summary of an asset. Age runs from the commissioning date, never from the record creation;
- * without a commissioning date it reads "—" and says what to fill in (L2-06). Availability is the operational availability of the latest
- * reliability analysis of the asset (RAMS), with the date it covers; without one it reads "—"
- * and says why. No figure is estimated here, and no count reads 0 before the summary is loaded.
+ * without a commissioning date it reads "—" and says what to fill in (L2-06). Availability is the
+ * operational availability of the last 12 months (same calculation as the RAMS screens); when it is
+ * not given it reads "—" and says why. No figure is estimated here, and no count reads 0 before the summary is loaded.
  */
 export function AssetLifeSummaryStrip({
   summary,
@@ -68,9 +68,13 @@ export function AssetLifeSummaryStrip({
             ? t("history.summary.availabilityAsOf", {
                 date: formatDate(summary.availability_period_end),
               })
-            : summary
-              ? t("history.summary.availabilityNone")
-              : null,
+            : summary?.availability_available_from
+              ? t("history.summary.availabilityFrom", {
+                  date: formatDate(summary.availability_available_from),
+                })
+              : summary
+                ? t("history.summary.availabilityNone")
+                : null,
       },
     ];
   }, [summary, failures, t, formatDate, formatNumber, formatPercent]);

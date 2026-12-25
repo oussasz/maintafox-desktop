@@ -177,7 +177,6 @@ const EXEC = {
   workload_days: [],
   workload_quality_badge: null,
   di_status_segments: [],
-  reliability_series: [],
   bad_actor_assets: [],
   smrp: SMRP,
 } as unknown as AnalyticsExecutiveDashboardWithSmrp;

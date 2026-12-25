@@ -1,5 +1,6 @@
 //! Monthly management report (`monthly_management`): fleet reliability, SMRP indicators, top bad
-//! actors and maintenance cost for the last complete calendar month, under the company document
+//! actors and maintenance cost for the last complete calendar month (MTBF, MTTR and availability
+//! over the 12 months ending with it: one month is too short for them), under the company document
 //! header configured for prints (`documents.default_header`, text only — the PDF engine draws no
 //! images). Each figure follows the reader's rights ([`ReportAudience`]): work-order and PM
 //! indicators as on the SMRP dashboard, every cost only with the finance view.
@@ -9,12 +10,12 @@ use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TryGetable};
 
 use crate::analytics::as_of::instant;
-use crate::analytics::projection::{load_bad_actors, AnalyticsBadActorAsset};
+use crate::analytics::projection::{load_bad_actors, AnalyticsBadActorAsset, BadActorScope};
 use crate::analytics::smrp::{build_smrp_kpis, SmrpKpis, SmrpRatio, SmrpWindow};
 use crate::errors::{AppError, AppResult};
 use crate::planning::domain::ExportedBinaryDocument;
-use crate::reliability::fleet::{pooled_fleet_kpis, FleetPooledKpis, FleetWindow};
-use crate::reliability::readiness::DQ_GREEN_THRESHOLD;
+use crate::reliability::study::domain::FleetKpis;
+use crate::reliability::study::fleet_kpis::{fleet_kpis, load_asset_aggs, months_before, stored_instant, FleetScope};
 use crate::reports::export::{ReportAudience, ReportLocale};
 
 pub const TEMPLATE_CODE: &str = "monthly_management";
@@ -257,7 +258,10 @@ pub struct MonthlyData {
     pub header: Vec<String>,
     pub currency: String,
     pub audience: ReportAudience,
-    pub fleet: FleetPooledKpis,
+    /// Live figures of the 12 months ending with the month.
+    pub fleet: FleetKpis,
+    /// Unplanned failures of the month.
+    pub month_failures: i64,
     pub smrp: SmrpKpis,
     pub bad_actors: Vec<AnalyticsBadActorAsset>,
     pub cost_centres: Option<Vec<CostLine>>,
@@ -271,24 +275,39 @@ pub async fn gather(
     audience: ReportAudience,
 ) -> AppResult<MonthlyData> {
     let (window, year, month) = previous_month(now);
-    let days_ago = |d: DateTime<Utc>| ((now - d).num_seconds() as f64 / 86_400.0).ceil() as i64;
-    let fleet = pooled_fleet_kpis(
-        db,
-        FleetWindow {
-            since_days: days_ago(window.from),
-            until_days: Some(days_ago(window.to).max(0)),
-        },
-        None,
-        DQ_GREEN_THRESHOLD,
-    )
-    .await?;
+    // The reliability windows include their end: stop just before the next month.
+    let last = window.to - chrono::Duration::seconds(1);
+    let rates_from = months_before(window.to, 12);
+    let reliability = |start| FleetScope {
+        start,
+        end: last,
+        equipment_class_id: None,
+        org_node_id: None,
+    };
+    let fleet = fleet_kpis(db, &reliability(rates_from)).await?;
+    let month_failures: i64 = load_asset_aggs(db, &reliability(window.from))
+        .await?
+        .iter()
+        .map(|a| a.failures)
+        .sum();
     let ReportAudience {
         can_ot,
         can_pm,
         can_fin,
     } = audience;
     let smrp = build_smrp_kpis(db, window, now, None, can_ot, can_pm, can_fin).await?;
-    let bad_actors = load_bad_actors(db, window.from, window.to, None, can_ot && can_fin, 5).await?;
+    let bad_actors = load_bad_actors(
+        db,
+        BadActorScope {
+            from: window.from,
+            to: last,
+            rates_from,
+            org: None,
+        },
+        can_ot && can_fin,
+        5,
+    )
+    .await?;
     Ok(MonthlyData {
         title: locale
             .pick(
@@ -301,6 +320,7 @@ pub async fn gather(
         currency: tenant_currency(db).await,
         audience,
         fleet,
+        month_failures,
         smrp,
         bad_actors,
         cost_centres: if can_fin {
@@ -330,42 +350,80 @@ fn ratio_detail(locale: ReportLocale, r: &SmrpRatio, unit_fr: &'static str, unit
     )
 }
 
+/// What stands in place of an MTBF, MTTR or availability that is not given: why, or a dash.
+fn missing_rate(locale: ReportLocale, too_short: bool, available_from: Option<&str>) -> String {
+    if !too_short {
+        return "—".into();
+    }
+    match stored_instant(available_from) {
+        Some(d) => match locale {
+            ReportLocale::Fr => format!("disponible à partir du {}", d.format("%d/%m/%Y")),
+            ReportLocale::En => format!("available from {}", d.format("%Y-%m-%d")),
+        },
+        None => locale
+            .pick("suivi moins de 90 jours", "followed for less than 90 days")
+            .into(),
+    }
+}
+
 /// Rows (indicator, value, how it was obtained) of the reliability + SMRP tables.
 pub fn indicator_rows(locale: ReportLocale, d: &MonthlyData) -> (Vec<Vec<String>>, Vec<Vec<String>>) {
     let none = "—".to_string();
-    let hours = |v: Option<f64>| {
-        v.map(|h| format!("{} h", locale.decimal(h, 1)))
-            .unwrap_or_else(|| none.clone())
+    let missing = || {
+        missing_rate(
+            locale,
+            d.fleet.observation_too_short,
+            d.fleet.rates_available_from.as_deref(),
+        )
     };
-    let reliability = vec![
+    let hours = |v: Option<f64>| v.map_or_else(missing, |h| format!("{} h", locale.decimal(h, 1)));
+    let mut reliability = vec![
         vec![
             locale
-                .pick("Disponibilité opérationnelle (A_o)", "Operational availability (A_o)")
+                .pick(
+                    "Disponibilité opérationnelle (A_o), 12 mois",
+                    "Operational availability (A_o), 12 months",
+                )
                 .into(),
             d.fleet
                 .availability_operational
-                .map(|v| locale.percent(v))
-                .unwrap_or_else(|| none.clone()),
+                .map_or_else(missing, |v| locale.percent(v)),
         ],
         vec![
-            locale.pick("MTBF du parc", "Fleet MTBF").into(),
+            locale.pick("MTBF du parc, 12 mois", "Fleet MTBF, 12 months").into(),
             hours(d.fleet.mtbf_hours),
         ],
         vec![
-            locale.pick("MTTR du parc", "Fleet MTTR").into(),
+            locale.pick("MTTR du parc, 12 mois", "Fleet MTTR, 12 months").into(),
             hours(d.fleet.mttr_hours),
         ],
         vec![
-            locale.pick("Défaillances", "Failure events").into(),
-            d.fleet.total_failure_events.to_string(),
+            locale.pick("Défaillances du mois", "Failures of the month").into(),
+            d.month_failures.to_string(),
+        ],
+        vec![
+            locale.pick("Défaillances, 12 mois", "Failures, 12 months").into(),
+            d.fleet.failure_count.to_string(),
         ],
         vec![
             locale
-                .pick("Équipements suivis", "Assets with a reliability snapshot")
+                .pick("Équipements suivis, 12 mois", "Assets followed, 12 months")
                 .into(),
             d.fleet.equipment_count.to_string(),
         ],
     ];
+    // Without it, the MTBF cannot be found again from the failures printed above.
+    if d.fleet.mtbf_excluded_opening > 0 {
+        reliability.push(vec![
+            locale
+                .pick(
+                    "Défaillances non comptées dans le MTBF (début du suivi d'un équipement)",
+                    "Failures not counted in the MTBF (they start the follow-up of an asset)",
+                )
+                .into(),
+            d.fleet.mtbf_excluded_opening.to_string(),
+        ]);
+    }
 
     let mut smrp = Vec::new();
     if let Some(m) = &d.smrp.schedule_compliance {
@@ -465,13 +523,13 @@ fn bad_actor_rows(locale: ReportLocale, d: &MonthlyData) -> Vec<Vec<String>> {
     d.bad_actors
         .iter()
         .map(|a| {
+            let missing = || missing_rate(locale, a.observation_too_short, a.rates_available_from.as_deref());
             let mut row = vec![
                 format!("{} — {}", a.asset_code, a.asset_label),
                 a.event_count.to_string(),
                 a.mtbf_hours
-                    .map(|h| format!("{} h", locale.decimal(h, 1)))
-                    .unwrap_or_else(|| "—".into()),
-                a.availability.map(|v| locale.percent(v)).unwrap_or_else(|| "—".into()),
+                    .map_or_else(missing, |h| format!("{} h", locale.decimal(h, 1))),
+                a.availability.map_or_else(missing, |v| locale.percent(v)),
             ];
             if with_cost {
                 row.push(money(locale, a.maintenance_cost, &d.currency));
@@ -489,9 +547,9 @@ fn bad_actor_cost_shown(d: &MonthlyData) -> bool {
 fn bad_actor_headers(locale: ReportLocale, d: &MonthlyData) -> Vec<&'static str> {
     let mut h = vec![
         locale.pick("Équipement", "Asset"),
-        locale.pick("Défaillances", "Failures"),
-        "MTBF",
-        locale.pick("Disponibilité", "Availability"),
+        locale.pick("Défaillances du mois", "Failures of the month"),
+        locale.pick("MTBF, 12 mois", "MTBF, 12 months"),
+        locale.pick("Disponibilité, 12 mois", "Availability, 12 months"),
     ];
     if bad_actor_cost_shown(d) {
         h.push(locale.pick("Coût", "Cost"));
@@ -546,6 +604,7 @@ pub async fn export_monthly_management(
     let s_rel = locale.pick("Fiabilité du parc", "Fleet reliability");
     let s_smrp = locale.pick("Indicateurs SMRP", "SMRP indicators");
     let s_bad = locale.pick("Équipements les plus défaillants", "Top bad actors");
+    let no_bad = locale.pick("Aucune défaillance sur le mois.", "No failure this month.");
     let s_cc = locale.pick("Coût par centre de coût", "Cost by cost centre");
     let s_type = locale.pick("Coût par type d'OT", "Cost by work-order type");
     let no_cc = locale.pick(
@@ -574,10 +633,7 @@ pub async fn export_monthly_management(
         doc.table(&h_smrp, &smrp, &[2.5, 1.5, 2.5]);
         doc.subheading(s_bad);
         if bad.is_empty() {
-            doc.paragraph(locale.pick(
-                "Aucun instantané de fiabilité sur le mois.",
-                "No reliability snapshot this month.",
-            ));
+            doc.paragraph(no_bad);
         } else {
             let widths = [3.0, 1.0, 1.2, 1.2, 1.6];
             doc.table(&h_bad, &bad, &widths[..h_bad.len()]);
@@ -634,7 +690,7 @@ pub async fn export_monthly_management(
     let none = "—";
     write_sheet(s_rel, &h_ind, &reliability, none)?;
     write_sheet(s_smrp, &h_smrp, &smrp, none)?;
-    write_sheet(&truncate_sheet(s_bad), &h_bad, &bad, none)?;
+    write_sheet(&truncate_sheet(s_bad), &h_bad, &bad, no_bad)?;
     if let Some(cc) = &cc {
         write_sheet(&truncate_sheet(s_cc), &h_cc, cc, no_cc)?;
     }
@@ -769,6 +825,61 @@ mod tests {
         assert_eq!(
             data.header,
             ["[Invalid document header: fix it in Settings › Documents]"]
+        );
+    }
+
+    /// One method in the whole report: the figures of the 12 months ending with the month are the live
+    /// ones, for the fleet and for each machine; a stored snapshot is never printed.
+    #[tokio::test]
+    async fn reliability_figures_are_the_live_ones_over_twelve_months() {
+        use sea_orm::ConnectionTrait;
+
+        let db = crate::db::test_db::seeded().await;
+        for sql in [
+            "UPDATE equipment SET deleted_at = '2020-01-01T00:00:00Z'",
+            "INSERT INTO equipment (entity_sync_id, asset_id_code, name, lifecycle_status, created_at, updated_at) \
+             VALUES ('mm-eq', 'MM-01', 'Pompe', 'active_in_service', '2020-01-01T00:00:00Z', '2020-01-01T00:00:00Z')",
+            "INSERT INTO failure_events (entity_sync_id, source_type, source_id, equipment_id, failed_at, restored_at, \
+             downtime_duration_hours, is_planned, created_at, updated_at) \
+             SELECT 'mm-fe-' || t.n, 'manual', t.n, e.id, t.at, t.back, 6.0, 0, t.at, t.at FROM equipment e, \
+             (SELECT 1 AS n, '2026-05-10T08:00:00Z' AS at, '2026-05-10T14:00:00Z' AS back \
+              UNION ALL SELECT 2, '2026-08-20T08:00:00Z', '2026-08-20T14:00:00Z' \
+              UNION ALL SELECT 3, '2026-09-01T00:00:00Z', '2026-09-01T06:00:00Z') t WHERE e.asset_id_code = 'MM-01'",
+            "INSERT INTO reliability_kpi_snapshots (entity_sync_id, equipment_id, period_start, period_end, mtbf, \
+             event_count, data_quality_score) \
+             SELECT 'mm-snap', id, '2025-09-01T00:00:00Z', '2026-08-31T00:00:00Z', 98765, 40, 1.0 \
+             FROM equipment WHERE asset_id_code = 'MM-01'",
+        ] {
+            db.execute_unprepared(sql).await.unwrap_or_else(|e| panic!("{sql}: {e}"));
+        }
+        // The report of August 2026.
+        let now = Utc.with_ymd_and_hms(2026, 9, 14, 9, 0, 0).unwrap();
+        let d = gather(&db, ReportLocale::Fr, now, EVERYTHING).await.expect("gather");
+        assert_eq!(d.month_failures, 1, "midnight on September 1 is in the next month");
+        assert_eq!((d.fleet.failure_count, d.fleet.equipment_count), (2, 1));
+        let mtbf = d.fleet.mtbf_hours.expect("mtbf");
+        assert!((mtbf - 365.0 * 24.0 / 2.0).abs() < 0.01, "{mtbf}");
+        assert_eq!(d.bad_actors.len(), 1);
+        assert_eq!(d.bad_actors[0].event_count, 1);
+        assert_eq!(d.bad_actors[0].mtbf_hours, d.fleet.mtbf_hours);
+        assert_eq!(d.bad_actors[0].availability, d.fleet.availability_operational);
+        let (rows, _) = indicator_rows(ReportLocale::Fr, &d);
+        assert_eq!(rows[1], ["MTBF du parc, 12 mois", "4380,0 h"]);
+        assert_eq!(bad_actor_rows(ReportLocale::Fr, &d)[0][2], "4380,0 h");
+
+        // Entered on August 1: no MTBF yet, and the report says from when.
+        db.execute_unprepared("UPDATE equipment SET created_at = '2026-08-01T00:00:00Z' WHERE asset_id_code = 'MM-01'")
+            .await
+            .expect("entered later");
+        db.execute_unprepared("DELETE FROM failure_events WHERE entity_sync_id = 'mm-fe-1'")
+            .await
+            .expect("no earlier trace");
+        let d = gather(&db, ReportLocale::Fr, now, EVERYTHING).await.expect("gather");
+        let (rows, _) = indicator_rows(ReportLocale::Fr, &d);
+        assert_eq!(rows[1][1], "disponible à partir du 30/10/2026");
+        assert_eq!(
+            bad_actor_rows(ReportLocale::Fr, &d)[0][2],
+            "disponible à partir du 30/10/2026"
         );
     }
 

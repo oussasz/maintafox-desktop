@@ -49,6 +49,7 @@ export const AssetHistorySummarySchema = z.object({
   failure_count: z.number(),
   availability_percent: z.number().nullable(),
   availability_period_end: z.string().nullable(),
+  availability_available_from: z.string().nullable(),
 });
 
 export async function listAssetHistoryEvents(

@@ -1076,6 +1076,7 @@ pub async fn load_source_data(db: &DatabaseConnection, study: &ReliabilityStudy)
     let mut equipment = HashMap::new();
     let mut repair_sum = 0.0;
     let mut repair_n = 0_i64;
+    let mut any_long_enough = false;
     for asset in &study.assets {
         let window = observed.get(&asset.equipment_id);
         // Not observed at any time of the period: no hours and no failures.
@@ -1124,6 +1125,7 @@ pub async fn load_source_data(db: &DatabaseConnection, study: &ReliabilityStudy)
         };
         let mtbf_failures = n - window.map_or(0, |o| o.opening_failures);
         let observed_too_short = window.is_some_and(|o| !o.long_enough());
+        any_long_enough |= window.is_some_and(|o| o.long_enough());
         repair_sum += rep;
         repair_n += n;
         equipment.insert(
@@ -1149,7 +1151,9 @@ pub async fn load_source_data(db: &DatabaseConnection, study: &ReliabilityStudy)
         SourceData {
             fit: a.fit.as_ref().map(|f| (f.beta, f.eta)),
             fit_beta_ci: a.fit.as_ref().map(|f| (f.beta_lower, f.beta_upper)),
-            study_mttr_hours: (repair_n > 0).then(|| repair_sum / repair_n as f64),
+            // As for the fleet: every repair counts, but no pooled time is given when no equipment
+            // of the study was observed for the 90 days an MTTR needs.
+            study_mttr_hours: (any_long_enough && repair_n > 0).then(|| repair_sum / repair_n as f64),
             equipment,
         },
         a.effective_time_basis,

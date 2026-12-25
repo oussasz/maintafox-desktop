@@ -321,7 +321,7 @@
     "alpha": "Ratio du mode α",
     "lambda": "Taux de défaillance λp (par heure)",
     "hours": "Durée de fonctionnement t (heures)",
-    "evidence": "Historique : {{mode}} défaillances sur {{total}} pour ce mode ; λp issu de l'instantané KPI du {{date}}.",
+    "evidence": "Historique : {{mode}} défaillances sur {{total}} pour ce mode ; λp calculé sur 12 mois, au {{date}}.",
     "noEvidence": "Aucun historique pour ce mode : saisissez α et λp.",
     "compute": "Calculer",
     "cm": "Criticité du mode Cm = {{cm}} — total de l'analyse Cr = {{cr}}",
@@ -1377,10 +1377,12 @@
       "nothingYet": "Rien pour l'instant",
       "effect": {
         "not_applied": "—",
-        "not_yet_measured": "Pas encore mesuré"
+        "not_yet_measured": "Pas encore mesuré",
+        "measured": "MTBF avant non disponible"
       },
       "effectMeasured": "MTBF {{change}} %",
       "effectAtLeast": "MTBF au moins {{change}} %",
+      "effectNoBefore": "Aucun équipement de l'étude n'était suivi depuis 90 jours, ou aucune défaillance n'était comptée. MTBF depuis la décision : {{after}} h",
       "effectDetail": "MTBF avant {{before}} h, depuis la décision {{after}} h ({{failures}} défaillance(s))",
       "approve": "Approuver",
       "reject": "Refuser",
@@ -2448,7 +2450,7 @@
         "fit": "Weibull β {{beta}}, η {{eta}} h",
         "noFit": "Pas d’ajustement",
         "mttr": "MTTR de l’étude",
-        "mttrHelp": "Temps moyen de réparation constaté sur les équipements de l’étude ; chaque bloc peut avoir le sien."
+        "mttrHelp": "Temps moyen de réparation constaté sur les équipements de l’étude ; chaque bloc peut avoir le sien. Vide si aucun équipement n’a été suivi 90 jours, ou sans défaillance."
       },
       "assume": {
         "colWhat": "Hypothèse",

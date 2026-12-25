@@ -56,7 +56,7 @@
       },
       "badActors": {
         "title": "Top 5 équipements à risque",
-        "empty": "Aucun instantané sur la période",
+        "empty": "Aucune défaillance sur la période",
         "asset": "Équipement",
         "events": "Événements"
       },
@@ -72,7 +72,6 @@
         "today": "Aujourd’hui",
         "next7": "7 prochains jours",
         "horizon": "{{days}} derniers jours",
-        "snapshots": "{{period}} · série issue des instantanés",
         "inService": "Enregistrés, non supprimés",
         "overdue": "DI ouvertes > 7 jours + MP en retard + OT en retard",
         "costSettled": "Comptabilisé au budget par la Finance, {{days}} derniers jours",
