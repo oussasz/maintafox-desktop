@@ -201,7 +201,7 @@
       "blocked": {
         "title": "OT bloqués",
         "empty": "Aucun OT bloqué en planification.",
-        "def": "OT que la planification ne peut pas engager, avec le motif (pièces, permis, technicien, prérequis…). Même liste que l'onglet Bloqué de la planification."
+        "def": "OT que la planification ne peut pas engager, avec le motif (pièces, permis, technicien, prérequis…). Ce sont les OT de l'onglet Bloqué de la planification ; ses autres travaux (dates de plan…) n'y sont pas."
       },
       "people": {
         "title": "Disponibles aujourd'hui",
@@ -235,7 +235,7 @@
         "next7": "7 prochains jours",
         "listAria": "Mes rondes à faire",
         "empty": "Aucune ronde à faire ne vous est attribuée.",
-        "notLinked": "Votre compte n'est relié à aucune fiche du personnel : aucune ronde ne peut vous être attribuée. Demandez à l'administrateur de relier votre compte (Personnel)."
+        "notLinked": "Les rondes demandent une fiche du personnel liée à votre compte."
       },
       "pm": {
         "title": "Mes MP",
@@ -461,6 +461,7 @@
     "attention": {
       "title": "À traiter maintenant",
       "subtitle": "Ce qui demande une action aujourd'hui",
+      "criticalDownHint": "Statut compté comme un arrêt, ou arrêt sur panne",
       "criticalDown": "Équipements critiques à l'arrêt",
       "overdueAll": "OT en retard",
       "overdueMine": "Mes OT en retard",

@@ -14,7 +14,7 @@
     "welcome": "Welcome, {{name}}"
   },
   "kpi": {
-    "openDis": "Open DIs",
+    "openDis": "Open requests",
     "openWos": "Open WOs",
     "totalAssets": "Assets",
     "overdueItems": "Overdue",
@@ -60,7 +60,7 @@
   },
   "quickActions": {
     "title": "Quick Actions",
-    "newDi": "+ New DI",
+    "newDi": "+ New request",
     "newWo": "+ New WO",
     "newAsset": "+ New Asset",
     "openAnalytics": "Open dashboards →"
@@ -201,7 +201,7 @@
       "blocked": {
         "title": "Blocked work orders",
         "empty": "No work order blocked in planning.",
-        "def": "Work orders planning cannot commit, with the reason (parts, permit, technician, prerequisites...). Same list as the Blocked tab of planning."
+        "def": "Work orders planning cannot commit, with the reason (parts, permit, technician, prerequisites...). These are the work orders of planning's Blocked tab; its other work (plan dates…) is not listed here."
       },
       "people": {
         "title": "Available today",
@@ -235,7 +235,7 @@
         "next7": "Next 7 days",
         "listAria": "My rounds to do",
         "empty": "No round to do is assigned to you.",
-        "notLinked": "Your account is linked to no personnel record, so no round can be assigned to you. Ask the administrator to link your account (Personnel)."
+        "notLinked": "Rounds need a personnel record linked to your account."
       },
       "pm": {
         "title": "My PM",
@@ -461,6 +461,7 @@
     "attention": {
       "title": "Needs action now",
       "subtitle": "What needs action today",
+      "criticalDownHint": "Status counted as down, or stopped by a breakdown",
       "criticalDown": "Critical assets down",
       "overdueAll": "Overdue work orders",
       "overdueMine": "My overdue work orders",

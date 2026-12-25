@@ -96,10 +96,7 @@ function AttentionBody({ data }: { data: AttentionData }) {
             display={formatNumber(assets.critical_down)}
             tone="danger"
             to={homeLinks.equipment}
-            hint={[
-              ...assets.down_status_labels,
-              t("home.supervision.assets.stoppedByBreakdown"),
-            ].join(" · ")}
+            hint={t("home.attention.criticalDownHint")}
           />
         ) : null}
         {overdue ? (
@@ -143,7 +140,7 @@ function AttentionFigure(props: {
   display: string;
   tone: "danger" | "attention";
   to?: string | undefined;
-  /** What the figure counts, in the words of the reference list (e.g. the statuses). */
+  /** What the figure counts, in a few words. */
   hint?: string | undefined;
 }) {
   const { t } = useTranslation("dashboard");
