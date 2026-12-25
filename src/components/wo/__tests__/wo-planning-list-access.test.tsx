@@ -5,7 +5,7 @@
  * Saved planned part lines: cancelled (kept, muted, out of the total) after a confirmation, and
  * switched required / optional while the work order is in planning.
  */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -525,5 +525,87 @@ describe("WoPlanningPanel — step order field", () => {
     await waitFor(() =>
       expect(exec.addTask).toHaveBeenCalledWith(expect.objectContaining({ sequence_order: 3 })),
     );
+  });
+});
+
+describe("WoPlanningPanel — a part planned above the stock", () => {
+  const SHORT_LINE = { reservation_id: null, quantity_reserved: 0 };
+
+  beforeEach(() => {
+    exec.addPart.mockReset();
+    exec.setPlannedPartRequired.mockReset();
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  function renderPanel() {
+    return render(
+      <MemoryRouter>
+        <PermissionContext.Provider value={permissionsWithout()}>
+          <WoPlanningPanel wo={WO} canEdit />
+        </PermissionContext.Provider>
+      </MemoryRouter>,
+    );
+  }
+
+  it("says in one message that the line is saved, what is missing and that nothing is reserved", async () => {
+    inv.checkWoPartStockAvailability.mockResolvedValue({
+      is_fully_available: false,
+      shortages: [
+        {
+          article_id: 4,
+          article_code: "BRG-6207",
+          article_name: "Bearing",
+          requested_qty: 2,
+          available_qty: 1,
+          shortage_qty: 1,
+          preferred_location_id: 1,
+        },
+      ],
+    });
+    exec.listParts.mockResolvedValueOnce([savedPart(SHORT_LINE)]);
+    renderPanel();
+    expect(await screen.findByText("planning.parts.savedShort")).toBeInTheDocument();
+    expect(screen.queryByText("planning.noStockReservation")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps the saved line when only its location is short, and says why nothing is reserved", async () => {
+    inv.checkWoPartStockAvailability.mockResolvedValue({ is_fully_available: true, shortages: [] });
+    inv.listInventoryArticles.mockResolvedValueOnce([
+      {
+        id: 4,
+        article_code: "BRG-6207",
+        article_name: "Bearing",
+        is_active: 1,
+        stocking_type_code: "STOCKED",
+        available_qty: 5,
+        unit_symbol: "pc",
+      },
+    ]);
+    inv.listInventoryLocations.mockResolvedValueOnce([
+      { id: 1, warehouse_id: 1, warehouse_code: "MAIN", code: "BIN", name: "Bin", is_active: 1 },
+    ]);
+    exec.listParts.mockResolvedValueOnce([]);
+    inv.evaluateInventoryUnitCost.mockResolvedValue({ unit_cost: 10 });
+    exec.addPart.mockResolvedValueOnce(savedPart(SHORT_LINE));
+    renderPanel();
+
+    await waitFor(() => expect(inv.listInventoryLocations).toHaveBeenCalled());
+    fireEvent.click(await screen.findByRole("button", { name: "planning.addRow" }));
+    const row = screen.getByTestId(/^wo-part-line-new-part/);
+    fireEvent.focus(within(row).getByPlaceholderText("planning.partReference"));
+    fireEvent.click(await within(row).findByRole("button", { name: /BRG-6207 - Bearing/ }));
+    fireEvent.click(within(row).getByRole("combobox"));
+    fireEvent.click(await screen.findByRole("option", { name: "MAIN/BIN - Bin" }));
+    const quantity = within(row).getAllByRole("textbox")[1] as HTMLElement;
+    fireEvent.change(quantity, { target: { value: "2" } });
+    fireEvent.blur(quantity);
+    fireEvent.click(within(row).getByRole("radio", { name: "partNecessity.required" }));
+    fireEvent.click(within(row).getByRole("button", { name: "planning.savePart" }));
+
+    await waitFor(() => expect(exec.addPart).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText("planning.parts.savedLocationShort")).toBeInTheDocument();
+    expect(screen.getByTestId("wo-part-line-part-41")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "planning.savePart" })).toBeNull();
   });
 });

@@ -219,6 +219,84 @@ mod tests {
         .await
     }
 
+    /// Planning more than the store holds is a normal plan: the line is saved, reserves nothing (a
+    /// reservation is all or nothing) and the missing quantity is what remains to buy.
+    #[tokio::test]
+    async fn a_part_planned_above_the_stock_is_saved_without_a_reservation() {
+        let db = crate::db::test_db::seeded().await;
+        let wo_id = wo_in_planning(&db).await;
+        let (article_id, location_id) = seed_stock_article(&db, "PL-SHORT-01", 1.0).await;
+
+        let part = add_planned(&db, wo_id, article_id, location_id, 3.0).await;
+        assert_eq!(part.quantity_planned, 3.0);
+        assert_eq!(part.reservation_id, None);
+        assert_eq!(part.quantity_reserved, 0.0);
+        assert_eq!(
+            reserved_qty(&db, article_id, location_id).await,
+            0.0,
+            "nothing half reserved"
+        );
+        assert_eq!(
+            scalar_i64(
+                &db,
+                "SELECT COUNT(*) FROM work_order_execution_events WHERE work_order_id = ? AND event_type = 'part_planned'",
+                vec![wo_id.into()],
+            )
+            .await,
+            1,
+            "the history shows the planned line"
+        );
+        let readiness = crate::inventory::procurement::check_wo_part_stock_availability(&db, wo_id)
+            .await
+            .expect("readiness");
+        assert_eq!(readiness.shortages.len(), 1);
+        assert_eq!(readiness.shortages[0].available_qty, 1.0);
+        assert_eq!(readiness.shortages[0].shortage_qty, 2.0);
+    }
+
+    /// Any other refusal of the reservation leaves no line behind the error.
+    #[tokio::test]
+    async fn a_planned_part_refused_for_another_reason_is_not_kept() {
+        let db = crate::db::test_db::seeded().await;
+        let wo_id = wo_in_planning(&db).await;
+        let (article_id, location_id) = seed_stock_article(&db, "PL-CLOSED-01", 5.0).await;
+        db.execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE stock_locations SET is_active = 0 WHERE id = ?",
+            [location_id.into()],
+        ))
+        .await
+        .expect("close the location");
+
+        parts::add_planned_part(
+            &db,
+            parts::AddPartInput {
+                wo_id,
+                article_id: Some(article_id),
+                article_ref: None,
+                quantity_planned: 1.0,
+                unit_cost: None,
+                stock_location_id: Some(location_id),
+                auto_reserve: Some(true),
+                notes: None,
+                origin: None,
+                is_required: true,
+            },
+            crate::wo::parts::StockAuthority::MayMoveStock,
+        )
+        .await
+        .expect_err("a closed location reserves nothing");
+        assert_eq!(
+            scalar_i64(
+                &db,
+                "SELECT COUNT(*) FROM work_order_parts WHERE work_order_id = ?",
+                vec![wo_id.into()],
+            )
+            .await,
+            0
+        );
+    }
+
     #[tokio::test]
     async fn cancel_releases_the_reservation_exactly_once_and_writes_the_audit() {
         let db = crate::db::test_db::seeded().await;
