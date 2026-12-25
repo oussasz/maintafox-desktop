@@ -19,6 +19,8 @@ use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, Transac
 use serde::{Deserialize, Serialize};
 
 use crate::errors::{AppError, AppResult};
+use crate::reliability::study::fleet_kpis::months_before;
+use crate::reliability::study::fleet_view::asset_figures;
 
 // ── RCM decision logic (pure) ─────────────────────────────────────────────────────────────
 
@@ -875,12 +877,14 @@ pub struct CriticalityEvidence {
     pub total_failures: i64,
     /// α = mode failures / all eligible failures; `None` without failure history or failure mode.
     pub mode_ratio: Option<f64>,
-    /// λp = eligible failures per exposure hour from the latest KPI snapshot of the equipment.
+    /// Proposed λp = 1 / MTBF of the equipment over the last 12 months (`study::fleet_view`, as on
+    /// the reliability screens). A proposal: it never replaces a stored rate.
     pub failure_rate_per_hour: Option<f64>,
+    /// End of the period the proposed λp covers.
     pub kpi_period_end: Option<String>,
 }
 
-pub async fn fmeca_criticality_evidence(db: &impl ConnectionTrait, item_id: i64) -> AppResult<CriticalityEvidence> {
+pub async fn fmeca_criticality_evidence(db: &DatabaseConnection, item_id: i64) -> AppResult<CriticalityEvidence> {
     let row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -925,29 +929,23 @@ pub async fn fmeca_criticality_evidence(db: &impl ConnectionTrait, item_id: i64)
     let total: i64 = counts.try_get("", "total").map_err(|e| decode_err("total", e))?;
     let mode_n: Option<i64> = counts.try_get("", "mode_n").map_err(|e| decode_err("mode_n", e))?;
     let mode_n = mode_n.unwrap_or(0);
-    let kpi = db
-        .query_one(Statement::from_sql_and_values(
-            DbBackend::Sqlite,
-            "SELECT failure_rate, period_end FROM reliability_kpi_snapshots \
-             WHERE equipment_id = ? AND failure_rate IS NOT NULL ORDER BY period_end DESC, id DESC LIMIT 1",
-            [equipment_id.into()],
-        ))
-        .await?;
-    let (rate, period_end) = match kpi {
-        Some(r) => (
-            r.try_get::<Option<f64>>("", "failure_rate")
-                .map_err(|e| decode_err("failure_rate", e))?,
-            r.try_get::<Option<String>>("", "period_end")
-                .map_err(|e| decode_err("period_end", e))?,
-        ),
-        None => (None, None),
-    };
+    // The MTBF of the reliability screens over 12 months: none under 90 days followed or without a
+    // counted failure, and then no rate is proposed.
+    let now = crate::clock::now();
+    let figures = asset_figures(
+        db,
+        equipment_id,
+        &months_before(now, 12).to_rfc3339(),
+        &now.to_rfc3339(),
+    )
+    .await?;
+    let rate = figures.mtbf_hours.filter(|m| *m > 0.0).map(|m| 1.0 / m);
     Ok(CriticalityEvidence {
         mode_failures: mode_n,
         total_failures: total,
         mode_ratio: (mode.is_some() && total > 0).then(|| mode_n as f64 / total as f64),
         failure_rate_per_hour: rate,
-        kpi_period_end: period_end,
+        kpi_period_end: rate.map(|_| figures.period_end),
     })
 }
 
@@ -981,6 +979,23 @@ pub struct FmecaCriticality {
     pub analysis_rows_to_review: i64,
 }
 
+/// λp already on the FMECA row.
+async fn stored_failure_rate(db: &DatabaseConnection, item_id: i64) -> AppResult<Option<f64>> {
+    match db
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT failure_rate_per_hour FROM fmeca_items WHERE id = ?",
+            [item_id.into()],
+        ))
+        .await?
+    {
+        Some(r) => r
+            .try_get("", "failure_rate_per_hour")
+            .map_err(|e| decode_err("failure_rate_per_hour", e)),
+        None => Ok(None),
+    }
+}
+
 pub async fn compute_fmeca_criticality(
     db: &DatabaseConnection,
     input: FmecaCriticalityInput,
@@ -992,8 +1007,11 @@ pub async fn compute_fmeca_criticality(
                 .into(),
         ])
     })?;
+    // The rate given now, else the one the row already holds (entered or accepted before), and the
+    // proposal only for a row that has none.
     let lambda = input
         .failure_rate_per_hour
+        .or(stored_failure_rate(db, input.item_id).await?)
         .or(evidence.failure_rate_per_hour)
         .ok_or_else(|| {
             AppError::ValidationFailed(vec![

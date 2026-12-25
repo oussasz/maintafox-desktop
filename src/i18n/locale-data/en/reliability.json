@@ -321,7 +321,7 @@
     "alpha": "Failure mode ratio α",
     "lambda": "Failure rate λp (per hour)",
     "hours": "Operating time t (hours)",
-    "evidence": "From history: {{mode}} of {{total}} failures for this mode; λp from the KPI snapshot of {{date}}.",
+    "evidence": "From history: {{mode}} of {{total}} failures for this mode; λp calculated over 12 months, to {{date}}.",
     "noEvidence": "No failure history for this mode: enter α and λp.",
     "compute": "Compute",
     "cm": "Mode criticality Cm = {{cm}} — analysis total Cr = {{cr}}",

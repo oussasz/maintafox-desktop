@@ -321,7 +321,7 @@
     "alpha": "Ratio du mode α",
     "lambda": "Taux de défaillance λp (par heure)",
     "hours": "Durée de fonctionnement t (heures)",
-    "evidence": "Historique : {{mode}} défaillances sur {{total}} pour ce mode ; λp issu de l'instantané KPI du {{date}}.",
+    "evidence": "Historique : {{mode}} défaillances sur {{total}} pour ce mode ; λp calculé sur 12 mois, au {{date}}.",
     "noEvidence": "Aucun historique pour ce mode : saisissez α et λp.",
     "compute": "Calculer",
     "cm": "Criticité du mode Cm = {{cm}} — total de l'analyse Cr = {{cr}}",
