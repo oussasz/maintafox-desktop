@@ -90,13 +90,18 @@ function Applied($label) {
   return $names.Count
 }
 
-# Every kind of record found before must still be found.
-function Still-There($before, $after, $label) {
-  $data = @($before.Keys | Where-Object { $_ -ne "sync_conflict" })
-  if ($data.Count -eq 0) { Fail "$label : no count to compare with, the data check would prove nothing" }
+# What the old version listed must still be true. A watcher says nothing about a record it has
+# already listed and still finds; one that is gone, or no longer matches, is logged as resolved=N.
+function Still-There($before, $label) {
+  $data = @($before.Keys | Sort-Object)
+  if ($data.Count -eq 0) { Fail "$label : nothing was listed before, the data check would prove nothing" }
+  $log = "$Out/$label.log"
+  if (-not (Select-String -Path $log -Pattern "notification scheduler started" -Quiet)) { Fail "$label : the watchers did not start" }
+  if (Select-String -Path $log -Pattern "notifications::scheduler stage failed" -Quiet) { Fail "$label : a watcher failed, see $label.log" }
   foreach ($watcher in $data) {
-    if ([int]$after[$watcher] -le 0) { Fail "$label : $watcher found $($before[$watcher]) before and nothing now" }
-    Note "OK: $label : $watcher $($before[$watcher]) before, $($after[$watcher]) now"
+    $gone = @(Select-String -Path $log -Pattern ('watchers round.*watcher="' + $watcher + '" .*resolved=[1-9]'))
+    if ($gone.Count -gt 0) { Fail "$label : $watcher listed $($before[$watcher]) before and some are no longer found: $($gone[0].Line)" }
+    Note "OK: $label : $watcher, none of the $($before[$watcher]) listed before has gone"
   }
 }
 
@@ -234,8 +239,15 @@ if ($Upgrade) {
   Install "previous" "install 0.9.3"
   Start-App "old-version"
   Check-Database "old-version"
+  if ($Seed) { Start-Sleep -Seconds $settle }
   Stop-App
-  if ($Seed) { $before = Watched "seed" }
+  if ($Seed) {
+    # Listed by the seeding build or, if it stopped before its first round, by the old version.
+    $before = Watched "seed"
+    foreach ($entry in (Watched "old-version").GetEnumerator()) {
+      if ($entry.Value -gt [int]$before[$entry.Key]) { $before[$entry.Key] = $entry.Value }
+    }
+  }
 
   if ($TrialSha) {
     $found = @(Get-ChildItem "trial" -Filter "*-setup.exe" -Recurse)
@@ -248,9 +260,11 @@ if ($Upgrade) {
     Start-Sleep -Seconds $settle
     Stop-App
     if ((Applied "trial") -eq 0) { Fail "trial : no migration line read, so a zero below would prove nothing" }
-    $now = Watched "trial"
-    Still-There $before $now "trial"
-    $before = $now
+    Still-There $before "trial"
+    # The trial adds kinds of its own (new requests); those must survive the next step too.
+    foreach ($entry in (Watched "trial").GetEnumerator()) {
+      if ($entry.Value -gt [int]$before[$entry.Key]) { $before[$entry.Key] = $entry.Value }
+    }
   }
 
   Install "installer" "install over it"
@@ -265,8 +279,8 @@ if ($Upgrade) {
   $first = Applied "upgraded"
   if (-not $TrialSha -and $first -eq 0) { Fail "upgraded : no migration line read" }
   if ($Seed) {
-    $after = Watched "upgraded"
-    Still-There $before $after "upgraded"
+    $null = Watched "upgraded"
+    Still-There $before "upgraded"
   }
 
   Start-App "upgraded-again"
@@ -275,7 +289,7 @@ if ($Upgrade) {
   if ((Applied "upgraded-again") -ne 0) { Fail "a migration ran again on the second start" }
   Note "OK: no migration ran a second time"
   if ($Seed) {
-    Note "RESULT: upgrade check passed on a database with the invented demo plant and users (the program's watchers still find the same kinds of records; no screen with data was opened)"
+    Note "RESULT: upgrade check passed on a database with the invented demo plant and users (the program's watchers report none of the listed records gone; no screen with data was opened)"
   } else {
     Note "RESULT: upgrade check passed (on a database with no plant and no user data)"
   }
