@@ -35,6 +35,7 @@
     "requiredBy": "Permit required by rule {{rule}} (permit type {{permitType}}).",
     "requiredByNoType": "Permit required by rule {{rule}}.",
     "listTitle": "Permits required by the plant's rules: a live permit of each type to start or resume.",
+    "shippedRuleName": "“criticality A equipment”",
     "listRule": "rule {{rule}}",
     "listPrimary": "primary",
     "listLive": "Permit {{permit}} ({{status}})",

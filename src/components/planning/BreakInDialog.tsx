@@ -36,6 +36,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { holdForBadTime } from "@/components/ui/time-input";
 import { useFormatters } from "@/hooks/use-formatters";
 import { formatOrDash, formatPersonLabel } from "@/lib/display";
 import { listTeamMembers } from "@/services/personnel-service";
@@ -175,6 +176,7 @@ export function BreakInDialog({
   });
 
   async function handleSubmit() {
+    if (holdForBadTime()) return;
     if (!selected) return;
     const startIso = fromDateTimeLocal(newStart);
     const endIso = fromDateTimeLocal(newEnd);

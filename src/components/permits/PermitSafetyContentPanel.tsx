@@ -12,6 +12,7 @@ import { Button, FormField, Input, Textarea } from "@/components/ui";
 import { ErrorState } from "@/components/ui/data-state";
 import { DateTimeField } from "@/components/ui/date-time-field";
 import { StatusChip } from "@/components/ui/status-chip";
+import { holdForBadTime } from "@/components/ui/time-input";
 import { useFormatters } from "@/hooks/use-formatters";
 import { appErrorReason } from "@/lib/app-error";
 import {
@@ -215,6 +216,7 @@ export function PermitSafetyContentPanel({
 
   const handleGas = async (e: FormEvent) => {
     e.preventDefault();
+    if (holdForBadTime()) return;
     setGasSubmitted(true);
     if (!gasReady || o2 == null || lel == null || h2s == null || measuredAt == null) return;
     const ok = await run(() =>

@@ -35,6 +35,7 @@
     "requiredBy": "Permis exigé par la règle {{rule}} (type de permis {{permitType}}).",
     "requiredByNoType": "Permis exigé par la règle {{rule}}.",
     "listTitle": "Permis exigés par les règles de l'usine : un permis vivant de chaque type pour démarrer ou reprendre.",
+    "shippedRuleName": "« équipement de criticité A »",
     "listRule": "règle {{rule}}",
     "listPrimary": "principale",
     "listLive": "Permis {{permit}} ({{status}})",

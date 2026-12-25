@@ -42,7 +42,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { TimeInput } from "@/components/ui/time-input";
+import { holdForBadTime, TimeInput } from "@/components/ui/time-input";
 import {
   isLaborStartInFuture,
   isOpenLaborEntry,
@@ -658,6 +658,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
     }, [intervenerOptions, wo.primary_responsible_id]);
 
     const submitLaborDialog = useCallback(async () => {
+      if (holdForBadTime()) return;
       if (!actorId) return;
       const intervenerId = Number(laborTechId);
       const started = combineLocalDateTime(laborDate, laborStart);
@@ -742,6 +743,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
     };
 
     const submitEndDialog = async () => {
+      if (holdForBadTime()) return;
       if (!actorId || !endingEntry) return;
       const ended = combineLocalDateTime(endDate, endTime);
       if (!ended) {

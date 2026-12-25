@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { SettingsPanel } from "@/components/ui/settings-panel";
 import { Switch } from "@/components/ui/switch";
+import { holdForBadTime } from "@/components/ui/time-input";
 import { mfEntityForm } from "@/design-system/tokens";
 import { usePermitWording } from "@/hooks/use-permit-wording";
 import {
@@ -139,6 +140,8 @@ export function NotificationPreferencesPanel() {
       if (timers[row.category_code]) clearTimeout(timers[row.category_code]);
       timers[row.category_code] = setTimeout(() => {
         delete timers[row.category_code];
+        // A time that cannot be read must not lift the pause that is stored.
+        if (holdForBadTime()) return;
         setMuteDrafts((prev) => {
           const next = { ...prev };
           delete next[row.category_code];

@@ -55,6 +55,30 @@ describe("the completion report on the PC order", () => {
   });
 });
 
+describe("a part on the printed sheet", () => {
+  it("shows the catalogue code when the line holds no reference of its own", async () => {
+    mockInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "list_wo_parts")
+        return [
+          {
+            id: 1,
+            article_id: 4,
+            article_ref: null,
+            article_label: "GARN-32",
+            article_name: "Garniture mécanique",
+            quantity_planned: 1,
+            consumption_status: "used",
+          },
+        ];
+      return cmd.startsWith("list_") ? [] : null;
+    });
+    await printWoFiche(order(null), (key) => key);
+    const sheet = document.querySelector("iframe")?.contentDocument?.body.textContent ?? "";
+    expect(sheet).toContain("GARN-32");
+    expect(sheet).toContain("Garniture mécanique");
+  });
+});
+
 describe("the checks on the printed sheet", () => {
   it("are dated and read oldest first, so that the last one is the result", async () => {
     const check = (id: number, result: string, verified_at: string, counts = true) => ({

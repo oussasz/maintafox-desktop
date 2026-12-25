@@ -142,6 +142,31 @@ describe("WoCreateForm unsaved input", () => {
   });
 });
 
+describe("WoCreateForm with a time it cannot read", () => {
+  it("does not save without it, keeps the date, and saves once it is right", async () => {
+    renderForm();
+    typeTitle("Graissage");
+    const date = document.querySelector("#wo-planned-start") as HTMLInputElement;
+    const time = document.querySelector("#wo-planned-start-time") as HTMLInputElement;
+    fireEvent.change(date, { target: { value: "25/12/2026" } });
+    fireEvent.change(time, { target: { value: "14:9" } });
+    const save = screen.getByText("form.update").closest("button") as HTMLButtonElement;
+    await waitFor(() => expect(save).not.toBeDisabled());
+    fireEvent.click(save);
+    expect(await screen.findByRole("alert")).toHaveTextContent("dateField.invalidTime");
+    await settle();
+    expect(updateDraft).not.toHaveBeenCalled();
+    expect(date.value).toBe("25/12/2026");
+
+    fireEvent.change(time, { target: { value: "14:00" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(updateDraft).toHaveBeenCalledTimes(1));
+    expect(JSON.stringify(updateDraft.mock.calls[0])).toContain(
+      new Date("2026-12-25T14:00").toISOString().slice(0, 16),
+    );
+  });
+});
+
 const prefillAsset = { id: 7, asset_code: "P-07", asset_name: "Pompe 7", org_node_id: 3 };
 
 describe("WoCreateForm unsaved input in create mode with a prefilled equipment", () => {

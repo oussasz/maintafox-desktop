@@ -67,6 +67,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { holdForBadTime } from "@/components/ui/time-input";
 import { useFormatters } from "@/hooks/use-formatters";
 import { appErrorText } from "@/lib/app-error";
 import { formatOrDash, formatPersonLabel } from "@/lib/display";
@@ -634,6 +635,7 @@ export function CommitDialog({
   }
 
   async function handleSubmit() {
+    if (holdForBadTime()) return;
     const input = validate();
     if (!input) return;
     await submit(input);

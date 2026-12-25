@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui";
 import { DateTimeField } from "@/components/ui/date-time-field";
+import { holdForBadTime } from "@/components/ui/time-input";
 import { useAccessAt } from "@/hooks/use-access-at";
 import { appErrorReason } from "@/lib/app-error";
 import {
@@ -137,6 +138,7 @@ export function PermitCreateDialog({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (holdForBadTime()) return;
     setSubmitted(true);
     if (!typeId || (needsAsset && !asset) || !localInputToIso(expiresAt)) return;
     setBusy(true);
