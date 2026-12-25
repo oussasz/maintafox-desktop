@@ -279,6 +279,9 @@ async fn materialize_inbox_run(
     // PM plan versions refused before two versions could share a number are applied again first,
     // so the rows waiting for them follow in this run (`pm::version_clash`).
     total.applied += crate::pm::version_clash::retry_refused_number_clashes(db).await?;
+    // Purchase lines of hors-stock parts refused before this version knew their work-order line are
+    // received again: judged below with the pending rows, after that line (`inventory::non_stock`).
+    crate::inventory::non_stock::receive_again_refused_purchase_lines(db).await?;
     // Every planning four-eyes conflict is judged again (weeks, then break-ins, then the
     // commitments they let in) and closes, audited, once this PC's rules let it in; break-ins
     // received after their job's plan was kept are refused with that decision

@@ -55,7 +55,7 @@ No table may ship without:
   (history: empty if the target was deleted), `poly` / `poly_hist` / `poly_soft` (target chosen by a
   type column; `NOT_A_ROW` = value sent as is, e.g. a role name; `LOCAL_ROW` = target that stays on
   each device, sent empty), `catalog` (local app catalog, sent by natural key), `unmapped` (must
-  stay empty), `value_columns`, `device_local`, `derived` (column + SQL initial value, recomputed by
+  stay empty; `registry_tests.rs` refuses a statement that fills one), `value_columns`, `device_local`, `derived` (column + SQL initial value, recomputed by
   `apply_hooks.rs`), `row_filter` (only matching rows sync, e.g. tenant settings), `skip_baseline`,
   `json_refs` (`json_ref(column, path, entity)`, paths `$`, `[*]`, `[*].field`, `.field`, and
   `?param` for a URL query parameter; `json_ref_hist` sends a deleted target empty).

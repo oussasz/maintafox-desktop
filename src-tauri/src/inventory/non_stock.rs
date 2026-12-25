@@ -245,6 +245,63 @@ pub async fn book_receipt_to_work_order<C: ConnectionTrait>(
     Ok(())
 }
 
+// ── Synchronisation ──────────────────────────────────────────────────────────────────────────
+
+/// How an earlier version refused a received purchase line naming its work-order line
+/// (`sync::row_codec`): it took the column for one that is never filled.
+const LINE_REFUSED_BEFORE_UPDATE: &str = "demand_source_line_id: a value was sent for a reference that must stay empty";
+
+/// Received purchase lines an earlier version refused on this PC because they name their
+/// work-order line: they are pending again and judged like any received row in the same run (applied,
+/// or waiting for that line). Their open conflict closes, its key freed, so a refusal for another
+/// reason is a new conflict. A conflict a person closed keeps their decision.
+pub(crate) async fn receive_again_refused_purchase_lines(db: &DatabaseConnection) -> AppResult<()> {
+    let rows = db
+        .query_all(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT i.id AS inbox_id, c.id AS conflict_id
+             FROM sync_inbox i JOIN sync_conflicts c ON c.linked_inbox_id = i.id
+             WHERE i.entity_type IN ('procurement_requisition_lines', 'purchase_order_lines')
+               AND i.apply_status = 'conflict' AND i.rejection_code = 'MATERIALIZE_ERROR'
+               AND instr(i.rejection_message, ?) > 0
+               AND c.conflict_type = 'MATERIALIZE_ERROR' AND c.status IN ('new', 'triaged', 'escalated')
+             ORDER BY i.id",
+            [LINE_REFUSED_BEFORE_UPDATE.into()],
+        ))
+        .await?;
+    if rows.is_empty() {
+        return Ok(());
+    }
+    let tx = db.begin().await?;
+    for row in rows {
+        let inbox_id: i64 = row.try_get("", "inbox_id")?;
+        let conflict_id: i64 = row.try_get("", "conflict_id")?;
+        tx.execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE sync_inbox
+             SET apply_status = 'pending', rejection_code = NULL, rejection_message = NULL,
+                 updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now')
+             WHERE id = ?",
+            [inbox_id.into()],
+        ))
+        .await?;
+        tx.execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE sync_conflicts
+             SET status = 'resolved_remote', resolution_action = 'received_again_after_update',
+                 resolution_note = 'Received again after the update: a purchase line may now name its work-order line.',
+                 conflict_key = conflict_key || ':received_again:' || id,
+                 resolved_at = strftime('%Y-%m-%dT%H:%M:%SZ','now'), row_version = row_version + 1,
+                 updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now')
+             WHERE id = ?",
+            [conflict_id.into()],
+        ))
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
 // ── Work-order request ───────────────────────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

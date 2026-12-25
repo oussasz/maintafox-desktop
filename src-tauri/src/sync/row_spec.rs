@@ -1696,7 +1696,13 @@ pub const ROW_SPECS: &[RowSpec] = &[
             r("requested_by_id", USER),
         ],
     ),
-    spec("procurement_requisition_lines", &[unmapped("demand_source_line_id")]),
+    // The only demand line ever written is the work-order part line of a hors-stock purchase
+    // (`inventory::non_stock`): the receipt and the close of the work order read it, so the line
+    // waits for its part line when it arrives first.
+    spec(
+        "procurement_requisition_lines",
+        &[r("demand_source_line_id", "work_order_parts")],
+    ),
     spec(
         "purchase_orders",
         &[r("ordered_by_id", USER), r("approved_by_id", USER)],
@@ -1705,7 +1711,7 @@ pub const ROW_SPECS: &[RowSpec] = &[
         "purchase_order_lines",
         &[
             poly_soft("demand_source_id", "demand_source_type", DEMAND_SOURCE_TARGETS),
-            unmapped("demand_source_line_id"),
+            r("demand_source_line_id", "work_order_parts"),
         ],
     ),
     spec("goods_receipts", &[r("received_by_id", USER)]),
