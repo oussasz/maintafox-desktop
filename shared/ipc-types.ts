@@ -5277,6 +5277,8 @@ export interface HomeMyPmItem {
   overdue: boolean;
   /** The work of the order is done and the order not yet closed. */
   work_finished?: boolean | undefined;
+  /** Finished after its window. */
+  finished_late?: boolean | undefined;
 }
 
 export interface HomeMyPm {

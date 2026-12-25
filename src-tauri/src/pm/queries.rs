@@ -1456,7 +1456,10 @@ pub async fn get_pm_due_metrics_scoped(
     let ready_row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            format!("SELECT COUNT(*) AS cnt FROM pm_occurrences po WHERE po.status = 'ready_for_scheduling' AND {vp}"),
+            format!(
+                "SELECT COUNT(*) AS cnt FROM pm_occurrences po WHERE po.status = 'ready_for_scheduling' \
+                 AND NOT {PM_WORK_FINISHED_SQL} AND {vp}"
+            ),
             with(Vec::new()),
         ))
         .await?

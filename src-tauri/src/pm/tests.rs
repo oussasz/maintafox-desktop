@@ -2528,6 +2528,11 @@ async fn finished_work_waiting_for_the_closing_is_not_a_late_pm() {
         .expect("actual end");
         let metrics = queries::get_pm_due_metrics(&db).await.expect("metrics");
         assert_eq!(metrics.overdue_count, late, "{status}");
+        assert_eq!(
+            metrics.ready_for_scheduling_count,
+            i64::from(status == "in_progress"),
+            "{status}: finished work is not ready to plan"
+        );
         let read = queries::get_pm_occurrence_by_id(&db, occ.id).await.expect("occurrence");
         assert_eq!(read.work_finished, late == 0, "{status}");
         let line = match (late_count, on_time) {

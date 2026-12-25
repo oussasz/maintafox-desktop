@@ -137,6 +137,8 @@ describe("PmDueQueueView", () => {
     expect(late.getByText("Done, to close")).toBeInTheDocument();
     expect(late.getByText("Late")).toBeInTheDocument();
     expect(late.queryByText("Overdue")).not.toBeInTheDocument();
+    // Done work is not also shown by its stored state ("Ready to plan", "In progress").
+    expect(late.queryByText("In progress")).not.toBeInTheDocument();
     const onTime = within(screen.getByText("PM-ONTIME").closest("tr") as HTMLElement);
     expect(onTime.getByText("Done, to close")).toBeInTheDocument();
     expect(onTime.queryByText("Late")).not.toBeInTheDocument();

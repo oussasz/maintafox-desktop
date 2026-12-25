@@ -127,7 +127,7 @@ export function CommitDialog({
   const { t } = useTranslation("planning");
   const absenceType = useAbsenceTypeLookup();
   const skillName = useSkillNames(open);
-  const { formatCurrency, formatDecimal } = useFormatters();
+  const { formatCurrency, formatDate, formatDecimal } = useFormatters();
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [targetCrewId, setTargetCrewId] = useState<number | null>(null);
@@ -566,7 +566,7 @@ export function CommitDialog({
     if (check.overloaded) {
       setFieldError(
         t("commitment.errors.capacityExceededDay", {
-          day: check.overloaded.day,
+          day: formatDate(check.overloaded.day),
           share: formatDecimal(check.overloaded.shareHours, 1),
           remaining: formatDecimal(check.overloaded.remainingHours, 1),
         }),
@@ -611,7 +611,7 @@ export function CommitDialog({
         setFormError(
           overloaded
             ? t("commitment.errors.capacityExceededDay", {
-                day: overloaded.day,
+                day: formatDate(overloaded.day),
                 share: formatDecimal(overloaded.shareHours, 1),
                 remaining: formatDecimal(overloaded.remainingHours, 1),
               })
@@ -751,7 +751,7 @@ export function CommitDialog({
                         }
                       >
                         {t("commitment.capacityByDay", {
-                          day: d.day,
+                          day: formatDate(d.day),
                           share: formatDecimal(d.shareHours, 1),
                           remaining: formatDecimal(d.remainingHours, 1),
                           available: formatDecimal(d.availableHours + d.overtimeHours, 1),
@@ -785,7 +785,7 @@ export function CommitDialog({
                 {capacityBlocked && slotCapacity?.overloaded ? (
                   <p className="text-[11px] text-tone-attention-fg" role="alert">
                     {t("commitment.errors.capacityExceededDay", {
-                      day: slotCapacity.overloaded.day,
+                      day: formatDate(slotCapacity.overloaded.day),
                       share: formatDecimal(slotCapacity.overloaded.shareHours, 1),
                       remaining: formatDecimal(slotCapacity.overloaded.remainingHours, 1),
                     })}

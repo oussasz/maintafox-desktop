@@ -20,6 +20,7 @@ vi.mock("@/hooks/use-formatters", () => ({
   useFormatters: () => ({
     formatCurrency: (n: number) => String(n),
     formatDecimal: (n: number) => String(n),
+    formatDate: (day: string) => day,
   }),
 }));
 vi.mock("@/components/PermissionGate", () => ({

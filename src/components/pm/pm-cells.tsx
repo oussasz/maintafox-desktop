@@ -7,7 +7,7 @@ import { useFormatters } from "@/hooks/use-formatters";
 import { cn } from "@/lib/utils";
 import type { PmOccurrenceRow } from "@/services/pm-service";
 
-import { isOccurrenceOverdue, pmDueDay, pmLastOnTimeDay } from "./pm-model";
+import { isOccurrenceOverdue, isToClose, pmDueDay, pmLastOnTimeDay } from "./pm-model";
 
 /** Asset code then its name; "—" when the plan has no single equipment. `clip` keeps a list row on
  *  one line; a record's own page shows the whole name. */
@@ -134,17 +134,18 @@ export function PmOccurrenceStatus({
   const { t } = useTranslation("pm");
   return (
     <div className="flex items-center gap-f8">
-      <StatusChip
-        label={t(`occurrenceStatus.${occurrence.status}`, { defaultValue: occurrence.status })}
-        tone={toneOf(PM_OCCURRENCE_STATUS_TONE, occurrence.status)}
-        flow="pmOccurrence"
-        code={occurrence.status}
-      />
+      {isToClose(occurrence) ? null : (
+        <StatusChip
+          label={t(`occurrenceStatus.${occurrence.status}`, { defaultValue: occurrence.status })}
+          tone={toneOf(PM_OCCURRENCE_STATUS_TONE, occurrence.status)}
+          flow="pmOccurrence"
+          code={occurrence.status}
+        />
+      )}
       {!hideOverdue && isOccurrenceOverdue(occurrence) ? (
         <StatusChip label={t("labels.overdue")} tone="danger" />
       ) : null}
-      {occurrence.work_finished &&
-      !["completed", "cancelled", "missed"].includes(occurrence.status) ? (
+      {isToClose(occurrence) ? (
         <>
           <StatusChip label={t("labels.toClose")} tone="info" />
           {occurrence.timing_status === "late" ? (
