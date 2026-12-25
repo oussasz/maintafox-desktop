@@ -4066,30 +4066,36 @@ function GoodsReceiptLinesTable({
         enableSorting: false,
         enableResizing: false,
         meta: NUM_END,
-        cell: ({ row }) => (
-          <PermissionGate permission={P.INV_RECEIVE}>
-            <Button
-              size="compact"
-              variant="outline"
-              disabled={row.original.accepted_qty - row.original.returned_qty <= 0}
-              onClick={() => onReturn(row.original)}
-            >
-              {t("procurement.goodsReceipts.return.action")}
-            </Button>
-          </PermissionGate>
-        ),
+        cell: ({ row }) =>
+          row.original.article_is_non_stock ? null : (
+            <PermissionGate permission={P.INV_RECEIVE}>
+              <Button
+                size="compact"
+                variant="outline"
+                disabled={row.original.accepted_qty - row.original.returned_qty <= 0}
+                onClick={() => onReturn(row.original)}
+              >
+                {t("procurement.goodsReceipts.return.action")}
+              </Button>
+            </PermissionGate>
+          ),
       },
     ];
   }, [t, qtyLabel, onReturn]);
   return (
-    <DataTable
-      columns={columns}
-      data={lines}
-      density="compact"
-      paginated={false}
-      scrollLabel={t("procurement.goodsReceipts.lines.columns.article")}
-      storageKey="procurement-goods-receipt-lines"
-    />
+    <div className="space-y-2">
+      <DataTable
+        columns={columns}
+        data={lines}
+        density="compact"
+        paginated={false}
+        scrollLabel={t("procurement.goodsReceipts.lines.columns.article")}
+        storageKey="procurement-goods-receipt-lines"
+      />
+      {lines.some((line) => line.article_is_non_stock) ? (
+        <p className="text-xs text-text-muted">{t("procurement.goodsReceipts.return.nonStock")}</p>
+      ) : null}
+    </div>
   );
 }
 

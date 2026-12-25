@@ -9,10 +9,16 @@ import type { WoCompletionGate } from "@shared/ipc-types";
 
 import { undeterminedCauseRule } from "./closeout-form";
 
-/** Where to fix a gate; "Cause non encore connue" is offered only where the policy accepts it. */
-function fixKey(gate: WoCompletionGate): string {
+/**
+ * Where to fix a gate. "Cause non encore connue" is offered only where the policy accepts it; a
+ * non-stock part has no quantity to enter, its receipt gives it.
+ */
+function fixKeys(gate: WoCompletionGate): string[] {
   const boxRefused = undeterminedCauseRule([gate])?.allowed === false;
-  return `completion.gates.fix.${boxRefused ? "ROOT_CAUSE_WRITTEN" : gate.code}`;
+  const own = `completion.gates.fix.${boxRefused ? "ROOT_CAUSE_WRITTEN" : gate.code}`;
+  if (!gate.awaiting_purchase) return [own];
+  const purchase = "completion.gates.fix.PARTS_AWAITING_PURCHASE";
+  return gate.awaiting_purchase.other_lines > 0 ? [purchase, own] : [purchase];
 }
 
 export function WoCompletionGatesChecklist({
@@ -60,7 +66,11 @@ export function WoCompletionGatesChecklist({
                 <span className="block text-xs text-muted-foreground">
                   {gate.not_applicable
                     ? t("completion.gates.notApplicable")
-                    : t(fixKey(gate), { defaultValue: "" })}
+                    : fixKeys(gate)
+                        .map((key) =>
+                          t(key, { count: gate.awaiting_purchase?.lines ?? 0, defaultValue: "" }),
+                        )
+                        .join(" ")}
                 </span>
               )}
             </span>

@@ -38,6 +38,12 @@ const rootCause = (allowed: boolean, passed = false): WoCompletionGate => ({
   undetermined_cause: { allowed, notes_min: 10 },
 });
 const symptom: WoCompletionGate = { code: "SYMPTOM", passed: false, required: true };
+const partsAwaiting = (lines: number, other_lines: number): WoCompletionGate => ({
+  code: "PARTS",
+  passed: false,
+  required: true,
+  awaiting_purchase: { lines, other_lines },
+});
 
 describe("WoCompletionGatesChecklist", () => {
   it.each(["fr", "en"] as const)("offers the box by its own name (%s)", async (lng) => {
@@ -87,4 +93,24 @@ describe("WoCompletionGatesChecklist", () => {
     await show(lng, [rootCause(true), symptom]);
     expect(screen.getByText(two)).toBeInTheDocument();
   });
+
+  it.each(["fr", "en"] as const)(
+    "names the purchase a non-stock part waits for, not a quantity nobody can enter (%s)",
+    async (lng) => {
+      const fix = CATALOGS[lng].completion.gates.fix;
+      await show(lng, [partsAwaiting(1, 0)]);
+      const line = screen.getByText(fix.PARTS_AWAITING_PURCHASE_one);
+      expect(line).not.toHaveTextContent(fix.PARTS);
+    },
+  );
+
+  it.each(["fr", "en"] as const)(
+    "keeps the quantity to confirm when other planned parts wait too (%s)",
+    async (lng) => {
+      const fix = CATALOGS[lng].completion.gates.fix;
+      await show(lng, [partsAwaiting(2, 1)]);
+      const purchases = fix.PARTS_AWAITING_PURCHASE_other.replace("{{count}}", "2");
+      expect(screen.getByText(`${purchases} ${fix.PARTS}`)).toBeInTheDocument();
+    },
+  );
 });

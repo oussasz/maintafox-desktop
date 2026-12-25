@@ -604,7 +604,9 @@
     "gates": {
       "title": "Complétion de l'ordre de travail",
       "fix": {
-        "PARTS": "Onglet Exécution, section Pièces utilisées : confirmez la quantité réellement utilisée de chaque ligne.",
+        "PARTS": "Onglet Exécution, section Pièces utilisées : confirmez la quantité réellement utilisée de chaque ligne, ou marquez-la « Non utilisée ».",
+        "PARTS_AWAITING_PURCHASE_one": "Pièce non stockée encore en achat : sa quantité est confirmée par la réception (Magasin & achats, Bons de commande, Réceptionner). Si elle n'arrive pas, annulez la commande s'il y en a une, puis annulez ou clôturez la demande d'achat.",
+        "PARTS_AWAITING_PURCHASE_other": "{{count}} pièces non stockées encore en achat : leur quantité est confirmée par la réception (Magasin & achats, Bons de commande, Réceptionner). Si elles n'arrivent pas, annulez les commandes s'il y en a, puis annulez ou clôturez les demandes d'achat.",
         "TASKS": "Onglet Exécution, section Exécution des tâches : terminez ou annulez chaque tâche ouverte.",
         "OPEN_LABOR": "Onglet Exécution, section Main d'œuvre : arrêtez les pointages encore en cours.",
         "OPEN_DOWNTIME": "Onglet Exécution, section Arrêts : clôturez les arrêts de production ouverts.",

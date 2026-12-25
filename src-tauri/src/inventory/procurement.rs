@@ -1915,9 +1915,11 @@ pub async fn list_goods_receipt_lines(
             "SELECT grl.id, grl.goods_receipt_id, grl.po_line_id, grl.article_id, a.article_code, a.article_name,
                     grl.location_id, sl.code AS location_code, grl.received_qty, grl.accepted_qty, grl.rejected_qty,
                     grl.rejection_reason, grl.ordered_qty, grl.actual_lead_time_days, grl.status, grl.created_at,
-                    grl.unit_price, grl.unit_cost_tenant, grl.returned_qty, grl.return_reason, grl.returned_at
+                    grl.unit_price, grl.unit_cost_tenant, grl.returned_qty, grl.return_reason, grl.returned_at,
+                    COALESCE(stv.code = 'NON_STOCK', 0) AS article_is_non_stock
              FROM goods_receipt_lines grl
              JOIN articles a ON a.id = grl.article_id
+             LEFT JOIN lookup_values stv ON stv.id = a.stocking_type_value_id
              JOIN stock_locations sl ON sl.id = grl.location_id
              WHERE grl.goods_receipt_id = ?
              ORDER BY grl.id ASC",
@@ -2394,6 +2396,7 @@ fn map_goods_receipt_line_row(row: sea_orm::QueryResult) -> AppResult<GoodsRecei
         returned_qty: row.try_get("", "returned_qty").unwrap_or(0.0),
         return_reason: row.try_get("", "return_reason").ok().flatten(),
         returned_at: row.try_get("", "returned_at").ok().flatten(),
+        article_is_non_stock: row.try_get::<i64>("", "article_is_non_stock")? != 0,
     })
 }
 

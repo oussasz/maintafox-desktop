@@ -604,7 +604,9 @@
     "gates": {
       "title": "Work order completion",
       "fix": {
-        "PARTS": "Execution tab, Parts used section: confirm the quantity actually used on each line.",
+        "PARTS": "Execution tab, Parts used section: confirm the quantity actually used on each line, or mark it “Not used”.",
+        "PARTS_AWAITING_PURCHASE_one": "Non-stock part still being purchased: its quantity is confirmed by the receipt (Stock & Purchasing, Purchase orders, Receive goods). If it is not coming, cancel the order if there is one, then cancel or close the purchase requisition.",
+        "PARTS_AWAITING_PURCHASE_other": "{{count}} non-stock parts still being purchased: their quantity is confirmed by the receipt (Stock & Purchasing, Purchase orders, Receive goods). If they are not coming, cancel the orders if there are any, then cancel or close the purchase requisitions.",
         "TASKS": "Execution tab, Task execution section: complete or cancel each open task.",
         "OPEN_LABOR": "Execution tab, Labor section: stop the time entries still running.",
         "OPEN_DOWNTIME": "Execution tab, Downtime section: close the open production stops.",

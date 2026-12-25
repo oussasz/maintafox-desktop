@@ -873,6 +873,7 @@ const GoodsReceiptLineSchema = z.object({
   returned_qty: z.number(),
   return_reason: z.string().nullable(),
   returned_at: z.string().nullable(),
+  article_is_non_stock: z.boolean(),
 });
 
 /** Goods receipt with the currency and the rate captured when it was posted. */

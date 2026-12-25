@@ -256,6 +256,12 @@ async fn a_hors_stock_part_is_received_without_stock_and_booked_to_its_work_orde
         0,
         "no stock movement"
     );
+    // The screens do not offer to send it back from the store.
+    let receipt = scalar_i64(&db, "SELECT MAX(goods_receipt_id) FROM goods_receipt_lines", vec![]).await;
+    let lines = procurement::list_goods_receipt_lines(&db, receipt)
+        .await
+        .expect("lines");
+    assert!(lines.len() == 1 && lines[0].article_is_non_stock, "{lines:?}");
     let part = crate::wo::parts::load_part_in(&db, asked.part.id).await.expect("part");
     assert!(close(part.non_stock_received_qty, 2.0));
     assert_eq!(part.quantity_used, Some(2.0));
@@ -348,6 +354,24 @@ async fn a_planned_hors_stock_line_whose_purchase_is_cancelled_is_marked_not_use
         vec![wo_id.into()],
     )
     .await;
+    // Next to another planned part still to be marked, the completion names both.
+    let parts_gate = |db: DatabaseConnection| async move {
+        crate::wo::execution::evaluate_completion_gates(&db, wo_id)
+            .await
+            .expect("gates")
+            .into_iter()
+            .find(|g| g.code == "PARTS")
+            .expect("parts gate")
+    };
+    let waits_for = |lines, other_lines| Some(crate::wo::execution::AwaitingPurchase { lines, other_lines });
+    assert_eq!(parts_gate(db.clone()).await.awaiting_purchase, waits_for(1, 0));
+    exec(
+        &db,
+        "INSERT INTO work_order_parts (work_order_id, article_ref, quantity_planned) VALUES (?, 'JOINT', 1)",
+        vec![wo_id.into()],
+    )
+    .await;
+    assert_eq!(parts_gate(db.clone()).await.awaiting_purchase, waits_for(1, 1));
     let reason = unused_reason_id(&db).await;
     let input = || crate::wo::parts::MarkPartNotUsedInput {
         wo_part_id: asked.part.id,
@@ -510,6 +534,20 @@ async fn an_open_hors_stock_purchase_blocks_the_close_until_it_is_cancelled() {
     .await
     .expect("ask");
 
+    // No quantity is entered by hand for it: the completion names the purchase it waits for.
+    let parts_gate = |db: DatabaseConnection| async move {
+        crate::wo::execution::evaluate_completion_gates(&db, wo_id)
+            .await
+            .expect("gates")
+            .into_iter()
+            .find(|g| g.code == "PARTS")
+            .expect("parts gate")
+    };
+    let waits_for = |lines, other_lines| Some(crate::wo::execution::AwaitingPurchase { lines, other_lines });
+    let gate = parts_gate(db.clone()).await;
+    assert!(!gate.passed);
+    assert_eq!(gate.awaiting_purchase, waits_for(1, 0));
+
     let evidence = crate::wo::closeout::CloseEvidence {
         closer_user_id: Some(requester),
         no_downtime_attestation: None,
@@ -542,12 +580,18 @@ async fn an_open_hors_stock_purchase_blocks_the_close_until_it_is_cancelled() {
         !refusals.iter().any(|r| r.starts_with("GATE_CLOSEOUT_NON_STOCK_OPEN")),
         "{refusals:?}"
     );
+    assert_eq!(parts_gate(db.clone()).await.awaiting_purchase, None);
     db.execute_unprepared("DELETE FROM entitlement_envelopes")
         .await
         .expect("no licence limit");
 
     transition_req(&db, &asked.requisition, "CANCELLED", requester).await;
     assert_eq!(non_stock::open_purchase_line_count(&db, wo_id).await.expect("open"), 0);
+    assert_eq!(
+        parts_gate(db.clone()).await.awaiting_purchase,
+        None,
+        "nothing to wait for"
+    );
     let refusals = crate::wo::closeout::close_preflight(&db, wo_id, &evidence, rpn)
         .await
         .expect("preflight")

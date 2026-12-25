@@ -669,4 +669,68 @@ describe("ProcurementRepairablePanel", () => {
       ),
     );
   });
+
+  it("offers the return to the supplier only for a part that entered the store", async () => {
+    mocks.listInventoryGoodsReceipts.mockResolvedValue([
+      {
+        id: 801,
+        gr_number: "GR-1",
+        purchase_order_id: 601,
+        po_number: "PO-1",
+        status: "RECEIVED",
+        posting_state: "PENDING_POSTING",
+        posting_error: null,
+        received_by_id: null,
+        received_by_name: null,
+        received_at: "2026-01-02T00:00:00Z",
+        currency_code: null,
+        exchange_rate: null,
+        exchange_rate_source: null,
+        posting_date: null,
+        row_version: 1,
+        created_at: "2026-01-02T00:00:00Z",
+        updated_at: "2026-01-02T00:00:00Z",
+      },
+    ]);
+    const line = (id: number, code: string, nonStock: boolean) => ({
+      id,
+      goods_receipt_id: 801,
+      po_line_id: id,
+      article_id: id,
+      article_code: code,
+      article_name: code,
+      location_id: 101,
+      location_code: "BIN",
+      received_qty: 1,
+      accepted_qty: 1,
+      rejected_qty: 0,
+      rejection_reason: null,
+      unit_price: null,
+      unit_cost_tenant: null,
+      status: "ACCEPTED",
+      created_at: "2026-01-02T00:00:00Z",
+      returned_qty: 0,
+      return_reason: null,
+      returned_at: null,
+      article_is_non_stock: nonStock,
+    });
+    const text = enInventory.procurement.goodsReceipts.return;
+    const open = async () => {
+      const view = render(<ProcurementRepairablePanel />);
+      fireEvent.click(screen.getByRole("button", { name: "Goods receipts" }));
+      fireEvent.click(await screen.findByText("GR-1"));
+      return view;
+    };
+
+    mocks.listInventoryGoodsReceiptLines.mockResolvedValue([line(1, "HS-0001", true)]);
+    const nonStock = await open();
+    expect(await screen.findByText(text.nonStock)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: text.action })).not.toBeInTheDocument();
+    nonStock.unmount();
+
+    mocks.listInventoryGoodsReceiptLines.mockResolvedValue([line(2, "A-11", false)]);
+    await open();
+    expect(await screen.findByRole("button", { name: text.action })).toBeEnabled();
+    expect(screen.queryByText(text.nonStock)).not.toBeInTheDocument();
+  });
 });

@@ -946,6 +946,8 @@ pub struct GoodsReceiptLine {
     pub returned_qty: f64,
     pub return_reason: Option<String>,
     pub returned_at: Option<String>,
+    /// Hors-stock article: received on its work order, never in the store, so nothing leaves it.
+    pub article_is_non_stock: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

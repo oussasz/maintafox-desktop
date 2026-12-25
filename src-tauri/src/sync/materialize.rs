@@ -391,6 +391,25 @@ async fn ordered_ids(db: &DatabaseConnection, status: &str) -> AppResult<Vec<i64
     Ok(ordered.into_iter().map(|(_, id)| id).collect())
 }
 
+/// Received rows this version still has to apply: `pending` ones of a type it writes to a table. The
+/// server's own rows (`sync::signing_rules::SERVER_ONLY_TYPES`, one per signing key of a user) are
+/// kept in the inbox as received and stay `pending` for good, as does a type only a newer version
+/// knows: neither is work left to do here.
+pub(crate) async fn rows_to_apply(conn: &impl ConnectionTrait) -> AppResult<i64> {
+    let materializable = serde_json::to_string(&registry::materializable_entity_types())?;
+    conn.query_one(Statement::from_sql_and_values(
+        DatabaseBackend::Sqlite,
+        "SELECT COUNT(*) AS n FROM sync_inbox
+         WHERE apply_status = 'pending' AND entity_type IN (SELECT value FROM json_each(?))",
+        [materializable.into()],
+    ))
+    .await?
+    .map(|r| r.try_get::<i64>("", "n"))
+    .transpose()
+    .map_err(|e| decode("pending count", e))
+    .map(|n| n.unwrap_or(0))
+}
+
 async fn materialize_selection(
     db: &DatabaseConnection,
     selection: Selection<'_>,
