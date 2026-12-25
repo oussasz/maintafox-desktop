@@ -253,8 +253,12 @@ export function notificationText(
   };
 }
 
-export function categoryLabel(code: string, t: TFunction<"notifications">): string {
-  return t(`category.${code}`, { defaultValue: t("category.other") });
+export function categoryLabel(
+  code: string,
+  t: TFunction<"notifications">,
+  context?: string,
+): string {
+  return t(`category.${code}`, { defaultValue: t("category.other"), context });
 }
 
 /** Why the reader received it, or null when not recorded (older notifications). */

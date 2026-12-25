@@ -19,6 +19,7 @@ import {
 import { SettingsPanel } from "@/components/ui/settings-panel";
 import { Switch } from "@/components/ui/switch";
 import { mfEntityForm } from "@/design-system/tokens";
+import { usePermitWording } from "@/hooks/use-permit-wording";
 import {
   getNotificationChannelStatus,
   getNotificationPreferences,
@@ -48,9 +49,18 @@ const COL_MUTE =
 
 /** Category of the daily digest notification itself: always delivered instantly. */
 const DIGEST_CATEGORY = "daily_digest";
+/** Permit and padlock notices filed outside the permits group: nothing raises them without it. */
+const PERMIT_CATEGORIES = [
+  "loto_forced_removal",
+  "permit_suspended_work_held",
+  "permit_ended_under_work",
+  "wo_permit_rule_missing",
+  "wo_depannage_permit_needed",
+];
 
 export function NotificationPreferencesPanel() {
   const { t } = useTranslation("notifications");
+  const { permits, context } = usePermitWording();
   const [rows, setRows] = useState<UserPreferenceRow[]>([]);
   const [channels, setChannels] = useState<NotificationChannelStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -155,7 +165,7 @@ export function NotificationPreferencesPanel() {
         meta: { className: COL_CATEGORY },
         cell: ({ row }) => {
           const r = row.original;
-          const label = categoryLabel(r.category_code, t);
+          const label = categoryLabel(r.category_code, t, context);
           return (
             <div className="flex min-w-0 items-center gap-f8">
               <span className="truncate" title={label}>
@@ -182,7 +192,7 @@ export function NotificationPreferencesPanel() {
             <Switch
               checked={r.in_app_enabled}
               disabled={!r.is_user_configurable}
-              aria-label={`${t("preferences.col.inApp")} ${categoryLabel(r.category_code, t)}`}
+              aria-label={`${t("preferences.col.inApp")} ${categoryLabel(r.category_code, t, context)}`}
               onCheckedChange={(v) => void patchRow(r, { in_app_enabled: v })}
             />
           );
@@ -199,7 +209,7 @@ export function NotificationPreferencesPanel() {
             <Switch
               checked={r.os_enabled}
               disabled={!r.is_user_configurable || !r.in_app_enabled}
-              aria-label={`${t("preferences.col.os")} ${categoryLabel(r.category_code, t)}`}
+              aria-label={`${t("preferences.col.os")} ${categoryLabel(r.category_code, t, context)}`}
               onCheckedChange={(v) => void patchRow(r, { os_enabled: v })}
             />
           );
@@ -216,7 +226,7 @@ export function NotificationPreferencesPanel() {
             <Switch
               checked={r.email_enabled}
               disabled={!r.is_user_configurable || !emailAvailable || !r.in_app_enabled}
-              aria-label={`${t("preferences.col.email")} ${categoryLabel(r.category_code, t)}`}
+              aria-label={`${t("preferences.col.email")} ${categoryLabel(r.category_code, t, context)}`}
               title={emailUnavailableText ?? undefined}
               onCheckedChange={(v) => void patchRow(r, { email_enabled: v })}
             />
@@ -240,7 +250,7 @@ export function NotificationPreferencesPanel() {
             >
               <SelectTrigger
                 className="w-36 px-f8"
-                aria-label={`${t("preferences.col.digest")} ${categoryLabel(r.category_code, t)}`}
+                aria-label={`${t("preferences.col.digest")} ${categoryLabel(r.category_code, t, context)}`}
               >
                 <SelectValue />
               </SelectTrigger>
@@ -264,7 +274,7 @@ export function NotificationPreferencesPanel() {
             <DateTimeField
               className="w-[7.75rem] max-[1399px]:flex-col min-[1400px]:w-[13.75rem]"
               disabled={!r.is_user_configurable}
-              aria-label={`${t("preferences.col.muteUntil")} ${categoryLabel(r.category_code, t)}`}
+              aria-label={`${t("preferences.col.muteUntil")} ${categoryLabel(r.category_code, t, context)}`}
               value={muteDrafts[r.category_code] ?? toDatetimeLocalValue(r.muted_until)}
               onChange={(v) => typeMuteUntil(r, v)}
             />
@@ -272,8 +282,12 @@ export function NotificationPreferencesPanel() {
         },
       },
     ],
-    [t, emailAvailable, emailUnavailableText, muteDrafts, patchRow, typeMuteUntil],
+    [t, context, emailAvailable, emailUnavailableText, muteDrafts, patchRow, typeMuteUntil],
   );
+
+  const shown = permits
+    ? rows
+    : rows.filter((r) => r.module_code !== "ptw" && !PERMIT_CATEGORIES.includes(r.category_code));
 
   if (loading && rows.length === 0) {
     return <LoadingState label={t("preferences.loading")} />;
@@ -293,7 +307,7 @@ export function NotificationPreferencesPanel() {
     <SettingsPanel
       title={t("preferences.title")}
       actions={
-        <Badge variant="outline">{t("preferences.categories", { count: rows.length })}</Badge>
+        <Badge variant="outline">{t("preferences.categories", { count: shown.length })}</Badge>
       }
     >
       {emailUnavailableText && (
@@ -310,7 +324,7 @@ export function NotificationPreferencesPanel() {
         <p className="mt-f5">{t("preferences.digestHelp")}</p>
       </details>
 
-      {groupByModule(rows).map(([moduleCode, groupRows], groupIndex) => {
+      {groupByModule(shown).map(([moduleCode, groupRows], groupIndex) => {
         const configurable = groupRows.filter((r) => r.is_user_configurable);
         const allOn = configurable.every((r) => r.in_app_enabled);
         return (

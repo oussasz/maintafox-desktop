@@ -41,6 +41,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PanelHeader } from "@/components/ui/panel-header";
 import { SettingsPanel } from "@/components/ui/settings-panel";
 import { usePermissions } from "@/hooks/use-permissions";
+import { usePermitWording } from "@/hooks/use-permit-wording";
 import { i18n } from "@/i18n";
 import { describeAppError } from "@/lib/app-error";
 import {
@@ -100,6 +101,11 @@ export function SettingsPage() {
   const tAny = t as unknown as (key: string, options?: Record<string, unknown>) => string;
   const { can, isLoading: permissionsLoading } = usePermissions();
   const canManageSettings = can(P.ADM_SETTINGS);
+  const { permits } = usePermitWording();
+  const generalCategories = useMemo(
+    () => GENERAL_CATEGORIES.filter((c) => c !== "permits" || permits),
+    [permits],
+  );
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [activeTab, setActiveTab] = useState<SettingsTabId>(() =>
@@ -400,7 +406,7 @@ export function SettingsPage() {
                     />
                     {hasStoredSettings ? (
                       <SettingsCatalogSections
-                        categories={GENERAL_CATEGORIES}
+                        categories={generalCategories}
                         definitions={definitions}
                         currencies={currencies}
                         rolesAllowed={overview?.roles_allowed_to_change ?? []}

@@ -15,6 +15,7 @@ import {
   SELF_VERIFICATION_SITE_RULE,
   SiteRulesPanel,
 } from "@/components/settings/SiteRulesPanel";
+import { usePermitWording } from "@/hooks/use-permit-wording";
 
 export function WorkingRulesSection({
   onToast,
@@ -22,6 +23,7 @@ export function WorkingRulesSection({
   onToast: (msg: { title: string; variant?: "default" | "destructive" | "success" }) => void;
 }) {
   const { t } = useTranslation("settings");
+  const { context } = usePermitWording();
   // One change is seen by the whole page: the rules and the "Je décide seul" count.
   const [reloadKey, setReloadKey] = useState(0);
   const onChanged = useCallback(() => setReloadKey((k) => k + 1), []);
@@ -45,7 +47,7 @@ export function WorkingRulesSection({
       <SiteRulesPanel {...panel} rule={PLAN_APPROVAL_SITE_RULE} textKey="planApproval" />
       <SiteRulesPanel {...panel} rule={PURCHASE_APPROVAL_SITE_RULE} textKey="purchaseApproval" />
       <SiteRulesPanel {...panel} />
-      <p className="text-xs text-text-secondary">{t("siteRules.alwaysTwo")}</p>
+      <p className="text-xs text-text-secondary">{t("siteRules.alwaysTwo", { context })}</p>
     </section>
   );
 }

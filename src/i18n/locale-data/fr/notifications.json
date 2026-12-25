@@ -229,6 +229,7 @@
     "retired_equipment_request": "Demande sur équipement réformé",
     "wo_part_to_issue": "Pièce d’OT à sortir du magasin",
     "wo_depannage_started": "OT dépannage démarré ou en attente de permis",
+    "wo_depannage_started_noPermits": "OT dépannage démarré",
     "wo_depannage_permit_needed": "Permis à établir — dépannage"
   },
   "messages": {

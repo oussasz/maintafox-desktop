@@ -24,6 +24,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
+import { usePermitWording } from "@/hooks/use-permit-wording";
 import { useStepUp } from "@/hooks/use-step-up";
 import { visibleOrgCode } from "@/lib/display";
 import {
@@ -84,6 +85,7 @@ export function SiteRulesPanel({
   onChanged?: () => void;
 }) {
   const { t } = useTranslation("settings");
+  const { context } = usePermitWording();
   const { formatDateTime } = useFormatters();
   const { withStepUp, StepUpDialogElement } = useStepUp();
   // Switching a rule on is an administrator's act (`settings::site::RELAXING_RIGHTS`; the page itself
@@ -197,9 +199,11 @@ export function SiteRulesPanel({
                     htmlFor={`site-rule-${textKey}`}
                     className="text-sm font-medium text-text-primary"
                   >
-                    {t(`siteRules.${textKey}.label`)}
+                    {t(`siteRules.${textKey}.label`, { context })}
                   </label>
-                  <p className="text-xs text-text-secondary">{t(`siteRules.${textKey}.help`)}</p>
+                  <p className="text-xs text-text-secondary">
+                    {t(`siteRules.${textKey}.help`, { context })}
+                  </p>
                   <p className="flex flex-wrap items-center gap-f8 text-xs text-text-secondary">
                     {site.value_unreadable ? (
                       <StatusChip
@@ -316,7 +320,7 @@ export function SiteRulesPanel({
               ? "siteRules.confirmOnBody"
               : "siteRules.confirmOffBody"
             : `siteRules.${textKey}.${pending ? "confirmOnBody" : "confirmOffBody"}`,
-          { site: site?.site_name ?? "" },
+          { site: site?.site_name ?? "", context },
         )}
         confirmLabel={t("siteRules.confirm")}
         destructive={pending === true}
