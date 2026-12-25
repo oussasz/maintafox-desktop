@@ -2348,19 +2348,16 @@ async fn s20_an_issue_synced_after_the_close_on_a_pending_settlement_leaves_one_
 async fn s20_a_pending_settlement_waits_for_the_documents_still_to_be_applied() {
     let db = setup().await;
     let wo_id = closed_without_a_budget(&db).await;
-    let po_line: String = db
-        .query_one(Statement::from_sql_and_values(
-            DbBackend::Sqlite,
-            "SELECT entity_sync_id FROM purchase_order_lines WHERE demand_source_id = ? LIMIT 1",
-            [wo_id.into()],
-        ))
-        .await
-        .expect("query")
-        .expect("row")
-        .try_get_by_index(0)
-        .expect("sync id");
+    // The identity the sync gives the purchase order line, which a received receipt line names.
+    exec(
+        &db,
+        "UPDATE purchase_order_lines SET entity_sync_id = 's20-po-line'
+          WHERE demand_source_type = 'WORK_ORDER' AND demand_source_id = ?",
+        vec![wo_id.into()],
+    )
+    .await;
     let payload =
-        serde_json::json!({ "po_line_sync_id": po_line, "goods_receipt_sync_id": "gr-not-here", "received_qty": 1 })
+        serde_json::json!({ "po_line_sync_id": "s20-po-line", "goods_receipt_sync_id": "gr-not-here", "received_qty": 1 })
             .to_string();
     exec(
         &db,

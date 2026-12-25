@@ -139,7 +139,8 @@ export function SettlementWorklist({
           touched > 0 ? t("settlements.lateBooked", { count: touched }) : t("settlements.lateNone"),
         variant: touched > 0 ? "success" : "default",
       });
-      if (touched > 0) onChanged?.();
+      // Also with nothing booked: the amounts of pending settlements may have been brought up to date.
+      onChanged?.();
       await load();
     } catch {
       // The IPC layer already toasts the translated failure (describeAppError).

@@ -572,6 +572,22 @@ describe("SettlementWorklist", () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
   });
 
+  it("reloads the amounts after a catch-up that booked nothing", async () => {
+    // It may still have brought the amounts of pending settlements up to date.
+    perms.granted = new Set([P.FIN_POST]);
+    svc.listWoSettlements.mockResolvedValue([settlement()]);
+    svc.postLateWoCosts.mockResolvedValue(0);
+    const onChanged = vi.fn();
+    render(
+      <MemoryRouter>
+        <SettlementWorklist fiscalYear={2026} onChanged={onChanged} />
+      </MemoryRouter>,
+    );
+    await screen.findByText("No cost centre for this work order.");
+    fireEvent.click(screen.getByRole("button", { name: "Settle late costs" }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+  });
+
   it("shows how many settled work orders have costs waiting for the catch-up", async () => {
     perms.granted = new Set([P.FIN_POST]);
     svc.listWoSettlements.mockResolvedValue([settlement()]);

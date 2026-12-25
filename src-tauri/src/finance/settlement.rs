@@ -859,6 +859,8 @@ async fn refresh_pending_costs<C: ConnectionTrait>(db: &C, pending: &WoCostSettl
         || differs(pending.services_amount, breakdown.services.actual)
         || differs(pending.other_amount, breakdown.other.actual)
         || differs(pending.total_amount, breakdown.total.actual)
+        || differs(pending.unpriced_labor_hours, breakdown.unpriced_labor_hours)
+        || differs(pending.unvalued_parts_qty, breakdown.unvalued_parts_qty)
     {
         db.execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
