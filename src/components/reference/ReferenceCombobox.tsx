@@ -227,14 +227,17 @@ export function ReferenceCombobox({
   const filtered = useMemo(() => {
     const excluded = new Set(excludeCodes ?? []);
     const offered = excluded.size > 0 ? items.filter((o) => !excluded.has(o.code)) : items;
-    const visible = keep ? offered.filter((o) => keep(o.code)) : offered;
+    // The chosen value stays listed, whatever the narrowing.
+    const visible = keep
+      ? offered.filter((o) => keep(o.code) || optionKey(o, valueMode) === value)
+      : offered;
     const q = query.trim().toLowerCase();
     if (!q) return visible;
     return visible.filter((o) => {
       const hay = `${optionLabel(o)} ${o.code}`.toLowerCase();
       return hay.includes(q);
     });
-  }, [items, query, excludeCodes, keep, optionLabel]);
+  }, [items, query, excludeCodes, keep, value, valueMode, optionLabel]);
 
   const handlePick = useCallback(
     (next: string | null) => {

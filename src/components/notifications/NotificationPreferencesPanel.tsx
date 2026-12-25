@@ -49,7 +49,10 @@ const COL_MUTE =
 
 /** Category of the daily digest notification itself: always delivered instantly. */
 const DIGEST_CATEGORY = "daily_digest";
-/** Permit and padlock notices filed outside the permits group: nothing raises them without it. */
+/**
+ * Permit and padlock notices filed outside the permits group. Their choices are locked (safety), so
+ * hiding a row changes nothing that is delivered.
+ */
 const PERMIT_CATEGORIES = [
   "loto_forced_removal",
   "permit_suspended_work_held",
@@ -60,7 +63,7 @@ const PERMIT_CATEGORIES = [
 
 export function NotificationPreferencesPanel() {
   const { t } = useTranslation("notifications");
-  const { permits, context } = usePermitWording();
+  const { permits } = usePermitWording();
   const [rows, setRows] = useState<UserPreferenceRow[]>([]);
   const [channels, setChannels] = useState<NotificationChannelStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -165,7 +168,7 @@ export function NotificationPreferencesPanel() {
         meta: { className: COL_CATEGORY },
         cell: ({ row }) => {
           const r = row.original;
-          const label = categoryLabel(r.category_code, t, context);
+          const label = categoryLabel(r.category_code, t);
           return (
             <div className="flex min-w-0 items-center gap-f8">
               <span className="truncate" title={label}>
@@ -192,7 +195,7 @@ export function NotificationPreferencesPanel() {
             <Switch
               checked={r.in_app_enabled}
               disabled={!r.is_user_configurable}
-              aria-label={`${t("preferences.col.inApp")} ${categoryLabel(r.category_code, t, context)}`}
+              aria-label={`${t("preferences.col.inApp")} ${categoryLabel(r.category_code, t)}`}
               onCheckedChange={(v) => void patchRow(r, { in_app_enabled: v })}
             />
           );
@@ -209,7 +212,7 @@ export function NotificationPreferencesPanel() {
             <Switch
               checked={r.os_enabled}
               disabled={!r.is_user_configurable || !r.in_app_enabled}
-              aria-label={`${t("preferences.col.os")} ${categoryLabel(r.category_code, t, context)}`}
+              aria-label={`${t("preferences.col.os")} ${categoryLabel(r.category_code, t)}`}
               onCheckedChange={(v) => void patchRow(r, { os_enabled: v })}
             />
           );
@@ -226,7 +229,7 @@ export function NotificationPreferencesPanel() {
             <Switch
               checked={r.email_enabled}
               disabled={!r.is_user_configurable || !emailAvailable || !r.in_app_enabled}
-              aria-label={`${t("preferences.col.email")} ${categoryLabel(r.category_code, t, context)}`}
+              aria-label={`${t("preferences.col.email")} ${categoryLabel(r.category_code, t)}`}
               title={emailUnavailableText ?? undefined}
               onCheckedChange={(v) => void patchRow(r, { email_enabled: v })}
             />
@@ -250,7 +253,7 @@ export function NotificationPreferencesPanel() {
             >
               <SelectTrigger
                 className="w-36 px-f8"
-                aria-label={`${t("preferences.col.digest")} ${categoryLabel(r.category_code, t, context)}`}
+                aria-label={`${t("preferences.col.digest")} ${categoryLabel(r.category_code, t)}`}
               >
                 <SelectValue />
               </SelectTrigger>
@@ -274,7 +277,7 @@ export function NotificationPreferencesPanel() {
             <DateTimeField
               className="w-[7.75rem] max-[1399px]:flex-col min-[1400px]:w-[13.75rem]"
               disabled={!r.is_user_configurable}
-              aria-label={`${t("preferences.col.muteUntil")} ${categoryLabel(r.category_code, t, context)}`}
+              aria-label={`${t("preferences.col.muteUntil")} ${categoryLabel(r.category_code, t)}`}
               value={muteDrafts[r.category_code] ?? toDatetimeLocalValue(r.muted_until)}
               onChange={(v) => typeMuteUntil(r, v)}
             />
@@ -282,7 +285,7 @@ export function NotificationPreferencesPanel() {
         },
       },
     ],
-    [t, context, emailAvailable, emailUnavailableText, muteDrafts, patchRow, typeMuteUntil],
+    [t, emailAvailable, emailUnavailableText, muteDrafts, patchRow, typeMuteUntil],
   );
 
   const shown = permits

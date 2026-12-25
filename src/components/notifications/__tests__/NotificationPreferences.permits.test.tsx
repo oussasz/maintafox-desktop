@@ -22,7 +22,7 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: "fr" } }),
 }));
 vi.mock("@/hooks/use-permit-wording", () => ({
-  usePermitWording: () => ({ permits: licence.permits, context: undefined }),
+  usePermitWording: () => ({ permits: licence.permits }),
 }));
 vi.mock("@/services/notification-service", () => ({
   getNotificationChannelStatus: vi.fn(() =>

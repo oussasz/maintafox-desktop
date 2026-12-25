@@ -229,7 +229,6 @@
     "retired_equipment_request": "Request on retired equipment",
     "wo_part_to_issue": "Work-order part to issue from the store",
     "wo_depannage_started": "Breakdown work order started or waiting for its permit",
-    "wo_depannage_started_noPermits": "Breakdown work order started",
     "wo_depannage_permit_needed": "Permit to issue — breakdown"
   },
   "messages": {
