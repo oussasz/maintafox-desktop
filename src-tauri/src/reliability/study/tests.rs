@@ -2671,6 +2671,85 @@ async fn the_failure_that_starts_the_clock_is_not_in_the_mtbf() {
     assert_eq!((own.failures, o.mtbf_failures), (2, 2));
 }
 
+/// A study of the pumps over [`year_2025`].
+async fn study_2025(f: &Fixture, equipment_ids: Vec<i64>) -> i64 {
+    create_study(
+        &f.db,
+        CreateStudyInput {
+            title: None,
+            equipment_ids,
+            period_start: "2024-12-25T00:00:00Z".into(),
+            period_end: "2025-12-25T00:00:00Z".into(),
+            failure_mode_id: None,
+            accept_mixed_classes: false,
+            method: None,
+        },
+        f.admin,
+    )
+    .await
+    .expect("study")
+    .id
+}
+
+/// The "MTBF before" of a new decision follows the observed period: no hours before the first
+/// trace, the failure that starts the clock not counted, no value under 90 days. A decision already
+/// stored keeps its own.
+#[tokio::test]
+async fn the_mtbf_before_a_new_decision_follows_the_observed_period() {
+    let f = setup().await;
+    let m = Some(f.mode_id);
+    entered(&f, f.p101, "2025-11-01T00:00:00+00:00").await;
+    failure(&f.db, "open", f.p101, "2025-05-01T00:00:00Z", None, m, None, 6.0).await;
+    failure(&f.db, "next", f.p101, "2025-08-01T00:00:00Z", None, m, None, 6.0).await;
+    let study = study_2025(&f, vec![f.p101]).await;
+    let stored = |id: i64| {
+        let db = f.db.clone();
+        async move {
+            let r = db
+                .query_one(Statement::from_string(
+                    DbBackend::Sqlite,
+                    format!(
+                        "SELECT baseline_failures AS n, baseline_exposure_hours AS h, baseline_mtbf_hours AS m \
+                         FROM reliability_study_decisions WHERE id = {id}"
+                    ),
+                ))
+                .await
+                .expect("query")
+                .expect("decision");
+            (
+                r.try_get::<i64>("", "n").expect("n"),
+                r.try_get::<f64>("", "h").expect("h"),
+                r.try_get::<Option<f64>>("", "m").expect("m"),
+            )
+        }
+    };
+
+    // May 1 (the failure that starts the clock) to December 25: 238 days, one failure.
+    let first = wo_decision(&f, study, None).await;
+    let (n, h, mtbf) = stored(first.id).await;
+    assert_eq!(n, 1);
+    close(h, 238.0 * 24.0, 1e-6);
+    close(mtbf.expect("mtbf"), 238.0 * 24.0, 1e-6);
+    close(first.effect.mtbf_before.expect("before"), 238.0 * 24.0, 1e-6);
+
+    // Without its earlier traces the pump is followed from November 1: 54 days, no MTBF.
+    exec(&f.db, "DELETE FROM failure_events").await;
+    failure(&f.db, "late", f.p101, "2025-11-20T00:00:00Z", None, m, None, 6.0).await;
+    let second = wo_decision(&f, study, None).await;
+    let (n, h, mtbf) = stored(second.id).await;
+    assert_eq!((n, mtbf), (1, None));
+    close(h, 54.0 * 24.0, 1e-6);
+    assert!(second.effect.mtbf_before.is_none());
+    close(stored(first.id).await.2.expect("kept"), 238.0 * 24.0, 1e-6);
+
+    // With a pump followed all year, both count: 365 + 54 days, one failure.
+    let both = study_2025(&f, vec![f.p101, f.p102]).await;
+    let (n, h, mtbf) = stored(wo_decision(&f, both, None).await.id).await;
+    assert_eq!(n, 1);
+    close(h, 419.0 * 24.0, 1e-6);
+    close(mtbf.expect("mtbf"), 419.0 * 24.0, 1e-6);
+}
+
 /// Dates that cannot be a trace do not move the start: an event in the future, or before the
 /// commissioning date. The date used is when the event happened, not when it was typed in.
 #[tokio::test]
