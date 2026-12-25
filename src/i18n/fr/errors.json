@@ -290,6 +290,7 @@
     "GATE_COMPLETE_PARTS_UNDISPOSED": "Complétion bloquée : marquez chaque pièce planifiée comme utilisée ou non utilisée. Pièce non stockée encore en achat : réceptionnez-la, ou annulez la commande s'il y en a une, puis annulez ou clôturez la demande d'achat.",
     "GATE_COMPLETE_PARTS_UNCONFIRMED": "Complétion bloquée : les pièces réellement utilisées ne sont pas confirmées. Ajoutez une pièce consommée ou indiquez qu'aucune pièce n'a été utilisée.",
     "GATE_COMPLETE_OPEN_DOWNTIME": "Complétion bloquée : clôturez d'abord les arrêts ouverts.",
+    "GATE_COMPLETE_END_IN_FUTURE": "Complétion bloquée : la fin réelle ne peut pas être dans le futur.",
     "GATE_CLOSEOUT_OPEN_DOWNTIME": "Clôture bloquée : un arrêt de cet OT est encore ouvert. Il se termine à la vérification de la dépose du dernier cadenas, sinon clôturez-le d'abord.",
     "GATE_DOWNTIME_HELD_BY_LOCKS": "L'arrêt d'un OT dont un cadenas est encore posé sous ses permis se termine à la vérification de la dépose du dernier cadenas.",
     "GATE_COMPLETE_SYMPTOM_REQUIRED": "Complétion bloquée : le symptôme est obligatoire.",

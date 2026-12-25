@@ -67,12 +67,16 @@ export type PmOccurrenceRow = PmOccurrence &
     window_start_meter?: number | null | undefined;
     window_end_meter?: number | null | undefined;
     timing_status?: string | null | undefined;
+    /** The work of the linked order is done and the order not yet closed: not late. */
+    work_finished?: boolean | undefined;
   };
 
-/** Execution with the meter reading at completion and its timing. */
+/** Execution with the meter reading at completion, its timing and the day the work ended. */
 export type PmExecutionRow = PmExecution & {
   meter_reading?: number | null | undefined;
   timing_status?: string | null | undefined;
+  /** The linked order's actual end, shown instead of `executed_at` when there is one. */
+  work_ended_at?: string | null | undefined;
 };
 
 export interface PmComplianceInput {
@@ -225,6 +229,7 @@ const PmOccurrenceSchema = z.object({
   window_start_meter: z.number().nullable().optional(),
   window_end_meter: z.number().nullable().optional(),
   timing_status: z.string().nullable().optional(),
+  work_finished: z.boolean().optional(),
 });
 
 const PmDueMetricsSchema = z.object({
@@ -339,6 +344,7 @@ const PmExecutionSchema = z.object({
   created_at: z.string().nullable(),
   meter_reading: z.number().nullable().optional(),
   timing_status: z.string().nullable().optional(),
+  work_ended_at: z.string().nullable().optional(),
 });
 
 const PmComplianceReportSchema = z.object({

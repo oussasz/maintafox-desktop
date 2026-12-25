@@ -1451,7 +1451,7 @@ Formula:
 PM_adherence_% = (COUNT occurrences completed on/before due in horizon
  / COUNT occurrences that were due in horizon) × 100
 (Interim Partial: may surface overdue / due-today / next-7d counts from `get_pm_due_metrics` until on-time completion fields are queryable end-to-end)
-The SMRP compliance figure (`pm::compliance`): work done inside its tolerance window ÷ occurrences whose outcome is known. Inside and outside are calendar days of this PC (`pm::due_day`): the window closes at the end of its last day. A meter window with a known reading decides first. Work counts on the day it is recorded (with a work order: the day it is closed); the result stored with it is not judged again.
+The SMRP compliance figure (`pm::compliance`): work done inside its tolerance window ÷ occurrences whose outcome is known. Inside and outside are calendar days of this PC (`pm::due_day`): the window closes at the end of its last day. A meter window with a known reading decides first. Work counts on the day it ended: the work order's actual end, else the day it is recorded; the result stored with it is not judged again. Finished work of an order not yet closed is not judged until the closing.
 
 Inputs:
 - `pm_occurrences.due_at`, `status`, completion timestamps
@@ -2526,7 +2526,7 @@ PM occurrences still pending and past their last day on time.
 Formula:
 COUNT pm_occurrences WHERE status NOT IN ('completed','cancelled','missed')
 AND due_at IS NOT NULL AND last day on time < today
-PM due-day rule (`pm::due_day`, and `pmDueDay` on the screens): a `due_at` at 00:00:00 UTC is that calendar day, one with a real time is the PC's day at that moment; today is the PC's day. The last day on time is the due day plus the late tolerance of `window_end_at`. An occurrence is at most one of overdue, due today, due in the next 7 days.
+PM due-day rule (`pm::due_day`, and `pmDueDay` on the screens): a `due_at` at 00:00:00 UTC is that calendar day, one with a real time is the PC's day at that moment; today is the PC's day. The last day on time is the due day plus the late tolerance of `window_end_at`. An occurrence is at most one of overdue, due today, due in the next 7 days. An occurrence whose order's work is done and not yet closed is not overdue (`pm::due_day::PM_WORK_FINISHED_SQL`, as it stood at the instant for a past figure).
 Computed in Rust by `analytics::as_of::pm_overdue_at`. The trend compares the same measure now and at the start of the horizon.
 
 Semantic key:

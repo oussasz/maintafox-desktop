@@ -143,6 +143,10 @@ export function PmOccurrenceStatus({
       {!hideOverdue && isOccurrenceOverdue(occurrence) ? (
         <StatusChip label={t("labels.overdue")} tone="danger" />
       ) : null}
+      {occurrence.work_finished &&
+      !["completed", "cancelled", "missed"].includes(occurrence.status) ? (
+        <StatusChip label={t("labels.toClose")} tone="info" />
+      ) : null}
       {occurrence.status === "completed" ? (
         <PmTimingChip timing={occurrence.timing_status} />
       ) : null}

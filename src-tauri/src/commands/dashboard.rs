@@ -195,44 +195,47 @@ pub(crate) async fn build_workload_chart_on(
             "GATE_CMD_DASH_PERIOD_INVALID: period_days must be one of {WORKLOAD_PERIODS:?}."
         )]));
     }
-    let col = |allowed: bool, sql: &str, name: &str| {
+    // One pass over each table, grouped by day: a count per day shown reads the table once per day,
+    // and turning a stored instant into the PC's day is not free.
+    let mut columns = Vec::new();
+    let mut joins = String::new();
+    let mut counted = |allowed: bool, name: &str, alias: &str, day: String, from: &str| {
         if allowed {
-            format!("({sql}) AS {name}")
+            columns.push(format!("COALESCE({alias}.n, 0) AS {name}"));
+            joins.push_str(&format!(
+                " LEFT JOIN (SELECT {day} AS d, COUNT(*) AS n FROM {from} GROUP BY 1) {alias} ON {alias}.d = days.d"
+            ));
         } else {
-            format!("NULL AS {name}")
+            columns.push(format!("NULL AS {name}"));
         }
     };
+    counted(
+        series.di,
+        "di_created",
+        "di",
+        calendar.day_sql("ir.submitted_at"),
+        "intervention_requests ir",
+    );
+    counted(
+        series.wo,
+        "wo_completed",
+        "done",
+        calendar.day_sql("wo.closed_at"),
+        "work_orders wo JOIN work_order_statuses s ON s.id = wo.status_id WHERE s.code = 'closed'",
+    );
+    counted(
+        series.pm,
+        "pm_due",
+        "pm",
+        calendar.due_day_sql(),
+        "pm_occurrences po WHERE po.due_at IS NOT NULL AND po.status <> 'cancelled'",
+    );
     let sql = format!(
         "WITH RECURSIVE days(d) AS ( \
            SELECT ? UNION ALL SELECT date(d, '+1 day') FROM days WHERE d < ? \
          ) \
-         SELECT days.d AS d, {di}, {wo}, {pm} FROM days ORDER BY days.d",
-        di = col(
-            series.di,
-            &format!(
-                "SELECT COUNT(*) FROM intervention_requests ir WHERE {} = days.d",
-                calendar.day_sql("ir.submitted_at")
-            ),
-            "di_created"
-        ),
-        wo = col(
-            series.wo,
-            &format!(
-                "SELECT COUNT(*) FROM work_orders wo JOIN work_order_statuses s ON s.id = wo.status_id \
-                 WHERE s.code = 'closed' AND {} = days.d",
-                calendar.day_sql("wo.closed_at")
-            ),
-            "wo_completed"
-        ),
-        pm = col(
-            series.pm,
-            &format!(
-                "SELECT COUNT(*) FROM pm_occurrences po \
-                 WHERE po.due_at IS NOT NULL AND {} = days.d AND po.status <> 'cancelled'",
-                calendar.due_day_sql()
-            ),
-            "pm_due"
-        ),
+         SELECT days.d AS d, {columns} FROM days{joins} ORDER BY days.d",
+        columns = columns.join(", ")
     );
     let first = calendar.today() - chrono::Duration::days(period - 1);
     let rows = db

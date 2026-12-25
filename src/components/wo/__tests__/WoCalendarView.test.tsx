@@ -64,4 +64,27 @@ describe("WoCalendarView", () => {
     // Written in the month cell too, not only when pointed at.
     expect(screen.getByRole("button", { name: /OT-EARLIER/ })).toHaveTextContent("échéance 12/12");
   });
+
+  // A planning board drop saves the instant; the calendar reads its day on this PC.
+  it("places a planned start on the day this PC sees, also around midnight", () => {
+    // Pinned east of UTC: on a UTC machine the UTC day and the PC's day are the same.
+    vi.stubEnv("TZ", "Africa/Algiers");
+    render(
+      <WoCalendarView
+        items={[
+          order("OT-NIGHT", { planned_start: new Date(2026, 11, 12, 0, 30).toISOString() }),
+          order("OT-EVENING", { planned_start: new Date(2026, 11, 13, 23, 30).toISOString() }),
+          order("OT-DAY-ONLY", { planned_start: "2026-12-16" }),
+        ]}
+        onSelect={vi.fn()}
+      />,
+    );
+    const dayOf = (code: RegExp) =>
+      screen.getByRole("button", { name: code }).parentElement?.parentElement?.firstElementChild
+        ?.textContent;
+    expect(dayOf(/OT-NIGHT/)).toBe("12");
+    expect(dayOf(/OT-EVENING/)).toBe("13");
+    expect(dayOf(/OT-DAY-ONLY/)).toBe("16");
+    vi.unstubAllEnvs();
+  });
 });

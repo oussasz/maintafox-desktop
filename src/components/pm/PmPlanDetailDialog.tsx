@@ -456,7 +456,7 @@ export function PmPlanDetailDialog({
       {
         accessorKey: "executed_at",
         header: t("table.executedAt"),
-        cell: ({ row }) => formatDateTime(row.original.executed_at),
+        cell: ({ row }) => formatDateTime(row.original.work_ended_at ?? row.original.executed_at),
       },
       {
         accessorKey: "execution_result",

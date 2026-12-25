@@ -262,7 +262,11 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
                 primary: `${o.plan_code} — ${o.plan_title}`,
                 secondary: o.work_order_code,
                 meta: o.due_at ? formatDate(pmDueDay(o.due_at)) : undefined,
-                badge: o.overdue ? t("home.overdueBadge") : undefined,
+                badge: o.overdue
+                  ? t("home.overdueBadge")
+                  : o.work_finished
+                    ? t("home.toCloseBadge")
+                    : undefined,
                 tone: o.overdue ? "danger" : undefined,
                 to: homeLinks.pmOccurrence(o.id),
               }))}
