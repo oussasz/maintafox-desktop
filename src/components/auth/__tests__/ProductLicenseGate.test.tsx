@@ -16,6 +16,7 @@ import {
   getProductLicenseOnboardingState,
   markActivationTenantInitialized,
   previewProductActivation,
+  type ProductLicenseOnboardingState,
   reclaimProductActivation,
   refreshProductActivationPolicy,
   removeLegacyProductLicenseKeyCache,
@@ -1753,10 +1754,10 @@ describe("ProductLicenseGate", () => {
       last_licence_contact_at: "2026-12-25T00:34:22.730027775+00:00",
       tenant_id: "ten_test",
     };
-    async function renderExpired() {
+    async function renderExpired(state: ProductLicenseOnboardingState = EXPIRED) {
       setUpDueActiveDevice();
-      mockedGetProductLicenseOnboardingState.mockResolvedValue(EXPIRED);
-      mockedApplyProductLicenseReconciliation.mockResolvedValue(EXPIRED);
+      mockedGetProductLicenseOnboardingState.mockResolvedValue(state);
+      mockedApplyProductLicenseReconciliation.mockResolvedValue(state);
       renderWithRouter(
         <ProductLicenseGate>
           <div>app content</div>
@@ -1807,20 +1808,17 @@ describe("ProductLicenseGate", () => {
     it("stops saying it once the network is back, even before the next check", async () => {
       const onLine = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
       try {
-        await renderExpired();
+        // The next check waits for its turn: only the network event changes the screen.
+        await renderExpired({ ...EXPIRED, next_retry_at: "2999-01-01T00:00:00Z" });
         recheck();
         expect(await screen.findByText("activation.denied.stillOfflineTitle")).toBeInTheDocument();
-        // The next check waits for its turn: only the network event changes the screen.
-        mockedGetProductLicenseOnboardingState.mockResolvedValue({
-          ...EXPIRED,
-          next_retry_at: "2999-01-01T00:00:00Z",
-        });
         onLine.mockReturnValue(true);
         fireEvent(window, new Event("online"));
         await waitFor(() => {
           expect(screen.queryByText("activation.denied.stillOfflineTitle")).toBeNull();
         });
         expect(screen.getByText("activation.online")).toBeInTheDocument();
+        expect(mockedRefreshProductActivationPolicy).not.toHaveBeenCalled();
       } finally {
         onLine.mockRestore();
       }

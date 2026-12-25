@@ -24,13 +24,7 @@ export function OtherVerifierHelp() {
     >
       <p className="font-medium">{t("closeout.otherVerifier.title")}</p>
       <ol className="list-decimal space-y-1 pl-5">
-        <li>
-          {t(
-            mayCreate
-              ? "closeout.otherVerifier.accountCreate"
-              : "closeout.otherVerifier.accountAsk",
-          )}
-        </li>
+        <li>{t("closeout.otherVerifier.account")}</li>
         <li>{t("closeout.otherVerifier.signIn")}</li>
         <li>{t("closeout.otherVerifier.close")}</li>
       </ol>

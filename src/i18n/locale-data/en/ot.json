@@ -1029,10 +1029,9 @@
     "pinPlaceholder": "Enter PIN…",
     "otherVerifier": {
       "title": "What to do",
-      "accountCreate": "Choose someone who neither did this work nor was responsible for it. If they have no account, create it in \"Users & roles\": the \"Maintenance technician\" role is enough.",
-      "accountAsk": "Choose someone who neither did this work nor was responsible for it. If they have no account, ask an administrator to create it in \"Users & roles\": the \"Maintenance technician\" role is enough.",
+      "account": "Choose someone who neither did this work nor was responsible for it. If they have no account, an administrator creates it in \"Users & roles\": the \"Maintenance technician\" role is enough.",
       "signIn": "That person signs in, opens this work order and verifies it. Their first sign-in on this PC needs the network.",
-      "close": "The maintenance manager then comes back to close the work order.",
+      "close": "Then the person who closes work orders comes back to close this one.",
       "openUsers": "Open Users & roles"
     },
     "blockingConditions": "Blocking conditions:",

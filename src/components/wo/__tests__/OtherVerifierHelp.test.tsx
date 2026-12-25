@@ -10,37 +10,50 @@ import { P } from "@shared/rbac/permissions.generated";
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock("react-router-dom", () => ({ useNavigate: () => navigate }));
-let held: string[] = [];
-// Creating an account is a plant-wide right: one held at a single site is not enough.
-vi.mock("@/components/wo/WoSiteScope", () => ({
-  usePlantWideAccess: () => ({ loading: false, can: (right: string) => held.includes(right) }),
+/** Rights by org node: node 0 holds the plant-wide ones only. */
+let heldAt: Record<number, string[]> = {};
+vi.mock("@/hooks/use-access-at", () => ({
+  useAccessAt: (node: number) => ({
+    loading: false,
+    failed: false,
+    can: (right: string) => heldAt[node]?.includes(right) ?? false,
+  }),
 }));
 
 beforeEach(() => vi.clearAllMocks());
 
+function expectTheSteps() {
+  for (const step of ["account", "signIn", "close"]) {
+    expect(screen.getByText(`closeout.otherVerifier.${step}`)).toBeInTheDocument();
+  }
+}
+
 describe("OtherVerifierHelp", () => {
   it("opens the accounts for someone who may create one", () => {
-    held = [P.ADM_USERS];
+    heldAt = { 0: [P.ADM_USERS] };
     render(<OtherVerifierHelp />);
-    expect(screen.getByText("closeout.otherVerifier.accountCreate")).toBeInTheDocument();
+    expectTheSteps();
     fireEvent.click(screen.getByRole("button", { name: "closeout.otherVerifier.openUsers" }));
     expect(navigate).toHaveBeenCalledWith("/admin?tab=users");
   });
 
-  it.each([[[]], [[P.ADM_ROLES]], [[P.ADM_SETTINGS]]])(
-    "tells anyone else whom to ask, with no button (%s)",
-    (rights) => {
-      held = rights;
-      render(<OtherVerifierHelp />);
-      expect(screen.getByText("closeout.otherVerifier.accountAsk")).toBeInTheDocument();
-      expect(screen.getByText("closeout.otherVerifier.signIn")).toBeInTheDocument();
-      expect(screen.getByText("closeout.otherVerifier.close")).toBeInTheDocument();
-      expect(screen.queryByRole("button")).toBeNull();
-    },
-  );
+  it.each([
+    ["no right (or rights not read yet)", {}],
+    ["other administration rights", { 0: [P.ADM_ROLES, P.ADM_SETTINGS] }],
+    ["the users right at one site only", { 7: [P.ADM_USERS] }],
+  ])("gives the same steps without the button with %s", (_case, rights) => {
+    heldAt = rights;
+    render(<OtherVerifierHelp />);
+    expectTheSteps();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
 
-  it("names the page and the role as the app does, in both languages", () => {
-    expect(frOt.closeout.otherVerifier.accountCreate).toContain("« Technicien de maintenance »");
-    expect(enOt.closeout.otherVerifier.accountCreate).toContain('"Maintenance technician"');
+  it("names the role as the app does and leaves out the person responsible", () => {
+    const fr = frOt.closeout.otherVerifier.account;
+    const en = enOt.closeout.otherVerifier.account;
+    expect(fr).toContain("« Technicien de maintenance »");
+    expect(fr).toContain("n'en était pas responsable");
+    expect(en).toContain('"Maintenance technician"');
+    expect(en).toContain("nor was responsible for it");
   });
 });
