@@ -422,7 +422,7 @@ const EquipmentLifeSchema = z.object({
   mtbf_failures: num,
   hours: num,
   mtbf_hours: optNum,
-  /** Observed under 90 days: no MTBF. */
+  /** Observed under 90 days: no MTBF, MTTR or down time. */
   observed_too_short: z.boolean(),
   mttr_hours: optNum,
   /** Mean down time: failure → return to service, waiting included (IEC 61703). */

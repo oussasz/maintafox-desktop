@@ -304,7 +304,7 @@ export function ClassFiguresTable({ view, scope }: { view: FleetView; scope: Ram
         return (
           <span title={notes.join(" · ")}>
             {k.observation_too_short ? (
-              <span className="block whitespace-nowrap font-sans text-xs text-text-muted">
+              <span className="ms-auto block w-44 whitespace-normal font-sans text-xs text-text-muted">
                 {fleetText.availableFrom(k.rates_available_from)}
               </span>
             ) : (
