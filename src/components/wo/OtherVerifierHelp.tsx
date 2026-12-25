@@ -8,14 +8,14 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
-import { usePermissions } from "@/hooks/use-permissions";
+import { usePlantWideAccess } from "@/components/wo/WoSiteScope";
 import { P } from "@shared/rbac/permissions.generated";
 
 const USERS_PATH = "/admin?tab=users";
 
 export function OtherVerifierHelp() {
   const { t } = useTranslation("ot");
-  const { can } = usePermissions();
+  const { can } = usePlantWideAccess();
   const mayCreate = can(P.ADM_USERS);
   return (
     <div

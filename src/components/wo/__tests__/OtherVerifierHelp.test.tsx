@@ -11,8 +11,9 @@ vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => k
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock("react-router-dom", () => ({ useNavigate: () => navigate }));
 let held: string[] = [];
-vi.mock("@/hooks/use-permissions", () => ({
-  usePermissions: () => ({ can: (right: string) => held.includes(right) }),
+// Creating an account is a plant-wide right: one held at a single site is not enough.
+vi.mock("@/components/wo/WoSiteScope", () => ({
+  usePlantWideAccess: () => ({ loading: false, can: (right: string) => held.includes(right) }),
 }));
 
 beforeEach(() => vi.clearAllMocks());
