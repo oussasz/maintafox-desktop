@@ -990,6 +990,7 @@
     "causeNotDeterminedRefused": "Not allowed on this site: the root cause is required.",
     "failureMode": "Failure mode",
     "failureModePlaceholder": "Mode…",
+    "allFailureModes": "Show other equipment's failure modes",
     "failureCause": "Cause",
     "failureCausePlaceholder": "Cause…",
     "failureEffect": "Effect",

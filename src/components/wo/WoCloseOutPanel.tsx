@@ -66,6 +66,7 @@ import { PERMIT_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useSession } from "@/hooks/use-session";
 import { useStepUp } from "@/hooks/use-step-up";
+import { failureModeFitsClass } from "@/lib/failure-families";
 import {
   type RefusalReason,
   appErrorReason,
@@ -1112,6 +1113,10 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
               id="wo-failure-mode"
               referenceType="work.failure_mode"
               valueMode="id"
+              narrow={{
+                keep: (code) => failureModeFitsClass(code, wo.asset_class_code),
+                showAllLabel: t("closeout.allFailureModes"),
+              }}
               value={failureModeId != null ? String(failureModeId) : null}
               onChange={(idStr) => {
                 setFailureModeId(idStr ? Number(idStr) : null);

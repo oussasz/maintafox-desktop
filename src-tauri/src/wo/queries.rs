@@ -208,6 +208,7 @@ fn wo_join_cols() -> String {
     src_pm.plan_id AS source_pm_plan_id, src_pm.plan_code AS source_pm_plan_code, \
     src_pm.plan_title AS source_pm_plan_title, src_pm.occurrence_id AS source_pm_occurrence_id, \
     src_occ.due_at AS pm_due_at, \
+    COALESCE(cls.code, ecl.code) AS asset_class_code, \
     ar.asset_id_code AS asset_code, ar.name AS asset_label, \
     COALESCE(up.display_name, up.username) AS planner_username, \
     COALESCE(ur.display_name, ur.username) AS responsible_username, \
@@ -246,6 +247,8 @@ fn wo_joins() -> String {
     LEFT JOIN reference_values    ul  ON ul.id  = wo.urgency_id \
     LEFT JOIN reference_values    wst ON wst.id = wo.subtype_id \
     LEFT JOIN equipment           ar  ON ar.id  = wo.equipment_id \
+    LEFT JOIN equipment_classes   ecl ON ecl.id = ar.class_id \
+    LEFT JOIN reference_values    cls ON cls.id = ar.equipment_class_ref_id \
     LEFT JOIN user_accounts       up  ON up.id  = wo.planner_id \
     LEFT JOIN user_accounts       ur  ON ur.id  = wo.primary_responsible_id \
     LEFT JOIN intervention_requests irdi ON irdi.id = wo.source_di_id \

@@ -829,6 +829,7 @@
     "cause": "Cause",
     "causeUnknown": "Cause non déterminée",
     "causeUnknownRefused": "Une cause non déterminée n'est pas acceptée sur ce site : la cause en clair est obligatoire.",
+    "allModes": "Tous les modes de défaillance",
     "description": "Description détaillée",
     "descriptionHint": "Dites ce qui a été constaté : la clôture demande au moins {{min}} caractères.",
     "rootCause": "Cause de la panne, en clair",

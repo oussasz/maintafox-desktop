@@ -63,6 +63,8 @@ export interface ReferenceComboboxProps {
   valueMode?: ReferenceValueMode;
   /** Domain codes to hide from the dropdown (e.g. convert-only dispositions). */
   excludeCodes?: readonly string[];
+  /** Offers these values first; a button under the list shows the others. */
+  narrow?: { keep: (code: string) => boolean; showAllLabel: string };
   className?: string;
   "aria-invalid"?: boolean;
   id?: string;
@@ -85,6 +87,7 @@ export function ReferenceCombobox({
   allowClear = true,
   valueMode = "code",
   excludeCodes,
+  narrow,
   className,
   "aria-invalid": ariaInvalid,
   id,
@@ -103,6 +106,7 @@ export function ReferenceCombobox({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const reloadToken = useRef(0);
 
@@ -217,16 +221,20 @@ export function ReferenceCombobox({
     [items, value, valueMode],
   );
 
+  const keep = showAll ? undefined : narrow?.keep;
+  const narrowed = keep != null && items.some((o) => !keep(o.code));
+
   const filtered = useMemo(() => {
     const excluded = new Set(excludeCodes ?? []);
-    const visible = excluded.size > 0 ? items.filter((o) => !excluded.has(o.code)) : items;
+    const offered = excluded.size > 0 ? items.filter((o) => !excluded.has(o.code)) : items;
+    const visible = keep ? offered.filter((o) => keep(o.code)) : offered;
     const q = query.trim().toLowerCase();
     if (!q) return visible;
     return visible.filter((o) => {
       const hay = `${optionLabel(o)} ${o.code}`.toLowerCase();
       return hay.includes(q);
     });
-  }, [items, query, excludeCodes, optionLabel]);
+  }, [items, query, excludeCodes, keep, optionLabel]);
 
   const handlePick = useCallback(
     (next: string | null) => {
@@ -386,6 +394,17 @@ export function ReferenceCombobox({
               </>
             )}
           </ul>
+          {narrowed && !loading ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="mt-2 w-full"
+              onClick={() => setShowAll(true)}
+            >
+              {narrow?.showAllLabel}
+            </Button>
+          ) : null}
         </div>
       )}
 

@@ -990,6 +990,7 @@
     "causeNotDeterminedRefused": "Non autorisé sur ce site : la cause racine est obligatoire.",
     "failureMode": "Mode de défaillance",
     "failureModePlaceholder": "Mode…",
+    "allFailureModes": "Voir les modes des autres équipements",
     "failureCause": "Cause",
     "failureCausePlaceholder": "Cause…",
     "failureEffect": "Effet",

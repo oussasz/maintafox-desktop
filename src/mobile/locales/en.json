@@ -829,6 +829,7 @@
     "cause": "Cause",
     "causeUnknown": "Cause not determined",
     "causeUnknownRefused": "An undetermined cause is not accepted on this site: the written root cause is required.",
+    "allModes": "All failure modes",
     "description": "Description / Narrative",
     "descriptionHint": "Say what was found: the close-out asks for at least {{min}} characters.",
     "rootCause": "Root cause, in words",

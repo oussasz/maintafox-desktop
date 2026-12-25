@@ -5813,6 +5813,8 @@ export interface WorkOrder {
   source_pm_occurrence_id?: number | null;
   /** Due date of the plan date this OT was made from. */
   pm_due_at?: string | null;
+  /** Equipment class of the machine (`EQUIPMENT.CLASS`). */
+  asset_class_code?: string | null;
 }
 
 export interface WoTransitionRow {
