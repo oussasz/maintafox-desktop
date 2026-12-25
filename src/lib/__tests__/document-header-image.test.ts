@@ -7,6 +7,9 @@ let size: [number, number] | null;
 /** The answer of the window's canvas for a type and quality. */
 let encode: (type: string, quality: number | undefined, width: number) => string;
 
+/** What was drawn and encoded, in order. */
+let steps: string[];
+
 const data = (type: string, bytes: number) =>
   `data:${type};base64,${"A".repeat(Math.ceil(bytes / 3) * 4)}`;
 
@@ -24,15 +27,22 @@ beforeEach(() => {
       }
     },
   );
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
-    drawImage: vi.fn(),
-    fillRect: vi.fn(),
-  } as unknown as RenderingContext);
+  steps = [];
+  const context = {
+    globalCompositeOperation: "source-over",
+    fillStyle: "",
+    drawImage: () => steps.push("picture"),
+    fillRect: () => steps.push(`${context.fillStyle} ${context.globalCompositeOperation}`),
+  };
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+    context as unknown as RenderingContext,
+  );
   vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockImplementation(function (
     this: HTMLCanvasElement,
     type = "image/png",
     quality?: number,
   ) {
+    steps.push(type);
     return encode(type, quality, this.width);
   });
 });
@@ -59,6 +69,14 @@ describe("a picture of the document header", () => {
   it("becomes a JPEG there when the PNG is too heavy", async () => {
     encode = withoutWebp(HEADER_IMAGE_MAX_BYTES + 3, 2000);
     expect(await headerPicture(LOGO)).toMatchObject({ src: data("image/jpeg", 2000) });
+    // JPEG has no transparency: white goes under the picture, after the PNG was made.
+    expect(steps).toEqual([
+      "picture",
+      "image/webp",
+      "image/png",
+      "#ffffff destination-over",
+      "image/jpeg",
+    ]);
   });
 
   it("gets smaller until it fits, and keeps its printed width", async () => {

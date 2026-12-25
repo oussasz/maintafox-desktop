@@ -340,7 +340,9 @@ export function DocumentFrameEditor({
   };
 
   const applyLayout = async (layout: (typeof FRAME_LAYOUTS)[number]) => {
-    const own = part === "header" && logo ? await headerPicture(logo) : null;
+    // The logo is added only to a header that has no picture yet (`applyFrameLayout`).
+    const wantsLogo = part === "header" && logo && !editor.getHTML().includes("<img");
+    const own = wantsLogo ? await headerPicture(logo) : null;
     if (own && "problem" in own) handlers.current.onImageRejected(own.problem);
     const logoHtml =
       own && "src" in own ? headerPictureHtml(own, t("documentHeader.logoLabel")) : null;

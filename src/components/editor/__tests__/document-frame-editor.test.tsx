@@ -10,8 +10,17 @@ const HEADER =
   '<table class="doc-zones"><tbody><tr><td style="width: 13%"><p>Logo</p></td>' +
   '<td style="width: 87%"><p>Conserverie Tizra</p></td></tr></tbody></table>';
 const onChange = vi.fn();
+const onImageRejected = vi.fn();
+const logoProblem = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/document-header-image", async (original) => ({
+  ...(await original<object>()),
+  headerPicture: logoProblem,
+}));
 
 beforeAll(async () => {
+  // jsdom does not measure text; the editor asks for it when it scrolls to the cursor.
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
   await initI18n();
   await i18n.changeLanguage("fr");
   await i18n.loadNamespaces(["settings"]);
@@ -19,13 +28,15 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   onChange.mockReset();
+  onImageRejected.mockReset();
+  logoProblem.mockReset().mockResolvedValue({ problem: "unreadable" });
   render(
     <DocumentFrameEditor
       headerHtml={HEADER}
       footerHtml="<p>Page</p>"
       onChange={onChange}
-      onImageRejected={vi.fn()}
-      logo={null}
+      onImageRejected={onImageRejected}
+      logo="data:image/png;base64,QQ=="
       samples={{ company: "", title: "", number: "", date: "", page: "1", pages: "2" }}
     />,
   );
@@ -60,4 +71,26 @@ it("gives back the text it received once a change is undone", () => {
 it("names the colours", () => {
   openMenu("Couleur du texte");
   expect(item("Rouge")).toBeInTheDocument();
+});
+
+it("says why a layout comes without the logo, only when the header has no picture", async () => {
+  const layout = async () => {
+    openMenu("Modèles");
+    fireEvent.click(item("Tout au centre"));
+    await act(() => new Promise((done) => setTimeout(done, 0)));
+  };
+  await layout();
+  expect(onImageRejected).toHaveBeenCalledTimes(1);
+  expect(onImageRejected).toHaveBeenCalledWith("unreadable");
+  expect(onChange.mock.lastCall?.[1]).toContain("Conserverie Tizra");
+
+  onImageRejected.mockReset();
+  act(
+    () =>
+      void editorOf("En-tête").commands.insertContent(
+        '<img src="data:image/png;base64,QQ==" alt="">',
+      ),
+  );
+  await layout();
+  expect(onImageRejected).not.toHaveBeenCalled();
 });
