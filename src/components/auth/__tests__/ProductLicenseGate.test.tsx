@@ -1767,10 +1767,12 @@ describe("ProductLicenseGate", () => {
         expect(screen.getByRole("button", { name: "Revalidate now" })).toBeEnabled();
       });
     }
+    /** What the service throws when the licence server was not reached. */
+    const notReached = () => Object.assign(new Error("connect failed"), { noAnswer: true });
     const recheck = () => fireEvent.click(screen.getByRole("button", { name: "Revalidate now" }));
 
     it("says since when in the user's language, never as a raw instant", async () => {
-      mockedRefreshProductActivationPolicy.mockRejectedValue(new Error("connect failed"));
+      mockedRefreshProductActivationPolicy.mockRejectedValue(notReached());
       await renderExpired();
       const body = screen.getByText(/^activation\.denied\.offlineGraceSince /);
       expect(body.textContent).toContain(formatDateTime(EXPIRED.last_licence_contact_at, "en"));
@@ -1780,7 +1782,7 @@ describe("ProductLicenseGate", () => {
     });
 
     it("says there is still no network when a recheck gets no answer, and stays blocked", async () => {
-      mockedRefreshProductActivationPolicy.mockRejectedValue(new Error("connect failed"));
+      mockedRefreshProductActivationPolicy.mockRejectedValue(notReached());
       await renderExpired();
       recheck();
       expect(await screen.findByText("activation.denied.stillOfflineTitle")).toBeInTheDocument();
@@ -1802,14 +1804,38 @@ describe("ProductLicenseGate", () => {
       }
     });
 
-    it("does not blame the network when the server answered with an error", async () => {
-      mockedRefreshProductActivationPolicy.mockRejectedValue(
-        Object.assign(new Error("Service unavailable"), { status: 503 }),
-      );
+    it("stops saying it once the network is back, even before the next check", async () => {
+      const onLine = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+      try {
+        await renderExpired();
+        recheck();
+        expect(await screen.findByText("activation.denied.stillOfflineTitle")).toBeInTheDocument();
+        // The next check waits for its turn: only the network event changes the screen.
+        mockedGetProductLicenseOnboardingState.mockResolvedValue({
+          ...EXPIRED,
+          next_retry_at: "2999-01-01T00:00:00Z",
+        });
+        onLine.mockReturnValue(true);
+        fireEvent(window, new Event("online"));
+        await waitFor(() => {
+          expect(screen.queryByText("activation.denied.stillOfflineTitle")).toBeNull();
+        });
+        expect(screen.getByText("activation.online")).toBeInTheDocument();
+      } finally {
+        onLine.mockRestore();
+      }
+    });
+
+    it.each([
+      ["an error", Object.assign(new Error("Service unavailable"), { status: 503 })],
+      ["an unreadable answer", new Error("unexpected body")],
+    ])("does not blame the network when the server gave %s", async (_answer, failure) => {
+      mockedRefreshProductActivationPolicy.mockRejectedValue(failure);
       await renderExpired();
       recheck();
-      expect(await screen.findByRole("alert")).toHaveTextContent("activation.errors.test");
+      expect(await screen.findByText("activation.denied.recheckFailedTitle")).toBeInTheDocument();
       expect(screen.queryByText("activation.denied.stillOfflineTitle")).toBeNull();
+      expect(screen.getByText("activation.online")).toBeInTheDocument();
     });
   });
 

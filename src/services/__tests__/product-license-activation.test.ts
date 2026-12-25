@@ -422,6 +422,8 @@ describe("policy refresh (sent from Rust with the stored activation token)", () 
       expect(err["code"]).toBeUndefined();
       expect(err["status"]).toBeUndefined();
       expect(toUserFacingActivationError(err).referenceCode).toBe("network_unreachable");
+      // An unreadable answer is not a missing network.
+      expect(err["noAnswer"] === true).toBe(kind === "network_error");
     }
   });
 });

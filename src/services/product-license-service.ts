@@ -554,7 +554,8 @@ function activationCallResultSchema<T extends z.ZodTypeAny>(
 
 /**
  * Throws an activation call's failure as every activation call throws it: the server's error
- * answer (`status`, `code`, `technicalDetails`), else a plain error (no usable answer).
+ * answer (`status`, `code`, `technicalDetails`), else a plain error (no usable answer), marked
+ * `noAnswer` when the server was not reached at all.
  */
 function throwActivationCallFailure(failure: ActivationCallFailure, scope: string): never {
   if (failure.kind === "http_error") {
@@ -565,7 +566,10 @@ function throwActivationCallFailure(failure: ActivationCallFailure, scope: strin
       failure.details ?? undefined,
     );
   }
-  throw new Error(failure.message);
+  throw Object.assign(
+    new Error(failure.message),
+    failure.kind === "network_error" ? { noAnswer: true } : {},
+  );
 }
 
 const ActivationAnswerResultSchema = activationCallResultSchema(z.record(z.unknown()));

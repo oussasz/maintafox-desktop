@@ -136,10 +136,8 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
   const [runningAppVersion, setRunningAppVersion] = useState<string | undefined>(undefined);
   const [error, setError] = useState<UserFacingActivationError | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
-  /** Why "Revalidate now" changed nothing: no network (or server not reached), else the failure. */
-  const [recheckFailure, setRecheckFailure] = useState<
-    "offline" | UserFacingActivationError | null
-  >(null);
+  /** Why "Revalidate now" changed nothing: the server was not reached, or the check failed. */
+  const [recheckFailure, setRecheckFailure] = useState<"offline" | "failed" | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [reconciling, setReconciling] = useState(false);
   const [preferLoginView, setPreferLoginView] = useState(false);
@@ -483,16 +481,14 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
             .catch(() => undefined);
           return;
         }
-        await recordCheckFailure(err);
         if (origin === "manual") {
-          const { code, status } = err as { code?: string; status?: number };
-          // A denial changes the screen itself; no code and no status: nothing answered.
-          if (code === undefined && status === undefined) {
-            setRecheckFailure("offline");
-          } else if (code === undefined || !LICENCE_DENIAL_CODES.has(code)) {
-            setRecheckFailure(toUserFacingActivationError(err));
+          const { code, noAnswer } = err as { code?: string; noAnswer?: boolean };
+          // A denial changes the screen itself.
+          if (code === undefined || !LICENCE_DENIAL_CODES.has(code)) {
+            setRecheckFailure(noAnswer === true ? "offline" : "failed");
           }
         }
+        await recordCheckFailure(err);
       } finally {
         reconcilingRef.current = false;
         setReconciling(false);
@@ -632,7 +628,11 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
   };
 
   useEffect(() => {
-    const onlineHandler = () => setIsOnline(true);
+    const onlineHandler = () => {
+      setIsOnline(true);
+      // The next check may wait for its turn: do not keep saying that the network is missing.
+      setRecheckFailure((failure) => (failure === "offline" ? null : failure));
+    };
     const offlineHandler = () => setIsOnline(false);
     window.addEventListener("online", onlineHandler);
     window.addEventListener("offline", offlineHandler);
@@ -917,21 +917,21 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
     }
   };
 
-  const activationErrorAlert = (failure: UserFacingActivationError) => (
-    <AuthAlert
-      tone={failure.referenceCode === "network_unreachable" ? "warning" : "danger"}
-      title={t(`activation.errors.${failure.catalogKey ?? failure.referenceCode}.title`, {
-        defaultValue: failure.title,
-      })}
-    >
-      <p>
-        {t(`activation.errors.${failure.catalogKey ?? failure.referenceCode}.message`, {
-          defaultValue: failure.message,
+  const errorBlock =
+    error != null ? (
+      <AuthAlert
+        tone={error.referenceCode === "network_unreachable" ? "warning" : "danger"}
+        title={t(`activation.errors.${error.catalogKey ?? error.referenceCode}.title`, {
+          defaultValue: error.title,
         })}
-      </p>
-    </AuthAlert>
-  );
-  const errorBlock = error != null ? activationErrorAlert(error) : null;
+      >
+        <p>
+          {t(`activation.errors.${error.catalogKey ?? error.referenceCode}.message`, {
+            defaultValue: error.message,
+          })}
+        </p>
+      </AuthAlert>
+    ) : null;
 
   const recheckFailureBlock =
     recheckFailure === null ? null : recheckFailure === "offline" ? (
@@ -939,7 +939,9 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
         <p>{t("activation.denied.stillOfflineBody")}</p>
       </AuthAlert>
     ) : (
-      activationErrorAlert(recheckFailure)
+      <AuthAlert tone="warning" title={t("activation.denied.recheckFailedTitle")}>
+        <p>{t("activation.denied.recheckFailedBody")}</p>
+      </AuthAlert>
     );
 
   const technicalDetails = (
