@@ -1,6 +1,6 @@
 //! Named analytics projections for Executive Dashboards (shared by widgets; no formula recompute in TS).
 
-use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TryGetable};
+use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use serde::{Deserialize, Serialize};
 
 use crate::analytics::as_of::{self, PmDueWindow};
@@ -8,10 +8,13 @@ use crate::analytics::smrp::{build_smrp_kpis, SmrpKpis, SmrpWindow};
 use crate::errors::{AppError, AppResult};
 use crate::finance::settlement;
 use crate::kpi_definitions;
-use crate::reliability::fleet::{pooled_fleet_kpis, pooled_fleet_series, FleetWindow};
+use crate::reliability::fleet::{pooled_fleet_kpis, FleetWindow};
 use crate::reliability::readiness::DQ_GREEN_THRESHOLD;
 use crate::reliability::study::domain::FleetKpis;
-use crate::reliability::study::fleet_kpis::{fleet_kpis, horizon_start, FleetScope, MIN_RATE_WINDOW_DAYS};
+use crate::reliability::study::fleet_kpis::{
+    fleet_kpis, horizon_start, load_asset_aggs, FleetScope, MIN_RATE_WINDOW_DAYS,
+};
+use crate::reliability::study::fleet_view::figures_of;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct AnalyticsExecutiveFilter {
@@ -46,21 +49,15 @@ pub struct AnalyticsDiStatusSegment {
 }
 
 #[derive(Debug, Serialize)]
-pub struct AnalyticsReliabilitySeriesPoint {
-    pub date: String,
-    pub avg_mtbf: Option<f64>,
-    pub avg_mttr: Option<f64>,
-    pub avg_availability: Option<f64>,
-    pub avg_data_quality: Option<f64>,
-    pub maintenance_cost: Option<f64>,
-}
-
-#[derive(Debug, Serialize)]
 pub struct AnalyticsBadActorAsset {
     pub equipment_id: i64,
     pub asset_code: String,
     pub asset_label: String,
+    /// Unplanned failures of the horizon.
     pub event_count: i64,
+    /// Observed under 90 days: no MTBF nor availability of its own before `rates_available_from`.
+    pub observation_too_short: bool,
+    pub rates_available_from: Option<String>,
     pub mtbf_hours: Option<f64>,
     pub availability: Option<f64>,
     pub maintenance_cost: f64,
@@ -113,9 +110,6 @@ pub struct AnalyticsExecutiveDashboard {
     pub workload_days: Vec<AnalyticsWorkloadDay>,
     pub workload_quality_badge: Option<String>,
     pub di_status_segments: Vec<AnalyticsDiStatusSegment>,
-    /// Trend series from the stored KPI snapshots (pooled per snapshot date), not the live
-    /// calculation; any screen showing it says so.
-    pub reliability_series: Vec<AnalyticsReliabilitySeriesPoint>,
     pub bad_actor_assets: Vec<AnalyticsBadActorAsset>,
     /// SMRP indicators over the horizon (and the horizon before it); `None` without OT / PM view.
     pub smrp: Option<SmrpKpis>,
@@ -549,76 +543,21 @@ pub async fn build_executive_dashboard(
         Vec::new()
     };
 
-    // ── RAMS series (pooled fleet ratios by snapshot date) + closed-WO cost by day ─
-    let mut reliability_series: Vec<AnalyticsReliabilitySeriesPoint> = Vec::new();
-    if can_rep {
-        let horizon_shift = format!("-{horizon} days");
-        use std::collections::BTreeMap;
-        let mut by_date: BTreeMap<String, AnalyticsReliabilitySeriesPoint> = BTreeMap::new();
-        // Pooled per date over the latest snapshot per equipment on that date.
-        for (date, k) in pooled_fleet_series(
-            db,
-            FleetWindow {
-                since_days: horizon,
-                until_days: None,
-            },
-            org,
-            DQ_GREEN_THRESHOLD,
-        )
-        .await?
-        {
-            by_date.insert(
-                date.clone(),
-                AnalyticsReliabilitySeriesPoint {
-                    date,
-                    avg_mtbf: k.mtbf_hours,
-                    avg_mttr: k.mttr_hours,
-                    avg_availability: k.availability_operational,
-                    avg_data_quality: k.mean_data_quality_score,
-                    maintenance_cost: None,
-                },
-            );
-        }
-        if can_ot {
-            let cost_rows = db
-                .query_all(Statement::from_sql_and_values(
-                    DbBackend::Sqlite,
-                    "SELECT date(wo.closed_at) AS d, COALESCE(SUM(wo.total_cost), 0) AS total
-                     FROM work_orders wo
-                     JOIN work_order_statuses st ON st.id = wo.status_id
-                     WHERE st.code = 'closed' AND wo.closed_at IS NOT NULL
-                       AND date(wo.closed_at) >= date('now', ?)
-                       AND (? IS NULL OR wo.entity_id IN (SELECT d.id FROM org_nodes d JOIN org_nodes a ON d.ancestor_path LIKE a.ancestor_path || '%' WHERE a.id = ?))
-                     GROUP BY date(wo.closed_at)",
-                    [horizon_shift.into(), org_bind.clone(), org_bind.clone()],
-                ))
-                .await?;
-            for r in cost_rows {
-                let date: String = r.try_get("", "d").unwrap_or_default();
-                if date.is_empty() {
-                    continue;
-                }
-                let total = f64::try_get(&r, "", "total").ok();
-                by_date
-                    .entry(date.clone())
-                    .and_modify(|p| p.maintenance_cost = total)
-                    .or_insert(AnalyticsReliabilitySeriesPoint {
-                        date,
-                        avg_mtbf: None,
-                        avg_mttr: None,
-                        avg_availability: None,
-                        avg_data_quality: None,
-                        maintenance_cost: total,
-                    });
-            }
-        }
-        reliability_series = by_date.into_values().collect();
-    }
-
-    // ── Top 5 bad-actor assets (latest snapshot in horizon, most events) ──
+    // ── Top 5 bad-actor assets (most failures in the horizon; rates over the rate window) ──
     let bad_actor_assets = if can_rep {
         // Their closed-WO cost is a finance figure.
-        load_bad_actors(db, start, now, org, can_ot && can_fin, 5).await?
+        load_bad_actors(
+            db,
+            BadActorScope {
+                from: start,
+                to: now,
+                rates_from: horizon_start(now, rate_window),
+                org,
+            },
+            can_ot && can_fin,
+            5,
+        )
+        .await?
     } else {
         Vec::new()
     };
@@ -665,66 +604,99 @@ pub async fn build_executive_dashboard(
         workload_days,
         workload_quality_badge,
         di_status_segments,
-        reliability_series,
         bad_actor_assets,
         smrp,
     })
 }
 
-/// Assets with the most failure events on their latest reliability snapshot ending in
-/// `[from, to]`, with the cost of their work orders closed in the same window when `with_cost`.
+/// Windows and site of [`load_bad_actors`].
+#[derive(Debug, Clone, Copy)]
+pub struct BadActorScope {
+    /// Failures and cost: `[from, to]`.
+    pub from: chrono::DateTime<chrono::Utc>,
+    pub to: chrono::DateTime<chrono::Utc>,
+    /// MTBF and availability: `[rates_from, to]`, a window long enough to give them.
+    pub rates_from: chrono::DateTime<chrono::Utc>,
+    pub org: Option<i64>,
+}
+
+/// Equipment with the most unplanned failures in the window (then the longest downtime), with the
+/// cost of their work orders closed in the same window when `with_cost`. Live figures, same
+/// calculation as the fleet view (`study::fleet_view`).
 pub async fn load_bad_actors(
     db: &DatabaseConnection,
+    scope: BadActorScope,
+    with_cost: bool,
+    limit: usize,
+) -> AppResult<Vec<AnalyticsBadActorAsset>> {
+    let window = |start| FleetScope {
+        start,
+        end: scope.to,
+        equipment_class_id: None,
+        org_node_id: scope.org,
+    };
+    // Already ranked by downtime, then code: the stable sort keeps that order between equals.
+    let mut worst = load_asset_aggs(db, &window(scope.from)).await?;
+    worst.sort_by_key(|a| std::cmp::Reverse(a.failures));
+    worst.truncate(limit);
+    if worst.is_empty() {
+        return Ok(Vec::new());
+    }
+    let ids: Vec<i64> = worst.iter().map(|a| a.equipment_id).collect();
+    let figures = figures_of(db, &window(scope.rates_from), &ids).await?;
+    let mut out = Vec::with_capacity(worst.len());
+    for (a, f) in worst.into_iter().zip(figures) {
+        let cost = if with_cost {
+            closed_work_cost(db, a.equipment_id, scope.from, scope.to).await?
+        } else {
+            0.0
+        };
+        let observed = f.observed.as_ref();
+        out.push(AnalyticsBadActorAsset {
+            equipment_id: a.equipment_id,
+            asset_code: a.asset_code,
+            asset_label: a.asset_name,
+            event_count: a.failures,
+            observation_too_short: observed.is_some_and(|o| o.too_short),
+            rates_available_from: observed.and_then(|o| o.rates_available_from.clone()),
+            mtbf_hours: f.mtbf_hours,
+            availability: f.availability_operational,
+            maintenance_cost: cost,
+            cost_available: with_cost,
+        });
+    }
+    Ok(out)
+}
+
+/// Cost of the work orders of one equipment closed in `[from, to]` and of its imported history.
+async fn closed_work_cost(
+    db: &DatabaseConnection,
+    equipment_id: i64,
     from: chrono::DateTime<chrono::Utc>,
     to: chrono::DateTime<chrono::Utc>,
-    org: Option<i64>,
-    with_cost: bool,
-    limit: i64,
-) -> AppResult<Vec<AnalyticsBadActorAsset>> {
-    let (from_s, to_s) = (as_of::instant(from), as_of::instant(to));
-    let cost_sql = if with_cost {
-        "(SELECT COALESCE(SUM(wo.total_cost), 0) FROM work_orders wo \
-           JOIN work_order_statuses st ON st.id = wo.status_id \
-          WHERE wo.equipment_id = e.id AND st.code = 'closed' AND wo.closed_at IS NOT NULL \
-            AND datetime(wo.closed_at) >= datetime(?1) AND datetime(wo.closed_at) <= datetime(?2))          + (SELECT COALESCE(SUM(COALESCE(h.labor_cost, 0) + COALESCE(h.parts_cost, 0) + COALESCE(h.service_cost, 0)), 0)               FROM wo_history_records h              WHERE h.equipment_id = e.id                AND datetime(h.ended_at) >= datetime(?1) AND datetime(h.ended_at) <= datetime(?2))"
-    } else {
-        "0"
-    };
-    let sql = format!(
-        "WITH ranked AS ( \
-            SELECT s.equipment_id, s.event_count, s.mtbf, s.availability, \
-                   ROW_NUMBER() OVER (PARTITION BY s.equipment_id ORDER BY s.period_end DESC, s.id DESC) AS rn \
-            FROM reliability_kpi_snapshots s \
-            JOIN equipment e ON e.id = s.equipment_id \
-            WHERE s.equipment_id IS NOT NULL \
-              AND datetime(s.period_end) >= datetime(?1) AND datetime(s.period_end) <= datetime(?2) \
-              AND (?3 IS NULL OR e.installed_at_node_id IN (SELECT d.id FROM org_nodes d JOIN org_nodes a ON d.ancestor_path LIKE a.ancestor_path || '%' WHERE a.id = ?3)) \
-         ) \
-         SELECT e.id AS equipment_id, e.asset_id_code AS asset_code, e.name AS asset_label, \
-                r.event_count, r.mtbf, r.availability, {cost_sql} AS cost \
-         FROM ranked r JOIN equipment e ON e.id = r.equipment_id \
-         WHERE r.rn = 1 \
-         ORDER BY r.event_count DESC, e.id ASC \
-         LIMIT ?4"
-    );
-    let rows = db
-        .query_all(Statement::from_sql_and_values(
+) -> AppResult<f64> {
+    let row = db
+        .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            &sql,
-            vec![from_s.into(), to_s.into(), org.into(), limit.into()],
+            "SELECT (SELECT COALESCE(SUM(wo.total_cost), 0) FROM work_orders wo \
+                       JOIN work_order_statuses st ON st.id = wo.status_id \
+                      WHERE wo.equipment_id = ?3 AND st.code = 'closed' AND wo.closed_at IS NOT NULL \
+                        AND datetime(wo.closed_at) >= datetime(?1) AND datetime(wo.closed_at) <= datetime(?2)) \
+                  + (SELECT COALESCE(SUM(COALESCE(h.labor_cost, 0) + COALESCE(h.parts_cost, 0) \
+                                         + COALESCE(h.service_cost, 0)), 0) \
+                       FROM wo_history_records h \
+                      WHERE h.equipment_id = ?3 \
+                        AND datetime(h.ended_at) >= datetime(?1) AND datetime(h.ended_at) <= datetime(?2)) \
+                  + 0.0 AS cost",
+            [
+                as_of::instant(from).into(),
+                as_of::instant(to).into(),
+                equipment_id.into(),
+            ],
         ))
         .await?;
-    Ok(rows
-        .iter()
-        .map(|r| AnalyticsBadActorAsset {
-            equipment_id: i64::try_get(r, "", "equipment_id").unwrap_or(0),
-            asset_code: String::try_get(r, "", "asset_code").unwrap_or_default(),
-            asset_label: String::try_get(r, "", "asset_label").unwrap_or_default(),
-            event_count: i64::try_get(r, "", "event_count").unwrap_or(0),
-            mtbf_hours: f64::try_get(r, "", "mtbf").ok(),
-            availability: f64::try_get(r, "", "availability").ok(),
-            maintenance_cost: f64::try_get(r, "", "cost").unwrap_or(0.0),
-            cost_available: with_cost,
-        })
-        .collect())
+    match row {
+        Some(r) => Ok(r.try_get("", "cost")?),
+        None => Ok(0.0),
+    }
 }

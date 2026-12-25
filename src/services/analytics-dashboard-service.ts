@@ -150,22 +150,14 @@ const AnalyticsExecutiveDashboardSchema = z.object({
       count: z.number(),
     }),
   ),
-  reliability_series: z.array(
-    z.object({
-      date: z.string(),
-      avg_mtbf: z.number().nullable(),
-      avg_mttr: z.number().nullable(),
-      avg_availability: z.number().nullable(),
-      avg_data_quality: z.number().nullable(),
-      maintenance_cost: z.number().nullable(),
-    }),
-  ),
   bad_actor_assets: z.array(
     z.object({
       equipment_id: z.number(),
       asset_code: z.string(),
       asset_label: z.string(),
       event_count: z.number(),
+      observation_too_short: z.boolean(),
+      rates_available_from: z.string().nullable(),
       mtbf_hours: z.number().nullable(),
       availability: z.number().nullable(),
       maintenance_cost: z.number(),

@@ -194,6 +194,7 @@ export const AI_HISTORY_ANSWERS: Record<string, Answer> = {
     failure_count: 4,
     availability_percent: 97.8,
     availability_period_end: at(0),
+    availability_available_from: null,
   }),
   list_asset_history_events: (args) => {
     const query = args?.["query"] as { asset_id?: number; offset?: number } | undefined;

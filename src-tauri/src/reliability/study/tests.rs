@@ -2612,6 +2612,9 @@ async fn hours_start_when_the_equipment_is_first_known() {
     let own = figures(&f, f.p101).await;
     close(own.mtbf_hours.expect("mtbf"), 146.0 * 24.0 / 3.0, 1e-6);
     close(own.mttr_hours.expect("mttr"), 8.0, 1e-6);
+    let mtbf = 146.0 * 24.0 / 3.0;
+    close(own.availability_operational.expect("A_o"), mtbf / (mtbf + 8.0), 1e-9);
+    assert!(own.availability_inherent.expect("A_i") >= own.availability_operational.expect("A_o"));
 }
 
 /// The failure that starts the clock stays in the number of failures and the restore time, not in

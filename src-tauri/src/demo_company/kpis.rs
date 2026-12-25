@@ -1,10 +1,12 @@
 //! Read-only KPI summary of the generated company, computed by the app's own KPI code where it
-//! exists (reliability snapshots, PM compliance, SMRP backlog). Used by the CLI report and tests.
+//! exists (live reliability figures, PM compliance, SMRP backlog). Used by the CLI report and tests.
 
 use chrono::{DateTime, Duration, Utc};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 
 use crate::errors::AppResult;
+use crate::reliability::study::fleet_kpis::{months_before, FleetScope};
+use crate::reliability::study::fleet_view::figures_of;
 
 #[derive(Debug, Clone, Default)]
 pub struct AssetKpi {
@@ -47,15 +49,11 @@ impl KpiSummary {
 pub async fn summarize(db: &DatabaseConnection, now: DateTime<Utc>) -> AppResult<KpiSummary> {
     let mut out = KpiSummary::default();
 
-    // Latest reliability snapshot of each equipment (what the RAMS screens show).
+    // Failures and cost of the whole history, then the live figures the RAMS screens show.
     let rows = db
         .query_all(Statement::from_string(
             DbBackend::Sqlite,
-            "SELECT e.asset_id_code AS code, \
-                    (SELECT s.mtbf FROM reliability_kpi_snapshots s WHERE s.equipment_id = e.id \
-                      ORDER BY s.period_end DESC, s.id DESC LIMIT 1) AS mtbf, \
-                    (SELECT s.mttr FROM reliability_kpi_snapshots s WHERE s.equipment_id = e.id \
-                      ORDER BY s.period_end DESC, s.id DESC LIMIT 1) AS mttr, \
+            "SELECT e.id, e.asset_id_code AS code, \
                     (SELECT COUNT(*) FROM failure_events f WHERE f.equipment_id = e.id) AS failures, \
                     (SELECT COALESCE(SUM(w.total_cost), 0) FROM work_orders w \
                       WHERE w.equipment_id = e.id AND w.closed_at IS NOT NULL) AS cost \
@@ -63,12 +61,23 @@ pub async fn summarize(db: &DatabaseConnection, now: DateTime<Utc>) -> AppResult
                 .to_string(),
         ))
         .await?;
-    for r in rows {
+    let ids = rows
+        .iter()
+        .map(|r| r.try_get::<i64>("", "id"))
+        .collect::<Result<Vec<_>, _>>()?;
+    let scope = FleetScope {
+        start: months_before(now, 12),
+        end: now,
+        equipment_class_id: None,
+        org_node_id: None,
+    };
+    let figures = figures_of(db, &scope, &ids).await?;
+    for (r, f) in rows.iter().zip(figures) {
         out.assets.push(AssetKpi {
             code: r.try_get("", "code").unwrap_or_default(),
             failures: r.try_get("", "failures").unwrap_or(0),
-            mtbf_hours: r.try_get::<Option<f64>>("", "mtbf").ok().flatten(),
-            mttr_hours: r.try_get::<Option<f64>>("", "mttr").ok().flatten(),
+            mtbf_hours: f.mtbf_hours,
+            mttr_hours: f.mttr_hours,
             cost: r.try_get::<Option<f64>>("", "cost").ok().flatten().unwrap_or(0.0),
         });
     }

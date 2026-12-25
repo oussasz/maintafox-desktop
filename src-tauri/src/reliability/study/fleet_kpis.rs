@@ -507,6 +507,15 @@ fn mean(sum: f64, n: i64) -> Option<f64> {
     (n > 0 && sum.is_finite()).then(|| sum / n as f64)
 }
 
+/// MTBF / (MTBF + mean down time), for the fleet and for one equipment: A_o with the MTTR, A_i with
+/// the mean repair time. `None` when either is not given.
+pub(crate) fn availability_of(mtbf: Option<f64>, down: Option<f64>) -> Option<f64> {
+    match (mtbf, down) {
+        (Some(b), Some(r)) if b + r > 0.0 => Some(b / (b + r)),
+        _ => None,
+    }
+}
+
 /// The fleet figures from per-equipment aggregates and hours (definitions: module header).
 /// `missing_date` = [`missing_date_count`], `outside_service` = [`outside_service_count`] of the
 /// scope.
@@ -542,11 +551,7 @@ pub(crate) fn kpis_of(
     let mttr = rate(mean(sum_f(|a| a.restore_hours), sum_i(|a| a.restore_count)));
     let repair = rate(mean(sum_f(|a| a.repair_hours), sum_i(|a| a.repair_count)));
     let mrt = rate(mean(sum_f(|a| a.repair_time_hours), sum_i(|a| a.restore_count)));
-    let availability = |down: Option<f64>| match (mtbf, down) {
-        (Some(b), Some(r)) if b + r > 0.0 => Some(b / (b + r)),
-        _ => None,
-    };
-    let ao = availability(mttr);
+    let ao = availability_of(mtbf, mttr);
     FleetKpis {
         period_start: scope.start.to_rfc3339(),
         period_end: scope.end.to_rfc3339(),
@@ -559,7 +564,7 @@ pub(crate) fn kpis_of(
         downtime_hours: sum_f(|a| a.downtime),
         exposure_hours: exposure,
         availability_operational: ao,
-        availability_inherent: availability(mrt),
+        availability_inherent: availability_of(mtbf, mrt),
         mean_repair_time_hours: mrt,
         restore_close_fallback_count: sum_i(|a| a.restore_close_fallback),
         mtbf_hours: mtbf,

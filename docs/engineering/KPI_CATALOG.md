@@ -1329,7 +1329,7 @@ Fleet_MTBF = Σ T / number of unplanned failures of the scope, over [now − win
 - Never an average of per-asset MTBF values.
 - 12 months = now minus 12 calendar months on every screen (RAMS home, Analytique, Vue d'ensemble).
 A reliability study is a life analysis by failure mode: its default record selection leaves out failures with no mode (decided live from the record; "cause non déterminée" stays in when it has a mode: since #417 the close-out may keep the observed failure mode and effect with an undetermined cause, only the cause and the mechanism are left empty; records saved before #417 with an undetermined cause have no mode and stay out by default), the analyst can include them, so a study's MTBF can differ from the fleet MTBF.
-Stored KPI snapshots (`reliability_kpi_snapshots`, `reliability/compute.rs`) count the same failures (every unplanned one) but keep their own exposure basis; they feed only the reports, the trend series (said on screen: "série issue des instantanés") and the sample-size score.
+Stored KPI snapshots (`reliability_kpi_snapshots`, `reliability/compute.rs`) count the same failures (every unplanned one) but keep their own exposure basis, without the observed period. They stay stored as they are and feed only the snapshot count and the sample-size score. No screen, report or export prints their MTBF, MTTR or availability: the monthly report (12 months ending with the month), the reliability export and the availability of the equipment history (last 12 months) use the live calculation, and say from when a figure will be available for an equipment followed for less than 90 days. The trend series built from the snapshots, which no screen showed, is removed: old snapshots cannot be worked out again with the observed period.
 
 Inputs:
 - `failure_events` (unplanned, dated by COALESCE(failed_at, detected_at, created_at))
@@ -1369,7 +1369,7 @@ Mean time to restore (EN 13306), live calculation `study::fleet_kpis` (same scop
 
 Formula:
 MTTR_hours = mean(restored_at − failed_at) over the unplanned failures of the scope that have both times in the right order; the others are left out and shown ("N exclus : heure de panne manquante / heure de remise en service manquante / remise en service avant la panne"). Not given for windows under 90 days, nor under 90 days observed (KPI-033).
-KPI snapshots keep their own MTTR (Σ active repair hours / repairs) for the reports.
+KPI snapshots keep their own MTTR (Σ active repair hours / repairs); no screen or report prints it.
 
 Inputs:
 - `failure_events.failed_at`, `restored_at`
@@ -1403,11 +1403,11 @@ Reliability / RAMS & Analytics
 Description:
 Operational availability A_o (PRD §6.10.2, MIL-HDBK-911 aligned): uptime over uptime plus all downtime, where downtime is the wall-clock equipment-down time of eligible failures and therefore already includes waiting / logistics / administrative delay incurred while down. `t_exp_hours` is governed operating exposure, i.e. uptime, so downtime is added to the denominator — it is never subtracted from exposure (the pre-v2 formula `(t_exp − downtime) / t_exp` double-counted it).
 
-KPI snapshots also report a person-hours availability alongside (not under this id): t_exp / (t_exp + Σ active_repair_hours), stored as `availability_inherent` (repair person-hours, not elapsed repair time; not the fleet A_i below).
+KPI snapshots also store a person-hours availability alongside (not under this id): t_exp / (t_exp + Σ active_repair_hours), stored as `availability_inherent` (repair person-hours, not elapsed repair time; not the fleet A_i below).
 
 Formula:
 Fleet (RAMS home, Analytique, Vue d'ensemble; live `study::fleet_kpis`): A_o = MTBF / (MTBF + MTTR) with KPI-033 and KPI-034 above (decision L2-11: A_o uses the restore MTTR). With the MTTR ending at the return to service (KPI-034, RAMS G5) this is IEC 61703 operational availability for corrective downtime, mean up time / (mean up time + mean down time). The down time starts at the recorded failure time: the breakdown of a dépannage, the work start of another work order (the wait from the stop to the work start of such a work order is not in it, so A_o is then an upper bound). Preventive downtime is not in the failure records. Alongside it (RAMS G4): A_i = MTBF / (MTBF + MRT), MRT = mean of (time to restore − logistic and administrative delay inside it, ≥ 0), the delay being, for a record raised from a work order, its `prerequisite` holds clipped to failure → return to service (overlapping holds not merged; a `pause` and fault localisation stay in, so this is the corrective maintenance time less logistic and administrative delay, IEC 60050-192), and for any other record its `waiting_hours` — `availability_inherent`, `mean_repair_time_hours`. Not given for windows under 90 days, nor under 90 days observed (KPI-033).
-KPI snapshots (`reliability/compute.rs`, reports only): A_o = t_exp_hours / (t_exp_hours + downtime_hours); A_i = t_exp_hours / (t_exp_hours + active_repair_hours).
+KPI snapshots (`reliability/compute.rs`, stored only, not printed): A_o = t_exp_hours / (t_exp_hours + downtime_hours); A_i = t_exp_hours / (t_exp_hours + active_repair_hours).
 
 Inputs:
 - Exposure hours and downtime hours used by `reliability/compute.rs` (`algorithm_version = reliability_kpi_v3`; v3 counts every unplanned failure)

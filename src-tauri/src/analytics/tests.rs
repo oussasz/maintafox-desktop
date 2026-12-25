@@ -966,38 +966,16 @@ async fn executive_dashboard_fleet_wide_values() {
         [("converted_to_work_order".to_string(), 1), ("rejected".to_string(), 1)]
     );
 
-    // RAMS series: snapshot dates 10, 3 and 2 days ago plus the cost of WO3 (5 days ago).
-    assert_eq!(x.reliability_series.len(), 4);
-    let dates: Vec<&str> = x.reliability_series.iter().map(|p| p.date.as_str()).collect();
-    let mut sorted = dates.clone();
-    sorted.sort_unstable();
-    assert_eq!(dates, sorted, "series is in date order");
-    let cost_day = (today - chrono::Duration::days(5)).format("%Y-%m-%d").to_string();
-    let cost_point = x
-        .reliability_series
-        .iter()
-        .find(|p| p.date == cost_day)
-        .expect("cost point");
-    assert_eq!(cost_point.maintenance_cost, Some(100.0));
-    assert_eq!(cost_point.avg_mtbf, None);
-    let last = x.reliability_series.last().expect("point");
-    assert_eq!(last.avg_mtbf, Some(1000.0 / 4.0), "E1 alone on its latest snapshot day");
-
-    // Bad actors: latest snapshot per asset, most events first, with closed-WO cost in horizon.
-    assert_eq!(x.bad_actor_assets.len(), 2);
+    // Bad actors: the live failures of the 30 days (E1 −20 d; E2 −50 d is outside), never the stored
+    // snapshots, with the closed-WO cost of the 30 days and the MTBF of the 90 days.
+    assert_eq!(x.bad_actor_assets.len(), 1);
     let top = &x.bad_actor_assets[0];
     assert_eq!((top.equipment_id, top.asset_code.as_str()), (d.e1, "PMP-01"));
-    assert_eq!(top.event_count, 4, "older snapshot with 99 events is superseded");
-    assert_eq!(top.mtbf_hours, Some(250.0));
+    assert_eq!(top.event_count, 1);
+    assert!(near(top.mtbf_hours.expect("mtbf"), 90.0 * 24.0), "{:?}", top.mtbf_hours);
+    assert!(!top.observation_too_short && top.rates_available_from.is_none());
     assert_eq!(top.maintenance_cost, 100.0);
     assert!(top.cost_available);
-    assert_eq!(
-        (
-            x.bad_actor_assets[1].equipment_id,
-            x.bad_actor_assets[1].maintenance_cost
-        ),
-        (d.e2, 0.0)
-    );
     // SMRP set over the same 30 days: WO3 (closed −5 d, no labour, no hours) is the only
     // completed work order → counted by work orders.
     let smrp = x.smrp.expect("smrp");
@@ -1077,6 +1055,11 @@ async fn executive_dashboard_scoped_to_one_site() {
     );
     assert_eq!(site2.bad_actor_assets.len(), 1);
     assert_eq!(site2.bad_actor_assets[0].equipment_id, d.e2);
+    assert_eq!(
+        site2.bad_actor_assets[0].mtbf_hours,
+        site2.reliability.as_ref().and_then(|k| k.mtbf_hours),
+        "one equipment on the site: its MTBF is the site's"
+    );
 }
 
 /// L2-10: the Analytique reliability cards are the live calculation of the same window and site —
@@ -1153,7 +1136,6 @@ async fn executive_dashboard_pm_only_overdue_baseline() {
     assert!(!x.maintenance_cost.available);
     assert_eq!(x.maintenance_cost_pending, None, "finance data needs the finance view");
     assert!(x.bad_actor_assets.is_empty());
-    assert!(x.reliability_series.is_empty());
     assert!(x.di_status_segments.is_empty());
     assert_eq!(
         x.workload_days

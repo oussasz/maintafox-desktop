@@ -56,7 +56,7 @@
       },
       "badActors": {
         "title": "Top 5 bad-actor assets",
-        "empty": "No snapshots in horizon",
+        "empty": "No failure in the period",
         "asset": "Asset",
         "events": "Events"
       },
@@ -72,7 +72,6 @@
         "today": "Today",
         "next7": "Next 7 days",
         "horizon": "Last {{days}} days",
-        "snapshots": "{{period}} · series from the snapshots",
         "inService": "Registered, not deleted",
         "overdue": "Requests open > 7 days + overdue PM + overdue work orders",
         "costSettled": "Booked to the budget by Finance, last {{days}} days",

@@ -329,6 +329,8 @@ export const EQUIPMENT_ANSWERS: Record<string, Answer> = {
     downtime_hours: 36.5,
     mtbf_hours: 1600,
     mttr_hours: 9.1,
+    availability_operational: 0.994,
+    availability_inherent: 0.996,
   }),
   list_repeat_failure_assets: () => ({
     rule: { min_failures: 3, window_days: 90, since: at(-90) },

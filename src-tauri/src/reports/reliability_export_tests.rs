@@ -233,12 +233,56 @@ async fn pareto_rejects_bad_input() {
 async fn reliability_report_exports_excel_with_every_section() {
     use calamine::Reader;
     let (db, eq) = setup().await;
+    // A figure stored before the observed period was taken into account: never printed.
+    exec(
+        &db,
+        &format!(
+            "INSERT INTO reliability_kpi_snapshots (entity_sync_id, equipment_id, period_start, period_end, mtbf, \
+             event_count, data_quality_score) \
+             VALUES ('re-snap', {eq}, '2026-01-01T00:00:00Z', '2026-09-30T00:00:00Z', 98765, 5, 1.0)"
+        ),
+    )
+    .await;
+    // In Maintafox for three years, with one failure 20 days ago (the fixture's dates get old).
+    for sql in [
+        format!("UPDATE equipment SET created_at = datetime('now', '-3 years') WHERE id = {eq}"),
+        format!(
+            "INSERT INTO failure_events (entity_sync_id, source_type, source_id, equipment_id, failed_at, restored_at, \
+             downtime_duration_hours, is_planned, created_at, updated_at) VALUES ('re-fe-new', 'manual', 9, {eq}, \
+             datetime('now', '-20 days'), datetime('now', '-20 days', '+4 hours'), 4.0, 0, datetime('now'), \
+             datetime('now'))"
+        ),
+    ] {
+        exec(&db, &sql).await;
+    }
     let doc = export_reliability_report(&db, eq, "xlsx").await.expect("xlsx");
     assert_eq!(doc.file_name, "reliability-FAN-07.xlsx");
     let mut wb: calamine::Xlsx<_> =
         calamine::open_workbook_from_rs(std::io::Cursor::new(doc.bytes)).expect("readable workbook");
     let names = wb.sheet_names();
     assert_eq!(names.len(), 4, "{names:?}");
+    // The MTBF of the reliability screens over the same 12 months.
+    let now = crate::clock::now();
+    let live = crate::reliability::study::fleet_view::asset_figures(
+        &db,
+        eq,
+        &crate::reliability::study::fleet_kpis::months_before(now, 12).to_rfc3339(),
+        &now.to_rfc3339(),
+    )
+    .await
+    .expect("figures");
+    let kpis = wb.worksheet_range(&names[0]).expect("kpi sheet");
+    let rows: Vec<Vec<String>> = kpis
+        .rows()
+        .map(|r| r.iter().map(ToString::to_string).collect())
+        .collect();
+    let printed: f64 = rows
+        .iter()
+        .find(|r| r[0] == "MTBF (h)")
+        .and_then(|r| r[1].parse().ok())
+        .expect("mtbf row");
+    assert!((printed - live.mtbf_hours.expect("mtbf")).abs() < 0.02, "{printed}");
+    assert!(!rows.iter().flatten().any(|c| c.contains("98765")), "{rows:?}");
     let fmeca = wb.worksheet_range(&names[2]).expect("fmeca sheet");
     let cells: Vec<String> = fmeca.cells().map(|(_, _, c)| c.to_string()).collect();
     assert!(cells.iter().any(|c| c == "Grippage du roulement"), "{cells:?}");
@@ -272,4 +316,23 @@ async fn reliability_report_rejects_unknown_equipment_and_format() {
         export_reliability_report(&db, 99_999, "xlsx").await,
         Err(AppError::NotFound { .. })
     ));
+}
+
+#[tokio::test]
+async fn reliability_report_says_why_a_new_equipment_has_no_mtbf() {
+    use calamine::Reader;
+    // Entered today, without any earlier trace.
+    let (db, eq) = setup().await;
+    exec(&db, "DELETE FROM failure_events").await;
+    let doc = export_reliability_report(&db, eq, "xlsx").await.expect("xlsx");
+    let mut wb: calamine::Xlsx<_> =
+        calamine::open_workbook_from_rs(std::io::Cursor::new(doc.bytes)).expect("readable workbook");
+    let names = wb.sheet_names();
+    let kpis = wb.worksheet_range(&names[0]).expect("kpi sheet");
+    let mtbf = kpis
+        .rows()
+        .find(|r| r[0].to_string() == "MTBF (h)")
+        .map(|r| r[1].to_string())
+        .expect("mtbf row");
+    assert!(mtbf.starts_with("available from "), "{mtbf}");
 }

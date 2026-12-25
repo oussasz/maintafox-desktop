@@ -194,9 +194,10 @@
       "ageYm": "{{years}}y {{months}}m",
       "ageM": "{{months}}m",
       "ageD": "{{days}}d",
-      "availabilityAsOf": "Latest reliability analysis, to {{date}}",
+      "availabilityAsOf": "Over 12 months, to {{date}}",
+      "availabilityFrom": "Available from {{date}} (90 days followed)",
       "failuresRams": "Same calculation as the RAMS module, over the last {{months}} months",
-      "availabilityNone": "No reliability analysis computed for this asset yet"
+      "availabilityNone": "Calculated after a failure with its return to service, over 12 months"
     },
     "today": "Today",
     "empty": "No history events for this period.",

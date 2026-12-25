@@ -1,12 +1,15 @@
-//! Reliability report of one equipment (Phase 6.6): latest KPI snapshot, latest Weibull fit,
-//! FMECA items with RPN and criticality, and the Pareto of failure modes, as PDF (with charts)
+//! Reliability report of one equipment (Phase 6.6): live figures of the last 12 months (the same
+//! calculation as the reliability screens, `study::fleet_view`), latest Weibull fit, FMECA items with RPN and criticality, and the Pareto of failure modes, as PDF (with charts)
 //! or Excel (one sheet per section).
 
-use sea_orm::{ConnectionTrait, DbBackend, Statement};
+use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 
 use crate::errors::{AppError, AppResult};
 use crate::planning::domain::ExportedBinaryDocument;
 use crate::reliability::pareto::{get_failure_mode_pareto, FailureModeParetoInput};
+use crate::reliability::study::domain::AssetReliabilityFigures;
+use crate::reliability::study::fleet_kpis::months_before;
+use crate::reliability::study::fleet_view::asset_figures;
 use crate::reports::pdf::{format_number, load_system_font, PaperSize, PdfDocument};
 
 fn decode_err(field: &str, err: impl std::fmt::Display) -> AppError {
@@ -28,7 +31,77 @@ struct Section {
     weights: Vec<f32>,
 }
 
-async fn load_sections(db: &impl ConnectionTrait, equipment_id: i64) -> AppResult<(String, Vec<Section>)> {
+/// Rows of the reliability figures. A figure that is not given says why.
+fn kpi_rows(f: &AssetReliabilityFigures) -> Vec<Vec<String>> {
+    let day = |s: &str| s.chars().take(10).collect::<String>();
+    let mut rows = vec![vec![
+        "Period".to_string(),
+        format!("{} → {}", day(&f.period_start), day(&f.period_end)),
+    ]];
+    let mut row = |label: &str, value: String| rows.push(vec![label.to_string(), value]);
+    let Some(o) = &f.observed else {
+        row("Failures", f.failures.to_string());
+        row(
+            "MTBF (h)",
+            "not available: the equipment was not followed in this period".into(),
+        );
+        return rows;
+    };
+    let missing = |otherwise: &str| {
+        if !o.too_short {
+            return format!("not available: {otherwise}");
+        }
+        match &o.rates_available_from {
+            Some(from) => format!("available from {} (90 days followed)", day(from)),
+            None => "not available: followed for less than 90 days".to_string(),
+        }
+    };
+    let no_failure = "no failure counted";
+    let no_restore = "needs an MTBF and the restore time of a failure";
+    row(
+        "Followed since",
+        day(o.since.as_deref().unwrap_or(f.period_start.as_str())),
+    );
+    row("Hours counted", format_number(o.hours));
+    row("Failures", f.failures.to_string());
+    if f.failures != o.mtbf_failures {
+        row(
+            "Failures not counted in the MTBF (start of the follow-up)",
+            (f.failures - o.mtbf_failures).to_string(),
+        );
+    }
+    row(
+        "MTBF (h)",
+        f.mtbf_hours.map_or_else(|| missing(no_failure), format_number),
+    );
+    row(
+        "λ (failures / h)",
+        f.mtbf_hours
+            .map_or_else(|| missing(no_failure), |mtbf| format!("{:.2e}", 1.0 / mtbf)),
+    );
+    row(
+        "MTTF (h)",
+        "not available: the calculation gives one MTBF for every equipment, repairable or not".into(),
+    );
+    row(
+        "MTTR (h, time to restore)",
+        f.mttr_hours
+            .map_or_else(|| missing("no failure with a restore time"), format_number),
+    );
+    row(
+        "A_i",
+        f.availability_inherent
+            .map_or_else(|| missing(no_restore), format_number),
+    );
+    row(
+        "A_o",
+        f.availability_operational
+            .map_or_else(|| missing(no_restore), format_number),
+    );
+    rows
+}
+
+async fn load_sections(db: &DatabaseConnection, equipment_id: i64) -> AppResult<(String, Vec<Section>)> {
     let eq = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -46,46 +119,18 @@ async fn load_sections(db: &impl ConnectionTrait, equipment_id: i64) -> AppResul
     let name: String = eq.try_get("", "name").map_err(|e| decode_err("name", e))?;
 
     let mut sections = Vec::new();
-    let kpi = db
-        .query_one(Statement::from_sql_and_values(
-            DbBackend::Sqlite,
-            "SELECT period_start, period_end, mtbf, mttr, mttf, availability_inherent, availability_operational, \
-             failure_rate, event_count, data_quality_score, algorithm_version FROM reliability_kpi_snapshots \
-             WHERE equipment_id = ? ORDER BY period_end DESC, id DESC LIMIT 1",
-            [equipment_id.into()],
-        ))
-        .await?;
-    let mut kpi_rows = Vec::new();
-    if let Some(r) = kpi {
-        let f = |c: &str| -> AppResult<Option<f64>> { r.try_get("", c).map_err(|e| decode_err(c, e)) };
-        let s = |c: &str| -> AppResult<Option<String>> { r.try_get("", c).map_err(|e| decode_err(c, e)) };
-        let events: i64 = r.try_get("", "event_count").map_err(|e| decode_err("event_count", e))?;
-        kpi_rows.push(vec![
-            "Period".into(),
-            format!(
-                "{} → {}",
-                s("period_start")?.unwrap_or_default(),
-                s("period_end")?.unwrap_or_default()
-            ),
-        ]);
-        kpi_rows.push(vec!["MTBF (h)".into(), opt(f("mtbf")?)]);
-        kpi_rows.push(vec!["MTTF (h)".into(), opt(f("mttf")?)]);
-        kpi_rows.push(vec!["MTTR (h)".into(), opt(f("mttr")?)]);
-        kpi_rows.push(vec!["A_i".into(), opt(f("availability_inherent")?)]);
-        kpi_rows.push(vec!["A_o".into(), opt(f("availability_operational")?)]);
-        kpi_rows.push(vec!["λ (failures / h)".into(), opt(f("failure_rate")?)]);
-        kpi_rows.push(vec!["Eligible failures".into(), events.to_string()]);
-        // The snapshot score measures the sample size, not data quality (L2-10).
-        kpi_rows.push(vec!["Sample size".into(), opt(f("data_quality_score")?)]);
-        kpi_rows.push(vec![
-            "Algorithm".into(),
-            s("algorithm_version")?.unwrap_or_else(|| "—".into()),
-        ]);
-    }
+    let now = crate::clock::now();
+    let figures = asset_figures(
+        db,
+        equipment_id,
+        &months_before(now, 12).to_rfc3339(),
+        &now.to_rfc3339(),
+    )
+    .await?;
     sections.push(Section {
-        title: "Reliability KPIs (latest snapshot)",
+        title: "Reliability KPIs (last 12 months)",
         headers: vec!["Indicator", "Value"],
-        rows: kpi_rows,
+        rows: kpi_rows(&figures),
         weights: vec![2.0, 3.0],
     });
 
@@ -221,7 +266,7 @@ async fn load_sections(db: &impl ConnectionTrait, equipment_id: i64) -> AppResul
 }
 
 pub async fn export_reliability_report(
-    db: &impl ConnectionTrait,
+    db: &DatabaseConnection,
     equipment_id: i64,
     export_format: &str,
 ) -> AppResult<ExportedBinaryDocument> {

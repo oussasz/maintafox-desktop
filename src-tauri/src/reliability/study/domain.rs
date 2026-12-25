@@ -169,6 +169,10 @@ pub struct AssetReliabilityFigures {
     pub downtime_hours: f64,
     pub mtbf_hours: Option<f64>,
     pub mttr_hours: Option<f64>,
+    /// A_o = MTBF / (MTBF + MTTR), as for the fleet.
+    pub availability_operational: Option<f64>,
+    /// A_i = MTBF / (MTBF + mean repair time without the waiting), as for the fleet.
+    pub availability_inherent: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
