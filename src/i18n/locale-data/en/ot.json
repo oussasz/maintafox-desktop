@@ -254,7 +254,7 @@
       "scopeNotClosed": "Not yet closed",
       "planner": "Planner",
       "plannerToName": "Planner to be named",
-      "scopeOverdue": "Overdue (open, planned end passed)",
+      "scopeOverdue": "Overdue (open, due day passed)",
       "mix": "Work mix",
       "completed": "Completed in the period",
       "completedValue": "{{from}} to {{to}}",

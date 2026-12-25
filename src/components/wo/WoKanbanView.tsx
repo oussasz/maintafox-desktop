@@ -13,7 +13,7 @@
  * lane's next page, not only the cards the list page happened to hold.
  */
 
-import { Calendar as CalendarIcon, Clock, Power, User } from "lucide-react";
+import { AlertCircle, Calendar as CalendarIcon, Clock, Power, User } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -171,6 +171,9 @@ export function WoKanbanView({ filter, reloadSignal, onCardClick }: WoKanbanView
           tone: urgency,
           level: urgencyLevel(wo.urgency_code),
         });
+      }
+      if (wo.overdue) {
+        badges.push({ label: t("dashboard.overdue"), tone: "danger", icon: AlertCircle });
       }
       // A line of its own: the footer has no room for it beside the date.
       if (woTimeToBeSet(wo) && !wo.planned_end) {

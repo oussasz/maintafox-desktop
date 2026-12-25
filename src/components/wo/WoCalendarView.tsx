@@ -137,9 +137,14 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
 
   const today = new Date();
   /** A capsule holds one line; with "time to be set" under the code it takes the tile corners. */
-  const chipShape = (wo: WorkOrder) => (woTimeToBeSet(wo) ? "rounded-tile py-f3" : "rounded-chip");
+  const chipShape = (wo: WorkOrder) =>
+    woTimeToBeSet(wo) || wo.overdue ? "rounded-tile py-f3" : "rounded-chip";
   const label = (wo: WorkOrder) =>
-    [`${wo.code} – ${wo.title}`, woTimeToBeSet(wo) ? t("calendar.timeToBeSet") : null]
+    [
+      `${wo.code} – ${wo.title}`,
+      wo.overdue ? t("dashboard.overdue") : null,
+      woTimeToBeSet(wo) ? t("calendar.timeToBeSet") : null,
+    ]
       .filter(Boolean)
       .join(" · ");
 
@@ -221,6 +226,11 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
                         onClick={() => onSelect(wo)}
                       >
                         <span className="w-full truncate">{wo.code}</span>
+                        {wo.overdue ? (
+                          <span className="w-full truncate font-medium text-tone-danger-fg">
+                            {t("dashboard.overdue")}
+                          </span>
+                        ) : null}
                         {woTimeToBeSet(wo) ? (
                           <span className="w-full truncate text-text-muted">
                             {t("calendar.timeToBeSet")}
@@ -269,6 +279,11 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
                       >
                         <span className="shrink-0 font-mono">{wo.code}</span>
                         <span className="min-w-0 truncate">{wo.title}</span>
+                        {wo.overdue ? (
+                          <span className="w-full truncate font-medium text-tone-danger-fg">
+                            {t("dashboard.overdue")}
+                          </span>
+                        ) : null}
                         {woTimeToBeSet(wo) ? (
                           <span className="w-full truncate text-text-muted">
                             {t("calendar.timeToBeSet")}
@@ -311,6 +326,11 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
                       >
                         {t(`status.${statusToI18nKey(wo.status_code ?? "draft")}`)}
                       </Badge>
+                      {wo.overdue ? (
+                        <span className="text-xs font-medium text-tone-danger-fg">
+                          {t("dashboard.overdue")}
+                        </span>
+                      ) : null}
                       {woTimeToBeSet(wo) ? (
                         <span className="text-xs text-text-muted">{t("calendar.timeToBeSet")}</span>
                       ) : null}

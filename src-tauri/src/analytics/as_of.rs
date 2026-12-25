@@ -124,16 +124,17 @@ pub async fn wo_open_at(db: &DatabaseConnection, at: DateTime<Utc>, org: Option<
 }
 
 /// Work orders whose work was not done at `at` (not yet completed, closed or cancelled) and whose
-/// planned end was already past — at now, `wo::backlog::WO_OVERDUE_SQL` (overdue is part of the
-/// work still ahead).
+/// due day (`wo::backlog::wo_due_day_sql`) was already past — at now, `wo::backlog::wo_late_sql`
+/// (overdue is part of the work still ahead).
 pub async fn wo_overdue_at(db: &DatabaseConnection, at: DateTime<Utc>, org: Option<i64>) -> AppResult<i64> {
     let at_s = instant(at);
     let sql = format!(
         "SELECT COUNT(*) AS cnt FROM work_orders wo JOIN work_order_statuses s ON s.id = wo.status_id \
-         WHERE wo.planned_end IS NOT NULL AND datetime(wo.planned_end) < datetime(?) \
+         WHERE IFNULL({due_day} < date(?, 'localtime'), 0) \
            AND datetime(wo.created_at) <= datetime(?) \
            AND ({WO_END_WORK} IS NULL OR datetime({WO_END_WORK}) > datetime(?)) \
-           AND (? IS NULL OR wo.entity_id IN (SELECT d.id FROM org_nodes d JOIN org_nodes a ON d.ancestor_path LIKE a.ancestor_path || '%' WHERE a.id = ?))"
+           AND (? IS NULL OR wo.entity_id IN (SELECT d.id FROM org_nodes d JOIN org_nodes a ON d.ancestor_path LIKE a.ancestor_path || '%' WHERE a.id = ?))",
+        due_day = crate::wo::backlog::wo_due_day_sql()
     );
     count(
         db,

@@ -5815,6 +5815,8 @@ export interface WorkOrder {
   source_pm_occurrence_id?: number | null;
   /** Due date of the plan date this OT was made from. */
   pm_due_at?: string | null;
+  /** Work still ahead and due day past: the engine's one rule (`wo_late_sql`). */
+  overdue?: boolean | undefined;
   /** Equipment class of the machine (`EQUIPMENT.CLASS`). */
   asset_class_code?: string | null;
 }

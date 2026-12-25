@@ -11,7 +11,7 @@
       "lateWorkOrders": {
         "title_one": "{{count}} late work order",
         "title_other": "{{count}} late work orders",
-        "body": "Their planned end has passed and they are not finished.",
+        "body": "Their due day has passed and they are not finished.",
         "action": "Open the late work orders"
       },
       "overdueRequests": {
@@ -255,6 +255,10 @@
     "wo_overdue": {
       "title": "Work order {{code}} overdue",
       "body": "{{title}} · planned end {{planned_end}}"
+    },
+    "wo_overdue_day": {
+      "title": "Work order {{code}} overdue",
+      "body": "{{title}} · due by {{due_day}}"
     },
     "inspection_round_missed": {
       "title": "Inspection round missed — {{code}}",

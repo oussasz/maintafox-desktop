@@ -345,6 +345,9 @@ pub struct WorkOrder {
     /// Due date of the plan date this OT was made from.
     #[serde(default)]
     pub pm_due_at: Option<String>,
+    /// Late today (`wo::backlog::wo_late_sql`); read by the list and detail queries only.
+    #[serde(default)]
+    pub overdue: bool,
     /// Equipment class of the machine (`EQUIPMENT.CLASS`): the failure lists start with its own.
     #[serde(default)]
     pub asset_class_code: Option<String>,
@@ -774,6 +777,7 @@ pub fn map_work_order(row: &QueryResult) -> AppResult<WorkOrder> {
             .try_get::<Option<i64>>("", "source_pm_occurrence_id")
             .unwrap_or(None),
         pm_due_at: row.try_get::<Option<String>>("", "pm_due_at").unwrap_or(None),
+        overdue: row.try_get::<i64>("", "overdue").unwrap_or(0) == 1,
         asset_class_code: row.try_get::<Option<String>>("", "asset_class_code").unwrap_or(None),
     })
 }

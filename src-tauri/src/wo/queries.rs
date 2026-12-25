@@ -97,7 +97,7 @@ pub struct WoListFilter {
     /// Only the work still ahead (`wo::backlog::OPEN_STATUS_SQL`, the "open OT" count's rule).
     #[serde(default)]
     pub open_only: Option<bool>,
-    /// Only the overdue work (`wo::backlog::WO_OVERDUE_SQL`, the dashboard / home "overdue" count).
+    /// Only the overdue work (`wo::backlog::wo_late_sql`, the dashboard / home "overdue" count).
     #[serde(default)]
     pub overdue_only: Option<bool>,
     /// Only the OTs not yet closed (`wo::backlog::NOT_CLOSED_SQL`, the reports' and the analytics
@@ -196,8 +196,14 @@ const WO_COLS: &str = "\
 /// Join columns appended when full joins are present. `nature_code` is the nature the type's tag
 /// names (`wo::types::nature_code_sql`), NULL when it names none, never the raw tag.
 fn wo_join_cols() -> String {
+    // Today's date is written into the column: it is built here, and the queries' binds stay theirs.
+    let today = format!(
+        "date('{}', 'localtime')",
+        crate::analytics::as_of::instant(crate::clock::now())
+    );
     format!(
         "\
+    {late} AS overdue, \
     wos.code  AS status_code,  wos.label AS status_label,  wos.color AS status_color, \
     wot.code  AS type_code,    wot.label AS type_label, {type_ar} AS type_label_ar, \
     {nature} AS nature_code, wnat.label AS nature_label, \
@@ -229,6 +235,7 @@ fn wo_join_cols() -> String {
         nature = crate::wo::types::nature_code_sql("wot.semantic_tag"),
         type_ar = crate::reference::label_ar::metadata_label_ar_sql("wot"),
         urgency_ar = crate::reference::label_ar::metadata_label_ar_sql("ul"),
+        late = crate::wo::backlog::wo_late_sql("wos", &today),
     )
 }
 
@@ -389,10 +396,10 @@ pub async fn list_work_orders_in_scope(
         where_clauses.push(format!("wos.code NOT IN {}", crate::wo::backlog::CLOSED_STATUS_SQL));
     }
     if filter.overdue_only.unwrap_or(false) {
-        // `WO_OVERDUE_SQL` reads the aliases `wo` / `s`: evaluated in its own scope.
+        // `wo_overdue_sql` reads the aliases `wo` / `s`: evaluated in its own scope.
         where_clauses.push(format!(
             "wo.id IN (SELECT wo.id FROM work_orders wo              JOIN work_order_statuses s ON s.id = wo.status_id WHERE {})",
-            crate::wo::backlog::WO_OVERDUE_SQL
+            crate::wo::backlog::wo_overdue_sql()
         ));
         binds.push(crate::analytics::as_of::instant(crate::clock::now()).into());
     }

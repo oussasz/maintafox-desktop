@@ -120,6 +120,11 @@ async fn work_order(
     .await;
 }
 
+/// A planned end of yesterday: an order is late from the day after it.
+fn yesterday() -> String {
+    past(24 * 60)
+}
+
 fn all_modules() -> inbox::Visibility {
     inbox::Visibility::all()
 }
@@ -275,7 +280,7 @@ async fn overdue_work_order_notifies_assignee_and_planner_once_and_resolves_when
     user(&db, 20, None).await;
     user(&db, 21, None).await;
     tick(&db).await;
-    work_order(&db, 5, Some(20), Some(21), Some(&past(90))).await;
+    work_order(&db, 5, Some(20), Some(21), Some(&yesterday())).await;
     tick(&db).await;
     tick(&db).await;
     assert_eq!(notifications_of(&db, 20, "wo_overdue").await, 1, "deduplicated");
@@ -314,7 +319,7 @@ async fn overdue_work_order_notifies_assignee_and_planner_once_and_resolves_when
     exec(
         &db,
         "UPDATE work_orders SET status_id = ?, planned_end = ? WHERE id = 5",
-        vec![ready.into(), past(10).into()],
+        vec![ready.into(), past(2 * 24 * 60).into()],
     )
     .await;
     tick(&db).await;
@@ -453,7 +458,7 @@ async fn unacknowledged_critical_notification_escalates_to_the_supervisor_then_s
     )
     .await;
     tick(&db).await;
-    work_order(&db, 9, Some(61), None, Some(&past(30))).await;
+    work_order(&db, 9, Some(61), None, Some(&yesterday())).await;
     tick(&db).await;
     assert_eq!(notifications_of(&db, 61, "wo_overdue").await, 1);
 
@@ -912,7 +917,7 @@ async fn conditions_already_true_when_watching_starts_are_listed_read_never_swal
     )
     .await;
     // A new device: the order was assigned and overdue before it started watching.
-    work_order(&db, 31, Some(100), None, Some(&past(120))).await;
+    work_order(&db, 31, Some(100), None, Some(&past(2 * 24 * 60))).await;
     exec(
         &db,
         "UPDATE work_orders SET updated_at = ? WHERE id = 31",
@@ -948,7 +953,7 @@ async fn conditions_already_true_when_watching_starts_are_listed_read_never_swal
 
     // Once watching, a new overdue order rings the bell.
     watching_since_yesterday(&db).await;
-    work_order(&db, 32, Some(100), None, Some(&past(10))).await;
+    work_order(&db, 32, Some(100), None, Some(&yesterday())).await;
     tick(&db).await;
     let fresh = scalar_i64(
         &db,
@@ -967,7 +972,7 @@ async fn conditions_already_true_when_watching_starts_are_listed_read_never_swal
     )
     .await;
     tick(&db).await;
-    work_order(&db, 33, Some(100), None, Some(&past(5))).await;
+    work_order(&db, 33, Some(100), None, Some(&yesterday())).await;
     tick(&db).await;
     assert_eq!(
         notifications_of(&db, 100, "wo_overdue").await,
@@ -997,7 +1002,7 @@ async fn a_failing_stage_does_not_stop_the_other_stages() {
     user(&db, 110, None).await;
     tick(&db).await;
     watching_since_yesterday(&db).await;
-    work_order(&db, 41, Some(110), None, Some(&past(10))).await;
+    work_order(&db, 41, Some(110), None, Some(&yesterday())).await;
     // One watcher cannot read its table on this device (private in-memory test database).
     exec(
         &db,

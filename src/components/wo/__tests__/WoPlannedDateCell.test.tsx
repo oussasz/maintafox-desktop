@@ -25,6 +25,16 @@ describe("WoPlannedDateCell", () => {
     expect(text({ pm_due_at, status_code: "in_progress" })).toBe("27/12/2026");
   });
 
+  it("marks a late order, with the plan's date on hover when it has one", () => {
+    expect(text({ pm_due_at, overdue: true })).toBe("27/12/2026Heure à choisirEn retard");
+    const planned = { pm_due_at, planned_end: "2026-12-30T12:00:00Z", overdue: true };
+    const { container } = render(<WoPlannedDateCell wo={planned as WorkOrder} />);
+    expect(container.textContent).toBe("30/12/2026En retard");
+    expect(container.querySelector("[title]")?.getAttribute("title")).toBe(
+      "Échéance du plan : 27/12/2026",
+    );
+  });
+
   it("keeps the planned end, and nothing when there is no date to show", () => {
     expect(text({ pm_due_at, planned_end: "2026-12-30T12:00:00Z" })).toBe("30/12/2026");
     expect(text({ pm_due_at: null })).toBe("—");

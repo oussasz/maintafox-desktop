@@ -62,14 +62,32 @@ pub const WO_AGE_BUCKET_MAX_DAYS: [i64; 3] = [7, 30, 90];
 /// Rule code of a figure counting "Not yet closed" OTs ([`NOT_CLOSED_SQL`]).
 pub const RULE_NOT_YET_CLOSED: &str = "not_yet_closed";
 
-/// SQL predicate (aliases `wo` and its status `s`, one bind: now, RFC 3339): an OT whose work is
-/// still ahead ([`OPEN_STATUS_SQL`]) and whose planned end is past — the one "overdue" rule (OT
-/// dashboard, home page, `analytics::as_of::wo_overdue_at` at now), so overdue is part of open.
-pub const WO_OVERDUE_SQL: &str = concat!(
-    "(s.code IN ",
-    wo_open_statuses_sql!(),
-    " AND wo.planned_end IS NOT NULL AND datetime(wo.planned_end) < datetime(?))"
-);
+/// SQL expression (alias `wo`): the day an order is due, NULL without one. An order made from a
+/// plan date is due on the last day that date can be met (`pm::due_day`); any other on the PC's day
+/// of its planned end, or of its planned start when it has no end.
+pub fn wo_due_day_sql() -> String {
+    format!(
+        "COALESCE({}, date(COALESCE(wo.planned_end, wo.planned_start), 'localtime'))",
+        crate::pm::due_day::wo_plan_day_sql()
+    )
+}
+
+/// SQL predicate (alias `wo`; `status` is the alias of its status row): an OT whose work is still
+/// ahead ([`OPEN_STATUS_SQL`]) and whose due day ([`wo_due_day_sql`]) is before `today`, a SQL date.
+/// Never NULL. The one "overdue" rule of work orders, so overdue is part of open: late from the day
+/// after the due day, as for PM dates.
+pub fn wo_late_sql(status: &str, today: &str) -> String {
+    format!(
+        "({status}.code IN {OPEN_STATUS_SQL} AND IFNULL({} < {today}, 0))",
+        wo_due_day_sql()
+    )
+}
+
+/// [`wo_late_sql`] for a status joined as `s`; one bind: the instant judged (RFC 3339).
+pub fn wo_overdue_sql() -> String {
+    wo_late_sql("s", "date(?, 'localtime')")
+}
+
 pub const MAX_WEEKS: i64 = 12;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -288,10 +306,7 @@ pub async fn get_wo_backlog_heatmap_in_scope(
     .await?;
     let overdue = bucket(
         db,
-        &format!(
-            "wo.planned_end IS NOT NULL AND wo.planned_end < ? AND ({})",
-            wo_scope.predicate
-        ),
+        &format!("{} AND ({})", wo_overdue_sql(), wo_scope.predicate),
         with_scope(vec![now.clone().into()]),
     )
     .await?;

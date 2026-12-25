@@ -42,7 +42,7 @@ pub struct MyWorkOrders {
     pub open: i64,
     /// Which "open OT" rule `open` counts: `wo::backlog::RULE_OPEN_WORK_TO_DO`.
     pub open_rule: String,
-    /// Planned end passed (`wo::backlog::WO_OVERDUE_SQL`, the OT module's one overdue rule).
+    /// Due day passed (`wo::backlog::wo_late_sql`, the OT module's one overdue rule).
     pub overdue: i64,
     /// Not overdue, and either the planned window includes today (local day) or the order comes
     /// from a plan date reached by today and has no planned start yet.
@@ -111,7 +111,7 @@ pub struct MyPmItem {
 pub struct MyPm {
     /// Past their last day on time (`pm::due_day`, the PM page's rule).
     pub overdue: i64,
-    /// Due in the 7 days after today (`pm::due_day`).
+    /// Not late and due by today or in the 7 days after (`pm::due_day`).
     pub due_next_7_days: i64,
     /// Every pending occurrence (`pm::queries::PM_PENDING_SQL`; the list shows the first ones).
     pub pending: i64,
@@ -135,8 +135,6 @@ pub struct HomeMyWork {
     pub notifications: MyNotifications,
 }
 
-/// Overdue: the one OT rule (`wo::backlog::WO_OVERDUE_SQL`: work still ahead, planned end past).
-const WO_OVERDUE: &str = crate::wo::backlog::WO_OVERDUE_SQL;
 /// Today: the planned window includes the local day of `?`.
 const WO_TODAY: &str = "(COALESCE(wo.planned_start, wo.planned_end) IS NOT NULL \
      AND date(COALESCE(wo.planned_start, wo.planned_end), 'localtime') <= date(?, 'localtime') \
@@ -154,7 +152,8 @@ pub(super) async fn my_work_orders_on(
 ) -> AppResult<MyWorkOrders> {
     let at = instant(now);
     // An order made from a plan date has a day but no hour: it is today's work from that day on,
-    // until a start is planned. It is never "overdue" here: the PM page counts the late date.
+    // until a start is planned or it is late. Late is the OT module's one rule.
+    let late = crate::wo::backlog::wo_overdue_sql();
     let to_time = format!(
         "(wo.planned_start IS NULL AND EXISTS (SELECT 1 FROM pm_occurrences po \
           WHERE po.linked_work_order_id = wo.id AND {}))",
@@ -171,8 +170,8 @@ pub(super) async fn my_work_orders_on(
             DbBackend::Sqlite,
             format!(
                 "SELECT COUNT(*) AS open, \
-                        COALESCE(SUM(CASE WHEN {WO_OVERDUE} THEN 1 ELSE 0 END), 0) AS overdue, \
-                        COALESCE(SUM(CASE WHEN ({WO_TODAY} OR {to_time}) AND NOT {WO_OVERDUE} THEN 1 ELSE 0 END), 0) AS today \
+                        COALESCE(SUM(CASE WHEN {late} THEN 1 ELSE 0 END), 0) AS overdue, \
+                        COALESCE(SUM(CASE WHEN ({WO_TODAY} OR {to_time}) AND NOT {late} THEN 1 ELSE 0 END), 0) AS today \
                  {from}"
             ),
             vec![
@@ -212,7 +211,7 @@ pub(super) async fn my_work_orders_on(
                 "SELECT wo.id, wo.code, wo.title, s.code AS status_code, ul.code AS urgency_code, \
                         wo.planned_start, wo.planned_end, \
                         COALESCE(e.asset_id_code || ' — ' || e.name, e.name) AS asset_label, \
-                        CASE WHEN {WO_OVERDUE} THEN 1 ELSE 0 END AS overdue, \
+                        CASE WHEN {late} THEN 1 ELSE 0 END AS overdue, \
                         CASE WHEN wo.planned_start IS NULL THEN \
                              (SELECT MIN(po.due_at) FROM pm_occurrences po WHERE po.linked_work_order_id = wo.id) \
                         END AS pm_due_at \
@@ -396,7 +395,13 @@ pub async fn my_rounds(db: &DatabaseConnection, user_id: i64, now: DateTime<Utc>
 pub async fn my_pm(db: &DatabaseConnection, user_id: i64, now: DateTime<Utc>) -> AppResult<MyPm> {
     let days = PmDays::at(now);
     let overdue = days.overdue_sql();
-    let due_next = days.due_next_sql(7);
+    // "Within 7 days" holds today's: an occurrence due by today and not late, or due in the 7 days after.
+    let due_next = format!(
+        "(({} AND NOT ({})) OR ({}))",
+        days.due_by_today_sql(),
+        days.late_sql(),
+        days.due_next_sql(7)
+    );
     let from = "FROM pm_occurrences po \
          JOIN pm_plans pp ON pp.id = po.pm_plan_id \
          JOIN work_orders wo ON wo.id = po.linked_work_order_id \

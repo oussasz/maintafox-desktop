@@ -39,7 +39,7 @@
 
 use std::collections::HashSet;
 
-use chrono::{DateTime, Duration, NaiveDate, NaiveDateTime, Utc};
+use chrono::{DateTime, Duration, Local, NaiveDate, NaiveDateTime, TimeZone, Utc};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, DbBackend, QueryResult, Statement, TransactionTrait};
 use serde_json::json;
 
@@ -111,6 +111,15 @@ pub fn parse_time(raw: &str) -> Option<DateTime<Utc>> {
         .ok()
         .and_then(|d| d.and_hms_opt(0, 0, 0))
         .map(|t| t.and_utc())
+}
+
+/// The PC's midnight after `day` (`YYYY-MM-DD`): when an order due that day became late.
+fn start_of_next_day(day: &str) -> Option<DateTime<Utc>> {
+    let next = NaiveDate::parse_from_str(day, "%Y-%m-%d").ok()?.succ_opt()?;
+    Local
+        .from_local_datetime(&next.and_hms_opt(0, 0, 0)?)
+        .earliest()
+        .map(|t| t.with_timezone(&Utc))
 }
 
 fn decode(col: &str, e: impl std::fmt::Display) -> AppError {
@@ -239,13 +248,10 @@ async fn candidates_of(
     match watcher {
         "wo_assigned" | "wo_overdue" => {
             let overdue = watcher == "wo_overdue";
-            let (cond, mut values): (&str, Vec<sea_orm::Value>) = if overdue {
-                (
-                    "wo.planned_end IS NOT NULL AND wo.planned_end < ?",
-                    vec![ts(now).into()],
-                )
+            let (cond, mut values): (String, Vec<sea_orm::Value>) = if overdue {
+                (crate::wo::backlog::wo_overdue_sql(), vec![ts(now).into()])
             } else {
-                ("wo.primary_responsible_id IS NOT NULL", Vec::new())
+                ("wo.primary_responsible_id IS NOT NULL".to_string(), Vec::new())
             };
             let only = if let Some(wo_id) = only_wo {
                 values.push(wo_id.into());
@@ -258,11 +264,14 @@ async fn candidates_of(
                     DbBackend::Sqlite,
                     format!(
                         "SELECT wo.id, wo.entity_sync_id AS sid, wo.code, wo.title, wo.planned_end, wo.updated_at, \
+                                {plan_day} AS plan_day, {due_day} AS due_day, \
                                 ua.entity_sync_id AS assignee_sid, ua.display_name AS assignee, ul.code AS urgency \
                          FROM work_orders wo JOIN work_order_statuses s ON s.id = wo.status_id \
                          LEFT JOIN user_accounts ua ON ua.id = wo.primary_responsible_id \
                          LEFT JOIN reference_values ul ON ul.id = wo.urgency_id \
-                         WHERE {WO_OPEN} AND wo.entity_sync_id IS NOT NULL AND {cond}{only}"
+                         WHERE {WO_OPEN} AND wo.entity_sync_id IS NOT NULL AND {cond}{only}",
+                        plan_day = crate::pm::due_day::wo_plan_day_sql(),
+                        due_day = crate::wo::backlog::wo_due_day_sql(),
                     ),
                     values,
                 ))
@@ -272,11 +281,19 @@ async fn candidates_of(
                 let code = s(r, "code")?;
                 let title = s(r, "title")?;
                 let planned_end = s(r, "planned_end")?;
+                let plan_day = s(r, "plan_day")?;
+                let due_day = s(r, "due_day")?;
                 let (key, since, message_key, fr_title, en_title) = if overdue {
+                    // An order from a plan date is told its plan day; any other its planned end.
+                    let (due, message_key) = if plan_day.is_empty() && !planned_end.is_empty() {
+                        (&planned_end, "wo_overdue")
+                    } else {
+                        (&due_day, "wo_overdue_day")
+                    };
                     (
-                        format!("{}|{planned_end}", s(r, "sid")?),
-                        parse_time(&planned_end),
-                        "wo_overdue",
+                        format!("{}|{due}", s(r, "sid")?),
+                        start_of_next_day(&due_day),
+                        message_key,
                         format!("OT en retard — {code}"),
                         format!("Work order overdue — {code}"),
                     )
@@ -300,7 +317,7 @@ async fn candidates_of(
                     since,
                     source_module: "work_orders",
                     message_key,
-                    params: json!({ "code": code, "title": title, "planned_end": planned_end, "assignee": s(r, "assignee")? }),
+                    params: json!({ "code": code, "title": title, "planned_end": planned_end, "due_day": due_day, "assignee": s(r, "assignee")? }),
                     urgency: r.try_get::<Option<String>>("", "urgency").ok().flatten(),
                     action_url: format!("/work-orders?openWo={}", id.unwrap_or_default()),
                     severity: severity.clone(),

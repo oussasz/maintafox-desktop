@@ -232,7 +232,7 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
             title={t("home.myWork.pm.title")}
             definitions={[
               { label: t("home.myWork.pm.overdue"), text: t("home.def.pmOverdue") },
-              { label: t("home.myWork.pm.next7"), text: t("home.def.pmNext7") },
+              { label: t("home.myWork.pm.next7"), text: t("home.def.myPmNext7") },
             ]}
             openLabel={t("home.open.pm")}
             openTo={homeLinks.pm}
