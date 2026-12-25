@@ -8,12 +8,17 @@
 //! An occurrence can be done on time up to its due day plus the late tolerance its window holds;
 //! it is late from the next day. So an occurrence is at most one of: late, due today, due in the
 //! days after today. One that is past its due day but inside its tolerance is none of the three.
+//! Work done is judged on the same days (`pm::schedule::classify_timing`): the day it was recorded,
+//! against the first and last day of the window.
 //!
 //! The screens apply the same rule (`src/components/pm/pm-model.ts`, `pmDueDay`).
 
 use chrono::{DateTime, Duration, Local, NaiveDate, Utc};
+use sea_orm::{ConnectionTrait, DbBackend, QueryResult, Statement};
 
 use super::queries::PM_PENDING_SQL;
+use super::schedule::TimingDays;
+use crate::errors::AppResult;
 
 /// Today and the PC's time zone at one instant: what a PM due date is judged against.
 ///
@@ -31,13 +36,14 @@ fn due_day_in(zone: &str) -> String {
     format!("CASE WHEN time(po.due_at) = '00:00:00' THEN date(po.due_at) ELSE date(po.due_at, '{zone}') END")
 }
 
-/// The window ends on a UTC day counted from the UTC day of `due_at`: it moves with the due day.
-fn last_on_time_day_in(zone: &str) -> String {
+/// A window bound is a UTC day counted from the UTC day of `due_at`: it moves with the due day.
+fn window_day_in(bound: &str, zone: &str) -> String {
     let due_day = due_day_in(zone);
-    format!(
-        "date(COALESCE(po.window_end_at, po.due_at), \
-         printf('%+d days', CAST(julianday({due_day}) - julianday(date(po.due_at)) AS INTEGER)))"
-    )
+    format!("date({bound}, printf('%+d days', CAST(julianday({due_day}) - julianday(date(po.due_at)) AS INTEGER)))")
+}
+
+fn last_on_time_day_in(zone: &str) -> String {
+    window_day_in("COALESCE(po.window_end_at, po.due_at)", zone)
 }
 
 /// The last day on time of the plan date a work order (alias `wo`) was made from, on the PC's days:
@@ -93,6 +99,38 @@ impl PmDays {
         last_on_time_day_in(&self.zone)
     }
 
+    /// Columns over `po` that [`timing_days`] reads: the day of `done` (SQL of a stored UTC
+    /// instant), the first day on time (NULL without an early bound) and the last one.
+    pub fn timing_columns_sql(&self, done: &str) -> String {
+        format!(
+            "{} AS done_day, {} AS first_day, {} AS last_day",
+            self.day_sql(done),
+            window_day_in("po.window_start_at", &self.zone),
+            self.last_on_time_day_sql()
+        )
+    }
+
+    /// The days on which work done at `done_at` on the occurrence is judged.
+    pub async fn timing_days_of(
+        &self,
+        db: &impl ConnectionTrait,
+        occurrence_id: i64,
+        done_at: &str,
+    ) -> AppResult<Option<TimingDays>> {
+        let sql = format!(
+            "SELECT {} FROM pm_occurrences po WHERE po.id = ?",
+            self.timing_columns_sql("?")
+        );
+        let row = db
+            .query_one(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                sql,
+                [done_at.into(), occurrence_id.into()],
+            ))
+            .await?;
+        Ok(row.as_ref().map(timing_days).transpose()?.flatten())
+    }
+
     /// Past the last day it could be done on time, whatever its status. For a caller that decides
     /// itself which occurrences were still to do (history); counts of today use [`Self::overdue_sql`].
     pub fn late_sql(&self) -> String {
@@ -127,4 +165,22 @@ impl PmDays {
             self.today + Duration::days(days)
         )
     }
+}
+
+/// The days of a row selected with [`PmDays::timing_columns_sql`]; `None` when the work was not
+/// done or the occurrence has no day.
+pub fn timing_days(row: &QueryResult) -> AppResult<Option<TimingDays>> {
+    let day = |column: &str| -> AppResult<Option<NaiveDate>> {
+        Ok(row
+            .try_get::<Option<String>>("", column)?
+            .and_then(|text| text.parse().ok()))
+    };
+    let (Some(done), Some(last)) = (day("done_day")?, day("last_day")?) else {
+        return Ok(None);
+    };
+    Ok(Some(TimingDays {
+        done,
+        first: day("first_day")?,
+        last,
+    }))
 }
