@@ -700,6 +700,7 @@
         "menu": "Actions de la ligne"
       },
       "lines": {
+        "onWorkOrder": "Sur l'OT",
         "title": "Lignes de réception",
         "empty": "Aucune ligne sur cette réception.",
         "loading": "Chargement des lignes…",
@@ -978,6 +979,10 @@
         "none": "Aucun taux enregistré à cette date : saisissez le taux du jour."
       },
       "stockCost": "Coût en stock : {{cost}} l'unité",
+      "workOrderCost": "Coût sur l'OT : {{cost}} l'unité",
+      "nonStock": "Pièce non stockée : elle va directement sur l'OT {{workOrder}}, sans entrer au magasin.",
+      "noPrice": "Aucun prix sur cette ligne du bon de commande : la pièce entrera au coût moyen de l'emplacement, ou sans valeur s'il n'en a pas. Le prix se saisit dans le bon de commande, tant qu'il est en brouillon.",
+      "noPriceNonStock": "Aucun prix sur cette ligne du bon de commande : la pièce ira sur l'OT sans coût. Le prix se saisit dans le bon de commande, tant qu'il est en brouillon.",
       "lots": {
         "title": "Lots reçus",
         "serialTitle": "Numéros de série reçus",

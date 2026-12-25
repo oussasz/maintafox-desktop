@@ -130,6 +130,8 @@ describe("ReceiveGoodsDialog", () => {
         remaining_qty: 4,
         unit_price: 10,
         demand_source_ref: null,
+        work_order_code: null,
+        article_is_non_stock: false,
       },
     ]);
     svc.receiveInventoryPurchaseOrderGoods.mockResolvedValue({});
@@ -219,6 +221,68 @@ describe("ReceiveGoodsDialog", () => {
         expect.objectContaining({ exchange_rate: null }),
       ),
     );
+  });
+
+  function openLine(overrides: Record<string, unknown>) {
+    svc.listInventoryPurchaseOrderLines.mockResolvedValue([
+      {
+        id: 7001,
+        article_id: 11,
+        article_code: "A-11",
+        article_name: "Bearing",
+        ordered_qty: 4,
+        received_qty: 0,
+        remaining_qty: 4,
+        unit_price: 10,
+        demand_source_ref: "WO-12",
+        work_order_code: "WO-12",
+        article_is_non_stock: false,
+        ...overrides,
+      },
+    ]);
+    render(
+      <ReceiveGoodsDialog
+        open
+        onOpenChange={vi.fn()}
+        purchaseOrders={[{ ...po, currency_code: null }]}
+        locations={locations}
+        articles={[plainArticle]}
+        initialPoId={601}
+      />,
+    );
+  }
+
+  it("receives a non-stock part on its work order: no location, no stock cost, no stock action", async () => {
+    openLine({ article_is_non_stock: true });
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText(/goes straight to WO WO-12/)).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Location")).toBeNull();
+    expect(within(dialog).getByText(/^Cost on the WO/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/^Stock cost/)).toBeNull();
+
+    fireEvent.change(within(dialog).getByLabelText("Received"), { target: { value: "2" } });
+    expect(within(dialog).queryByLabelText("Fulfillment action")).toBeNull();
+    const post = within(dialog).getByRole("button", { name: "Post receipt" });
+    await waitFor(() => expect(post).toBeEnabled());
+    fireEvent.click(post);
+    await waitFor(() =>
+      expect(svc.receiveInventoryPurchaseOrderGoods).toHaveBeenCalledWith(
+        expect.objectContaining({
+          fulfillment_action: null,
+          lines: [expect.objectContaining({ location_id: null, accepted_qty: 2 })],
+        }),
+      ),
+    );
+  });
+
+  it("says how a stocked part without a price is valued and where the price is entered", async () => {
+    openLine({ unit_price: null });
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText(/location's average cost/)).toBeInTheDocument();
+    // A stocked part still needs its location.
+    fireEvent.change(within(dialog).getByLabelText("Received"), { target: { value: "2" } });
+    expect(within(dialog).getByRole("button", { name: "Post receipt" })).toBeDisabled();
+    expect(within(dialog).getByLabelText("Fulfillment action")).toBeInTheDocument();
   });
 
   it("records the lots of a lot-tracked article", async () => {

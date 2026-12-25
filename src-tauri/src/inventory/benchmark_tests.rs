@@ -314,7 +314,7 @@ fn receipt_line(po_line_id: i64, article_id: i64, location_id: i64, qty: f64) ->
     ReceivePurchaseOrderLineInput {
         po_line_id,
         article_id,
-        location_id,
+        location_id: Some(location_id),
         received_qty: qty,
         accepted_qty: qty,
         rejected_qty: 0.0,

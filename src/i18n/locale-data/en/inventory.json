@@ -700,6 +700,7 @@
         "menu": "Row actions"
       },
       "lines": {
+        "onWorkOrder": "On the WO",
         "title": "Receipt lines",
         "empty": "No lines on this receipt.",
         "loading": "Loading lines…",
@@ -978,6 +979,10 @@
         "none": "No stored rate on this date: enter the rate of the day."
       },
       "stockCost": "Stock cost: {{cost}} per unit",
+      "workOrderCost": "Cost on the WO: {{cost}} per unit",
+      "nonStock": "Non-stock part: it goes straight to WO {{workOrder}}, without entering the store.",
+      "noPrice": "No price on this purchase order line: the part will enter at the location's average cost, or without a value if it has none. The price is entered on the purchase order, while it is a draft.",
+      "noPriceNonStock": "No price on this purchase order line: the part will go to the WO without a cost. The price is entered on the purchase order, while it is a draft.",
       "lots": {
         "title": "Lots received",
         "serialTitle": "Serial numbers received",

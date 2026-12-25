@@ -126,6 +126,27 @@ async fn ensure_location_active<C: ConnectionTrait>(db: &C, location_id: i64) ->
     Ok(row.try_get("", "warehouse_id")?)
 }
 
+/// `goods_receipt_lines.location_id` is mandatory, here and on every PC the line reaches. A
+/// hors-stock line names no location because the part never enters the store: the row carries any
+/// active one, which no movement uses and no screen shows (`article_is_non_stock`).
+async fn storage_location_of_record<C: ConnectionTrait>(db: &C) -> AppResult<i64> {
+    db.query_one(Statement::from_string(
+        DbBackend::Sqlite,
+        "SELECT sl.id FROM stock_locations sl JOIN warehouses w ON w.id = sl.warehouse_id
+         WHERE sl.is_active = 1 AND w.is_active = 1
+         ORDER BY sl.id LIMIT 1"
+            .to_string(),
+    ))
+    .await?
+    .ok_or_else(|| {
+        AppError::ValidationFailed(vec![
+            "GATE_INV_LOCATION_INACTIVE: Stock mutation rejected: location or warehouse is inactive.".to_string(),
+        ])
+    })?
+    .try_get("", "id")
+    .map_err(Into::into)
+}
+
 async fn ensure_supplier_active<C: ConnectionTrait>(db: &C, supplier_id: i64) -> AppResult<()> {
     let row = db
         .query_one(Statement::from_sql_and_values(
@@ -1050,7 +1071,17 @@ pub async fn receive_purchase_order_goods(
             ));
         }
         ensure_article_active(&tx, line.article_id).await?;
-        let warehouse_id = ensure_location_active(&tx, line.location_id).await?;
+        let non_stock = crate::inventory::non_stock::is_non_stock_article(&tx, line.article_id).await?;
+        let location_id = match line.location_id {
+            Some(location_id) => location_id,
+            None if non_stock => storage_location_of_record(&tx).await?,
+            None => {
+                return Err(AppError::ValidationFailed(vec![
+                    "GATE_INV_RECEIPT_LOCATION_REQUIRED: Choose the storage location of each stocked line.".to_string(),
+                ]));
+            }
+        };
+        let warehouse_id = ensure_location_active(&tx, location_id).await?;
         // Quantities entered in a supplier / purchase unit are converted to the stock unit; the PO,
         // the ledger, the balances and the valuation all count in the stock unit.
         let received = crate::inventory::unit_conversions::to_stock_quantity(
@@ -1087,7 +1118,7 @@ pub async fn receive_purchase_order_goods(
                 gr_id.into(),
                 line.po_line_id.into(),
                 line.article_id.into(),
-                line.location_id.into(),
+                location_id.into(),
                 received_qty.into(),
                 accepted_qty.into(),
                 rejected_qty.into(),
@@ -1154,7 +1185,7 @@ pub async fn receive_purchase_order_goods(
 
         // A hors-stock article (L3-04) never enters the store: the accepted quantity is booked
         // straight to its work order as parts actual, with no stock movement and no valuation.
-        if crate::inventory::non_stock::is_non_stock_article(&tx, line.article_id).await? {
+        if non_stock {
             if line.lots.as_ref().is_some_and(|l| !l.is_empty()) {
                 return Err(AppError::ValidationFailed(vec![
                     "GATE_INV_NOT_LOT_TRACKED: This article is not lot-tracked; receive it without lots.".to_string(),
@@ -1228,12 +1259,12 @@ pub async fn receive_purchase_order_goods(
                 portions.push((None, accepted_qty));
             }
 
-            let before = get_balance_snapshot(&tx, line.article_id, warehouse_id, line.location_id).await?;
+            let before = get_balance_snapshot(&tx, line.article_id, warehouse_id, location_id).await?;
             upsert_balance(
                 &tx,
                 line.article_id,
                 warehouse_id,
-                line.location_id,
+                location_id,
                 before.on_hand + accepted_qty,
                 before.reserved,
             )
@@ -1245,7 +1276,7 @@ pub async fn receive_purchase_order_goods(
                     &tx,
                     line.article_id,
                     warehouse_id,
-                    line.location_id,
+                    location_id,
                     "GR_ACCEPT",
                     quantity,
                     "PO_GR",
@@ -1265,7 +1296,7 @@ pub async fn receive_purchase_order_goods(
                         crate::inventory::valuation::apply_inbound_cost(
                             &tx,
                             line.article_id,
-                            line.location_id,
+                            location_id,
                             prior_on_hand,
                             quantity,
                             cost,
@@ -1280,7 +1311,7 @@ pub async fn receive_purchase_order_goods(
                         crate::inventory::valuation::stamp_at_average(
                             &tx,
                             line.article_id,
-                            line.location_id,
+                            location_id,
                             quantity,
                             movement_id,
                         )
@@ -1831,9 +1862,11 @@ pub async fn list_purchase_order_lines(
                          THEN pol.demand_source_id END AS work_order_id,
                     CASE WHEN pol.demand_source_type IN ('WORK_ORDER', 'WORK_ORDER_PART')
                          THEN COALESCE(wo.code, pol.demand_source_ref) END AS work_order_code,
+                    COALESCE(stv.code = 'NON_STOCK', 0) AS article_is_non_stock,
                     pol.created_at, pol.updated_at
              FROM purchase_order_lines pol
              JOIN articles a ON a.id = pol.article_id
+             LEFT JOIN lookup_values stv ON stv.id = a.stocking_type_value_id
              LEFT JOIN work_orders wo
                     ON wo.id = pol.demand_source_id
                    AND pol.demand_source_type IN ('WORK_ORDER', 'WORK_ORDER_PART')
@@ -2346,6 +2379,7 @@ fn map_po_line_row(row: sea_orm::QueryResult) -> AppResult<PurchaseOrderLine> {
         status: row.try_get("", "status")?,
         remaining_qty: (ordered_qty - received_qty).max(0.0),
         line_total: unit_price.map(|price| price * ordered_qty),
+        article_is_non_stock: row.try_get::<i64>("", "article_is_non_stock")? != 0,
         work_order_id: row.try_get("", "work_order_id").ok().flatten(),
         work_order_code: row.try_get("", "work_order_code").ok().flatten(),
         created_at: row.try_get("", "created_at")?,
@@ -2578,9 +2612,11 @@ pub async fn create_procurement_requisition_from_wo_part(
             id: work_order_id.to_string(),
         })?;
     let wo_number: String = wo_row.try_get("", "code")?;
+    let planned_unit_cost = planned_part_unit_cost(db, work_order_id, article_id).await?;
 
-    create_procurement_requisition(
-        db,
+    let tx = db.begin().await?;
+    let req_id = insert_procurement_requisition(
+        &tx,
         CreateProcurementRequisitionInput {
             article_id,
             preferred_location_id,
@@ -2595,8 +2631,35 @@ pub async fn create_procurement_requisition_from_wo_part(
             reason: Some("Auto-created from WO part shortage".to_string()),
             actor_id,
         },
+        planned_unit_cost,
     )
-    .await
+    .await?;
+    tx.commit().await?;
+    get_procurement_requisition(db, req_id).await
+}
+
+/// Unit price the planner entered for this article on the work order (tenant currency): the
+/// estimate its purchase starts from. Several priced lines give their average by quantity; `None`
+/// when no line has a price (0 is no price).
+async fn planned_part_unit_cost<C: ConnectionTrait>(
+    db: &C,
+    work_order_id: i64,
+    article_id: i64,
+) -> AppResult<Option<f64>> {
+    let row = db
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT SUM(quantity_planned * unit_cost) / SUM(quantity_planned) AS unit_cost
+             FROM work_order_parts
+             WHERE work_order_id = ? AND article_id = ? AND consumption_status <> 'cancelled'
+               AND quantity_planned > 0 AND unit_cost > 0",
+            [work_order_id.into(), article_id.into()],
+        ))
+        .await?;
+    Ok(match row {
+        Some(row) => row.try_get("", "unit_cost")?,
+        None => None,
+    })
 }
 
 // ── Multi-line requisitions ──────────────────────────────────────────────────

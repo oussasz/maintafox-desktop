@@ -4031,7 +4031,10 @@ function GoodsReceiptLinesTable({
         id: "location",
         header: t("procurement.goodsReceipts.lines.columns.location"),
         enableSorting: false,
-        cell: ({ row }) => row.original.location_code,
+        cell: ({ row }) =>
+          row.original.article_is_non_stock
+            ? t("procurement.goodsReceipts.lines.onWorkOrder")
+            : row.original.location_code,
       },
       qty("received", t("procurement.goodsReceipts.lines.columns.received"), (l) => l.received_qty),
       qty("accepted", t("procurement.goodsReceipts.lines.columns.accepted"), (l) => l.accepted_qty),

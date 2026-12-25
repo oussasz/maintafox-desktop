@@ -799,6 +799,7 @@
     "GATE_INV_REQUISITION_NO_LINES": "Requisition refused: add at least one line before saving or submitting it.",
     "GATE_INV_RECEIPT_NO_LINES": "Receipt refused: add at least one receipt line.",
     "GATE_INV_RECEIPT_QTY_INVALID": "Receipt refused: the received quantity must be greater than zero, and the accepted and rejected quantities cannot be negative.",
+    "GATE_INV_RECEIPT_LOCATION_REQUIRED": "Choose the storage location of each stocked line.",
     "GATE_INV_RECEIPT_QTY_SPLIT": "Receipt refused: the accepted quantity plus the rejected quantity must equal the received quantity.",
     "GATE_INV_PO_LINE_MISMATCH": "Receipt refused: purchase order line {{line}} does not belong to order {{order}}. Reload the order, then try again.",
     "GATE_INV_RECEIPT_LOTS_TOTAL": "Receipt refused: the lots add up to {{total}}, but {{accepted}} were accepted (in the stock unit). Correct the lots or the accepted quantity.",

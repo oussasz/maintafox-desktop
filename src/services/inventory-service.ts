@@ -817,6 +817,7 @@ const PurchaseOrderLineSchema = z.object({
   line_total: z.number().nullable(),
   work_order_id: z.number().nullable(),
   work_order_code: z.string().nullable(),
+  article_is_non_stock: z.boolean(),
   created_at: z.string(),
   updated_at: z.string(),
 });

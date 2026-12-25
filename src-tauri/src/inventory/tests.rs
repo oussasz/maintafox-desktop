@@ -522,7 +522,7 @@ async fn procurement_requisition_po_gr_flow_keeps_traceability() {
             lines: vec![ReceivePurchaseOrderLineInput {
                 po_line_id: po_lines[0].id,
                 article_id,
-                location_id,
+                location_id: Some(location_id),
                 received_qty: 7.0,
                 accepted_qty: 7.0,
                 rejected_qty: 0.0,
@@ -3146,7 +3146,7 @@ async fn a_goods_receipt_into_a_negative_location_is_accepted_and_closes_it_once
         lines: vec![ReceivePurchaseOrderLineInput {
             po_line_id: po_line.id,
             article_id,
-            location_id,
+            location_id: Some(location_id),
             received_qty: qty,
             accepted_qty: qty,
             rejected_qty: 0.0,

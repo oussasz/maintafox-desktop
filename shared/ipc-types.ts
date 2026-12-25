@@ -3425,6 +3425,8 @@ export interface PurchaseOrderLine {
   line_total: number | null;
   work_order_id: number | null;
   work_order_code: string | null;
+  /** Non-stock article: received on its work order, never in the store. */
+  article_is_non_stock: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -3510,7 +3512,8 @@ export interface GoodsReceiptLine {
 export interface ReceivePurchaseOrderLineInput {
   po_line_id: number;
   article_id: number;
-  location_id: number;
+  /** Null only for a non-stock article, which never enters the store. */
+  location_id: number | null;
   received_qty: number;
   accepted_qty: number;
   rejected_qty: number;

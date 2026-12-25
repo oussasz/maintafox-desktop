@@ -1722,7 +1722,7 @@ async fn a_goods_receipt_for_another_article_than_ordered_is_refused() {
         lines: vec![ReceivePurchaseOrderLineInput {
             po_line_id: po_line.id,
             article_id,
-            location_id,
+            location_id: Some(location_id),
             received_qty: 4.0,
             accepted_qty: 4.0,
             rejected_qty: 0.0,
@@ -2089,4 +2089,122 @@ async fn received_reservations_are_recomputed_in_the_sync_pass() {
         0,
         "recomputed in the pass"
     );
+}
+
+/// A part bought because the store is short carries the price the planner gave on its work-order
+/// line: request, order, receipt, stock value. A stocked line is not received without a location.
+#[tokio::test]
+async fn a_part_bought_for_a_work_order_keeps_the_price_of_its_planned_line() {
+    let db = crate::db::test_db::seeded().await;
+    let article_id = stock_article(&db, "PLAN-PRICE", 0.0).await;
+    let (wo_id, _) = wo_in_planning(&db).await;
+    let location_id = main_location(&db).await;
+    // One line without a price, two with one: 1 × 6 000 and 3 × 4 000 average 4 500.
+    for (quantity, unit_cost) in [(2.0, None), (1.0, Some(6_000.0)), (3.0, Some(4_000.0))] {
+        let line = parts::add_planned_part(
+            &db,
+            AddPartInput {
+                wo_id,
+                article_id: Some(article_id),
+                article_ref: None,
+                quantity_planned: quantity,
+                unit_cost,
+                stock_location_id: Some(location_id),
+                auto_reserve: Some(true),
+                notes: None,
+                origin: None,
+                is_required: true,
+            },
+            crate::wo::parts::StockAuthority::MayMoveStock,
+        )
+        .await
+        .expect("planned part");
+        assert_eq!(line.reservation_id, None);
+    }
+
+    let mut req =
+        procurement::create_procurement_requisition_from_wo_part(&db, wo_id, article_id, 2.0, Some(location_id), None)
+            .await
+            .expect("request");
+    for (status, actor) in [("SUBMITTED", None), ("APPROVED", Some(1))] {
+        req = procurement::transition_procurement_requisition(
+            &db,
+            TransitionProcurementRequisitionInput {
+                requisition_id: req.id,
+                expected_row_version: req.row_version,
+                next_status: status.to_string(),
+                reason: None,
+                note: None,
+                actor_id: actor,
+            },
+        )
+        .await
+        .expect("requisition transition");
+    }
+    let mut po = procurement::create_purchase_order_from_requisition(
+        &db,
+        CreatePurchaseOrderFromRequisitionInput {
+            requisition_id: req.id,
+            supplier_id: None,
+            supplier_company_id: None,
+            actor_id: None,
+            currency_code: None,
+        },
+    )
+    .await
+    .expect("po");
+    for (status, actor) in [("SUBMITTED", None), ("APPROVED", Some(1))] {
+        po = procurement::transition_purchase_order(
+            &db,
+            TransitionPurchaseOrderInput {
+                purchase_order_id: po.id,
+                expected_row_version: po.row_version,
+                next_status: status.to_string(),
+                reason: None,
+                note: None,
+                actor_id: actor,
+            },
+        )
+        .await
+        .expect("po transition");
+    }
+    let line = procurement::list_purchase_order_lines(&db, po.id)
+        .await
+        .expect("po lines")
+        .remove(0);
+    assert_eq!(line.unit_price, Some(4_500.0));
+    assert!(!line.article_is_non_stock);
+
+    let receive = |location_id: Option<i64>| ReceiveGoodsInput {
+        purchase_order_id: po.id,
+        lines: vec![ReceivePurchaseOrderLineInput {
+            po_line_id: line.id,
+            article_id,
+            location_id,
+            received_qty: 2.0,
+            accepted_qty: 2.0,
+            rejected_qty: 0.0,
+            rejection_reason: None,
+            lots: None,
+            entered_unit_value_id: None,
+        }],
+        fulfillment_action: None,
+        actor_id: None,
+        exchange_rate: None,
+        posting_date: None,
+    };
+    let err = procurement::receive_purchase_order_goods(&db, receive(None))
+        .await
+        .expect_err("a stocked part needs its location");
+    assert!(
+        format!("{err:?}").contains("GATE_INV_RECEIPT_LOCATION_REQUIRED"),
+        "{err:?}"
+    );
+    procurement::receive_purchase_order_goods(&db, receive(Some(location_id)))
+        .await
+        .expect("receipt");
+    let average = crate::inventory::valuation::location_average_cost(&db, article_id, location_id)
+        .await
+        .expect("average");
+    assert_eq!(average, Some(4_500.0));
 }

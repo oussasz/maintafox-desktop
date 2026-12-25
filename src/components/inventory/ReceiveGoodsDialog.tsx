@@ -44,7 +44,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useFormatters } from "@/hooks/use-formatters";
-import { formatAssetLabel, formatEntityCode } from "@/lib/display";
+import { formatAssetLabel, formatEntityCode, formatOrDash } from "@/lib/display";
 import {
   type InventoryArticleRow,
   type PurchaseOrderRow,
@@ -360,8 +360,9 @@ export function ReceiveGoodsDialog({
     [lines, drafts],
   );
 
+  // A non-stock line goes straight to its work order: there is nothing to reserve or issue.
   const hasDemandLine = useMemo(
-    () => activeLines.some((line) => Boolean(line.demand_source_ref)),
+    () => activeLines.some((line) => !line.article_is_non_stock && Boolean(line.demand_source_ref)),
     [activeLines],
   );
 
@@ -381,7 +382,8 @@ export function ReceiveGoodsDialog({
       const draft = drafts[line.id] ?? EMPTY_DRAFT;
       const received = toQty(draft.receivedQty);
       const rejected = toQty(draft.rejectedQty);
-      if (draft.locationId <= 0) return t("procurement.receive.errors.location");
+      if (!line.article_is_non_stock && draft.locationId <= 0)
+        return t("procurement.receive.errors.location");
       const stock = stockQuantities(line);
       if (stock == null)
         return t("procurement.receive.errors.unitFactor", { article: line.article_code });
@@ -432,7 +434,7 @@ export function ReceiveGoodsDialog({
         return {
           po_line_id: line.id,
           article_id: line.article_id,
-          location_id: draft.locationId,
+          location_id: line.article_is_non_stock ? null : draft.locationId,
           received_qty: received,
           accepted_qty: received - rejected,
           rejected_qty: rejected,
@@ -570,29 +572,33 @@ export function ReceiveGoodsDialog({
                       </span>
                     </div>
                     <div className="field-row grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-2">
-                      <div className="space-y-1">
-                        <Label htmlFor={`gr-loc-${line.id}`} className="text-xs">
-                          {t("procurement.receive.columns.location")}
-                        </Label>
-                        <Select
-                          value={String(draft.locationId)}
-                          onValueChange={(v) => v && patchDraft(line.id, { locationId: Number(v) })}
-                        >
-                          <SelectTrigger id={`gr-loc-${line.id}`}>
-                            <SelectValue placeholder={t("procurement.receive.selectLocation")} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="0">
-                              {t("procurement.receive.selectLocation")}
-                            </SelectItem>
-                            {locations.map((location) => (
-                              <SelectItem key={location.id} value={String(location.id)}>
-                                {location.warehouse_code}/{location.code}
+                      {line.article_is_non_stock ? null : (
+                        <div className="space-y-1">
+                          <Label htmlFor={`gr-loc-${line.id}`} className="text-xs">
+                            {t("procurement.receive.columns.location")}
+                          </Label>
+                          <Select
+                            value={String(draft.locationId)}
+                            onValueChange={(v) =>
+                              v && patchDraft(line.id, { locationId: Number(v) })
+                            }
+                          >
+                            <SelectTrigger id={`gr-loc-${line.id}`}>
+                              <SelectValue placeholder={t("procurement.receive.selectLocation")} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="0">
+                                {t("procurement.receive.selectLocation")}
                               </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
+                              {locations.map((location) => (
+                                <SelectItem key={location.id} value={String(location.id)}>
+                                  {location.warehouse_code}/{location.code}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
                       <ReceiptUnitField
                         id={`gr-unit-${line.id}`}
                         label={t("procurement.receive.columns.unit")}
@@ -680,12 +686,31 @@ export function ReceiveGoodsDialog({
                       </strong>
                       {line.unit_price != null && effectiveRate != null ? (
                         <span className="ml-3 tabular-nums">
-                          {t("procurement.receive.stockCost", {
-                            cost: formatCurrency(line.unit_price * effectiveRate),
-                          })}
+                          {t(
+                            line.article_is_non_stock
+                              ? "procurement.receive.workOrderCost"
+                              : "procurement.receive.stockCost",
+                            { cost: formatCurrency(line.unit_price * effectiveRate) },
+                          )}
                         </span>
                       ) : null}
                     </p>
+                    {line.article_is_non_stock ? (
+                      <p className="text-xs text-text-secondary">
+                        {t("procurement.receive.nonStock", {
+                          workOrder: formatOrDash(line.work_order_code),
+                        })}
+                      </p>
+                    ) : null}
+                    {line.unit_price == null ? (
+                      <p className="text-xs text-tone-warning-fg">
+                        {t(
+                          line.article_is_non_stock
+                            ? "procurement.receive.noPriceNonStock"
+                            : "procurement.receive.noPrice",
+                        )}
+                      </p>
+                    ) : null}
 
                     {tracking.tracked && accepted > 0 ? (
                       <fieldset className="space-y-2 rounded-tile border border-dashed p-2">
