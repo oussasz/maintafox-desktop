@@ -2967,10 +2967,10 @@ pub async fn return_goods_to_supplier(
             ])
         })?;
     if row.try_get::<i64>("", "received_on_work_order")? != 0 {
-        return Err(AppError::ValidationFailed(vec![format!(
-            "{}: This part was received on its work order and never entered the store.",
-            crate::inventory::non_stock::codes::NOT_IN_STORE
-        )]));
+        return Err(AppError::ValidationFailed(vec![
+            "GATE_GR_RETURN_RECEIVED_ON_WO: This part was received on its work order and never entered the store."
+                .to_string(),
+        ]));
     }
     let goods_receipt_id: i64 = row.try_get("", "goods_receipt_id")?;
     let article_id: i64 = row.try_get("", "article_id")?;

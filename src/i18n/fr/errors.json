@@ -1181,6 +1181,7 @@
     "GATE_WO_SUBCONTRACT_COMPANY_UNKNOWN": "Ce sous-traitant n'existe plus. Choisissez-en un autre dans la liste.",
     "GATE_WO_SUBCONTRACT_COMPANY_INACTIVE": "Ce sous-traitant est inactif. Choisissez un sous-traitant actif, ou réactivez-le dans Administration, Personnel, Sous-traitants.",
     "GATE_GR_RETURN_LINE_UNKNOWN": "Cette ligne de réception n'existe plus. Rechargez les réceptions.",
+    "GATE_GR_RETURN_RECEIVED_ON_WO": "Cette pièce a été réceptionnée sur son OT et n'est jamais entrée au magasin : elle ne peut pas être retournée au fournisseur depuis le magasin.",
     "GATE_GR_RETURN_QTY": "Retour refusé : la quantité retournée doit être supérieure à zéro.",
     "GATE_GR_RETURN_EXCEEDS": "Retour refusé : il ne reste que {{max}} à retourner pour cette ligne (quantité acceptée moins ce qui a déjà été retourné).",
     "GATE_GR_RETURN_REASON_REQUIRED": "Retour refusé : indiquez pourquoi la pièce retourne chez le fournisseur (4 caractères au moins).",

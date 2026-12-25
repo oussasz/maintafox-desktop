@@ -1182,6 +1182,7 @@
     "GATE_WO_SUBCONTRACT_COMPANY_UNKNOWN": "This contractor no longer exists. Pick another one in the list.",
     "GATE_WO_SUBCONTRACT_COMPANY_INACTIVE": "This contractor is inactive. Choose an active contractor, or reactivate it under Administration, Personnel, Contractors.",
     "GATE_GR_RETURN_LINE_UNKNOWN": "This reception line no longer exists. Reload the receptions.",
+    "GATE_GR_RETURN_RECEIVED_ON_WO": "This part was received on its work order and never entered the store: it cannot be sent back to the supplier from the store.",
     "GATE_GR_RETURN_QTY": "Return refused: the quantity returned must be greater than zero.",
     "GATE_GR_RETURN_EXCEEDS": "Return refused: only {{max}} can still be returned for this line (accepted quantity minus what was already returned).",
     "GATE_GR_RETURN_REASON_REQUIRED": "Return refused: state why the part goes back to the supplier (at least 4 characters).",

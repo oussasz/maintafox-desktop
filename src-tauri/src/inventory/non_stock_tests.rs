@@ -335,7 +335,7 @@ async fn a_hors_stock_part_is_received_without_stock_and_booked_to_its_work_orde
     .await
     .expect_err("nothing to take out of the store");
     assert!(
-        message(&refused).contains("GATE_INV_NON_STOCK_NOT_IN_STORE"),
+        message(&refused).contains("GATE_GR_RETURN_RECEIVED_ON_WO"),
         "{refused:?}"
     );
 }
