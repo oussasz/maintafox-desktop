@@ -554,8 +554,10 @@
     },
     "parts": {
       "available": "Disponible : {{qty}} {{unit}}",
-      "shortage": "Stock insuffisant (disponible : {{available}} {{unit}}) : la ligne est enregistrée, la quantité manquante est à acheter.",
-      "willReserve": "Le stock disponible sera réservé à l’enregistrement de la ligne.",
+      "shortage": "Stock insuffisant (disponible : {{available}} {{unit}}) : la ligne sera enregistrée sans réservation et la quantité manquante sera à acheter.",
+      "willReserve": "Le stock sera réservé à l’enregistrement si l’emplacement choisi contient toute la quantité.",
+      "savedShort": "Ligne enregistrée. Disponible : {{available}} sur {{requested}} {{unit}} ; à acheter : {{missing}}. Rien n’est réservé : une ligne se réserve en entier ou pas du tout.",
+      "savedLocationShort": "Ligne enregistrée. Rien n’est réservé : l’emplacement choisi ne contient pas toute la quantité, et une ligne se réserve en entier ou pas du tout.",
       "noMatch": "Aucun article correspondant",
       "stockLocation": "Emplacement de stock",
       "locationPlaceholder": "Emplacement",

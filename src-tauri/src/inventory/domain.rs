@@ -737,6 +737,8 @@ pub struct InventoryDocumentLinkInput {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WoPartShortage {
+    /// The work-order line that is short.
+    pub work_order_part_id: i64,
     pub article_id: i64,
     pub article_code: String,
     pub article_name: String,
@@ -866,6 +868,8 @@ pub struct PurchaseOrderLine {
     /// Work order behind this line when `demand_source_type` is WORK_ORDER / WORK_ORDER_PART.
     pub work_order_id: Option<i64>,
     pub work_order_code: Option<String>,
+    /// Hors-stock article: received on its work order, never in the store.
+    pub article_is_non_stock: bool,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -1085,7 +1089,10 @@ pub struct UpdatePostingStateInput {
 pub struct ReceivePurchaseOrderLineInput {
     pub po_line_id: i64,
     pub article_id: i64,
-    pub location_id: i64,
+    /// Where the accepted quantity is stored; `None` only for a hors-stock article, which never
+    /// enters the store.
+    #[serde(default)]
+    pub location_id: Option<i64>,
     pub received_qty: f64,
     pub accepted_qty: f64,
     pub rejected_qty: f64,

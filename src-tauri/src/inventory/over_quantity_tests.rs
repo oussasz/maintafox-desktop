@@ -482,7 +482,7 @@ async fn receive(
             lines: vec![ReceivePurchaseOrderLineInput {
                 po_line_id: line_id,
                 article_id,
-                location_id,
+                location_id: Some(location_id),
                 received_qty: received,
                 accepted_qty: received - rejected,
                 rejected_qty: rejected,

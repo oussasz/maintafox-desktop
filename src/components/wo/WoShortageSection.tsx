@@ -10,15 +10,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { roundStockQuantity } from "@/components/inventory/entered-unit";
 import { Button } from "@/components/ui/button";
 import { usePlantWideAccess } from "@/components/wo/WoSiteScope";
+import { useFormatters } from "@/hooks/use-formatters";
 import { describeAppError } from "@/lib/app-error";
 import { notifyWoCostChanged } from "@/lib/wo-cost-events";
 import {
   createProcurementRequisitionFromWoPart,
   listWorkOrderRequisitionNumbers,
 } from "@/services/inventory-service";
-import type { WoMaterialReadiness } from "@shared/ipc-types";
+import type { WoMaterialReadiness, WoPartShortage } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
 
 /** The block on screen, for the cost line's button to scroll to. */
@@ -31,6 +33,7 @@ interface WoShortageSectionProps {
 
 export function WoShortageSection({ woId, readiness }: WoShortageSectionProps) {
   const { t } = useTranslation("ot");
+  const { formatNumber } = useFormatters();
   // The short parts are information for every planner; only the request button needs inv.procure.
   const access = usePlantWideAccess();
   const canProcure = access.can(P.INV_PROCURE);
@@ -76,6 +79,23 @@ export function WoShortageSection({ woId, readiness }: WoShortageSectionProps) {
 
   if (!readiness || readiness.is_fully_available || readiness.shortages.length === 0) return null;
 
+  // One request per article: its short lines are added together.
+  const byArticle = new Map<number, WoPartShortage>();
+  for (const line of readiness.shortages) {
+    const sum = byArticle.get(line.article_id);
+    byArticle.set(
+      line.article_id,
+      sum
+        ? {
+            ...sum,
+            requested_qty: roundStockQuantity(sum.requested_qty + line.requested_qty),
+            available_qty: Math.max(sum.available_qty, line.available_qty),
+            shortage_qty: roundStockQuantity(sum.shortage_qty + line.shortage_qty),
+          }
+        : line,
+    );
+  }
+
   return (
     <section
       id={WO_SHORTAGE_ANCHOR}
@@ -84,7 +104,7 @@ export function WoShortageSection({ woId, readiness }: WoShortageSectionProps) {
       <h3 className="text-sm font-semibold text-tone-warning-fg">{t("planning.shortage.title")}</h3>
       <p className="text-xs text-tone-warning-fg">{t("planning.shortage.description")}</p>
       <div className="space-y-1.5">
-        {readiness.shortages.map((shortage) => {
+        {[...byArticle.values()].map((shortage) => {
           const createdNumber = created[shortage.article_id];
           const wasCreated = createdNumber !== undefined;
           const inProgressNumber = existing[shortage.article_id];
@@ -96,10 +116,10 @@ export function WoShortageSection({ woId, readiness }: WoShortageSectionProps) {
               <span className="font-medium">{shortage.article_code}</span>
               <span className="text-muted-foreground">— {shortage.article_name}</span>
               <span className="ml-auto tabular-nums text-tone-warning-fg">
-                {t("planning.shortage.columns.requested")}: {shortage.requested_qty} ·{" "}
-                {t("planning.shortage.columns.available")}: {shortage.available_qty} ·{" "}
+                {t("planning.shortage.columns.requested")}: {formatNumber(shortage.requested_qty)} ·{" "}
+                {t("planning.shortage.columns.available")}: {formatNumber(shortage.available_qty)} ·{" "}
                 <span className="font-semibold text-tone-danger-fg">
-                  {t("planning.shortage.columns.shortage")}: {shortage.shortage_qty}
+                  {t("planning.shortage.columns.shortage")}: {formatNumber(shortage.shortage_qty)}
                 </span>
               </span>
               {wasCreated ? (

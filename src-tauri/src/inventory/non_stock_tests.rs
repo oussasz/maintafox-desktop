@@ -179,7 +179,7 @@ async fn receive(db: &DatabaseConnection, po: &PurchaseOrder, article_id: i64, q
             lines: vec![ReceivePurchaseOrderLineInput {
                 po_line_id: lines[0].id,
                 article_id,
-                location_id: main_location_id(db).await,
+                location_id: None,
                 received_qty: qty,
                 accepted_qty: qty,
                 rejected_qty: 0.0,
@@ -262,6 +262,9 @@ async fn a_hors_stock_part_is_received_without_stock_and_booked_to_its_work_orde
         .await
         .expect("lines");
     assert!(lines.len() == 1 && lines[0].article_is_non_stock, "{lines:?}");
+    // The receipt screen asks no storage location for it.
+    let ordered = procurement::list_purchase_order_lines(&db, po.id).await.expect("lines");
+    assert!(ordered[0].article_is_non_stock, "{ordered:?}");
     let part = crate::wo::parts::load_part_in(&db, asked.part.id).await.expect("part");
     assert!(close(part.non_stock_received_qty, 2.0));
     assert_eq!(part.quantity_used, Some(2.0));
@@ -302,6 +305,39 @@ async fn a_hors_stock_part_is_received_without_stock_and_booked_to_its_work_orde
         .await
         .expect("handed to");
     assert_eq!(handed.handed_to_personnel_id, Some(technician));
+
+    // Moved to stock afterwards, what was received on the work order still never entered the store.
+    non_stock::review_non_stock_article(
+        &db,
+        ReviewNonStockArticleInput {
+            article_id: article.id,
+            action: "PROMOTE".to_string(),
+            duplicate_of_article_id: None,
+        },
+        approver,
+    )
+    .await
+    .expect("promote");
+    let lines = procurement::list_goods_receipt_lines(&db, receipt)
+        .await
+        .expect("lines");
+    assert!(lines[0].article_is_non_stock, "{lines:?}");
+    let refused = procurement::return_goods_to_supplier(
+        &db,
+        crate::inventory::domain::ReturnGoodsToSupplierInput {
+            goods_receipt_line_id: lines[0].id,
+            quantity: 1.0,
+            reason: "Mauvaise référence".to_string(),
+            lot_id: None,
+            actor_id: Some(approver),
+        },
+    )
+    .await
+    .expect_err("nothing to take out of the store");
+    assert!(
+        message(&refused).contains("GATE_GR_RETURN_RECEIVED_ON_WO"),
+        "{refused:?}"
+    );
 }
 
 async fn person(db: &DatabaseConnection, code: &str) -> i64 {

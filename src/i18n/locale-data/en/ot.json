@@ -554,8 +554,10 @@
     },
     "parts": {
       "available": "Available: {{qty}} {{unit}}",
-      "shortage": "Not enough stock (available: {{available}} {{unit}}): the line is saved, the missing quantity has to be bought.",
-      "willReserve": "Available stock is reserved when the line is saved.",
+      "shortage": "Not enough stock (available: {{available}} {{unit}}): the line will be saved without a reservation and the missing quantity will have to be bought.",
+      "willReserve": "The stock will be reserved when the line is saved, if the chosen location holds the whole quantity.",
+      "savedShort": "Line saved. Available: {{available}} of {{requested}} {{unit}}; to buy: {{missing}}. Nothing is reserved: a line is reserved in full or not at all.",
+      "savedLocationShort": "Line saved. Nothing is reserved: the chosen location does not hold the whole quantity, and a line is reserved in full or not at all.",
       "noMatch": "No matching article",
       "stockLocation": "Stock location",
       "locationPlaceholder": "Location",

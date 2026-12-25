@@ -143,6 +143,8 @@ interface PartDraft {
   is_non_stock: boolean;
   non_stock_received_qty: number;
   persisted: boolean;
+  /** Just saved here without a reservation: its location does not hold the whole quantity. */
+  savedUnreserved?: boolean;
 }
 
 /** A saved planned line withdrawn before execution: shown muted, out of every total. */
@@ -274,7 +276,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
     const modules = useLicenceModules();
     // Without training the card that grants the exemption is not shown.
     const exemptionPossible = modules.includes(P.TRN_CERTIFY);
-    const { formatCurrency, formatDate, formatDateTime } = useFormatters();
+    const { formatCurrency, formatDate, formatDateTime, formatNumber } = useFormatters();
     // Teams come from the personnel module and parts from the inventory: lists the user may not
     // read are not requested, and the planning form says which right is missing.
     const lists = useReadableLists(["teams", "articles"] as const);
@@ -1157,7 +1159,11 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
           });
 
           setParts((prev) =>
-            prev.map((part) => (part.localId === row.localId ? toPartDraft(created) : part)),
+            prev.map((part) =>
+              part.localId === row.localId
+                ? { ...toPartDraft(created), savedUnreserved: created.reservation_id == null }
+                : part,
+            ),
           );
         } catch (e) {
           setError(describeAppError(e).title);
@@ -1709,6 +1715,9 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
             {parts.map((part) => {
               const cancelled = isCancelledPart(part);
               const savedPending = part.persisted && !cancelled;
+              const shortage = materialReadiness?.shortages.find(
+                (s) => s.work_order_part_id === part.id,
+              );
               const editableSaved = isEditableSavedPart(part);
               const filteredArticles = articleOptions
                 .filter((article) => {
@@ -1858,42 +1867,6 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
                       }
                       disabled={tasksPartsDisabled || part.persisted}
                     />
-                    <div className="space-y-1">
-                      {!part.persisted && part.article_id != null
-                        ? (() => {
-                            const chosen = articleOptions.find((a) => a.id === part.article_id);
-                            if (!chosen) return null;
-                            const asked = parseNumber(part.quantity_planned) ?? 0;
-                            return asked > chosen.available_qty ? (
-                              <p className="text-xs text-tone-warning-fg">
-                                {t("planning.parts.shortage", {
-                                  available: chosen.available_qty,
-                                  unit: chosen.unit_symbol ?? "",
-                                })}
-                              </p>
-                            ) : (
-                              <p className="text-xs text-muted-foreground">
-                                {t("planning.parts.willReserve")}
-                              </p>
-                            );
-                          })()
-                        : null}
-                      {savedPending && part.reservation_id != null ? (
-                        <p className="text-xs text-muted-foreground">
-                          {t("planning.stockReserved")}
-                        </p>
-                      ) : null}
-                      {savedPending && part.is_non_stock ? (
-                        <NonStockPartStatus
-                          received={part.non_stock_received_qty}
-                          planned={parseNumber(part.quantity_planned) ?? 0}
-                        />
-                      ) : savedPending && part.reservation_id == null ? (
-                        <p className="text-xs text-tone-warning-fg">
-                          {t("planning.noStockReservation")}
-                        </p>
-                      ) : null}
-                    </div>
                   </div>
                   <div className="field-action">
                     <span
@@ -1942,6 +1915,49 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
                         </Button>
                       )}
                     </div>
+                  </div>
+                  <div className="space-y-1 md:col-span-6">
+                    {!part.persisted && part.article_id != null
+                      ? (() => {
+                          const chosen = articleOptions.find((a) => a.id === part.article_id);
+                          if (!chosen) return null;
+                          const asked = parseNumber(part.quantity_planned) ?? 0;
+                          return asked > chosen.available_qty ? (
+                            <p className="text-xs text-tone-warning-fg">
+                              {t("planning.parts.shortage", {
+                                available: chosen.available_qty,
+                                unit: chosen.unit_symbol ?? "",
+                              })}
+                            </p>
+                          ) : (
+                            <p className="text-xs text-muted-foreground">
+                              {t("planning.parts.willReserve")}
+                            </p>
+                          );
+                        })()
+                      : null}
+                    {savedPending && part.reservation_id != null ? (
+                      <p className="text-xs text-muted-foreground">{t("planning.stockReserved")}</p>
+                    ) : null}
+                    {savedPending && part.is_non_stock ? (
+                      <NonStockPartStatus
+                        received={part.non_stock_received_qty}
+                        planned={parseNumber(part.quantity_planned) ?? 0}
+                      />
+                    ) : savedPending && part.reservation_id == null ? (
+                      <p role="status" className="text-xs text-tone-warning-fg">
+                        {shortage
+                          ? t("planning.parts.savedShort", {
+                              available: formatNumber(shortage.available_qty),
+                              requested: formatNumber(shortage.requested_qty),
+                              missing: formatNumber(shortage.shortage_qty),
+                              unit: part.unit_symbol ?? "",
+                            })
+                          : part.savedUnreserved
+                            ? t("planning.parts.savedLocationShort")
+                            : t("planning.noStockReservation")}
+                      </p>
+                    ) : null}
                   </div>
                   <div className="space-y-1 md:col-span-6">
                     {cancelled ? (

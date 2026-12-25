@@ -366,6 +366,12 @@ async fn reserve_and_issue_execution_part_in<C: ConnectionTrait>(
     map_part(&row)
 }
 
+/// The store does not hold the whole quantity asked at that location.
+fn is_insufficient_stock(err: &AppError) -> bool {
+    matches!(err, AppError::ValidationFailed(messages)
+        if messages.iter().any(|m| m.starts_with("GATE_INV_INSUFFICIENT_STOCK:")))
+}
+
 async fn load_wo_source_context(db: &impl ConnectionTrait, wo_id: i64) -> AppResult<(String, Option<i64>, String)> {
     let row = db
         .query_one(Statement::from_sql_and_values(
@@ -409,7 +415,8 @@ async fn load_wo_source_context(db: &impl ConnectionTrait, wo_id: i64) -> AppRes
 /// transaction is a savepoint of the caller's. A stock article added as used during execution
 /// leaves the store at once with [`StockAuthority::MayMoveStock`]; with
 /// [`StockAuthority::RequestOnly`] it is recorded "à sortir" with no stock movement (module
-/// documentation). A planned line only reserves, whoever adds it.
+/// documentation). A planned line only reserves, whoever adds it; when its location does not hold the
+/// whole quantity it is saved without a reservation (`reservation_id` is `None`).
 ///
 /// `changed_by`: the person adding the line (`work_order_parts.changed_by_id`, migration 309; the
 /// author re-checked on arrival by `wo::lines_sync_check`). `None` only where no person acts.
@@ -586,7 +593,7 @@ pub async fn add_planned_part_by<C: ConnectionTrait + TransactionTrait>(
         if let (Some(article_id), Some(location_id)) = (created.article_id, created.stock_location_id) {
             if created.quantity_planned > 0.0 {
                 let (source_type, _source_di_id, wo_code) = load_wo_source_context(db, created.work_order_id).await?;
-                let reservation = inventory_queries::reserve_stock(
+                let reserved = inventory_queries::reserve_stock(
                     db,
                     InventoryReserveInput {
                         article_id,
@@ -598,28 +605,47 @@ pub async fn add_planned_part_by<C: ConnectionTrait + TransactionTrait>(
                         notes: Some("WO planned part reservation".to_string()),
                     },
                 )
-                .await?;
-                db.execute(Statement::from_sql_and_values(
-                    DbBackend::Sqlite,
-                    "UPDATE work_order_parts
-                     SET reservation_id = ?, quantity_reserved = ?
-                     WHERE id = ?",
-                    [
-                        reservation.id.into(),
-                        reservation.quantity_reserved.into(),
-                        created.id.into(),
-                    ],
-                ))
-                .await?;
-                let updated = db
-                    .query_one(Statement::from_sql_and_values(
-                        DbBackend::Sqlite,
-                        format!("SELECT {PART_COLS} FROM {PART_FROM} WHERE wop.id = ?"),
-                        [created.id.into()],
-                    ))
-                    .await?
-                    .ok_or_else(|| AppError::Internal(anyhow::anyhow!("Failed to re-read part after reservation")))?;
-                created = map_part(&updated)?;
+                .await;
+                match reserved {
+                    Ok(reservation) => {
+                        db.execute(Statement::from_sql_and_values(
+                            DbBackend::Sqlite,
+                            "UPDATE work_order_parts
+                             SET reservation_id = ?, quantity_reserved = ?
+                             WHERE id = ?",
+                            [
+                                reservation.id.into(),
+                                reservation.quantity_reserved.into(),
+                                created.id.into(),
+                            ],
+                        ))
+                        .await?;
+                        let updated = db
+                            .query_one(Statement::from_sql_and_values(
+                                DbBackend::Sqlite,
+                                format!("SELECT {PART_COLS} FROM {PART_FROM} WHERE wop.id = ?"),
+                                [created.id.into()],
+                            ))
+                            .await?
+                            .ok_or_else(|| {
+                                AppError::Internal(anyhow::anyhow!("Failed to re-read part after reservation"))
+                            })?;
+                        created = map_part(&updated)?;
+                    }
+                    // A reservation is all or nothing: a part planned above the stock is a normal
+                    // plan. The line stays, reserves nothing, and what is missing is bought.
+                    Err(err) if is_insufficient_stock(&err) => {}
+                    // Any other refusal: no line stays behind an error.
+                    Err(err) => {
+                        db.execute(Statement::from_sql_and_values(
+                            DbBackend::Sqlite,
+                            "DELETE FROM work_order_parts WHERE id = ?",
+                            [created.id.into()],
+                        ))
+                        .await?;
+                        return Err(err);
+                    }
+                }
             }
         }
     }
