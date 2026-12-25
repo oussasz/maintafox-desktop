@@ -6,7 +6,7 @@
 # and the build under check goes over it, the path a person holding the trial takes.
 # The database is never opened. What is still in it is read from the counts the program's own
 # notification watchers write to its log; which migrations ran is read from the migrator's lines.
-param([Parameter(Mandatory)][string]$Out, [switch]$Upgrade, [string]$Seed = "", [string]$TrialSha = "")
+param([Parameter(Mandatory)][string]$Out, [switch]$Upgrade, [string]$Seed = "", [string]$TrialSha = "", [string]$TrialAdds = "")
 
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -278,13 +278,18 @@ if ($Upgrade) {
   Stop-App
   $first = Applied "upgraded"
   if (-not $TrialSha -and $first -eq 0) { Fail "upgraded : no migration line read" }
-  if ($TrialSha) {
-    # Over the trial, candidate 2 adds one migration and only that one.
-    $added = "Applying migration 'm20261225_000313_pm_occurrence_order_index'"
+  # Over an earlier 0.9.5 build: only the migration named by -TrialAdds, or none when it is empty.
+  if ($TrialSha -and $TrialAdds) {
+    $added = "Applying migration '$TrialAdds'"
     if ($first -ne 1 -or -not (Select-String -Path "$Out/upgraded.log" -SimpleMatch -Pattern $added -Quiet)) {
-      Fail "upgraded : expected only migration 313 over the trial, $first applied"
+      Fail "upgraded : expected only $TrialAdds over the earlier build, $first applied"
     }
-    Note "OK: upgraded : exactly one migration over the trial (313)"
+    Note "OK: upgraded : exactly one migration over the earlier build ($TrialAdds)"
+  }
+  if ($TrialSha -and -not $TrialAdds) {
+    $nothing = Select-String -Path "$Out/upgraded.log" -SimpleMatch -Pattern "No pending migrations" -Quiet
+    if ($first -ne 0 -or -not $nothing) { Fail "upgraded : expected no migration over the earlier build, $first applied" }
+    Note "OK: upgraded : no migration to apply over the earlier build"
   }
   if ($Seed) {
     $null = Watched "upgraded"

@@ -35,6 +35,14 @@ jobs:
             seed: true
             trial_run: "51676784330"
             trial_sha: "8d64af86146cbf30bd8a8c08f020cea7ccdee928f9e58ec0343e12d7fd9f55c5"
+            trial_adds: "m20261225_000313_pm_occurrence_order_index"
+          # The same, with candidate 2 as the earlier build: no migration since.
+          - name: "Upgrade over candidate 2 with data"
+            key: "upgrade-candidate2"
+            previous: "v0.9.3"
+            seed: true
+            trial_run: "51777923666"
+            trial_sha: "92c1f08f2a7a7db3bfa2b60ac33ef66a4784dc55eef72ba85329991aa6734643"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -129,7 +137,7 @@ jobs:
         shell: pwsh
         run: |
           $seed = if ("${{ matrix.seed }}" -eq "true") { "seed/maintafox.exe" } else { "" }
-          ./scripts/windows-check/check.ps1 -Out check -Upgrade:$${{ matrix.previous != '' }} -Seed $seed -TrialSha "${{ matrix.trial_sha }}"
+          ./scripts/windows-check/check.ps1 -Out check -Upgrade:$${{ matrix.previous != '' }} -Seed $seed -TrialSha "${{ matrix.trial_sha }}" -TrialAdds "${{ matrix.trial_adds }}"
 
       - name: Keep the screenshots and logs
         if: always()
