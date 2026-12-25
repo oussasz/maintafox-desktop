@@ -17,6 +17,7 @@ use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde::{Deserialize, Serialize};
 
 use crate::errors::{AppError, AppResult};
+use crate::pm::due_day::PmDays;
 
 // ── The two "open work order" rules (owner decision: keep both, name them) ──────────────────
 //
@@ -231,6 +232,16 @@ pub async fn get_wo_backlog_heatmap_in_scope(
     input: WoBacklogHeatmapInput,
     scope: &crate::auth::scope::AccessScope,
 ) -> AppResult<WoBacklogHeatmap> {
+    heatmap_on(db, input, scope, &PmDays::at(crate::clock::now())).await
+}
+
+/// The heatmap on the days of `calendar`: a planned start counts on the PC's day.
+async fn heatmap_on(
+    db: &impl ConnectionTrait,
+    input: WoBacklogHeatmapInput,
+    scope: &crate::auth::scope::AccessScope,
+    calendar: &PmDays,
+) -> AppResult<WoBacklogHeatmap> {
     let wo_scope = super::access::ScopeSql::of(scope);
     let teams_scope = super::access::ScopeSql::on(scope, "teams.primary_node_id");
     let with_scope = |own: Vec<sea_orm::Value>| -> Vec<sea_orm::Value> {
@@ -247,23 +258,24 @@ pub async fn get_wo_backlog_heatmap_in_scope(
         Some(raw) => NaiveDate::parse_from_str(raw, "%Y-%m-%d").map_err(|_| {
             AppError::ValidationFailed(vec!["GATE_WO_BACKLOG_START_DATE: start_date must be YYYY-MM-DD.".into()])
         })?,
-        None => crate::clock::now().date_naive(),
+        None => calendar.today(),
     };
     let days: Vec<NaiveDate> = (0..input.weeks * 7).map(|i| start + Duration::days(i)).collect();
     let end = start + Duration::days(input.weeks * 7);
 
+    let planned_day = calendar.day_sql("wo.planned_start");
     let planned = db
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             format!(
-                "SELECT date(wo.planned_start) AS d, COUNT(*) AS n, \
+                "SELECT {planned_day} AS d, COUNT(*) AS n, \
                  COALESCE(SUM(wo.expected_duration_hours), 0.0) AS h, \
                  SUM(CASE WHEN wo.expected_duration_hours IS NULL THEN 1 ELSE 0 END) AS u \
                  FROM work_orders wo JOIN work_order_statuses s ON s.id = wo.status_id \
                  WHERE s.code IN {OPEN_STATUS_SQL} AND wo.planned_start IS NOT NULL \
-                   AND date(wo.planned_start) >= ? AND date(wo.planned_start) < ? \
+                   AND {planned_day} >= ? AND {planned_day} < ? \
                    AND ({scope_pred}) \
-                 GROUP BY date(wo.planned_start)",
+                 GROUP BY {planned_day}",
                 scope_pred = wo_scope.predicate
             ),
             with_scope(vec![
@@ -352,4 +364,47 @@ pub async fn get_wo_backlog_heatmap_in_scope(
         overdue,
         blocked,
     })
+}
+
+#[cfg(test)]
+mod local_day_tests {
+    use sea_orm::{ConnectionTrait, DbBackend, Statement};
+
+    use super::{heatmap_on, PmDays, WoBacklogHeatmapInput};
+
+    #[tokio::test]
+    async fn a_start_planned_just_after_local_midnight_counts_on_that_day() {
+        let db = crate::db::test_db::seeded().await;
+        db.execute(Statement::from_string(
+            DbBackend::Sqlite,
+            "INSERT INTO work_orders (entity_sync_id, code, type_id, status_id, title, planned_start, row_version, \
+             created_at, updated_at) SELECT 'bl-midnight', 'WO-MIDNIGHT', (SELECT v.id FROM reference_values v \
+             JOIN reference_sets s ON s.id = v.set_id JOIN reference_domains d ON d.id = s.domain_id \
+             WHERE d.code = 'WORK.ORDER_TYPES' AND v.code = 'corrective'), \
+             (SELECT id FROM work_order_statuses WHERE code = 'ready'), 'Midnight', '2026-06-09T23:30:00Z', 1, \
+             '2026-06-01T00:00:00Z', '2026-06-01T00:00:00Z'"
+                .to_string(),
+        ))
+        .await
+        .expect("order");
+        let at = chrono::DateTime::parse_from_rfc3339("2026-06-09T23:45:00Z")
+            .expect("now")
+            .with_timezone(&chrono::Utc);
+        for (seconds, today, counted) in [(3600, "2026-06-10", 1), (0, "2026-06-09", 1), (-18000, "2026-06-09", 1)] {
+            let offset = chrono::FixedOffset::east_opt(seconds).expect("offset");
+            let map = heatmap_on(
+                &db,
+                WoBacklogHeatmapInput {
+                    start_date: None,
+                    weeks: 1,
+                },
+                &crate::auth::scope::AccessScope::Everywhere,
+                &PmDays::at_offset(at, offset),
+            )
+            .await
+            .expect("heatmap");
+            assert_eq!(map.days[0].date, today, "offset {seconds}");
+            assert_eq!(map.days[0].wo_count, counted, "offset {seconds}");
+        }
+    }
 }
