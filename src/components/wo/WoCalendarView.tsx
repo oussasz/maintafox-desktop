@@ -3,7 +3,8 @@
  *
  * Month / week / day calendar view for work orders.
  * Same design as DiCalendarView — chips use border-l-2 urgency coloring.
- * WOs indexed by planned_start.
+ * WOs indexed by planned_start; an order from a plan date with no start yet sits on its due day,
+ * marked "time to be set".
  * Phase 2 – Sub-phase 05.
  */
 
@@ -15,6 +16,7 @@ import { urgencyBorderClass } from "@/components/common/urgency/use-urgency-scal
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { WO_STATUS_TONE, toneOf } from "@/design-system/tone";
+import { woDayToTime } from "@/lib/wo-plan-day";
 import { statusToI18nKey } from "@/utils/wo-status";
 import type { WorkOrder } from "@shared/ipc-types";
 
@@ -73,12 +75,12 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
 
   const dayNames = useMemo(() => getDayNames(i18n.language), [i18n.language]);
 
-  // Index WOs by planned_start date
+  // Index WOs by planned_start date, else by the plan's due day
   const wosByDate = useMemo(() => {
     const map = new Map<string, WorkOrder[]>();
     for (const wo of items) {
-      if (!wo.planned_start) continue;
-      const key = wo.planned_start.slice(0, 10);
+      const key = wo.planned_start?.slice(0, 10) ?? woDayToTime(wo);
+      if (!key) continue;
       const arr = map.get(key);
       if (arr) arr.push(wo);
       else map.set(key, [wo]);
@@ -134,6 +136,10 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
   }, [cursor]);
 
   const today = new Date();
+  const label = (wo: WorkOrder) =>
+    [`${wo.code} – ${wo.title}`, woDayToTime(wo) ? t("calendar.timeToBeSet") : null]
+      .filter(Boolean)
+      .join(" · ");
 
   return (
     <div className="flex flex-col h-full">
@@ -207,12 +213,17 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
                       <button
                         key={wo.id}
                         type="button"
-                        aria-label={`${wo.code} – ${wo.title}`}
-                        title={`${wo.code} – ${wo.title}`}
-                        className={`flex h-f21 w-full cursor-pointer items-center rounded-chip border-l-2 bg-surface-1 px-f8 text-start text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${urgencyBorderClass(wo.urgency_code)}`}
+                        aria-label={label(wo)}
+                        title={label(wo)}
+                        className={`flex min-h-f21 w-full cursor-pointer flex-col justify-center rounded-chip border-l-2 bg-surface-1 px-f8 text-start text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${urgencyBorderClass(wo.urgency_code)}`}
                         onClick={() => onSelect(wo)}
                       >
-                        <span className="min-w-0 truncate">{wo.code}</span>
+                        <span className="w-full truncate">{wo.code}</span>
+                        {woDayToTime(wo) ? (
+                          <span className="w-full truncate text-text-muted">
+                            {t("calendar.timeToBeSet")}
+                          </span>
+                        ) : null}
                       </button>
                     ))}
                     {wos.length > MAX_CHIPS && (
@@ -249,13 +260,18 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
                       <button
                         key={wo.id}
                         type="button"
-                        aria-label={`${wo.code} – ${wo.title}`}
-                        title={`${wo.code} – ${wo.title}`}
-                        className={`flex min-h-f21 w-full cursor-pointer items-center gap-f5 rounded-chip border-l-2 bg-surface-1 px-f8 py-f3 text-start text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${urgencyBorderClass(wo.urgency_code)}`}
+                        aria-label={label(wo)}
+                        title={label(wo)}
+                        className={`flex min-h-f21 w-full cursor-pointer flex-wrap items-center gap-x-f5 rounded-chip border-l-2 bg-surface-1 px-f8 py-f3 text-start text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${urgencyBorderClass(wo.urgency_code)}`}
                         onClick={() => onSelect(wo)}
                       >
                         <span className="shrink-0 font-mono">{wo.code}</span>
                         <span className="min-w-0 truncate">{wo.title}</span>
+                        {woDayToTime(wo) ? (
+                          <span className="w-full truncate text-text-muted">
+                            {t("calendar.timeToBeSet")}
+                          </span>
+                        ) : null}
                       </button>
                     ))}
                   </div>
@@ -282,7 +298,7 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
                     type="button"
                     className={`w-full text-left rounded-tile border border-surface-border p-3 border-l-4 hover:bg-surface-1 transition-colors cursor-pointer ${urgencyBorderClass(wo.urgency_code)}`}
                     onClick={() => onSelect(wo)}
-                    aria-label={`${wo.code} – ${wo.title}`}
+                    aria-label={label(wo)}
                   >
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs text-text-muted">{wo.code}</span>
@@ -293,6 +309,9 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
                       >
                         {t(`status.${statusToI18nKey(wo.status_code ?? "draft")}`)}
                       </Badge>
+                      {woDayToTime(wo) ? (
+                        <span className="text-xs text-text-muted">{t("calendar.timeToBeSet")}</span>
+                      ) : null}
                     </div>
                     <p className="text-sm mt-1">{wo.title}</p>
                   </button>

@@ -432,6 +432,7 @@
     "plannerRightRequired": "Seul un approbateur ou un planificateur peut choisir le planificateur de l'OT.",
     "plannedStart": "Début prévu",
     "pmDueHint": "Échéance du plan : {{date}}",
+    "pmDueAddTime": "Échéance du plan : {{date}}. Saisissez l'heure pour planifier.",
     "plannedEnd": "Fin prévue",
     "selectShift": "Sélectionner le poste",
     "shiftNone": "Aucun poste",
@@ -1225,6 +1226,7 @@
     "missingRatesHint": "Des heures de main-d'œuvre sont saisies mais le coût est à 0 — certaines entrées n'ont peut-être pas de grille de taux."
   },
   "calendar": {
+    "timeToBeSet": "Heure à choisir",
     "today": "Aujourd'hui",
     "mode": {
       "month": "Mois",

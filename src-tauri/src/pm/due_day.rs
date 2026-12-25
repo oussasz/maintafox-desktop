@@ -77,6 +77,11 @@ impl PmDays {
         format!("{PM_PENDING_SQL} AND {}", self.late_sql())
     }
 
+    /// Due today or earlier (any status; the caller filters).
+    pub fn due_by_today_sql(&self) -> String {
+        format!("po.due_at IS NOT NULL AND {} <= '{}'", self.due_day_sql(), self.today)
+    }
+
     /// Due today (any status; the caller filters).
     pub fn due_today_sql(&self) -> String {
         format!("po.due_at IS NOT NULL AND {} = '{}'", self.due_day_sql(), self.today)

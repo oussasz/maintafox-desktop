@@ -109,6 +109,25 @@ describe("TimeInput", () => {
 });
 
 describe("DateTimeField", () => {
+  it("offers a day with the time left to type, and reports nothing until then", () => {
+    function T() {
+      const [v, setV] = useState("");
+      return (
+        <>
+          <DateTimeField id="dt" value={v} onChange={setV} initialDate="2026-12-27" />
+          <output data-testid="value">{v}</output>
+        </>
+      );
+    }
+    render(<T />);
+    const [dateBox, timeBox] = screen.getAllByRole("textbox") as HTMLInputElement[];
+    expect(dateBox?.value).toBe("27/12/2026");
+    expect(timeBox?.value).toBe("");
+    expect(value()).toBe("");
+    fireEvent.change(timeBox as HTMLInputElement, { target: { value: "09:00" } });
+    expect(value()).toBe("2026-12-27T09:00");
+  });
+
   it("combines date and time into YYYY-MM-DDTHH:mm and waits for both parts", () => {
     function T() {
       const [v, setV] = useState("");

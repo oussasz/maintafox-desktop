@@ -1,6 +1,7 @@
 // When a work order is planned (day, hours, shift) and where it goes in "my work orders": late and
 // today's first. "Late" is the engine's own rule (`list_wo`, `overdue_only`), never decided here.
 
+import { woDayToTime } from "@/lib/wo-plan-day";
 import type { WorkOrder } from "@shared/ipc-types";
 
 import type { MobileLanguage, MobileT } from "../i18n";
@@ -39,15 +40,27 @@ export function formatDay(at: Date, language: MobileLanguage, t: MobileT, now: n
   }).format(at);
 }
 
-/** "Aujourd'hui · 08:00–12:00", or from one day and hour to another; null when not planned. */
+/** The plan's day of an order still waiting for its hour, at local midnight. */
+function dayToTime(wo: Pick<WorkOrder, "planned_start" | "pm_due_at" | "status_code">) {
+  const day = woDayToTime(wo);
+  return day ? new Date(`${day}T00:00:00`) : null;
+}
+
+/**
+ * "Aujourd'hui · 08:00–12:00", or from one day and hour to another; a plan's day with its hour
+ * still to be set; null when not planned.
+ */
 export function plannedSlot(
-  wo: Pick<WorkOrder, "planned_start" | "planned_end">,
+  wo: Pick<WorkOrder, "planned_start" | "planned_end" | "pm_due_at" | "status_code">,
   language: MobileLanguage,
   t: MobileT,
   now: number,
 ): string | null {
   const start = instant(wo.planned_start);
-  if (!start) return null;
+  if (!start) {
+    const day = dayToTime(wo);
+    return day ? `${formatDay(day, language, t, now)} · ${t("wo.timeToBeSet")}` : null;
+  }
   const end = instant(wo.planned_end);
   const from = formatClock(wo.planned_start, language) as string;
   const day = formatDay(start, language, t, now);
@@ -83,7 +96,7 @@ export function groupOf(wo: WorkOrder, lateIds: ReadonlySet<number>, now: number
   if (wo.status_code === "completed") return "done";
   if (lateIds.has(wo.id)) return "late";
   if (wo.status_code && STARTED.has(wo.status_code)) return "today";
-  const start = instant(wo.planned_start);
+  const start = instant(wo.planned_start) ?? dayToTime(wo);
   if (!start) return "unplanned";
   return localDay(start) <= localDay(new Date(now)) ? "today" : "upcoming";
 }
@@ -94,7 +107,8 @@ export function groupWorkOrders(
   lateIds: ReadonlySet<number>,
   now: number,
 ): Array<{ group: WoGroup; items: WorkOrder[] }> {
-  const at = (wo: WorkOrder) => instant(wo.planned_start)?.getTime() ?? Number.MAX_SAFE_INTEGER;
+  const at = (wo: WorkOrder) =>
+    (instant(wo.planned_start) ?? dayToTime(wo))?.getTime() ?? Number.MAX_SAFE_INTEGER;
   const rank = (wo: WorkOrder) => wo.urgency_rank ?? Number.MAX_SAFE_INTEGER;
   return WO_GROUPS.flatMap((group) => {
     const own = items

@@ -118,7 +118,11 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
               secondary: [tOt(`status.${statusToI18nKey(i.status_code)}` as never), i.asset_label]
                 .filter(Boolean)
                 .join(" · "),
-              meta: i.planned_end ? formatDateTime(i.planned_end) : undefined,
+              meta: i.planned_end
+                ? formatDateTime(i.planned_end)
+                : i.pm_due_at && !i.planned_start
+                  ? `${formatDate(pmDueDay(i.pm_due_at))} · ${tOt("calendar.timeToBeSet")}`
+                  : undefined,
               badge: i.overdue
                 ? t("home.overdueBadge")
                 : i.urgency_code

@@ -5206,6 +5206,8 @@ export interface HomeMyWorkOrderItem {
   planned_end: string | null;
   asset_label: string | null;
   overdue: boolean;
+  /** The plan's due date of an order with no planned start yet (its hour is to be chosen). */
+  pm_due_at?: string | null | undefined;
 }
 
 export interface HomeMyWorkOrders {

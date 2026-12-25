@@ -432,6 +432,7 @@
     "plannerRightRequired": "Only an approver or a planner can choose the work order's planner.",
     "plannedStart": "Planned start",
     "pmDueHint": "Plan due date: {{date}}",
+    "pmDueAddTime": "Plan due date: {{date}}. Type the time to plan it.",
     "plannedEnd": "Planned end",
     "selectShift": "Select shift",
     "shiftNone": "No shift",
@@ -1225,6 +1226,7 @@
     "missingRatesHint": "Labor hours are logged but labor cost is 0 — some entries may be missing an hourly rate card."
   },
   "calendar": {
+    "timeToBeSet": "Time to be set",
     "today": "Today",
     "mode": {
       "month": "Month",

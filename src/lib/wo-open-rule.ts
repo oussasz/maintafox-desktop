@@ -13,6 +13,15 @@ import { useTranslation } from "react-i18next";
 
 import type { ListScope } from "@/lib/list-links";
 
+/** The statuses of "Open (work to do)" (`wo::backlog::OPEN_STATUS_SQL`). */
+export const WO_WORK_TO_DO_STATUSES: ReadonlySet<string> = new Set([
+  "draft",
+  "planning",
+  "ready",
+  "in_progress",
+  "on_hold",
+]);
+
 export const WO_OPEN_RULES = ["open_work_to_do", "not_yet_closed"] as const;
 export type WoOpenRule = (typeof WO_OPEN_RULES)[number];
 

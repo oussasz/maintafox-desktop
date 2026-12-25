@@ -336,13 +336,10 @@ async fn a_login_without_personnel_has_no_rounds_to_do() {
     assert_eq!((r.overdue, r.today, r.next_7_days, r.items.len()), (0, 0, 0, 0));
 }
 
-#[tokio::test]
-async fn my_pm_follows_the_pm_page_overdue_rule() {
-    let db = setup().await;
-    let me = admin_id(&db).await;
-    let eq = equipment(&db, "PM-EQ").await;
+/// A published-enough PM plan with one version, to hang occurrences on.
+async fn pm_plan(db: &DatabaseConnection, eq: i64) -> i64 {
     let plan = crate::pm::queries::create_pm_plan(
-        &db,
+        db,
         crate::pm::domain::CreatePmPlanInput {
             code: "PM-HOME".into(),
             title: "Lubrication".into(),
@@ -361,7 +358,7 @@ async fn my_pm_follows_the_pm_page_overdue_rule() {
     .await
     .expect("pm plan");
     crate::pm::queries::create_pm_plan_version(
-        &db,
+        db,
         plan.id,
         crate::pm::domain::CreatePmPlanVersionInput {
             effective_from: "2026-01-01T00:00:00Z".into(),
@@ -382,6 +379,63 @@ async fn my_pm_follows_the_pm_page_overdue_rule() {
     )
     .await
     .expect("pm version");
+    plan.id
+}
+
+#[tokio::test]
+async fn an_order_waiting_for_its_hour_is_todays_work_from_its_plan_day_on() {
+    let db = setup().await;
+    let me = admin_id(&db).await;
+    let eq = equipment(&db, "PM-DAY").await;
+    let plan_id = pm_plan(&db, eq).await;
+    // 23:30 UTC on the 20th is already the 21st on a PC one hour ahead.
+    let now: chrono::DateTime<Utc> = "2026-12-20T23:30:00Z".parse().expect("now");
+    let days = crate::pm::due_day::PmDays::at_offset(now, chrono::FixedOffset::east_opt(3600).expect("offset"));
+    for (code, due, start) in [
+        ("WO-DUE-TODAY", "2026-12-21T00:00:00Z", "NULL"),
+        ("WO-DUE-PAST", "2026-12-10T00:00:00Z", "NULL"),
+        ("WO-DUE-LATER", "2026-12-22T00:00:00Z", "NULL"),
+        ("WO-PLANNED", "2026-12-09T00:00:00Z", "'2027-01-05T08:00:00Z'"),
+    ] {
+        let wo = work_order(&db, code, "preventive", "planning", me, None, start, "NULL").await;
+        exec(
+            &db,
+            &format!(
+                "INSERT INTO pm_occurrences (pm_plan_id, plan_version_id, due_basis, due_at, status, \
+                 linked_work_order_id) VALUES ({plan_id}, (SELECT id FROM pm_plan_versions \
+                 WHERE pm_plan_id = {plan_id} ORDER BY id LIMIT 1), 'calendar', '{due}', 'forecasted', {wo})"
+            ),
+        )
+        .await;
+    }
+
+    let mine = super::my_work::my_work_orders_on(&db, me, now, &days)
+        .await
+        .expect("my work orders");
+
+    assert_eq!((mine.today, mine.overdue), (2, 0));
+    let listed: Vec<(&str, Option<&str>)> = mine
+        .items
+        .iter()
+        .map(|i| (i.code.as_str(), i.pm_due_at.as_deref()))
+        .collect();
+    assert_eq!(
+        listed,
+        vec![
+            ("WO-DUE-TODAY", Some("2026-12-21T00:00:00Z")),
+            ("WO-DUE-PAST", Some("2026-12-10T00:00:00Z")),
+            ("WO-DUE-LATER", Some("2026-12-22T00:00:00Z")),
+            ("WO-PLANNED", None),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn my_pm_follows_the_pm_page_overdue_rule() {
+    let db = setup().await;
+    let me = admin_id(&db).await;
+    let eq = equipment(&db, "PM-EQ").await;
+    let plan_id = pm_plan(&db, eq).await;
     let wo = work_order(&db, "WO-PM", "preventive", "ready", me, None, "NULL", "NULL").await;
     // Due 3 days ago with a window still open tomorrow: not overdue (the PM page's rule);
     // due 2 days ago without a window: overdue; due in 2 days: due within 7 days.
@@ -399,7 +453,7 @@ async fn my_pm_follows_the_pm_page_overdue_rule() {
                 "INSERT INTO pm_occurrences (pm_plan_id, plan_version_id, due_basis, due_at, window_end_at, status, \
                  linked_work_order_id) VALUES ({p}, (SELECT id FROM pm_plan_versions WHERE pm_plan_id = {p} \
                  ORDER BY id LIMIT 1), 'calendar', {due}, {window_end}, 'forecasted', {wo})",
-                p = plan.id
+                p = plan_id
             ),
         )
         .await;

@@ -415,6 +415,7 @@
       "cancelled": "ملغى"
     },
     "today": "اليوم",
+    "timeToBeSet": "الساعة لم تُحدَّد بعد",
     "slotHours": "من {{from}} إلى {{to}}",
     "slotSpan": "من {{from}} إلى {{to}}",
     "notPlanned": "لم تتم برمجته بعد",

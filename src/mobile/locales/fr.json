@@ -415,6 +415,7 @@
       "cancelled": "Annulé"
     },
     "today": "Aujourd'hui",
+    "timeToBeSet": "Heure à choisir",
     "slotHours": "{{from}}–{{to}}",
     "slotSpan": "{{from}} → {{to}}",
     "notPlanned": "Pas encore planifié",
