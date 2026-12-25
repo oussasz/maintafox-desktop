@@ -917,7 +917,7 @@ async fn refresh_pending_costs<C: ConnectionTrait>(db: &C, wo_id: i64, actor_id:
             retention_class: "standard".to_string(),
             details_json: Some(serde_json::json!({
                 "summary": "Total of a closed work order brought up to date while its settlement is pending; nothing booked",
-                "work_order_code": pending.work_order_code,
+                "wo_code": pending.work_order_code,
                 "currency": pending.currency_code,
                 "changes": [{ "field": "total_cost", "old": old_total, "new": breakdown.total.actual }],
             })),

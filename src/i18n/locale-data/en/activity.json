@@ -409,6 +409,7 @@
       "validation_auto_approved": "Validated automatically"
     },
     "detailKey": {
+      "currency": "Currency",
       "summary": "Summary",
       "plan_code": "Plan code",
       "source_plan_code": "Original plan",
