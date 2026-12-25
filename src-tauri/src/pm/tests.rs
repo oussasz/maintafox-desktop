@@ -2756,7 +2756,7 @@ async fn an_execution_naming_another_work_order_writes_nothing() {
     );
 }
 
-/// The governance "overdue" rate uses the one overdue rule (`PM_OVERDUE_SQL`): an occurrence past
+/// The governance "overdue" rate uses the one overdue rule (`pm::due_day`): an occurrence past
 /// its due date but still inside its tolerance window is not overdue.
 #[tokio::test]
 async fn governance_overdue_respects_the_tolerance_window() {

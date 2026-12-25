@@ -19,7 +19,7 @@ import { P } from "@shared/rbac/permissions.generated";
 import { PmWorkOrderCell } from "./PmWorkOrderCell";
 import { PmAssetCell, PmDueLabel, PmOccurrenceStatus } from "./pm-cells";
 import { allowedOccurrenceTargets } from "./pm-labels";
-import { canLogExecution } from "./pm-model";
+import { canLogExecution, pmDueDay } from "./pm-model";
 
 interface PmDueQueueViewProps {
   occurrences: PmOccurrenceRow[];
@@ -137,7 +137,7 @@ export function PmDueQueueView({
                             occ.plan_code,
                             occ.asset_code,
                             occ.due_at
-                              ? formatDate(occ.due_at)
+                              ? formatDate(pmDueDay(occ.due_at))
                               : occ.due_meter_value != null
                                 ? t("labels.dueAtReading", {
                                     value: formatNumber(occ.due_meter_value),

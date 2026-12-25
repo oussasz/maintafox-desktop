@@ -16,6 +16,7 @@ import {
   getProductLicenseOnboardingState,
   markActivationTenantInitialized,
   previewProductActivation,
+  type ProductLicenseOnboardingState,
   reclaimProductActivation,
   refreshProductActivationPolicy,
   removeLegacyProductLicenseKeyCache,
@@ -28,12 +29,13 @@ import { useAppStore } from "@/store/app-store";
 import { useAuthInterceptorStore } from "@/store/auth-interceptor-store";
 import { useSessionStore } from "@/store/session-store";
 import { useUpdaterStore } from "@/stores/updater-store";
+import { formatDateTime } from "@/utils/format-date";
 import type { SessionInfo } from "@shared/ipc-types";
 
 // One `t` for every render, as react-i18next gives: a new function per render would re-run the
 // gate's licence check effect on every render.
 vi.mock("react-i18next", () => {
-  const t = (key: string) => {
+  const t = (key: string, opts?: Record<string, unknown>) => {
     const map: Record<string, string> = {
       "activation.title": "Product activation",
       "activation.subtitle": "Enter the license key",
@@ -63,7 +65,7 @@ vi.mock("react-i18next", () => {
       "stepUp.passwordLabel": "Password",
       "activation.identityNeeded": "Confirm your identity to update this PC's license.",
     };
-    return map[key] ?? key;
+    return map[key] ?? (typeof opts?.["date"] === "string" ? `${key} ${opts["date"]}` : key);
   };
   const i18n = { language: "en" };
   return { useTranslation: () => ({ t, i18n }) };
@@ -1740,6 +1742,99 @@ describe("ProductLicenseGate", () => {
 
     expect(await screen.findByText("activation.denied.offlineGraceTitle")).toBeInTheDocument();
     expect(screen.queryByText("app content")).not.toBeInTheDocument();
+  });
+
+  describe("past the offline grace", () => {
+    const EXPIRED = {
+      complete: true,
+      status: "denied_offline_grace_expired" as const,
+      pending_online_validation: true,
+      deny_reason_code: "offline_grace_expired",
+      deny_message: null,
+      last_licence_contact_at: "2026-12-25T00:34:22.730027775+00:00",
+      tenant_id: "ten_test",
+    };
+    async function renderExpired(state: ProductLicenseOnboardingState = EXPIRED) {
+      setUpDueActiveDevice();
+      mockedGetProductLicenseOnboardingState.mockResolvedValue(state);
+      mockedApplyProductLicenseReconciliation.mockResolvedValue(state);
+      renderWithRouter(
+        <ProductLicenseGate>
+          <div>app content</div>
+        </ProductLicenseGate>,
+      );
+      expect(await screen.findByText("activation.denied.offlineGraceTitle")).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "Revalidate now" })).toBeEnabled();
+      });
+    }
+    /** What the service throws when the licence server was not reached. */
+    const notReached = () => Object.assign(new Error("connect failed"), { noAnswer: true });
+    const recheck = () => fireEvent.click(screen.getByRole("button", { name: "Revalidate now" }));
+
+    it("says since when in the user's language, never as a raw instant", async () => {
+      mockedRefreshProductActivationPolicy.mockRejectedValue(notReached());
+      await renderExpired();
+      const body = screen.getByText(/^activation\.denied\.offlineGraceSince /);
+      expect(body.textContent).toContain(formatDateTime(EXPIRED.last_licence_contact_at, "en"));
+      expect(body.textContent).not.toMatch(/T\d\d:|\+00:00/);
+      // The checks that run by themselves say nothing.
+      expect(screen.queryByText("activation.denied.stillOfflineTitle")).toBeNull();
+    });
+
+    it("says there is still no network when a recheck gets no answer, and stays blocked", async () => {
+      mockedRefreshProductActivationPolicy.mockRejectedValue(notReached());
+      await renderExpired();
+      recheck();
+      expect(await screen.findByText("activation.denied.stillOfflineTitle")).toBeInTheDocument();
+      expect(screen.getByText("activation.offline")).toBeInTheDocument();
+      expect(screen.queryByText("activation.online")).toBeNull();
+      expect(screen.queryByText("app content")).toBeNull();
+    });
+
+    it("says it too when the PC itself knows it is offline", async () => {
+      const onLine = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+      try {
+        await renderExpired();
+        recheck();
+        expect(await screen.findByText("activation.denied.stillOfflineTitle")).toBeInTheDocument();
+        expect(mockedRefreshProductActivationPolicy).not.toHaveBeenCalled();
+        expect(screen.queryByText("app content")).toBeNull();
+      } finally {
+        onLine.mockRestore();
+      }
+    });
+
+    it("stops saying it once the network is back, even before the next check", async () => {
+      const onLine = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+      try {
+        // The next check waits for its turn: only the network event changes the screen.
+        await renderExpired({ ...EXPIRED, next_retry_at: "2999-01-01T00:00:00Z" });
+        recheck();
+        expect(await screen.findByText("activation.denied.stillOfflineTitle")).toBeInTheDocument();
+        onLine.mockReturnValue(true);
+        fireEvent(window, new Event("online"));
+        await waitFor(() => {
+          expect(screen.queryByText("activation.denied.stillOfflineTitle")).toBeNull();
+        });
+        expect(screen.getByText("activation.online")).toBeInTheDocument();
+        expect(mockedRefreshProductActivationPolicy).not.toHaveBeenCalled();
+      } finally {
+        onLine.mockRestore();
+      }
+    });
+
+    it.each([
+      ["an error", Object.assign(new Error("Service unavailable"), { status: 503 })],
+      ["an unreadable answer", new Error("unexpected body")],
+    ])("does not blame the network when the server gave %s", async (_answer, failure) => {
+      mockedRefreshProductActivationPolicy.mockRejectedValue(failure);
+      await renderExpired();
+      recheck();
+      expect(await screen.findByText("activation.denied.recheckFailedTitle")).toBeInTheDocument();
+      expect(screen.queryByText("activation.denied.stillOfflineTitle")).toBeNull();
+      expect(screen.getByText("activation.online")).toBeInTheDocument();
+    });
   });
 
   it("never records licence data this PC refused as malformed as a network failure", async () => {

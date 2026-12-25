@@ -18,15 +18,12 @@ import { WorkingRulesLink } from "@/components/settings/WorkingRulesLink";
 import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/ui/date-time-field";
 import { describeAppError } from "@/lib/app-error";
-import { listSiteSettings } from "@/services/settings-service";
 import { getDepannageTimes, setWoBreakdownAt, validateDepannageWo } from "@/services/wo-service";
 import { formatDate } from "@/utils/format-date";
 import type { DepannageTimes, WorkOrder } from "@shared/ipc-types";
 
 /** Statuses after which the backend no longer changes the breakdown time nor validates. */
 const TERMINAL = new Set(["closed", "cancelled"]);
-/** The site rule "approved automatically at the close" (`wo::depannage_validation`). */
-const AUTO_VALIDATION_SETTING = "wo.depannage.auto_validation";
 
 interface WoDepannageFactsProps {
   wo: WorkOrder;
@@ -34,8 +31,6 @@ interface WoDepannageFactsProps {
   canEdit: boolean;
   /** ot.approve at the work order's site. */
   canApprove: boolean;
-  /** adm.settings: the site rules can be read. */
-  canReadRules?: boolean;
   /** The signed-in user (the starter never validates their own dépannage). */
   userId: number | null;
   /** The work order after a change (refresh the sheet). */
@@ -46,7 +41,6 @@ export function WoDepannageFacts({
   wo,
   canEdit,
   canApprove,
-  canReadRules = false,
   userId,
   onChanged,
 }: WoDepannageFactsProps) {
@@ -58,36 +52,12 @@ export function WoDepannageFacts({
   const [error, setError] = useState<string | null>(null);
   const [oldWarning, setOldWarning] = useState(false);
   const [times, setTimes] = useState<DepannageTimes | null>(null);
-  // Whether the rule of the work order's site approves this dépannage at its close: the sheet then
-  // asks for no other approver. The rules are read with `adm.settings` only; without it, or when
-  // they cannot be read, the general sentence stays.
-  const [approvedAtClose, setApprovedAtClose] = useState(false);
-  const awaiting =
-    wo.is_depannage === true &&
+  // The rule of the site approves this dépannage at its close: the sheet then asks for no approver.
+  // The backend says it to whoever sees the work order, so everyone reads the same.
+  const approvedAtClose =
+    times?.approved_at_close === true &&
     wo.validated_by_id == null &&
-    wo.validation_auto_approved !== true &&
     !TERMINAL.has(wo.status_code ?? "");
-  const siteNode = wo.entity_id;
-
-  useEffect(() => {
-    setApprovedAtClose(false);
-    // As the backend: a work order without a site is never approved automatically.
-    if (!awaiting || !canReadRules || siteNode == null || siteNode <= 0) return;
-    let cancelled = false;
-    listSiteSettings(AUTO_VALIDATION_SETTING)
-      .then((sites) => {
-        // Claimed only where the order's node is itself a site with the rule: the sites of the
-        // nodes around it are not known here, and the backend refuses a node with no site.
-        const on = sites.some((s) => s.site_node_id === siteNode && s.value === true);
-        if (!cancelled) setApprovedAtClose(on);
-      })
-      .catch(() => {
-        if (!cancelled) setApprovedAtClose(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [awaiting, canReadRules, siteNode]);
 
   useEffect(() => {
     if (!wo.is_depannage) return;

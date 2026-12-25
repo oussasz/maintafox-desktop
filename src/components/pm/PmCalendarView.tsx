@@ -7,7 +7,11 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { calendarOccurrenceTone, PM_CALENDAR_TONE_BORDER } from "@/components/pm/pm-model";
+import {
+  calendarOccurrenceTone,
+  PM_CALENDAR_TONE_BORDER,
+  pmDueDay,
+} from "@/components/pm/pm-model";
 import { Button } from "@/components/ui/button";
 import type { PmOccurrenceRow as PmOccurrence } from "@/services/pm-service";
 import { intlLocaleForLanguage } from "@/utils/format-date";
@@ -58,13 +62,6 @@ function dateKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** Map RFC3339 due_at to the same local day key as the grid. */
-function dueAtLocalKey(dueAt: string): string | null {
-  const d = new Date(dueAt);
-  if (Number.isNaN(d.getTime())) return null;
-  return dateKey(d);
-}
-
 /** Chips shown in a month cell before the "+N more" link to the day list. */
 const MAX_CHIPS = 3;
 
@@ -112,7 +109,8 @@ export function PmCalendarView({
     const map = new Map<string, PmOccurrence[]>();
     for (const occ of occurrences) {
       if (!occ.due_at) continue;
-      const key = dueAtLocalKey(occ.due_at);
+      // The due day of the KPI rule, in the same form as the grid keys (`dateKey`).
+      const key = pmDueDay(occ.due_at);
       if (!key) continue;
       const arr = map.get(key);
       if (arr) arr.push(occ);

@@ -128,6 +128,15 @@ async fn a_depannage_is_validated_once_by_an_approver_who_did_not_start_it() {
     refused_with(&err, CODE_ALREADY_VALIDATED);
 }
 
+/// What the work order sheet is told about the close (`get_depannage_times`).
+async fn told_approved_at_close(f: &Fixture, wo_id: i64) -> bool {
+    validation::depannage_times(&f.db, wo_id)
+        .await
+        .expect("times")
+        .expect("a dépannage")
+        .approved_at_close
+}
+
 #[tokio::test]
 async fn the_close_waits_for_the_validation_unless_the_site_opted_out() {
     let f = fixture().await;
@@ -155,6 +164,10 @@ async fn the_close_waits_for_the_validation_unless_the_site_opted_out() {
         errors.iter().any(|e| e.starts_with(CODE_NOT_VALIDATED)),
         "the close checks list the missing validation: {errors:?}"
     );
+    assert!(
+        !told_approved_at_close(&f, wo.id).await,
+        "the sheet asks for an approver"
+    );
 
     exec(
         &f.db,
@@ -168,6 +181,10 @@ async fn the_close_waits_for_the_validation_unless_the_site_opted_out() {
     assert_eq!(
         validation::close_validation(&f.db, wo.id).await.expect("state"),
         CloseValidation::AutoApproved
+    );
+    assert!(
+        told_approved_at_close(&f, wo.id).await,
+        "the sheet says what the close will do"
     );
     validation::mark_auto_approved(&f.db, wo.id).await.expect("flag");
     assert_eq!(
@@ -201,6 +218,10 @@ async fn the_close_waits_for_the_validation_unless_the_site_opted_out() {
     assert_eq!(
         validation::close_validation(&f.db, other.id).await.expect("state"),
         CloseValidation::Validated
+    );
+    assert!(
+        !told_approved_at_close(&f, other.id).await,
+        "a person validated it: nothing automatic"
     );
 }
 

@@ -496,7 +496,8 @@ describe("a licence not checked for longer than the offline grace", () => {
     status: "denied_offline_grace_expired",
     pending_online_validation: true,
     deny_reason_code: "offline_grace_expired",
-    deny_message: "No contact with the licence server since 2026-12-18T08:00:00Z.",
+    deny_message: null,
+    last_licence_contact_at: "2026-12-18T08:00:00Z",
     tenant_id: "tnt-1",
   };
   const SIGN_IN = { tenant_id: "tnt-1", has_tenant_admin: true, plant_join: "sign_in" };

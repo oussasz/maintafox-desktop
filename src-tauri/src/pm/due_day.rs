@@ -1,0 +1,94 @@
+//! The one rule of PM due dates, for every count and list of due occurrences.
+//!
+//! A due date is a calendar day of this PC, not a moment:
+//! - a `due_at` at 00:00:00 UTC (calendar plans) is that day as written;
+//! - a `due_at` with a real time (floating plan, meter reading, condition) is the PC's day at that
+//!   moment.
+//!
+//! An occurrence can be done on time up to its due day plus the late tolerance its window holds;
+//! it is late from the next day. So an occurrence is at most one of: late, due today, due in the
+//! days after today. One that is past its due day but inside its tolerance is none of the three.
+//!
+//! The screens apply the same rule (`src/components/pm/pm-model.ts`, `pmDueDay`).
+
+use chrono::{DateTime, Duration, Local, NaiveDate, Utc};
+
+use super::queries::PM_PENDING_SQL;
+
+/// Today and the PC's time zone at one instant: what a PM due date is judged against.
+///
+/// The methods give SQL over `pm_occurrences po`, without bind parameters: the only values written
+/// into it are dates and the zone, both built here.
+#[derive(Debug, Clone)]
+pub struct PmDays {
+    today: NaiveDate,
+    /// SQLite date modifier taking a stored UTC instant to the PC's time.
+    zone: String,
+}
+
+impl PmDays {
+    /// The PC's days at `at`.
+    pub fn at(at: DateTime<Utc>) -> Self {
+        Self {
+            today: at.with_timezone(&Local).date_naive(),
+            zone: "localtime".to_string(),
+        }
+    }
+
+    /// The days of a fixed offset, so that a test can stand just after local midnight.
+    #[cfg(test)]
+    pub(crate) fn at_offset(at: DateTime<Utc>, offset: chrono::FixedOffset) -> Self {
+        Self {
+            today: at.with_timezone(&offset).date_naive(),
+            zone: format!("{:+} seconds", offset.local_minus_utc()),
+        }
+    }
+
+    /// The calendar day the occurrence is due.
+    fn due_day_sql(&self) -> String {
+        format!(
+            "CASE WHEN time(po.due_at) = '00:00:00' THEN date(po.due_at) ELSE date(po.due_at, '{}') END",
+            self.zone
+        )
+    }
+
+    /// The last day the occurrence can be done on time. The window ends on a UTC day counted from
+    /// the UTC day of `due_at`: it moves with the due day.
+    fn last_on_time_day_sql(&self) -> String {
+        let due_day = self.due_day_sql();
+        format!(
+            "date(COALESCE(po.window_end_at, po.due_at), \
+             printf('%+d days', CAST(julianday({due_day}) - julianday(date(po.due_at)) AS INTEGER)))"
+        )
+    }
+
+    /// Past the last day it could be done on time, whatever its status. For a caller that decides
+    /// itself which occurrences were still to do (history); counts of today use [`Self::overdue_sql`].
+    pub fn late_sql(&self) -> String {
+        format!(
+            "po.due_at IS NOT NULL AND {} < '{}'",
+            self.last_on_time_day_sql(),
+            self.today
+        )
+    }
+
+    /// Still to do and late: the "overdue" of every page.
+    pub fn overdue_sql(&self) -> String {
+        format!("{PM_PENDING_SQL} AND {}", self.late_sql())
+    }
+
+    /// Due today (any status; the caller filters).
+    pub fn due_today_sql(&self) -> String {
+        format!("po.due_at IS NOT NULL AND {} = '{}'", self.due_day_sql(), self.today)
+    }
+
+    /// Due after today, up to `days` days later (any status; the caller filters).
+    pub fn due_next_sql(&self, days: i64) -> String {
+        let due_day = self.due_day_sql();
+        format!(
+            "po.due_at IS NOT NULL AND {due_day} > '{}' AND {due_day} <= '{}'",
+            self.today,
+            self.today + Duration::days(days)
+        )
+    }
+}

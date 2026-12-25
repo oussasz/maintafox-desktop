@@ -115,6 +115,8 @@ const ProductLicenseOnboardingStateSchema = z.object({
   next_retry_at: z.string().nullable().optional(),
   retry_attempt: z.number().int().nonnegative().optional(),
   last_reconciled_at: z.string().nullable().optional(),
+  /** Last answer of the licence server: what the offline grace counts from. */
+  last_licence_contact_at: z.string().nullable().optional(),
   last_error_code: z.string().nullable().optional(),
   last_error_message: z.string().nullable().optional(),
   tenant_id: z.string().nullable().optional(),
@@ -552,7 +554,8 @@ function activationCallResultSchema<T extends z.ZodTypeAny>(
 
 /**
  * Throws an activation call's failure as every activation call throws it: the server's error
- * answer (`status`, `code`, `technicalDetails`), else a plain error (no usable answer).
+ * answer (`status`, `code`, `technicalDetails`), else a plain error (no usable answer), marked
+ * `noAnswer` when the server was not reached at all.
  */
 function throwActivationCallFailure(failure: ActivationCallFailure, scope: string): never {
   if (failure.kind === "http_error") {
@@ -563,7 +566,10 @@ function throwActivationCallFailure(failure: ActivationCallFailure, scope: strin
       failure.details ?? undefined,
     );
   }
-  throw new Error(failure.message);
+  throw Object.assign(
+    new Error(failure.message),
+    failure.kind === "network_error" ? { noAnswer: true } : {},
+  );
 }
 
 const ActivationAnswerResultSchema = activationCallResultSchema(z.record(z.unknown()));

@@ -1,7 +1,12 @@
 import { type DocumentFrame, esc } from "@/export/templates/document-page";
 import { i18n } from "@/i18n/config";
 import { documentColumnsHtml, pictureColumnShare } from "@/lib/document-frame-layout";
-import { headerPicture, headerPictureHtml } from "@/lib/document-header-image";
+import {
+  HEADER_IMAGE_MAX_BYTES,
+  type HeaderPictureProblem,
+  headerPicture,
+  headerPictureHtml,
+} from "@/lib/document-header-image";
 import {
   isDocumentHeaderHtmlEmpty,
   sanitizeDocumentHeaderHtml,
@@ -50,11 +55,31 @@ export async function loadCompanyLogo(): Promise<string | null> {
   }
 }
 
-/** The header that prints until the company writes its own. */
+/** The reason why a picture cannot be placed in the header, in the reader's language. */
+export function pictureProblemText(problem: HeaderPictureProblem): string {
+  return String(
+    i18n.t(`settings:documentHeader.imageProblems.${problem}`, {
+      max_kb: String(Math.floor(HEADER_IMAGE_MAX_BYTES / 1000)),
+    }),
+  );
+}
+
+/**
+ * The header that prints until the company writes its own. A logo that cannot be prepared is left
+ * out and said, with the reason: the document still prints.
+ */
 export async function loadDefaultHeaderHtml(company: string, logo: string | null): Promise<string> {
   const picture = logo ? await headerPicture(logo) : null;
+  if (!picture) return defaultDocumentHeaderHtml(company, null);
+  if ("problem" in picture) {
+    pushAppToast({
+      title: String(i18n.t("settings:documentHeader.logoNotPrinted")),
+      description: pictureProblemText(picture.problem),
+    });
+    return defaultDocumentHeaderHtml(company, null);
+  }
   const alt = String(i18n.t("settings:documentHeader.logoLabel"));
-  return defaultDocumentHeaderHtml(company, picture ? headerPictureHtml(picture, alt) : null);
+  return defaultDocumentHeaderHtml(company, headerPictureHtml(picture, alt));
 }
 
 /**

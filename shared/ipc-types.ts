@@ -6195,6 +6195,8 @@ export interface DepannageTimes {
   active_repair_hours: number | null;
   restore_hours: number | null;
   stopped_hours: number | null;
+  /** Nobody validated it and the rule of its site approves it automatically at the close. */
+  approved_at_close: boolean;
 }
 
 export interface WoPauseInput {

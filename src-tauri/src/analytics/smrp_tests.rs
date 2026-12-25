@@ -342,12 +342,12 @@ async fn pm_compliance_and_pm_overdue_from_occurrences() {
     assert_eq!(as_of::pm_overdue_at(&db, at(0), None).await.unwrap(), 1, "P3");
     // A day after its window closes P7 is overdue too, like P4 (due +2 d, no window).
     assert_eq!(as_of::pm_overdue_at(&db, at(3), None).await.unwrap(), 3, "P3, P4, P7");
-    // The analytics count at now is the PM page's count (same expression, `PM_OVERDUE_SQL`).
+    // The analytics count at now is the PM page's count (same rule, `pm::due_day`).
     let page_rule = id_of(
         &db,
         &format!(
             "SELECT COUNT(*) FROM pm_occurrences po WHERE {}",
-            crate::pm::queries::PM_OVERDUE_SQL.replace('?', &format!("'{}'", as_of::instant(now)))
+            crate::pm::due_day::PmDays::at(now).overdue_sql()
         ),
     )
     .await;
@@ -912,6 +912,8 @@ async fn pm_due_windows_at_an_instant() {
     for (due, key) in [
         (ts(now, 0, 2), "TODAY"),
         (ts(now, 5, 0), "SOON"),
+        (ts(now, 7, 0), "LAST"),
+        (ts(now, 8, 0), "LATER"),
         (ts(now, -27, 0), "THEN"),
     ] {
         exec(
@@ -929,7 +931,8 @@ async fn pm_due_windows_at_an_instant() {
         as_of::pm_due_at(&db, now, PmDueWindow::NextDays(7), None)
             .await
             .unwrap(),
-        2
+        2,
+        "SOON and LAST: today is counted apart, the 8th day is beyond"
     );
     let start = now - Duration::days(30);
     assert_eq!(

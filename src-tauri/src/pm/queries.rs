@@ -19,6 +19,7 @@ use crate::pm::domain::{
     PublishPmPlanVersionInput, TransitionPmOccurrenceInput, TransitionPmPlanLifecycleInput, UpdatePmPlanInput,
     UpdatePmPlanVersionInput,
 };
+use crate::pm::due_day::PmDays;
 use crate::wo::domain::WoCreateInput;
 use crate::wo::queries as wo_queries;
 use crate::wo::types::resolve_work_order_type_code_by_id;
@@ -1371,28 +1372,6 @@ pub async fn list_pm_occurrences_scoped(
 /// SQL predicate (alias `po`): an occurrence still to do (not completed, cancelled or missed).
 pub const PM_PENDING_SQL: &str = "po.status NOT IN ('completed','cancelled','missed')";
 
-/// SQL expression (alias `po`): the instant an occurrence becomes overdue — the end of its
-/// tolerance window, the due date when it has none. The one overdue rule: [`PM_OVERDUE_SQL`] and
-/// `analytics::as_of::pm_overdue_at` both read it.
-macro_rules! pm_overdue_from_sql {
-    () => {
-        "COALESCE(po.window_end_at, po.due_at)"
-    };
-}
-pub const PM_OVERDUE_FROM_SQL: &str = pm_overdue_from_sql!();
-
-/// SQL predicate (alias `po`, one bind: now, RFC 3339): pending and past the end of its tolerance
-/// window (the due date when it has none) — the PM page's "overdue".
-pub const PM_OVERDUE_SQL: &str = concat!(
-    "po.status NOT IN ('completed','cancelled','missed') AND po.due_at IS NOT NULL AND ",
-    pm_overdue_from_sql!(),
-    " < ?"
-);
-
-/// SQL predicate (alias `po`, two binds: now, now): pending and due within the next 7 days.
-pub const PM_DUE_NEXT_7D_SQL: &str = "po.status NOT IN ('completed','cancelled','missed') \
-     AND po.due_at IS NOT NULL AND po.due_at >= ? AND po.due_at <= datetime(?, '+7 days')";
-
 pub async fn get_pm_due_metrics(db: &DatabaseConnection) -> AppResult<PmDueMetrics> {
     get_pm_due_metrics_scoped(db, &crate::auth::scope::AccessScope::Everywhere).await
 }
@@ -1404,6 +1383,7 @@ pub async fn get_pm_due_metrics_scoped(
     scope: &crate::auth::scope::AccessScope,
 ) -> AppResult<PmDueMetrics> {
     let as_of = now_rfc3339();
+    let days = PmDays::at(crate::clock::now());
     let visible = occurrence_view_filter(scope);
     let vp = &visible.predicate;
     let with = |mut binds: Vec<sea_orm::Value>| {
@@ -1413,8 +1393,11 @@ pub async fn get_pm_due_metrics_scoped(
     let overdue_row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            format!("SELECT COUNT(*) AS cnt FROM pm_occurrences po WHERE {PM_OVERDUE_SQL} AND {vp}"),
-            with(vec![as_of.clone().into()]),
+            format!(
+                "SELECT COUNT(*) AS cnt FROM pm_occurrences po WHERE {} AND {vp}",
+                days.overdue_sql()
+            ),
+            with(Vec::new()),
         ))
         .await?
         .ok_or_else(|| AppError::Internal(anyhow::anyhow!("pm overdue metric row missing")))?;
@@ -1424,10 +1407,8 @@ pub async fn get_pm_due_metrics_scoped(
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             format!(
-                "SELECT COUNT(*) AS cnt FROM pm_occurrences po
-                 WHERE po.status NOT IN ('completed','cancelled','missed')
-                   AND po.due_at IS NOT NULL
-                   AND date(po.due_at) = date('now') AND {vp}"
+                "SELECT COUNT(*) AS cnt FROM pm_occurrences po WHERE {PM_PENDING_SQL} AND {} AND {vp}",
+                days.due_today_sql()
             ),
             with(Vec::new()),
         ))
@@ -1438,8 +1419,11 @@ pub async fn get_pm_due_metrics_scoped(
     let due_next_row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            format!("SELECT COUNT(*) AS cnt FROM pm_occurrences po WHERE {PM_DUE_NEXT_7D_SQL} AND {vp}"),
-            with(vec![as_of.clone().into(), as_of.clone().into()]),
+            format!(
+                "SELECT COUNT(*) AS cnt FROM pm_occurrences po WHERE {PM_PENDING_SQL} AND {} AND {vp}",
+                days.due_next_sql(7)
+            ),
+            with(Vec::new()),
         ))
         .await?
         .ok_or_else(|| AppError::Internal(anyhow::anyhow!("pm due next metric row missing")))?;
@@ -1648,10 +1632,11 @@ pub async fn get_pm_governance_kpi_report(
     let compliance_numerator = compliance.on_time_count;
     let compliance_denominator = compliance.due_count;
 
-    // Overdue = past the end of the tolerance window (the due date when none): `PM_OVERDUE_SQL`.
+    // Overdue: the one rule of the due pages (`pm::due_day`).
+    let late = PmDays::at(crate::clock::now()).late_sql();
     let mut overdue_sql = format!(
         "SELECT
-            COALESCE(SUM(CASE WHEN po.status NOT IN ('completed','cancelled','missed') AND {PM_OVERDUE_FROM_SQL} < ? THEN 1 ELSE 0 END), 0) AS numerator,
+            COALESCE(SUM(CASE WHEN po.status NOT IN ('completed','cancelled','missed') AND {late} THEN 1 ELSE 0 END), 0) AS numerator,
             COALESCE(SUM(CASE WHEN po.status NOT IN ('completed','cancelled','missed') THEN 1 ELSE 0 END), 0) AS denominator
          FROM pm_occurrences po
          JOIN pm_plans pp ON pp.id = po.pm_plan_id
@@ -1659,7 +1644,7 @@ pub async fn get_pm_governance_kpi_report(
          WHERE po.due_at IS NOT NULL
            AND po.due_at <= ?",
     );
-    let mut overdue_binds: Vec<sea_orm::Value> = vec![as_of.clone().into(), to.clone().into()];
+    let mut overdue_binds: Vec<sea_orm::Value> = vec![to.clone().into()];
     if let Some(pm_plan_id) = input.pm_plan_id {
         overdue_sql.push_str(" AND po.pm_plan_id = ?");
         overdue_binds.push(pm_plan_id.into());
@@ -1811,7 +1796,7 @@ pub async fn get_pm_governance_kpi_report(
             numerator: overdue_numerator,
             denominator: overdue_denominator,
             value_pct: rate_pct(overdue_numerator, overdue_denominator),
-            derivation: "open occurrences past their tolerance window (PM_OVERDUE_SQL) / all open occurrences with due_at <= period end".to_string(),
+            derivation: "open occurrences past their tolerance window (pm::due_day) / all open occurrences with due_at <= period end".to_string(),
         },
         first_pass_completion: PmRateKpi {
             numerator: first_pass_numerator,

@@ -95,6 +95,9 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 
 ### Fixed
 
+- The company's logo prints on documents from a Linux PC too: it was left out there, and the message
+  wrongly said that the picture was too heavy. A picture that cannot be placed now gives the true
+  reason, and the document still prints.
 - Phone: the notification of a new work order is raised by the engine after a synchronisation, so it
   can arrive while the app is in the background (the page's timers stop there), for as long as
   Android keeps the app running and unlocked — possibly only some minutes. The question about

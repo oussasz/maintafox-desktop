@@ -61,6 +61,7 @@ import {
   isSessionUnavailableError,
   isStepUpRequiredError,
 } from "@/utils/errors";
+import { formatDateTime } from "@/utils/format-date";
 import type { SessionInfo } from "@shared/ipc-types";
 
 /**
@@ -122,7 +123,7 @@ function defaultDeviceName(): string {
  * Validate (preview) → confirm org → Activate this device (claim + local persist).
  */
 export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
-  const { t } = useTranslation("auth");
+  const { t, i18n } = useTranslation("auth");
   const navigate = useNavigate();
   const location = useLocation();
   const [loading, setLoading] = useState(true);
@@ -135,6 +136,8 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
   const [runningAppVersion, setRunningAppVersion] = useState<string | undefined>(undefined);
   const [error, setError] = useState<UserFacingActivationError | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
+  /** Why "Revalidate now" changed nothing: the server was not reached, or the check failed. */
+  const [recheckFailure, setRecheckFailure] = useState<"offline" | "failed" | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [reconciling, setReconciling] = useState(false);
   const [preferLoginView, setPreferLoginView] = useState(false);
@@ -395,6 +398,7 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
   const attemptReconciliation = useCallback(
     async (origin: ReconcileOrigin) => {
       if (!isOnlineRef.current) {
+        if (origin === "manual") setRecheckFailure("offline");
         if (origin !== "submit") return;
         setWarning(t("activation.offlineWarning"));
         return;
@@ -404,6 +408,7 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
       reconcilingRef.current = true;
       setReconciling(true);
       setWarning(null);
+      setRecheckFailure(null);
       setStepUpRetry(null);
       setOverdueRefusal(null);
       let reclaimed = false;
@@ -475,6 +480,13 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
             .then(setState)
             .catch(() => undefined);
           return;
+        }
+        if (origin === "manual") {
+          const { code, noAnswer } = err as { code?: string; noAnswer?: boolean };
+          // A denial changes the screen itself.
+          if (code === undefined || !LICENCE_DENIAL_CODES.has(code)) {
+            setRecheckFailure(noAnswer === true ? "offline" : "failed");
+          }
         }
         await recordCheckFailure(err);
       } finally {
@@ -616,7 +628,11 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
   };
 
   useEffect(() => {
-    const onlineHandler = () => setIsOnline(true);
+    const onlineHandler = () => {
+      setIsOnline(true);
+      // The next check may wait for its turn: do not keep saying that the network is missing.
+      setRecheckFailure((failure) => (failure === "offline" ? null : failure));
+    };
     const offlineHandler = () => setIsOnline(false);
     window.addEventListener("online", onlineHandler);
     window.addEventListener("offline", offlineHandler);
@@ -744,12 +760,16 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
       case "denied_offline_grace_expired":
         return {
           title: t("activation.denied.offlineGraceTitle"),
-          body: t("activation.denied.offlineGraceBody"),
+          body: state.last_licence_contact_at
+            ? t("activation.denied.offlineGraceSince", {
+                date: formatDateTime(state.last_licence_contact_at, i18n.language),
+              })
+            : t("activation.denied.offlineGraceBody"),
         };
       default:
         return null;
     }
-  }, [state?.status, t]);
+  }, [state?.status, state?.last_licence_contact_at, i18n.language, t]);
 
   /**
    * Confirms the administrator's identity (the app's step-up dialog and service), then applies
@@ -844,6 +864,9 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
     state?.company_display_name?.trim() ||
     t("activation.fields.notSpecified");
 
+  /** A connected cable says nothing about the network behind it: the failed check does. */
+  const shownOnline = isOnline && recheckFailure !== "offline";
+
   const techRows = [
     ...(error != null
       ? [
@@ -854,7 +877,7 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
         ]
       : []),
     { label: t("activation.diag.status"), value: state?.status ?? "uninitialized" },
-    { label: t("activation.diag.online"), value: isOnline ? "yes" : "no" },
+    { label: t("activation.diag.online"), value: shownOnline ? "yes" : "no" },
     {
       label: t("activation.diag.retryAttempt"),
       value: String(state?.retry_attempt ?? 0),
@@ -909,6 +932,17 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
         </p>
       </AuthAlert>
     ) : null;
+
+  const recheckFailureBlock =
+    recheckFailure === null ? null : recheckFailure === "offline" ? (
+      <AuthAlert tone="warning" title={t("activation.denied.stillOfflineTitle")}>
+        <p>{t("activation.denied.stillOfflineBody")}</p>
+      </AuthAlert>
+    ) : (
+      <AuthAlert tone="warning" title={t("activation.denied.recheckFailedTitle")}>
+        <p>{t("activation.denied.recheckFailedBody")}</p>
+      </AuthAlert>
+    );
 
   const technicalDetails = (
     <ActivationTechnicalDetails
@@ -1030,8 +1064,8 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
             : t("activation.subtitle")}
       </p>
       <div className="mt-3">
-        <AuthStatusChip tone={isOnline ? "ok" : "warn"}>
-          {isOnline ? t("activation.online") : t("activation.offline")}
+        <AuthStatusChip tone={shownOnline ? "ok" : "warn"}>
+          {shownOnline ? t("activation.online") : t("activation.offline")}
         </AuthStatusChip>
       </div>
 
@@ -1191,11 +1225,12 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
               below then lifts the denial once the installed version meets the minimum. */}
           {state?.status === "denied_force_update_required" ? <ForcedUpdatePanel /> : null}
           {errorBlock}
+          {recheckFailureBlock}
           {licenceRefusalBlock}
           <AuthButton
             variant="secondary"
             onClick={() => void attemptReconciliation("manual")}
-            disabled={!isOnline || reconciling}
+            disabled={reconciling}
             loading={reconciling}
           >
             {reconciling ? t("activation.denied.revalidating") : t("activation.denied.revalidate")}

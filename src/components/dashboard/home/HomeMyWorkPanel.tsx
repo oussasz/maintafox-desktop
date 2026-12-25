@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { PersonnelLinkNotice } from "@/components/common/PersonnelLinkNotice";
 import { urgencyTone, useUrgencyScale } from "@/components/common/urgency/use-urgency-scale";
 import { useVisibleDiQueues } from "@/components/di/DiQueueBar";
+import { pmDueDay } from "@/components/pm/pm-model";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useMyPersonnelLink } from "@/hooks/use-my-personnel-link";
 import { useWoOpenRuleText } from "@/lib/wo-open-rule";
@@ -242,7 +243,7 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
                 key: o.id,
                 primary: `${o.plan_code} — ${o.plan_title}`,
                 secondary: o.work_order_code,
-                meta: o.due_at ? formatDate(o.due_at) : undefined,
+                meta: o.due_at ? formatDate(pmDueDay(o.due_at)) : undefined,
                 badge: o.overdue ? t("home.overdueBadge") : undefined,
                 tone: o.overdue ? "danger" : undefined,
                 to: homeLinks.pmOccurrence(o.id),
