@@ -624,6 +624,88 @@ and `session`. Every command needs a session; a person reads only the conversati
 | `msg_preview_retention` | `years` | `RetentionPreview` | `msg.manage` | What a new period would erase, nothing changed |
 | `msg_set_retention` | `years` | `RetentionSetting` | `msg.manage` + step-up | Changes the period; audited |
 
+### Added in 0.9.4 and 0.9.5
+
+Commands registered in `generate_handler!` after version 0.9.3 that had no entry. Auth "Session" means a
+signed-in person; a right named after it is checked by the command. "At the site" means the right is
+checked on the site of the record.
+
+#### Company logo
+
+Module `src-tauri/src/commands/settings.rs`; TS service `src/services/company-logo-service.ts`; stored as the tenant setting `company.logo`.
+
+| Command | Input | Output | Auth | Since | Description |
+|---|---|---|---|---|---|
+| `get_company_logo` | None | `Option<CompanyLogo>` | Session | 0.9.5 | The company logo for the side menu and printed documents; nothing when none is set |
+| `set_company_logo` | `logo: Option<CompanyLogoInput>` | `()` | `adm.settings` | 0.9.5 | Sets, replaces or (`null`) removes the logo |
+
+#### First steps, sign-in and phone
+
+Modules `commands/home.rs`, `commands/auth.rs`, `commands/notifications.rs`; TS `home-service.ts`, `src/mobile/services/own-password.ts`, `src/mobile/lib/phone-notify.ts`.
+
+| Command | Input | Output | Auth | Since | Description |
+|---|---|---|---|---|---|
+| `get_first_steps` | None | `FirstSteps` | Session; the list is filled only with `org.manage` on the whole plant, each step by its own right | 0.9.5 | Which steps of a new plant are done, read from its records |
+| `check_password_change_connection` | None | `ServerReach` | Signed in and still required to change the password | 0.9.5 | Whether the change of a temporary password can reach the server now; changes nothing |
+| `get_own_key_state` | None | `OwnKeyState` | Signed in (also before the password is changed); own state only | 0.9.5 | Whether the server accepted the person's signing key on this device; never the key |
+| `set_phone_order_notice_texts` | `texts: NoticeTexts` | `()` | Session | 0.9.5 | The phone page gives the words of its language for the new-order notification |
+
+#### Preventive maintenance checks
+
+Module `commands/pm.rs`; TS service `src/services/pm-service.ts`.
+
+| Command | Input | Output | Auth | Since | Description |
+|---|---|---|---|---|---|
+| `check_pm_plan_approval` | `planId` | `()` | `pm.approve` at the plan's site | 0.9.5 | Whether this person may approve the plan now (four-eyes); read only, the approval checks again |
+| `check_pm_version_publish` | `versionId` | `()` | `pm.edit` at the plan's site | 0.9.5 | Same for publishing a version |
+
+#### Work orders
+
+Modules `commands/wo.rs`, `commands/qualification.rs`, `commands/finance.rs`; TS `wo-service.ts`, `wo-closeout-service.ts`, `qualification-gate-service.ts`, `finance-cost-service.ts`, `src/mobile/screens/wo/MyTimeSection.tsx`.
+
+| Command | Input | Output | Auth | Since | Description |
+|---|---|---|---|---|---|
+| `correct_labor` | `intervenerId`, `startedAt`, `endedAt?` | `WoIntervener` | `ot.edit` at the site + own labour entry | 0.9.5 | A person corrects the start and end of their own time entry |
+| `complete_closed_wo_coding` | `input: PostCloseCodingInput` | `PostCloseCodingSaved` | `ot.edit` at the site | 0.9.5 | Completes the failure coding of a closed failure order; audited before and after |
+| `list_refused_wo_changes` | None | `RefusedChange[]` | Session; own changes only | 0.9.5 | Starts, pauses and finishes of this person that the server did not accept |
+| `mark_refused_wo_change_read` | `id` | `()` | Session; own changes only | 0.9.5 | Marks one of them as read |
+| `get_wo_start_qualifications` | `woId` | `WoStartQualifications` | `ot.view` + `trn.certify` | 0.9.5 | Assignee and crew as the start of the order will judge their qualifications |
+| `get_late_wo_cost_summary` | None | `LateCostSummary` | `fin.view` | 0.9.4 | Summary of costs that reached work orders late |
+
+#### Local AI assistants (additions)
+
+Modules `commands/ai.rs`, `commands/ai_history.rs`; TS `ai-service.ts`, `ai-history-service.ts`. The failure-coding proposal is switched off in the 0.9.5 screens.
+
+| Command | Input | Output | Auth | Since | Description |
+|---|---|---|---|---|---|
+| `ai_assist` | `request: AiAssistRequest` | `AiAssistOutcome` | `ia.use` | 0.9.4 | Works on a text the person wrote; saves nothing |
+| `ai_structure_wo` | `request: AiStructureWoRequest` | `AiStructureOutcome` | `ia.use` + `ot.view` on the order | 0.9.5 | Proposes failure coding from the order's text, reference values only; saves nothing |
+| `ai_note_accepted_coding` | `woId`, `fields` | `()` | `ia.use` + `ot.edit` on the order | 0.9.5 | Records which saved values were kept suggestions |
+| `ai_list_history_to_structure` | `equipmentId` | `HistoryQueue` | `ia.use` + `eq.view` at the site (order lines: `ot.view`) | 0.9.5 | Uncoded failure lines of one machine |
+| `ai_propose_history_coding` | `request: AiProposeHistoryCodingRequest` | `AiStructureOutcome` | `ia.use` + `eq.view` at the site (order lines: `ot.view`) | 0.9.5 | Proposes the coding of one line; saves nothing |
+
+#### Reliability studies
+
+Module `commands/reliability_study.rs`; TS `reliability-study-service.ts`, `reliability-model-service.ts`.
+
+| Command | Input | Output | Auth | Since | Description |
+|---|---|---|---|---|---|
+| `compute_reliability_spares` | `input: SparesInput` | `SparesResult` | `ram.view` | 0.9.4 | Spare-part quantity; computed, not saved |
+| `compute_reliability_sif` | `input: SifInput` | `SifResult` | `ram.view` | 0.9.4 | Safety instrumented function; computed, not saved |
+| `get_reliability_study_life_diagnostics` | `studyId` | `LifeDiagnostics` | `ram.view` | 0.9.4 | Checks on the life data of a study |
+| `get_reliability_study_report` | `studyId` | `StudyReport` | `ram.view` | 0.9.4 | The study report |
+| `validate_reliability_study` | `studyId`, `expectedRowVersion`, `note?` | `StudyRevision` | `ram.manage` | 0.9.4 | Validates the study as a frozen revision |
+| `open_reliability_study_revision` | `studyId`, `expectedRowVersion` | `ReliabilityStudy` | `ram.manage` | 0.9.4 | Opens the next revision |
+| `list_reliability_study_revisions` | `studyId` | `StudyRevision[]` | `ram.view` | 0.9.4 | Revisions of a study |
+| `get_reliability_study_revision` | `revisionId` | `StudyRevisionReport` | `ram.view` | 0.9.4 | One frozen revision |
+| `check_reliability_study_revision` | `revisionId` | `boolean` or nothing | `ram.view` | 0.9.4 | Whether a revision still matches the study |
+| `evaluate_reliability_availability_markov` | `input: MarkovModelSpec` | `MarkovModelResult` | `ram.view` | 0.9.5 | Markov availability model; computed, not saved |
+| `simulate_reliability_redundancy` | `input: PetriModelSpec` | `PetriResult` | `ram.view` | 0.9.5 | Redundancy simulation; computed, not saved |
+| `save_reliability_study_availability_models` | `input: SaveAvailabilityModelsInput` | `SystemModel` | `ram.analyze` | 0.9.5 | Saves or removes the Markov and Petri models of a study |
+| `save_reliability_study_sif` | `input: SaveStudySifInput` | `SystemModel` | `ram.analyze` | 0.9.5 | Computes and saves, or removes, the safety function of a study |
+
+---
+
 ## Command Summary
 
 | Command | Rust handler | Auth required | AppState fields used | TypeScript service |
