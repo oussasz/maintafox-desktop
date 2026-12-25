@@ -241,6 +241,7 @@
     "ready": "Prête",
     "overdue": "En retard",
     "toClose": "Terminé, à clôturer",
+    "outsideWindow": "Hors délai",
     "dueAtReading": "À {{value}} au compteur",
     "lastSeenOn": "Dernière fois le {{date}}",
     "followUps": "Suites",

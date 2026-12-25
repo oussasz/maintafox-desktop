@@ -37,6 +37,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useFormatters } from "@/hooks/use-formatters";
 import type { CommitBreakIn } from "@shared/ipc-types";
 
 type FrozenWeekBreakInDialogProps = {
@@ -57,6 +58,7 @@ export function FrozenWeekBreakInDialog({
   onConfirm,
 }: FrozenWeekBreakInDialogProps) {
   const { t, i18n } = useTranslation("planning");
+  const { formatDate } = useFormatters();
   const reasons = useBreakInReasons(open);
   const [reason, setReason] = useState("");
   const [approverUserId, setApproverUserId] = useState<number | null>(null);
@@ -90,7 +92,7 @@ export function FrozenWeekBreakInDialog({
           <DialogTitle>{t("frozenWeek.title")}</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-text-secondary">
-          {t("frozenWeek.hint", { week: weekStart ?? "—" })}
+          {t("frozenWeek.hint", { week: formatDate(weekStart) })}
         </p>
         <div className="space-y-3">
           <div>

@@ -88,6 +88,17 @@ export function filterPlans(
   });
 }
 
+/**
+ * Work done on its order, the order not yet closed: the line says "to close", not the stored state,
+ * and no status filter ("ready to plan"…) counts it.
+ */
+export function isToClose(occ: Pick<PmOccurrence, "status" | "work_finished">): boolean {
+  return (
+    Boolean(occ.work_finished) &&
+    (PM_ACTIVE_OCCURRENCE_STATUSES as readonly string[]).includes(occ.status)
+  );
+}
+
 export function filterDueOccurrences(
   occurrences: PmOccurrence[],
   opts: {
@@ -101,7 +112,7 @@ export function filterDueOccurrences(
   const active = new Set<string>(PM_ACTIVE_OCCURRENCE_STATUSES);
   return occurrences.filter((o) => {
     if (!active.has(o.status)) return false;
-    if (opts.status && o.status !== opts.status) return false;
+    if (opts.status && (isToClose(o) || o.status !== opts.status)) return false;
     if (opts.strategy && (o.strategy_type ?? "") !== opts.strategy) return false;
     if (!matchesDueWindow(o, opts.dueWindow)) return false;
     if (!q) return true;
@@ -127,7 +138,7 @@ export function filterCalendarOccurrences(
   const q = opts.search.trim().toLowerCase();
   return occurrences.filter((o) => {
     if (!o.due_at) return false;
-    if (opts.status && o.status !== opts.status) return false;
+    if (opts.status && (isToClose(o) || o.status !== opts.status)) return false;
     if (opts.strategy && (o.strategy_type ?? "") !== opts.strategy) return false;
     if (!q) return true;
     return (
@@ -148,8 +159,9 @@ export function calendarOccurrenceTone(occ: PmOccurrence, now = new Date()): PmC
   if (occ.status === "completed") return "completed";
   if (occ.status === "missed" || occ.status === "cancelled") return "muted";
   const dueDay = pmDueDay(occ.due_at);
-  // Work finished and waiting for the closing is not coloured as due.
-  if (!dueDay || !ACTIVE_SET.has(occ.status) || occ.work_finished) return "pipeline";
+  // Work finished and waiting for the closing is done: neither due nor still to come.
+  if (occ.work_finished) return "completed";
+  if (!dueDay || !ACTIVE_SET.has(occ.status)) return "pipeline";
   // Overdue = past its last day on time: the same rule as the PM page KPI and the backend.
   if (matchesDueWindow(occ, "overdue", now)) return "overdue";
   // Due today, or past its due day but still inside its tolerance window: due, not yet late.

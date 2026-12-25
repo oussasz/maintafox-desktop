@@ -2471,8 +2471,8 @@ async fn finished_work_waiting_for_the_closing_is_not_a_late_pm() {
     let wo_id = occ.linked_work_order_id.expect("linked OT");
     db.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
-        "UPDATE pm_occurrences SET due_at = '2026-01-05T00:00:00Z', window_start_at = NULL, \
-         window_end_at = NULL, created_at = '2026-01-01T00:00:00Z' WHERE id = ?",
+        "UPDATE pm_occurrences SET due_at = '2026-01-05T00:00:00Z', window_start_at = '2026-01-03T00:00:00Z', \
+         window_end_at = '2026-01-05T23:59:59Z', created_at = '2026-01-01T00:00:00Z' WHERE id = ?",
         [occ.id.into()],
     ))
     .await
@@ -2494,17 +2494,61 @@ async fn finished_work_waiting_for_the_closing_is_not_a_late_pm() {
         pm_plan_id: Some(occ.pm_plan_id),
     };
 
-    // Still to do, then finished and waiting for the closing.
-    for (status, finished_at, late) in [("in_progress", None, 1), ("completed", Some("2026-01-20T10:00:00Z"), 0)] {
+    // Still to do; finished with no actual end; finished late (walk 6: the closing was still to
+    // come and the late visit left the count, so the figure went up); finished inside its day.
+    for (status, finished_at, actual_end, late, due, late_count, on_time) in [
+        ("in_progress", None, None, 1, 1, 0, 0),
+        ("completed", Some("2026-01-20T10:00:00Z"), None, 0, 0, 0, 0),
+        (
+            "completed",
+            Some("2026-01-20T10:00:00Z"),
+            Some("2026-01-20T10:00:00Z"),
+            0,
+            1,
+            1,
+            0,
+        ),
+        (
+            "completed",
+            Some("2026-01-20T10:00:00Z"),
+            Some("2026-01-05T10:00:00Z"),
+            0,
+            1,
+            0,
+            1,
+        ),
+    ] {
         set_order_status(&db, wo_id, status, finished_at).await;
+        db.execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE work_orders SET actual_end = ? WHERE id = ?",
+            [actual_end.map(str::to_string).into(), wo_id.into()],
+        ))
+        .await
+        .expect("actual end");
         let metrics = queries::get_pm_due_metrics(&db).await.expect("metrics");
         assert_eq!(metrics.overdue_count, late, "{status}");
+        assert_eq!(
+            metrics.ready_for_scheduling_count,
+            i64::from(status == "in_progress"),
+            "{status}: finished work is not ready to plan"
+        );
         let read = queries::get_pm_occurrence_by_id(&db, occ.id).await.expect("occurrence");
         assert_eq!(read.work_finished, late == 0, "{status}");
+        let line = match (late_count, on_time) {
+            (1, _) => Some("late"),
+            (_, 1) => Some("on_time"),
+            _ => None,
+        };
+        assert_eq!(read.timing_status.as_deref(), line, "{status} {actual_end:?}");
         let compliance = crate::pm::compliance::get_pm_compliance(&db, january())
             .await
             .expect("compliance");
-        assert_eq!(compliance.due_count, late, "{status}: judged only at the closing");
+        assert_eq!(
+            (compliance.due_count, compliance.late_count, compliance.on_time_count),
+            (due, late_count, on_time),
+            "{status} {actual_end:?}"
+        );
         let now = crate::analytics::as_of::pm_overdue_at(&db, chrono::Utc::now(), None)
             .await
             .expect("overdue now");
@@ -2514,6 +2558,23 @@ async fn finished_work_waiting_for_the_closing_is_not_a_late_pm() {
             .expect("overdue then");
         assert_eq!(before, 1, "{status}: the work was not done yet on 10 January");
     }
+
+    // The closing stores the judgement the line already showed.
+    let before = crate::pm::compliance::get_pm_compliance(&db, january())
+        .await
+        .expect("before closing");
+    set_order_status(&db, wo_id, "closed", Some("2026-01-20T10:00:00Z")).await;
+    crate::pm::generation_control::on_work_order_closed_for_pm(&db, wo_id, Some(1)).await;
+    let closed = queries::get_pm_occurrence_by_id(&db, occ.id).await.expect("closed");
+    assert_eq!(closed.status, "completed");
+    assert_eq!(closed.timing_status.as_deref(), Some("on_time"));
+    let after = crate::pm::compliance::get_pm_compliance(&db, january())
+        .await
+        .expect("after closing");
+    assert_eq!(
+        (after.on_time_count, after.late_count),
+        (before.on_time_count, before.late_count)
+    );
 }
 
 #[test]

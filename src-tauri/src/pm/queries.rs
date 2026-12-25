@@ -1226,7 +1226,21 @@ pub async fn get_pm_occurrence_by_id(db: &impl ConnectionTrait, occurrence_id: i
             entity: "pm_occurrence".to_string(),
             id: occurrence_id.to_string(),
         })?;
-    decode_pm_occurrence_row(&row)
+    let mut occurrence = decode_pm_occurrence_row(&row)?;
+    judge_finished_work(db, &mut occurrence).await?;
+    Ok(occurrence)
+}
+
+/// A line of finished work not yet closed carries the judgement the closing will store
+/// (`compliance::finished_work_timing`).
+async fn judge_finished_work(db: &impl ConnectionTrait, occurrence: &mut PmOccurrence) -> AppResult<()> {
+    if occurrence.work_finished {
+        let timing = crate::pm::compliance::finished_work_timing(db, occurrence.id, crate::clock::now()).await?;
+        if let Some(timing) = timing {
+            occurrence.timing_status = Some(timing.to_string());
+        }
+    }
+    Ok(())
 }
 
 pub(crate) async fn occurrence_exists(
@@ -1372,7 +1386,11 @@ pub async fn list_pm_occurrences_scoped(
     let rows = db
         .query_all(Statement::from_sql_and_values(DbBackend::Sqlite, &sql, binds))
         .await?;
-    rows.iter().map(decode_pm_occurrence_row).collect()
+    let mut occurrences: Vec<PmOccurrence> = rows.iter().map(decode_pm_occurrence_row).collect::<AppResult<_>>()?;
+    for occurrence in &mut occurrences {
+        judge_finished_work(db, occurrence).await?;
+    }
+    Ok(occurrences)
 }
 
 /// SQL predicate (alias `po`): an occurrence still to do (not completed, cancelled or missed).
@@ -1438,7 +1456,10 @@ pub async fn get_pm_due_metrics_scoped(
     let ready_row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            format!("SELECT COUNT(*) AS cnt FROM pm_occurrences po WHERE po.status = 'ready_for_scheduling' AND {vp}"),
+            format!(
+                "SELECT COUNT(*) AS cnt FROM pm_occurrences po WHERE po.status = 'ready_for_scheduling' \
+                 AND NOT {PM_WORK_FINISHED_SQL} AND {vp}"
+            ),
             with(Vec::new()),
         ))
         .await?
@@ -2791,10 +2812,20 @@ async fn occurrence_meter_reading(db: &DatabaseConnection, occurrence: &PmOccurr
         return Ok(None);
     };
     let raw: String = row.try_get("", "trigger_definition_json")?;
-    let Ok(Value::Object(trigger)) = serde_json::from_str::<Value>(&raw) else {
+    meter_reading_of(db, &raw, occurrence.strategy_type.as_deref(), occurrence.equipment_id).await
+}
+
+/// The lifetime reading of the meter a plan version's trigger names, on one asset.
+pub(crate) async fn meter_reading_of(
+    db: &impl ConnectionTrait,
+    trigger_definition_json: &str,
+    strategy_type: Option<&str>,
+    equipment_id: Option<i64>,
+) -> AppResult<Option<f64>> {
+    let Ok(Value::Object(trigger)) = serde_json::from_str::<Value>(trigger_definition_json) else {
         return Ok(None);
     };
-    let spec = if occurrence.strategy_type.as_deref() == Some("meter") {
+    let spec = if strategy_type == Some("meter") {
         Some(trigger.clone())
     } else {
         trigger.get("meter").and_then(Value::as_object).cloned()
@@ -2802,7 +2833,7 @@ async fn occurrence_meter_reading(db: &DatabaseConnection, occurrence: &PmOccurr
     let Some(spec) = spec else {
         return Ok(None);
     };
-    Ok(crate::pm::generation::resolve_meter(db, &spec, occurrence.equipment_id)
+    Ok(crate::pm::generation::resolve_meter(db, &spec, equipment_id)
         .await?
         .map(|m| m.lifetime))
 }
@@ -2959,14 +2990,9 @@ pub async fn execute_pm_occurrence(
         // The day the work ended (the order's actual end, else this recording), against the
         // window's days, on this PC's days. Stored with the execution: a PC that receives it
         // keeps this judgement.
-        let days = match occurrence.window_end_at {
-            Some(_) => {
-                crate::pm::due_day::PmDays::at(crate::clock::now())
-                    .timing_days_of(db, occurrence.id, work_ended_at.as_deref().unwrap_or(&executed_at))
-                    .await?
-            }
-            None => None,
-        };
+        let days = crate::pm::due_day::PmDays::at(crate::clock::now())
+            .timing_days_of(db, occurrence.id, work_ended_at.as_deref().unwrap_or(&executed_at))
+            .await?;
         let meter = (occurrence.window_start_meter, occurrence.window_end_meter);
         let timing = crate::pm::schedule::classify_timing(meter, reading, days);
         (reading, timing.map(str::to_string))

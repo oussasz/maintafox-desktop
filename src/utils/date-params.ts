@@ -4,7 +4,7 @@
  * calendar days); the screens show them in the reader's language and time zone.
  */
 
-import { formatDateTime, formatNumber } from "@/utils/formatters";
+import { formatDate, formatDateTime, formatNumber } from "@/utils/formatters";
 
 /** Parameters holding an instant (stored UTC timestamp): shown as local date and time. */
 export const DATE_TIME_PARAMS: ReadonlySet<string> = new Set([
@@ -63,6 +63,16 @@ export const NUMBER_PARAMS: ReadonlySet<string> = new Set([
   "threshold_qty",
 ]);
 
+/**
+ * Parameters of planning refusals holding a calendar day or a stored time. Their names also serve
+ * other values (`day` is a weekday number for timetables): only a value shaped as a date is shown
+ * as one.
+ */
+const DAY_OR_TIME_PARAMS: ReadonlySet<string> = new Set(["week_start", "day", "start", "end"]);
+
+const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const STORED_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/;
+
 /** A decimal number as the backend sends it. */
 const PLAIN_DECIMAL = /^-?\d+(?:\.\d+)?$/;
 
@@ -104,6 +114,14 @@ export function localizeDateTimeParams(
       if (PLAIN_DECIMAL.test(text)) {
         const sent = text.split(".")[1]?.length ?? 0;
         out[name] = formatNumber(Number(text), locale, { maximumFractionDigits: sent });
+      }
+      continue;
+    }
+    if (DAY_OR_TIME_PARAMS.has(name)) {
+      if (CALENDAR_DAY.test(value)) out[name] = formatDate(value, locale);
+      else if (STORED_TIME.test(value)) {
+        const moment = storedInstant(value);
+        if (moment) out[name] = formatDateTime(moment, locale);
       }
       continue;
     }

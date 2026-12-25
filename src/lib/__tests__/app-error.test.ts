@@ -9,6 +9,7 @@ import {
   describeAppError,
   gateSentenceText,
 } from "@/lib/app-error";
+import { formatDate } from "@/utils/formatters";
 import { P } from "@shared/rbac/permissions.generated";
 
 describe("describeAppError", () => {
@@ -63,8 +64,11 @@ describe("appErrorReason", () => {
     const reason = appErrorReason(err);
     expect(reason).not.toBe(describeAppError(err).title);
     expect(reason).not.toContain("PLANNING_WEEK_FROZEN");
+    // Walk 6: the toast read "2027-01-03"; the day is written as the reader writes dates.
+    const day = formatDate("2026-05-04", (i18n.resolvedLanguage ?? "").split("-")[0] ?? "");
+    expect(day).not.toBe("2026-05-04");
     expect(reason).toBe(
-      String(i18n.t("training:errors.PLANNING_WEEK_FROZEN", { week_start: "2026-05-04" })),
+      String(i18n.t("training:errors.PLANNING_WEEK_FROZEN", { week_start: day })),
     );
   });
 

@@ -691,6 +691,81 @@ pub(crate) mod tests {
         );
     }
 
+    /// Walk 6: 0.5 h typed at completion read 46 h once closed, and a 2-minute job closed three
+    /// days later read 51.8 h.
+    #[tokio::test]
+    async fn the_closing_keeps_the_typed_duration_else_start_to_actual_end() {
+        let db = setup().await;
+        let actor = admin_id(&db).await;
+        let verifier = create_second_user(&db).await;
+        for (typed, expected) in [(Some(0.5), 0.5), (None, 0.03)] {
+            let (wo_id, _) = create_wo_in_progress(&db).await;
+            labor::add_labor_entry(
+                &db,
+                AddLaborInput {
+                    wo_id,
+                    intervener_id: actor,
+                    skill_id: None,
+                    started_at: Some("2026-04-10T08:00:00Z".into()),
+                    ended_at: Some("2026-04-10T08:02:00Z".into()),
+                    hours_worked: Some(0.03),
+                    hourly_rate: Some(50.0),
+                    notes: None,
+                },
+            )
+            .await
+            .expect("labour");
+            parts::confirm_no_parts_used(&db, wo_id, actor).await.expect("no parts");
+            let rv = seed_rams_for_complete(&db, wo_id).await;
+            db.execute(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                "UPDATE work_orders SET actual_start = '2026-04-10T08:00:00Z' WHERE id = ?",
+                [wo_id.into()],
+            ))
+            .await
+            .expect("start");
+            let wo = execution::complete_wo_mechanically(
+                &db,
+                WoMechCompleteInput {
+                    wo_id,
+                    actor_id: actor,
+                    expected_row_version: rv,
+                    actual_end: Some("2026-04-10T08:02:00Z".into()),
+                    actual_duration_hours: typed,
+                    conclusion: None,
+                },
+            )
+            .await
+            .expect("complete");
+            let (_, wo) = closeout::save_verification(
+                &db,
+                SaveVerificationInput {
+                    wo_id,
+                    verified_by_id: verifier,
+                    result: "pass".into(),
+                    return_to_service_confirmed: true,
+                    recurrence_risk_level: Some("low".into()),
+                    notes: None,
+                    expected_row_version: wo.row_version,
+                },
+            )
+            .await
+            .expect("verify");
+            let closed = closeout::close_wo(
+                &db,
+                WoCloseInput {
+                    wo_id,
+                    actor_id: actor,
+                    expected_row_version: wo.row_version,
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("close");
+            assert_eq!(closed.actual_duration_hours, Some(expected), "typed {typed:?}");
+        }
+    }
+
     // ═══════════════════════════════════════════════════════════════════════
     // V4 — Reopen from closed: inside the window only, evidence preserved
     // ═══════════════════════════════════════════════════════════════════════

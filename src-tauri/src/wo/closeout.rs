@@ -1964,8 +1964,7 @@ pub async fn close_wo(db: &DatabaseConnection, input: WoCloseInput) -> AppResult
                           FROM work_order_interveners WHERE work_order_id = ?), 0.0) AS labor_cost, \
                 COALESCE((SELECT SUM(quantity_used * COALESCE(unit_cost, 0.0)) \
                           FROM work_order_parts WHERE work_order_id = ?), 0.0) AS parts_cost, \
-                COALESCE(wo.service_cost_input, 0.0) AS service_cost, \
-                wo.actual_start \
+                COALESCE(wo.service_cost_input, 0.0) AS service_cost \
              FROM work_orders wo WHERE wo.id = ?",
             [input.wo_id.into(), input.wo_id.into(), input.wo_id.into()],
         ))
@@ -1986,26 +1985,23 @@ pub async fn close_wo(db: &DatabaseConnection, input: WoCloseInput) -> AppResult
         .map_err(|e| decode_err("service_cost", e))?;
     let total_cost = labor_cost + parts_cost + service_cost;
 
-    let actual_start: Option<String> = cost_row
-        .try_get::<Option<String>>("", "actual_start")
-        .map_err(|e| decode_err("actual_start", e))?;
-
     let now = now_utc_z();
 
-    // Compute actual_duration_hours from actual_start to now
-    let actual_duration_hours: Option<f64> = if actual_start.is_some() {
-        let dur_row = txn
-            .query_one(Statement::from_sql_and_values(
-                DbBackend::Sqlite,
-                "SELECT ROUND((JULIANDAY(?) - JULIANDAY(actual_start)) * 24, 2) AS dur \
-                 FROM work_orders WHERE id = ? AND actual_start IS NOT NULL",
-                [now.clone().into(), input.wo_id.into()],
-            ))
-            .await?;
-        dur_row.and_then(|r| r.try_get::<Option<f64>>("", "dur").ok().flatten())
-    } else {
-        None
-    };
+    // The duration is the one typed at completion. Without one it runs from the actual start to
+    // the actual end of the work, never to the closing.
+    let actual_duration_hours: Option<f64> = txn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT CASE WHEN julianday(actual_end) >= julianday(actual_start) \
+                    THEN ROUND((julianday(actual_end) - julianday(actual_start)) * 24, 2) END AS dur \
+             FROM work_orders WHERE id = ?",
+            [input.wo_id.into()],
+        ))
+        .await?
+        .map(|r| r.try_get::<Option<f64>>("", "dur"))
+        .transpose()
+        .map_err(|e| decode_err("actual_duration_hours", e))?
+        .flatten();
 
     // ── Final UPDATE ──────────────────────────────────────────────────────
     let closed_status_id = resolve_status_id(&txn, "closed").await?;
@@ -2029,7 +2025,7 @@ pub async fn close_wo(db: &DatabaseConnection, input: WoCloseInput) -> AppResult
                 parts_cost = ?, \
                 service_cost = ?, \
                 total_cost = ?, \
-                actual_duration_hours = COALESCE(?, actual_duration_hours), \
+                actual_duration_hours = COALESCE(actual_duration_hours, ?), \
                 closeout_validation_passed = 1, \
                 closeout_validation_profile_id = ?, \
                 no_downtime_attestation = ?, \

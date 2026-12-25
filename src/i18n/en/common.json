@@ -258,6 +258,10 @@
     "loadingOlder": "Loading…"
   },
   "resourceTimeline": {
+    "period": {
+      "incomplete": "Enter a complete date (dd/mm/yyyy). The period shown does not change.",
+      "reversed": "The end of the period is before its start. The period shown does not change."
+    },
     "loading": "Loading timeline…",
     "empty": "No resources in this horizon.",
     "zoomIn": "Zoom in",

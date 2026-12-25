@@ -114,6 +114,36 @@ describe("PmDueQueueView", () => {
     expect(within(row).getByText("Overdue")).toBeInTheDocument();
   });
 
+  it("says on the line that finished work still to close ran past its window", () => {
+    // Walk 6: the visit of 04/01 done late, its order not closed: the line said "to close" alone.
+    renderQueue([
+      occ({
+        id: 1,
+        plan_code: "PM-LATE",
+        status: "in_progress",
+        due_at: "2020-01-04T00:00:00Z",
+        work_finished: true,
+        timing_status: "late",
+      }),
+      occ({
+        id: 2,
+        plan_code: "PM-ONTIME",
+        status: "in_progress",
+        work_finished: true,
+        timing_status: "on_time",
+      }),
+    ]);
+    const late = within(screen.getByText("PM-LATE").closest("tr") as HTMLElement);
+    expect(late.getByText("Done, to close")).toBeInTheDocument();
+    expect(late.getByText("Late")).toBeInTheDocument();
+    expect(late.queryByText("Overdue")).not.toBeInTheDocument();
+    // Done work is not also shown by its stored state ("Ready to plan", "In progress").
+    expect(late.queryByText("In progress")).not.toBeInTheDocument();
+    const onTime = within(screen.getByText("PM-ONTIME").closest("tr") as HTMLElement);
+    expect(onTime.getByText("Done, to close")).toBeInTheDocument();
+    expect(onTime.queryByText("Late")).not.toBeInTheDocument();
+  });
+
   it("shows a meter-due occurrence by its reading", () => {
     renderQueue([occ({ due_at: null, due_meter_value: 1250, linked_work_order_code: null })]);
     expect(screen.getByText(/At 1[\s,.]?250 on the meter/)).toBeInTheDocument();

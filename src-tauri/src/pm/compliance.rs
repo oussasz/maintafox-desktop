@@ -9,7 +9,10 @@
 //! - **Outcome known**: the work was done, or its window has closed (end of window, else the end
 //!   of the due day) by `now`, both as calendar days of this PC (`pm::due_day`). Work still
 //!   inside its window is `pending` and left out: it cannot
-//!   be judged yet. So is finished work whose order is not closed yet: it is judged at the closing.
+//!   be judged yet.
+//! - **Finished, not closed**: work whose order is done and not yet closed is judged at once on the
+//!   order's actual end ([`finished_work_timing`]); the closing then stores that result. Without an
+//!   actual end (or with one in the future) it is judged at the closing.
 //! - **Within the window**: the completion is `on_time` (`pm::schedule`). Work done before the
 //!   window opens (`early`) or after it closes (`late`) is not compliant; an occurrence whose
 //!   window closed without work is `not_done`.
@@ -26,6 +29,7 @@ use serde::Serialize;
 use crate::errors::{AppError, AppResult};
 use crate::pm::domain::{PmComplianceInput, PmComplianceReport};
 use crate::pm::due_day::{timing_days, PmDays, PM_WORK_FINISHED_SQL};
+use crate::pm::queries::PM_PENDING_SQL;
 use crate::pm::schedule::{classify_timing, compliance_pct, rfc3339};
 use crate::wo::access::ScopeSql;
 
@@ -82,16 +86,7 @@ pub async fn compliance_between_visible(
     criticality_code: Option<&str>,
     visible: &ScopeSql,
 ) -> AppResult<PmComplianceReport> {
-    let rows = judged_occurrences(
-        db,
-        from,
-        to.min(now),
-        &PmDays::at(now),
-        scope,
-        criticality_code,
-        visible,
-    )
-    .await?;
+    let rows = judged_occurrences(db, from, to.min(now), now, scope, criticality_code, visible).await?;
     let (mut on_time, mut early, mut late, mut not_done, mut pending) = (0_i64, 0_i64, 0_i64, 0_i64, 0_i64);
     for row in &rows {
         match row.outcome {
@@ -138,31 +133,89 @@ struct JudgedOccurrence {
     team_name: Option<String>,
 }
 
-/// The occurrences due in `[from, until)` matching the filters, each judged on the days of
-/// `calendar`: work done keeps the judgement recorded with it; without one, and for work not done,
+fn outcome_of(timing: Option<&str>) -> Outcome {
+    match timing {
+        Some("on_time") => Outcome::OnTime,
+        Some("early") => Outcome::Early,
+        Some("late") => Outcome::Late,
+        _ => Outcome::NotDone,
+    }
+}
+
+/// `on_time` | `early` | `late` of an occurrence whose order's work is done and not yet closed:
+/// judged on the order's actual end against the window, as the closing will store it (a meter
+/// window on the meter's reading). `None`: not such an occurrence, or no actual end to judge on.
+pub async fn finished_work_timing(
+    db: &impl ConnectionTrait,
+    occurrence_id: i64,
+    now: DateTime<Utc>,
+) -> AppResult<Option<&'static str>> {
+    let sql = format!(
+        "SELECT po.window_start_meter, po.window_end_meter, {days}, pv.trigger_definition_json,
+                pp.strategy_type,
+                COALESCE(po.equipment_id, CASE WHEN pp.asset_scope_type = 'equipment' THEN pp.asset_scope_id END)
+                    AS equipment_id
+         FROM pm_occurrences po
+         JOIN pm_plans pp ON pp.id = po.pm_plan_id
+         JOIN pm_plan_versions pv ON pv.id = po.plan_version_id
+         JOIN work_orders done_wo ON done_wo.id = po.linked_work_order_id
+         WHERE po.id = ? AND {PM_PENDING_SQL} AND {PM_WORK_FINISHED_SQL}
+           AND datetime(done_wo.actual_end) <= datetime(?)",
+        days = PmDays::at(now).timing_columns_sql("done_wo.actual_end"),
+    );
+    let Some(row) = db
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            sql,
+            [occurrence_id.into(), rfc3339(now).into()],
+        ))
+        .await?
+    else {
+        return Ok(None);
+    };
+    let meter: (Option<f64>, Option<f64>) = (
+        row.try_get("", "window_start_meter")?,
+        row.try_get("", "window_end_meter")?,
+    );
+    let reading = if meter.0.is_some() || meter.1.is_some() {
+        let trigger: String = row.try_get("", "trigger_definition_json")?;
+        let strategy: Option<String> = row.try_get("", "strategy_type")?;
+        crate::pm::queries::meter_reading_of(db, &trigger, strategy.as_deref(), row.try_get("", "equipment_id")?)
+            .await?
+    } else {
+        None
+    };
+    Ok(classify_timing(meter, reading, timing_days(&row)?))
+}
+
+/// The occurrences due in `[from, until)` matching the filters, each judged on the PC's days at
+/// `now`: work done keeps the judgement recorded with it; without one, and for work not done,
 /// the window closes at the end of its last day.
 async fn judged_occurrences(
     db: &impl ConnectionTrait,
     from: DateTime<Utc>,
     until: DateTime<Utc>,
-    calendar: &PmDays,
+    now: DateTime<Utc>,
     scope: ComplianceScope,
     criticality_code: Option<&str>,
     visible: &ScopeSql,
 ) -> AppResult<Vec<JudgedOccurrence>> {
+    let calendar = PmDays::at(now);
     // The day the work was done: the execution's, else the completion's.
     let done_at = "COALESCE(done.executed_at,
                     CASE WHEN po.status = 'completed' THEN COALESCE(
                         (SELECT MIN(t.transitioned_at) FROM pm_occurrence_transitions t
                          WHERE t.pm_occurrence_id = po.id AND t.to_status = 'completed'),
                         po.updated_at) END)";
-    // Finished work of an order not yet closed is judged at the closing, not "not done".
+    // Finished work of an order not yet closed is never "not done": it is judged on its actual
+    // end below, else at the closing.
     let closed = format!(
         "({}) AND (po.status = 'missed' OR NOT {PM_WORK_FINISHED_SQL})",
         calendar.late_sql()
     );
     let mut sql = format!(
-        "SELECT po.window_start_meter, po.window_end_meter, {days}, ({closed}) AS window_closed,
+        "SELECT po.id AS occurrence_id, ({PM_PENDING_SQL} AND {PM_WORK_FINISHED_SQL}) AS work_finished,
+                po.window_start_meter, po.window_end_meter, {days}, ({closed}) AS window_closed,
                 done.timing_status, done.meter_reading,
                 eq.installed_at_node_id AS node_id, pp.assigned_team_id AS team_id, tm.name AS team_name
          FROM pm_occurrences po
@@ -207,6 +260,19 @@ async fn judged_occurrences(
         let team_name: Option<String> = row.try_get("", "team_name")?;
         let done_day: Option<String> = row.try_get("", "done_day")?;
         if done_day.is_none() {
+            let finished: i64 = row.try_get("", "work_finished")?;
+            if finished == 1 {
+                let id: i64 = row.try_get("", "occurrence_id")?;
+                if let Some(timing) = finished_work_timing(db, id, now).await? {
+                    out.push(JudgedOccurrence {
+                        outcome: outcome_of(Some(timing)),
+                        node_id,
+                        team_id,
+                        team_name,
+                    });
+                    continue;
+                }
+            }
             let closed: i64 = row.try_get("", "window_closed")?;
             out.push(JudgedOccurrence {
                 outcome: if closed == 1 {
@@ -232,14 +298,8 @@ async fn judged_occurrences(
                 classify_timing(meter, reading, timing_days(row)?).map(str::to_string)
             }
         };
-        let outcome = match timing.as_deref() {
-            Some("on_time") => Outcome::OnTime,
-            Some("early") => Outcome::Early,
-            Some("late") => Outcome::Late,
-            _ => Outcome::NotDone,
-        };
         out.push(JudgedOccurrence {
-            outcome,
+            outcome: outcome_of(timing.as_deref()),
             node_id,
             team_id,
             team_name,
@@ -305,7 +365,7 @@ pub async fn compliance_breakdown(
     scope: ComplianceScope,
 ) -> AppResult<PmComplianceBreakdown> {
     let everywhere = ScopeSql::everywhere();
-    let rows = judged_occurrences(db, from, to.min(now), &PmDays::at(now), scope, None, &everywhere).await?;
+    let rows = judged_occurrences(db, from, to.min(now), now, scope, None, &everywhere).await?;
     let mut site_of_node: BTreeMap<i64, Option<(i64, String)>> = BTreeMap::new();
     for node in rows.iter().filter_map(|r| r.node_id) {
         if site_of_node.contains_key(&node) {

@@ -7,7 +7,8 @@
 //!   device recorded as taken off, not settled here, is reported and not counted as verified.
 //! - Parts: each planned line with an article, in stock units (`work_order_parts` quantities are
 //!   kept in the article's stock unit; a PM version lists quantities in stock units), against what
-//!   is reserved for it and what is available in stock. Lines not used are not counted; a line
+//!   is reserved for it and what is available in stock. What was already issued, or received for
+//!   the line (a hors-stock part, never in the store), is no longer needed. Lines not used are not counted; a line
 //!   without an article or without a quantity is reported, never counted against stock.
 
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
@@ -245,6 +246,7 @@ async fn work_order_part_needs(db: &impl ConnectionTrait, wo_id: i64) -> AppResu
             DbBackend::Sqlite,
             "SELECT wop.article_id, COALESCE(a.article_code, wop.article_ref, '') AS label, \
                     wop.quantity_planned AS planned, COALESCE(wop.quantity_issued, 0.0) AS issued, \
+                    COALESCE(wop.non_stock_received_qty, 0.0) AS received, \
                     COALESCE(wop.quantity_reserved, 0.0) AS reserved, wop.is_required \
                FROM work_order_parts wop LEFT JOIN articles a ON a.id = wop.article_id \
               WHERE wop.work_order_id = ? AND wop.consumption_status NOT IN ('not_used', 'cancelled') \
@@ -257,12 +259,13 @@ async fn work_order_part_needs(db: &impl ConnectionTrait, wo_id: i64) -> AppResu
         .map(|r| {
             let planned: f64 = r.try_get("", "planned").map_err(|e| decode_err("planned", e))?;
             let issued: f64 = r.try_get("", "issued").map_err(|e| decode_err("issued", e))?;
+            let received: f64 = r.try_get("", "received").map_err(|e| decode_err("received", e))?;
             let reserved: f64 = r.try_get("", "reserved").map_err(|e| decode_err("reserved", e))?;
             Ok(PartNeed {
                 article_id: r.try_get("", "article_id").map_err(|e| decode_err("article_id", e))?,
                 label: r.try_get("", "label").map_err(|e| decode_err("label", e))?,
-                // What is already issued is no longer needed from stock or reservations.
-                needed: Some((planned - issued).max(0.0)),
+                // What is issued or received for the line is no longer needed from stock.
+                needed: Some((planned - issued - received).max(0.0)),
                 reserved: (reserved - issued).max(0.0),
                 required: r
                     .try_get::<i64>("", "is_required")

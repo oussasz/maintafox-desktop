@@ -258,6 +258,10 @@
     "loadingOlder": "Chargement…"
   },
   "resourceTimeline": {
+    "period": {
+      "incomplete": "Saisissez une date complète (jj/mm/aaaa). La période affichée ne change pas.",
+      "reversed": "La fin de la période est avant son début. La période affichée ne change pas."
+    },
     "loading": "Chargement du chronogramme…",
     "empty": "Aucune ressource sur cet horizon.",
     "zoomIn": "Zoom avant",

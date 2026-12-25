@@ -6,6 +6,8 @@ import {
   allowedExecutionResults,
   buildTriggerJson,
   calendarOccurrenceTone,
+  filterDueOccurrences,
+  filterCalendarOccurrences,
   canCreateWorkOrder,
   canLogExecution,
   matchesDueWindow,
@@ -199,6 +201,29 @@ describe("work finished, order not yet closed", () => {
     const now = new Date("2026-02-01T12:00:00Z");
     expect(isOccurrenceOverdue(late, now)).toBe(true);
     expect(isOccurrenceOverdue({ ...late, work_finished: true }, now)).toBe(false);
-    expect(calendarOccurrenceTone({ ...late, work_finished: true }, now)).toBe("pipeline");
+    // A finished visit is not "upcoming" (walk 6: it kept the blue of the visits to come).
+    expect(calendarOccurrenceTone({ ...late, work_finished: true }, now)).toBe("completed");
+  });
+});
+
+describe("finished work and the status filters", () => {
+  it("is not counted as ready to plan (walk 6)", () => {
+    const rows = [
+      {
+        id: 1,
+        status: "ready_for_scheduling",
+        work_finished: true,
+        due_at: "2026-12-29T00:00:00Z",
+      },
+      { id: 2, status: "ready_for_scheduling", due_at: "2026-12-31T00:00:00Z" },
+    ] as Parameters<typeof filterDueOccurrences>[0];
+    const filters = { search: "", status: "ready_for_scheduling", strategy: null };
+    expect(filterDueOccurrences(rows, { ...filters, dueWindow: "all" }).map((o) => o.id)).toEqual([
+      2,
+    ]);
+    expect(filterCalendarOccurrences(rows, filters).map((o) => o.id)).toEqual([2]);
+    expect(filterDueOccurrences(rows, { ...filters, status: null, dueWindow: "all" })).toHaveLength(
+      2,
+    );
   });
 });

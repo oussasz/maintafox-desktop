@@ -241,6 +241,7 @@
     "ready": "Ready",
     "overdue": "Overdue",
     "toClose": "Done, to close",
+    "outsideWindow": "Late",
     "dueAtReading": "At {{value}} on the meter",
     "lastSeenOn": "Last seen {{date}}",
     "followUps": "Follow-ups",

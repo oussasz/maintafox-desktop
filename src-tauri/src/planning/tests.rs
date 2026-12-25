@@ -7028,3 +7028,145 @@ async fn job_lines(db: &DatabaseConnection) -> (Vec<i64>, Vec<i64>) {
         backlog_of(db, "work_order").await,
     )
 }
+
+/// Walk 6: a hors-stock part asked for on the work order, ordered and received on it, still read
+/// "parts out of stock" on the planning board.
+#[tokio::test]
+async fn a_hors_stock_part_received_for_the_order_no_longer_blocks_planning() {
+    use crate::inventory::domain::{
+        CreatePurchaseOrderFromRequisitionInput, ReceiveGoodsInput, ReceivePurchaseOrderLineInput,
+        TransitionProcurementRequisitionInput, TransitionPurchaseOrderInput,
+    };
+    use crate::inventory::{non_stock, procurement};
+
+    let db = setup_db().await;
+    let (wo_id, requester) = create_planning_wo(&db, "Hors-stock WO").await;
+    let candidate = insert_candidate(&db, "work_order", wo_id, "ready", 100.0).await;
+    // A second person approves the request and the order.
+    exec_sql(
+        &db,
+        "INSERT INTO user_accounts (entity_sync_id, username, display_name, identity_mode, is_active, is_admin,
+             force_password_change, created_at, updated_at)
+         VALUES ('pln-hs-approver', 'pln_hs_approver', 'Approver', 'local', 1, 0, 0,
+                 strftime('%Y-%m-%dT%H:%M:%SZ','now'), strftime('%Y-%m-%dT%H:%M:%SZ','now'))",
+    )
+    .await;
+    let approver = scalar(&db, "SELECT id FROM user_accounts WHERE username = 'pln_hs_approver'").await;
+    exec_sql(
+        &db,
+        &format!(
+            "INSERT INTO user_scope_assignments (entity_sync_id, user_id, role_id, scope_type, scope_reference,
+                 valid_from, valid_to, assigned_by_id, notes, created_at, updated_at)
+             SELECT 'pln-hs-usa', {approver}, id, 'tenant', NULL, NULL, NULL, NULL, NULL,
+                    strftime('%Y-%m-%dT%H:%M:%SZ','now'), strftime('%Y-%m-%dT%H:%M:%SZ','now')
+               FROM roles WHERE name = 'Administrator'"
+        ),
+    )
+    .await;
+    let unit = crate::reference::units::unit_id_by_code(&db, "U")
+        .await
+        .expect("unit U");
+
+    let asked = non_stock::create_wo_non_stock_purchase(
+        &db,
+        non_stock::CreateWoNonStockPurchaseInput {
+            work_order_id: wo_id,
+            article_id: None,
+            article_name: Some("Joint torique 212".into()),
+            unit_value_id: Some(unit),
+            quantity: 3.0,
+            estimated_unit_cost: Some(40.0),
+            notes: None,
+            reason: Some("Pièce introuvable en magasin".into()),
+        },
+        requester,
+    )
+    .await
+    .expect("ask for the part");
+    let mut req = asked.requisition;
+    for (next, actor) in [("SUBMITTED", requester), ("APPROVED", approver)] {
+        req = procurement::transition_procurement_requisition(
+            &db,
+            TransitionProcurementRequisitionInput {
+                requisition_id: req.id,
+                expected_row_version: req.row_version,
+                next_status: next.into(),
+                reason: None,
+                note: None,
+                actor_id: Some(actor),
+            },
+        )
+        .await
+        .expect("requisition");
+    }
+    let mut po = procurement::create_purchase_order_from_requisition(
+        &db,
+        CreatePurchaseOrderFromRequisitionInput {
+            requisition_id: req.id,
+            supplier_id: None,
+            supplier_company_id: None,
+            actor_id: Some(requester),
+            currency_code: None,
+        },
+    )
+    .await
+    .expect("purchase order");
+    for (next, actor) in [("SUBMITTED", requester), ("APPROVED", approver)] {
+        po = procurement::transition_purchase_order(
+            &db,
+            TransitionPurchaseOrderInput {
+                purchase_order_id: po.id,
+                expected_row_version: po.row_version,
+                next_status: next.into(),
+                reason: None,
+                note: None,
+                actor_id: Some(actor),
+            },
+        )
+        .await
+        .expect("order");
+    }
+    re_evaluate(&db).await;
+    assert_eq!(readiness_of(&db, candidate).await, "blocked", "ordered, not here yet");
+
+    let article_id = asked.article.id;
+    let po_line = procurement::list_purchase_order_lines(&db, po.id).await.expect("lines")[0].id;
+    let receive = |qty: f64| ReceiveGoodsInput {
+        purchase_order_id: po.id,
+        lines: vec![ReceivePurchaseOrderLineInput {
+            po_line_id: po_line,
+            article_id,
+            location_id: None,
+            received_qty: qty,
+            accepted_qty: qty,
+            rejected_qty: 0.0,
+            rejection_reason: None,
+            lots: None,
+            entered_unit_value_id: None,
+        }],
+        fulfillment_action: Some("ISSUE_TO_DEMAND".into()),
+        actor_id: Some(approver),
+        exchange_rate: None,
+        posting_date: None,
+    };
+
+    // Partly received: only the rest is still needed.
+    procurement::receive_purchase_order_goods(&db, receive(2.0))
+        .await
+        .expect("first receipt");
+    let findings = crate::planning::readiness::parts_findings(&db, "work_order", wo_id)
+        .await
+        .expect("findings");
+    assert_eq!(findings[0].reason_code, "PARTS_SHORT");
+    assert_eq!(findings[0].details["lines"][0]["short"].as_f64(), Some(1.0));
+
+    procurement::receive_purchase_order_goods(&db, receive(1.0))
+        .await
+        .expect("second receipt");
+    re_evaluate(&db).await;
+    assert!(!open_conflicts(&db, candidate)
+        .await
+        .iter()
+        .any(|(code, _)| code.starts_with("PARTS_")));
+    assert_eq!(readiness_of(&db, candidate).await, "ready");
+}
