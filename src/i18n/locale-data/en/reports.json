@@ -502,7 +502,7 @@
       "title": "PM compliance",
       "none": "No PM was due in the period",
       "detail": "{{done}} of {{total}} done within their window",
-      "formula": "PM occurrences done within their tolerance window — not before it opens, not after it closes (without tolerance: on the due day) ÷ PM occurrences due in the period that are done or whose window has closed. Cancelled occurrences are excluded; those still inside their window are not counted yet. Same figure as the PM page and the home tile.",
+      "formula": "PM occurrences done within their tolerance window — not before it opens, not after it closes (without tolerance: on the due day) ÷ PM occurrences due in the period that are done or whose window has closed. Cancelled occurrences are excluded; those still inside their window are not counted yet. Finished work whose order is not closed yet is counted at the closing. Same figure as the PM page and the home tile.",
       "noneShort": "No PM due in the period"
     },
     "backlog": {

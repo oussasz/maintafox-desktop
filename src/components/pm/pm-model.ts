@@ -148,7 +148,7 @@ export function calendarOccurrenceTone(occ: PmOccurrence, now = new Date()): PmC
   if (occ.status === "completed") return "completed";
   if (occ.status === "missed" || occ.status === "cancelled") return "muted";
   const dueDay = pmDueDay(occ.due_at);
-  // Work finished and waiting for the closing is neither late nor due today.
+  // Work finished and waiting for the closing is not coloured as due.
   if (!dueDay || !ACTIVE_SET.has(occ.status) || occ.work_finished) return "pipeline";
   // Overdue = past its last day on time: the same rule as the PM page KPI and the backend.
   if (matchesDueWindow(occ, "overdue", now)) return "overdue";
