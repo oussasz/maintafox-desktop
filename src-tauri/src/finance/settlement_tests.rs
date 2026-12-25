@@ -2280,6 +2280,29 @@ async fn s20_a_late_receipt_on_a_pending_settlement_leaves_one_total() {
 
     receive_after_the_close(&db, wo_id).await;
     assert_one_total(&db, wo_id, 580.0, "after the contractor's receipt").await;
+
+    // The settlement is still pending for the same reason, at the new amount, and nothing is booked.
+    let s = settlement::active_settlement(&db, wo_id)
+        .await
+        .expect("query")
+        .expect("settlement");
+    assert_eq!(s.status, "pending");
+    assert_eq!(s.pending_reason.as_deref(), Some(settlement::PENDING_NO_BUDGET_VERSION));
+    assert!(close_to(s.total_amount, 580.0), "pending amount {}", s.total_amount);
+    assert_eq!(scalar_i64(&db, "SELECT COUNT(*) FROM budget_actuals", vec![]).await, 0);
+
+    // Run again with nothing new: neither row is written, so nothing more is sent to other PCs.
+    let ot_version = wo_row_version(&db, wo_id).await;
+    let touched = settlement::post_all_late_costs(&db, admin_id(&db).await)
+        .await
+        .expect("catch-up");
+    assert_eq!(touched, 0, "a pending settlement is never counted as booked");
+    assert_eq!(wo_row_version(&db, wo_id).await, ot_version);
+    let again = settlement::active_settlement(&db, wo_id)
+        .await
+        .expect("query")
+        .expect("settlement");
+    assert_eq!(again.row_version, s.row_version);
 }
 
 #[tokio::test]
@@ -2317,6 +2340,54 @@ async fn s20_an_issue_synced_after_the_close_on_a_pending_settlement_leaves_one_
         .await
         .expect("catch-up");
     assert_one_total(&db, wo_id, 485.0, "after the issue made offline arrived").await;
+}
+
+/// A cost document of the OT received from another PC still waits here: this PC would store a total
+/// without it over the right one of the PC that has it, so it leaves the OT alone until then.
+#[tokio::test]
+async fn s20_a_pending_settlement_waits_for_the_documents_still_to_be_applied() {
+    let db = setup().await;
+    let wo_id = closed_without_a_budget(&db).await;
+    let po_line: String = db
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT entity_sync_id FROM purchase_order_lines WHERE demand_source_id = ? LIMIT 1",
+            [wo_id.into()],
+        ))
+        .await
+        .expect("query")
+        .expect("row")
+        .try_get_by_index(0)
+        .expect("sync id");
+    let payload =
+        serde_json::json!({ "po_line_sync_id": po_line, "goods_receipt_sync_id": "gr-not-here", "received_qty": 1 })
+            .to_string();
+    exec(
+        &db,
+        "INSERT INTO sync_inbox (server_batch_id, checkpoint_token, entity_type, entity_sync_id, operation,
+                                 row_version, payload_json, payload_hash, apply_status)
+         VALUES ('s20', 'c1', 'goods_receipt_lines', 's20-receipt-line-waits', 'upsert', 1, ?, ?, 'deferred')",
+        vec![
+            payload.clone().into(),
+            crate::sync::queries::hash_payload(&payload).into(),
+        ],
+    )
+    .await;
+    let stored = "SELECT total_cost FROM work_orders WHERE id = ?";
+
+    receive_after_the_close(&db, wo_id).await;
+    assert!(close_to(scalar_f64(&db, stored, vec![wo_id.into()]).await, 460.0));
+
+    exec(
+        &db,
+        "DELETE FROM sync_inbox WHERE entity_sync_id = 's20-receipt-line-waits'",
+        vec![],
+    )
+    .await;
+    settlement::post_all_late_costs(&db, admin_id(&db).await)
+        .await
+        .expect("catch-up");
+    assert_one_total(&db, wo_id, 580.0, "once nothing waits").await;
 }
 
 /// Sends to `to` every row `from` changed since its journal was emptied, as the sync does: each

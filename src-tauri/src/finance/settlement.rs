@@ -21,6 +21,8 @@
 //!   or of the Finance user who runs the catch-up ([`post_all_late_costs`]). A sync pass books
 //!   nothing by itself: a posted actual names who posted it (the sync server refuses it unsigned),
 //!   and a first synchronisation brings an OT's settlement and its documents in different passes.
+//!   While the settlement is pending there is nothing to correct in the budget: the same hooks and
+//!   catch-up bring the figures stored on the OT and on the pending settlement up to date.
 //! - reopen: the posted actuals (settlement and late costs) are reversed (negated rows, status
 //!   `reversed`) and the settlement becomes `reversed`; the next close settles the new cycle.
 
@@ -760,7 +762,14 @@ fn settlement_rows(breakdown: &WoCostBreakdown) -> [(&'static str, Option<&'stat
 /// different documents converge once their rows are exchanged (each recomputes against what it
 /// holds). A delta that cannot be placed yet (no approved version in the currency, or no open month
 /// this fiscal year) is left for the next run. Returns the amount booked.
+///
+/// While the settlement is pending nothing is booked: the stored figures follow the cost instead
+/// ([`refresh_pending_costs`]), and 0 is returned.
 pub async fn post_late_costs<C: ConnectionTrait>(db: &C, wo_id: i64, actor_id: i64) -> AppResult<f64> {
+    if let Some(pending) = active_settlement(db, wo_id).await?.filter(|s| s.status == "pending") {
+        refresh_pending_costs(db, &pending).await?;
+        return Ok(0.0);
+    }
     let Some(due) = late_cost_due(db, wo_id).await? else {
         return Ok(0.0);
     };
@@ -811,6 +820,69 @@ pub async fn post_late_costs<C: ConnectionTrait>(db: &C, wo_id: i64, actor_id: i
         write_back_wo_costs(db, &due.breakdown, true).await?;
     }
     Ok(round_money(total))
+}
+
+/// A cost that reached an OT whose settlement is pending (no approved budget, no cost centre, hours
+/// without a rate…): the figures stored on the OT and on the pending settlement follow the cost now,
+/// so the printed sheet, the equipment costs and the monthly report show the cost panel's total. The
+/// settlement stays pending with its reason and nothing is booked: Finance's retry does that.
+/// Nothing is written when the figures are already right, nor before the tenant has the currency its
+/// settlement is valued in. Like the late costs, it runs only on a complete copy (the callers check
+/// it): a PC missing a document would store a lower total than the PC that has it.
+async fn refresh_pending_costs<C: ConnectionTrait>(db: &C, pending: &WoCostSettlement) -> AppResult<()> {
+    if crate::inventory::fx::tenant_currency(db).await.ok().as_deref() != Some(pending.currency_code.as_str()) {
+        return Ok(());
+    }
+    let breakdown = compute_wo_cost_breakdown(db, pending.work_order_id).await?;
+    let differs = |stored: f64, now: f64| (stored - now).abs() >= 0.005;
+    let stored = db
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT COALESCE(labor_cost, 0.0) AS labor, COALESCE(parts_cost, 0.0) AS parts,
+                    COALESCE(service_cost, 0.0) AS services, COALESCE(total_cost, 0.0) AS total
+             FROM work_orders WHERE id = ?",
+            [pending.work_order_id.into()],
+        ))
+        .await?;
+    if let Some(row) = stored {
+        let services = round_money(breakdown.services.actual + breakdown.other.actual);
+        if differs(decode(&row, "labor")?, breakdown.labor.actual)
+            || differs(decode(&row, "parts")?, breakdown.parts.actual)
+            || differs(decode(&row, "services")?, services)
+            || differs(decode(&row, "total")?, breakdown.total.actual)
+        {
+            write_back_wo_costs(db, &breakdown, true).await?;
+        }
+    }
+    if differs(pending.labor_amount, breakdown.labor.actual)
+        || differs(pending.parts_amount, breakdown.parts.actual)
+        || differs(pending.services_amount, breakdown.services.actual)
+        || differs(pending.other_amount, breakdown.other.actual)
+        || differs(pending.total_amount, breakdown.total.actual)
+    {
+        db.execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE wo_cost_settlements SET labor_amount = ?, labor_overtime_amount = ?, parts_amount = ?,
+                    services_amount = ?, other_amount = ?, total_amount = ?, overtime_captured = ?,
+                    unpriced_labor_hours = ?, unvalued_parts_qty = ?, row_version = row_version + 1, updated_at = ?
+             WHERE id = ? AND status = 'pending'",
+            [
+                breakdown.labor.actual.into(),
+                breakdown.labor_overtime_amount.into(),
+                breakdown.parts.actual.into(),
+                breakdown.services.actual.into(),
+                breakdown.other.actual.into(),
+                breakdown.total.actual.into(),
+                i64::from(breakdown.overtime_captured).into(),
+                breakdown.unpriced_labor_hours.into(),
+                breakdown.unvalued_parts_qty.into(),
+                now_text().into(),
+                pending.id.into(),
+            ],
+        ))
+        .await?;
+    }
+    Ok(())
 }
 
 /// One bucket (and labour lane) of a settled OT whose current cost differs from what is booked.
@@ -966,8 +1038,9 @@ pub struct LateCostWaits {
     pub untied_rows: i64,
 }
 
-/// Sync id → local settled OTs of every row a settled OT's cost is read through (`wo_costing`):
-/// the OT itself, its posted settlement, its reservations, and the purchase order lines whose
+/// Sync id → local settled OTs of every row a settled OT's cost is read through (`wo_costing`),
+/// its settlement posted or pending (a pending one's stored figures follow the cost too):
+/// the OT itself, its settlement, its reservations, and the purchase order lines whose
 /// demand or source reservation is the OT or one of those reservations. A received row names its
 /// direct parent by sync id. One row may tie to several OTs (a purchase line for OT A sourced from
 /// a reservation of OT B): it holds back each of them.
@@ -978,7 +1051,7 @@ async fn settled_cost_ties<C: ConnectionTrait>(db: &C) -> AppResult<HashMap<Stri
             DbBackend::Sqlite,
             format!(
                 "WITH settled(wo_id) AS (
-                     SELECT DISTINCT work_order_id FROM wo_cost_settlements WHERE status = 'posted'
+                     SELECT DISTINCT work_order_id FROM wo_cost_settlements WHERE status IN ('posted', 'pending')
                  ),
                  reservations(sync_id, local_id, wo_id) AS (
                      SELECT r.entity_sync_id, r.id, r.source_id FROM stock_reservations r
@@ -987,7 +1060,8 @@ async fn settled_cost_ties<C: ConnectionTrait>(db: &C) -> AppResult<HashMap<Stri
                  SELECT w.entity_sync_id AS sync_id, w.id AS wo_id FROM work_orders w
                   WHERE w.id IN (SELECT wo_id FROM settled)
                  UNION ALL
-                 SELECT s.entity_sync_id, s.work_order_id FROM wo_cost_settlements s WHERE s.status = 'posted'
+                 SELECT s.entity_sync_id, s.work_order_id FROM wo_cost_settlements s
+                  WHERE s.status IN ('posted', 'pending')
                  UNION ALL
                  SELECT sync_id, wo_id FROM reservations
                  UNION ALL
@@ -1324,8 +1398,8 @@ pub async fn late_cost_total<C: ConnectionTrait>(db: &C, settlement_sync_id: &st
     })
 }
 
-/// Catch-up for every settled OT: books the late costs not yet booked (see [`post_late_costs`]).
-/// Returns the number of OTs updated.
+/// Catch-up for every settled OT: books the late costs not yet booked, and brings the stored figures
+/// of the pending ones up to date (see [`post_late_costs`]). Returns the number of OTs booked.
 pub async fn post_all_late_costs<C: ConnectionTrait>(db: &C, actor_id: i64) -> AppResult<i64> {
     post_all_late_costs_except(db, actor_id, &std::collections::BTreeSet::new()).await
 }
@@ -1340,7 +1414,7 @@ pub async fn post_all_late_costs_except<C: ConnectionTrait>(
     let rows = db
         .query_all(Statement::from_string(
             DbBackend::Sqlite,
-            "SELECT DISTINCT work_order_id FROM wo_cost_settlements WHERE status = 'posted'".to_string(),
+            "SELECT DISTINCT work_order_id FROM wo_cost_settlements WHERE status IN ('posted', 'pending')".to_string(),
         ))
         .await?;
     let mut touched = 0;
