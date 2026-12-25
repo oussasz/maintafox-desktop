@@ -8,7 +8,7 @@
 //! | watcher                   | condition                                              | occurrence (began at)              |
 //! |---------------------------|--------------------------------------------------------|------------------------------------|
 //! | `wo_assigned`             | an open work order has a responsible                   | order + responsible (last change)  |
-//! | `wo_overdue`              | an open work order is past its planned end             | order + planned end                |
+//! | `wo_overdue`              | an open work order is past its due day                 | order + planned end, else due day  |
 //! | `inspection_round_missed` | an inspection round was missed                         | round (window end)                 |
 //! | `stock_critical`          | available stock at or below the reorder point          | article + movement that crossed it |
 //! | `stock_to_reconcile`      | a location below zero, or counted twice (two PCs)      | article + location (+ counts)      |
@@ -285,11 +285,14 @@ async fn candidates_of(
                 let due_day = s(r, "due_day")?;
                 let (key, since, message_key, fr_title, en_title) = if overdue {
                     // An order from a plan date is told its plan day; any other its planned end.
-                    let (due, message_key) = if plan_day.is_empty() && !planned_end.is_empty() {
-                        (&planned_end, "wo_overdue")
+                    let message_key = if plan_day.is_empty() && !planned_end.is_empty() {
+                        "wo_overdue"
                     } else {
-                        (&due_day, "wo_overdue_day")
+                        "wo_overdue_day"
                     };
+                    // Keyed by the planned end where there is one, as before: what was already told
+                    // is not raised again.
+                    let due = if planned_end.is_empty() { &due_day } else { &planned_end };
                     (
                         format!("{}|{due}", s(r, "sid")?),
                         start_of_next_day(&due_day),

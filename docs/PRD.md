@@ -679,7 +679,7 @@ Advanced models are explicitly **staged later** and are not part of the mandator
 | Indicator | Calculation |
 |---|---|
 | Work Orders: Open | Count of WOs with status not in {Closed, Cancelled} |
-| Work Orders: Overdue | Open WOs where planned_end < today |
+| Work Orders: Overdue | Open WOs whose due day is before today (the plan date of a preventive order, else the planned end or start) |
 | Work Orders: Critical Pending | Open WOs with urgency = 5 (Critique) |
 | DI: Pending Approval | DIs in status = "Pending Review" |
 | DI: SLA Breach Rate | % of open DIs past their SLA deadline |

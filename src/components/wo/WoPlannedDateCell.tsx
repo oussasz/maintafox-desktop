@@ -1,6 +1,6 @@
 /**
  * The list's planned end; else the plan's day of an order with no start yet. A late order is marked;
- * one made from a plan date says that date on hover, as it is the date it is late against.
+ * one made from a plan date says that date on hover: it, not the planned end, decides the lateness.
  */
 import { useTranslation } from "react-i18next";
 

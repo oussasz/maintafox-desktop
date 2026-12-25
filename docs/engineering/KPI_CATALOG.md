@@ -2476,12 +2476,12 @@ Module:
 Analytics hub
 
 Description:
-Requests waiting more than 7 days, plus PM occurrences past their tolerance window, plus work orders past their planned end. Each part is counted only when the user holds its view permission.
+Requests waiting more than 7 days, plus PM occurrences past their tolerance window, plus work orders past their due day (the `OT_OVERDUE` rule). Each part is counted only when the user holds its view permission.
 
 Formula:
 COUNT intervention_requests open for 7 days or more (`di.view`)
 + COUNT pm_occurrences pending and overdue (`pm.view`)
-+ COUNT work_orders whose work is not done and planned_end is past (`ot.view`)
++ COUNT work_orders whose work is not done and whose due day is past (`ot.view`, the `OT_OVERDUE` rule)
 Computed in Rust by `analytics::projection::build_executive_dashboard` (parts: `as_of::di_open_at` with a 7-day wait, `as_of::pm_overdue_at`, `as_of::wo_overdue_at`). The trend compares the same measure now and at the start of the horizon.
 
 Semantic key:
