@@ -135,7 +135,12 @@
     "saveError": "Échec de l'enregistrement de l'en-tête",
     "loadError": "Échec du chargement de l'en-tête",
     "imageRejectedTitle": "Image non ajoutée à l'en-tête",
-    "imageRejectedBody": "Cette image est trop lourde pour l'en-tête, même réduite (limite : {{max_kb}} Ko par image). Choisissez une image plus petite.",
+    "imageProblems": {
+      "tooHeavy": "Cette image est trop lourde pour l'en-tête, même réduite (limite : {{max_kb}} Ko par image). Choisissez une image plus petite.",
+      "unreadable": "Ce fichier est vide, abîmé, ou ce n'est pas une image. Choisissez un autre fichier.",
+      "conversion": "Ce poste n'a pas pu préparer l'image pour l'impression. Redémarrez Maintafox, puis réessayez."
+    },
+    "logoNotPrinted": "Logo de l'entreprise absent des documents",
     "invalidShape": "La valeur d'en-tête stockée est invalide. Réinitialisation vers un modèle vide.",
     "toolbar": {
       "bold": "Gras",

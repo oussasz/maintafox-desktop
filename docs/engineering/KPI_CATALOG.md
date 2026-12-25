@@ -1697,10 +1697,11 @@ Module:
 Preventive Maintenance / Overview
 
 Description:
-Open PM occurrences due on the current calendar day.
+Open PM occurrences due today.
 
 Formula:
-COUNT pm_occurrences WHERE status in active pipeline AND date(due_at) = date('now')
+COUNT pm_occurrences WHERE status NOT IN ('completed','cancelled','missed') AND due day = today
+Due day and today follow the PM due-day rule (KPI-060).
 
 Inputs:
 - `pm_occurrences.due_at`, `status`
@@ -2509,11 +2510,12 @@ Module:
 Analytics hub
 
 Description:
-PM occurrences still pending and past the end of their tolerance window (the due date when they have none).
+PM occurrences still pending and past their last day on time.
 
 Formula:
 COUNT pm_occurrences WHERE status NOT IN ('completed','cancelled','missed')
-AND due_at IS NOT NULL AND COALESCE(window_end_at, due_at) < now
+AND due_at IS NOT NULL AND last day on time < today
+PM due-day rule (`pm::due_day`, and `pmDueDay` on the screens): a `due_at` at 00:00:00 UTC is that calendar day, one with a real time is the PC's day at that moment; today is the PC's day. The last day on time is the due day plus the late tolerance of `window_end_at`. An occurrence is at most one of overdue, due today, due in the next 7 days.
 Computed in Rust by `analytics::as_of::pm_overdue_at`. The trend compares the same measure now and at the start of the horizon.
 
 Semantic key:
@@ -2545,10 +2547,10 @@ Module:
 Analytics hub
 
 Description:
-PM occurrences still pending whose due date falls between now and 7 days from now. A workload, not a fault: the change is shown but never coloured (D15).
+PM occurrences still pending whose due day is after today and at most 7 days later (PM due-day rule, KPI-060). A workload, not a fault: the change is shown but never coloured (D15).
 
 Formula:
-COUNT pm_occurrences pending WHERE due_at BETWEEN now AND now + 7 days
+COUNT pm_occurrences pending WHERE due day BETWEEN today + 1 AND today + 7
 Computed in Rust by `analytics::as_of::pm_due_at` (`PmDueWindow::NextDays(7)`). The trend compares the same measure now and at the start of the horizon.
 
 Semantic key:
@@ -3170,7 +3172,7 @@ PM occurrences overdue (KPI-060 rule) on safety-critical equipment, "à ce jour"
 
 Formula:
 Safety-critical equipment = its latest assessment (max `assessed_at`, then max id) has safety_score ≥ 4 OR environment_score ≥ 4 (threshold `safety_critical_min_score` of the method constant `RISK_5X5_V1`, `assets::criticality`; not a setting). Equipment never assessed is not counted.
-COUNT pm_occurrences overdue at the instant (`analytics::as_of::pm_overdue_where_at`, the KPI-060 rule: pending and past `COALESCE(window_end_at, due_at)`) whose equipment `COALESCE(po.equipment_id, plan equipment)` is safety-critical. Previous = the same count at the end of the period before, with the current assessments.
+COUNT pm_occurrences overdue at the instant (`analytics::as_of::pm_overdue_where_at`, the KPI-060 rule: pending and past the last day on time) whose equipment `COALESCE(po.equipment_id, plan equipment)` is safety-critical. Previous = the same count at the end of the period before, with the current assessments.
 Also returned: active equipment of the reader's sites without any criticality assessment (`equipment_without_assessment`), shown in the "?" so the coverage gap is visible.
 Computed in Rust (`analytics::role_dashboard`, `hse.safety_pm_overdue`); IPC `get_role_dashboard_kpis`.
 

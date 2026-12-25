@@ -149,14 +149,14 @@
           "full": "Respect du planning (SMRP)"
         },
         "backlog": {
-          "label": "Backlog",
+          "label": "Travaux en attente",
           "unit": "sem.",
           "help": "Heures prévues des OT non encore réalisés ÷ heures hebdomadaires de l’équipe. À ce jour."
         },
         "readyBacklog": {
-          "label": "Backlog prêt",
+          "label": "Travaux prêts en attente",
           "unit": "sem.",
-          "help": "Part du backlog dont les OT sont prêts à planifier (rien ne les bloque), exprimée en semaines d’équipe."
+          "help": "Part des travaux en attente dont les OT sont prêts à planifier (rien ne les bloque), exprimée en semaines d’équipe."
         },
         "costRav": {
           "label": "Coût / VRA",
@@ -294,7 +294,7 @@
           "bucketOpen": "> {{min}} j"
         },
         "backlogTeams": {
-          "title": "Backlog par équipe",
+          "title": "Travaux en attente par équipe",
           "unit": "h",
           "help": "Heures prévues des OT non réalisés, par équipe, à ce jour."
         },

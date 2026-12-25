@@ -31,6 +31,7 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { Switch } from "@/components/ui/switch";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
+import { localDateIso } from "@/lib/date-input";
 import {
   type ApprovalDocumentType,
   type CurrencyExchangeRate,
@@ -157,7 +158,7 @@ export function ProcurementRulesPanel({ reloadToken = 0 }: { reloadToken?: numbe
   const openRateForm = () => {
     setRateFrom("");
     setRateValue("");
-    setRateValidFrom(new Date().toISOString().slice(0, 10));
+    setRateValidFrom(localDateIso());
     setRateSource("");
     setRateError(null);
     setRateFormOpen(true);

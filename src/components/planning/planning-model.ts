@@ -1030,7 +1030,11 @@ function stringList(value: unknown): string[] {
  * A conflict explained in the planner's words: the reason (`reasons.<REASON_CODE>`) with its
  * details, else the conflict type's label.
  */
-export function conflictReasonText(reason: ConflictReason, t: TFunction<"planning">): string {
+export function conflictReasonText(
+  reason: ConflictReason,
+  t: TFunction<"planning">,
+  skillName: (code: string) => string = (code) => code,
+): string {
   const details = reasonDetails(reason);
   // Lists read as "a, b"; the parts of an estimate are translated.
   const params: Record<string, unknown> = {};
@@ -1040,7 +1044,7 @@ export function conflictReasonText(reason: ConflictReason, t: TFunction<"plannin
   if (reason.conflict_type === "permit_not_ready" && typeof params["status"] === "string") {
     params["status"] = permitStatusText(params["status"]);
   }
-  const skills = stringList(details["required_skills"]);
+  const skills = stringList(details["required_skills"]).map(skillName);
   const missing = stringList(details["missing"]).map((m) =>
     t(`reasonParts.${m}`, { defaultValue: m }),
   );
@@ -1066,8 +1070,11 @@ export function absenceTagText(critical: boolean, t: TFunction<"planning">): str
 export function timelineItemTooltip(
   item: Pick<PlanningTimelineItemData, "title" | "conflictReasons">,
   t: TFunction<"planning">,
+  skillName?: (code: string) => string,
 ): string {
-  const reasons = (item.conflictReasons ?? []).map((r) => `• ${conflictReasonText(r, t)}`);
+  const reasons = (item.conflictReasons ?? []).map(
+    (r) => `• ${conflictReasonText(r, t, skillName)}`,
+  );
   return [item.title, ...reasons].join("\n");
 }
 

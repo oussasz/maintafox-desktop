@@ -1,5 +1,7 @@
 import type { Tone } from "@/design-system/tone";
+import { localDateIso } from "@/lib/date-input";
 import type { PmOccurrenceRow as PmOccurrence, PmPlanRow as PmPlan } from "@/services/pm-service";
+import { toDate } from "@/utils/formatters";
 
 import {
   PM_ACTIVE_OCCURRENCE_STATUSES,
@@ -8,20 +10,47 @@ import {
 
 export type PmDueWindow = "overdue" | "today" | "next7" | "all";
 
-export function startOfUtcDay(d: Date): Date {
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-}
+const DAY_MS = 86_400_000;
 
-export function addUtcDays(d: Date, days: number): Date {
-  const next = new Date(d.getTime());
-  next.setUTCDate(next.getUTCDate() + days);
-  return next;
+const utcDayOf = (at: Date) => at.toISOString().slice(0, 10);
+const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / DAY_MS;
+const plusDays = (day: string, days: number) =>
+  utcDayOf(new Date((dayNumber(day) + days) * DAY_MS));
+
+/**
+ * The calendar day an occurrence is due, `YYYY-MM-DD`, the backend's rule (`pm::due_day`): a due
+ * date at 00:00:00 UTC is that day as written; one with a real time (floating plan, meter reading,
+ * condition) is this PC's day at that moment.
+ */
+export function pmDueDay(dueAt: string | null | undefined): string | null {
+  if (!dueAt) return null;
+  const due = toDate(dueAt);
+  if (Number.isNaN(due.getTime())) return null;
+  const calendarDay =
+    due.getUTCHours() === 0 && due.getUTCMinutes() === 0 && due.getUTCSeconds() === 0;
+  return calendarDay ? utcDayOf(due) : localDateIso(due);
 }
 
 /**
- * Due windows, defined exactly as the backend due KPIs (`get_pm_due_metrics`) so a KPI tile and
- * the list it opens show the same occurrences: overdue = due before now; today = due on the
- * current UTC day; next 7 days = due between now and now + 7 days.
+ * The last day the occurrence can be done on time: its due day plus the late tolerance its window
+ * holds. The window ends on a UTC day counted from the UTC day of `due_at`: it moves with the due
+ * day.
+ */
+export function pmLastOnTimeDay(
+  occ: Pick<PmOccurrence, "due_at" | "window_end_at">,
+): string | null {
+  const dueDay = pmDueDay(occ.due_at);
+  if (!dueDay || !occ.due_at) return null;
+  const end = occ.window_end_at ? toDate(occ.window_end_at) : null;
+  if (!end || Number.isNaN(end.getTime())) return dueDay;
+  const shift = dayNumber(dueDay) - dayNumber(utcDayOf(toDate(occ.due_at)));
+  return plusDays(utcDayOf(end), shift);
+}
+
+/**
+ * Due windows, the same rule as the backend due KPIs (`get_pm_due_metrics`), so a KPI tile and the
+ * list it opens show the same occurrences: overdue = past its last day on time; today = due today;
+ * next 7 days = due from tomorrow to today + 7. An occurrence is at most one of the three.
  */
 export function matchesDueWindow(
   occ: PmOccurrence,
@@ -29,18 +58,12 @@ export function matchesDueWindow(
   now = new Date(),
 ): boolean {
   if (window === "all") return true;
-  if (!occ.due_at) return false;
-  const due = new Date(occ.due_at);
-  if (Number.isNaN(due.getTime())) return false;
-  if (window === "overdue") {
-    // Past the tolerance window when the occurrence has one (late), else past the due date.
-    const end = occ.window_end_at ? new Date(occ.window_end_at) : due;
-    return (Number.isNaN(end.getTime()) ? due : end).getTime() < now.getTime();
-  }
-  if (window === "today") return startOfUtcDay(due).getTime() === startOfUtcDay(now).getTime();
-  // next7
-  const end = addUtcDays(now, 7);
-  return due.getTime() >= now.getTime() && due.getTime() <= end.getTime();
+  const dueDay = pmDueDay(occ.due_at);
+  if (!dueDay) return false;
+  const today = localDateIso(now);
+  if (window === "overdue") return (pmLastOnTimeDay(occ) ?? dueDay) < today;
+  if (window === "today") return dueDay === today;
+  return dueDay > today && dueDay <= plusDays(today, 7);
 }
 
 export function filterPlans(
@@ -121,14 +144,12 @@ const ACTIVE_SET = new Set<string>(PM_ACTIVE_OCCURRENCE_STATUSES);
 export function calendarOccurrenceTone(occ: PmOccurrence, now = new Date()): PmCalendarTone {
   if (occ.status === "completed") return "completed";
   if (occ.status === "missed" || occ.status === "cancelled") return "muted";
-  if (!occ.due_at || !ACTIVE_SET.has(occ.status)) return "pipeline";
-  const due = new Date(occ.due_at);
-  if (Number.isNaN(due.getTime())) return "pipeline";
-  // Overdue = past the end of the tolerance window (the due date when there is none): the same
-  // rule as the PM page KPI and the backend (`pm::queries::PM_OVERDUE_SQL`).
+  const dueDay = pmDueDay(occ.due_at);
+  if (!dueDay || !ACTIVE_SET.has(occ.status)) return "pipeline";
+  // Overdue = past its last day on time: the same rule as the PM page KPI and the backend.
   if (matchesDueWindow(occ, "overdue", now)) return "overdue";
   // Due today, or past its due day but still inside its tolerance window: due, not yet late.
-  if (startOfUtcDay(due).getTime() <= startOfUtcDay(now).getTime()) return "today";
+  if (dueDay <= localDateIso(now)) return "today";
   return "pipeline";
 }
 
@@ -150,7 +171,7 @@ export const PM_CALENDAR_TONE_BORDER: Record<PmCalendarTone, string> = {
   muted: "border-l-tone-neutral-fg",
 };
 
-/** An active occurrence whose due date is before today. */
+/** An active occurrence past its last day on time. */
 export function isOccurrenceOverdue(occ: PmOccurrence, now = new Date()): boolean {
   return ACTIVE_SET.has(occ.status) && matchesDueWindow(occ, "overdue", now);
 }

@@ -12,6 +12,7 @@ import {
   parseRequiredParts,
   partsWithoutNecessity,
   parseTriggerJson,
+  pmLastOnTimeDay,
   requiredPartsJson,
   withIntervalUnit,
 } from "@/components/pm/pm-model";
@@ -67,12 +68,30 @@ describe("pm-model", () => {
     expect(allowedExecutionResults("completed", PM_EXECUTION_RESULTS)).toEqual([]);
   });
 
-  it("uses the backend due-KPI windows so a tile and its list agree", () => {
-    expect(matchesDueWindow(due("2026-10-14T08:00:00Z"), "overdue", NOW)).toBe(true);
-    expect(matchesDueWindow(due("2026-10-14T08:00:00Z"), "today", NOW)).toBe(true);
-    expect(matchesDueWindow(due("2026-10-14T18:00:00Z"), "overdue", NOW)).toBe(false);
-    expect(matchesDueWindow(due("2026-10-20T18:00:00Z"), "next7", NOW)).toBe(true);
-    expect(matchesDueWindow(due("2026-10-22T18:00:00Z"), "next7", NOW)).toBe(false);
+  it("uses the backend due-day rule so a tile and its list agree", () => {
+    // 00:30 on 25 December on this PC, whatever its time zone.
+    const now = new Date(2026, 11, 25, 0, 30);
+    const bucket = (occ: PmOccurrenceRow) =>
+      (["overdue", "today", "next7"] as const).filter((w) => matchesDueWindow(occ, w, now));
+    const calendar = (day: string) => due(`${day}T00:00:00Z`);
+    expect(bucket(calendar("2026-12-24"))).toEqual(["overdue"]);
+    expect(bucket(calendar("2026-12-25"))).toEqual(["today"]);
+    expect(bucket(calendar("2026-12-31"))).toEqual(["next7"]);
+    expect(bucket(calendar("2027-01-01"))).toEqual(["next7"]);
+    expect(bucket(calendar("2027-01-02"))).toEqual([]);
+    // A floating plan or a meter reading: the day of this PC at that moment.
+    const at = (day: number) => due(new Date(2026, 11, day, 0, 10).toISOString());
+    expect(bucket(at(25))).toEqual(["today"]);
+    expect(bucket(at(32))).toEqual(["next7"]);
+    expect(bucket(at(33))).toEqual([]);
+  });
+
+  it("moves the window with the due day of a moment", () => {
+    // Due at 00:10 on the 23rd here, two days of tolerance: the last day on time is the 25th.
+    const dueAt = new Date(2026, 11, 23, 0, 10);
+    const end = new Date(dueAt.getTime() + 2 * 86_400_000).toISOString().slice(0, 10);
+    const occ = { ...due(dueAt.toISOString()), window_end_at: `${end}T23:59:59Z` };
+    expect(pmLastOnTimeDay(occ)).toBe("2026-12-25");
   });
 
   it("builds and reads a recurring trigger on a chosen asset meter", () => {
@@ -145,7 +164,7 @@ describe("pm-model", () => {
       status: "scheduled",
     } as PmOccurrenceRow;
     expect(matchesDueWindow(occ, "overdue", NOW)).toBe(false);
-    expect(matchesDueWindow(occ, "overdue", new Date("2026-10-17T08:00:00Z"))).toBe(true);
+    expect(matchesDueWindow(occ, "overdue", new Date(2026, 9, 17, 12))).toBe(true);
   });
 
   it("colours a calendar chip overdue only past the tolerance window, like the KPI", () => {
@@ -156,11 +175,15 @@ describe("pm-model", () => {
     } as PmOccurrenceRow;
     // Past its due day but inside its window: due (warning), not overdue.
     expect(calendarOccurrenceTone(inTolerance, NOW)).toBe("today");
-    expect(calendarOccurrenceTone(inTolerance, new Date("2026-10-17T08:00:00Z"))).toBe("overdue");
-    // No window: overdue once the due instant has passed (same as the overdue tile).
-    expect(calendarOccurrenceTone(due("2026-10-14T08:00:00Z"), NOW)).toBe("overdue");
-    expect(calendarOccurrenceTone(due("2026-10-14T18:00:00Z"), NOW)).toBe("today");
-    expect(calendarOccurrenceTone(due("2026-10-20T08:00:00Z"), NOW)).toBe("pipeline");
+    expect(calendarOccurrenceTone(inTolerance, new Date(2026, 9, 17, 12))).toBe("overdue");
+    // No window: overdue from the day after the due day (same as the overdue tile). Days of this
+    // PC, whatever its time zone.
+    const noon = new Date(2026, 9, 14, 12);
+    const tone = (day: number) =>
+      calendarOccurrenceTone(due(new Date(2026, 9, day, 8).toISOString()), noon);
+    expect(tone(13)).toBe("overdue");
+    expect(tone(14)).toBe("today");
+    expect(tone(20)).toBe("pipeline");
     expect(
       calendarOccurrenceTone({ ...due("2026-10-01T08:00:00Z"), status: "completed" }, NOW),
     ).toBe("completed");

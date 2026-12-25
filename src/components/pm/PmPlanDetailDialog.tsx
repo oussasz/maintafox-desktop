@@ -712,7 +712,12 @@ export function PmPlanDetailDialog({
                 <dt className="text-text-muted">{t("fields.description")}</dt>
                 <dd className="whitespace-pre-line">{plan.description || t("labels.none")}</dd>
                 <dt className="text-text-muted">{t("fields.isActive")}</dt>
-                <dd>{plan.is_active === 1 ? t("labels.yes") : t("labels.no")}</dd>
+                {/* Active means running: a plan still to be approved or put in service is not. */}
+                <dd>
+                  {plan.is_active === 1 && plan.lifecycle_status === "active"
+                    ? t("labels.yes")
+                    : t("labels.no")}
+                </dd>
                 <dt className="text-text-muted">{t("table.updated")}</dt>
                 <dd>{formatDate(plan.updated_at)}</dd>
                 {/* Who wrote, proposed and approved the plan (four-eyes record); not recorded on a

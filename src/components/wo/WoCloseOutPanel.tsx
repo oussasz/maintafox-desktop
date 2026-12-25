@@ -123,6 +123,9 @@ interface WoCloseOutPanelProps {
   wo: WorkOrder;
   canEdit: boolean;
   onClosed: () => void;
+  /** The footer asked for a new verification: its form opens beside the recorded one. */
+  openVerification?: boolean;
+  onVerificationOpened?: () => void;
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -222,7 +225,13 @@ function SuccessBanner({ message }: { message: string }) {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps) {
+export function WoCloseOutPanel({
+  wo,
+  canEdit,
+  onClosed,
+  openVerification = false,
+  onVerificationOpened,
+}: WoCloseOutPanelProps) {
   const { t } = useTranslation("ot");
   const { t: tAi } = useTranslation("assistant");
   const { currencyLabel, formatDateTime } = useFormatters();
@@ -310,6 +319,11 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   const [verifications, setVerifications] = useState<WoVerification[]>([]);
   // The form stays put away while a verification is on record, until the person asks for another.
   const [verifyAgain, setVerifyAgain] = useState(false);
+  useEffect(() => {
+    if (!openVerification) return;
+    setVerifyAgain(true);
+    onVerificationOpened?.();
+  }, [openVerification, onVerificationOpened]);
   /** A verification was made by the person who did the work, as the site allows. */
   const [selfVerified, setSelfVerified] = useState(false);
   const [savingVerification, setSavingVerification] = useState(false);

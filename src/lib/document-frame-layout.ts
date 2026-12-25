@@ -73,7 +73,12 @@ export function pictureColumnShare(picturesHtml: string): number {
   return Math.min(40, Math.ceil(((width + PICTURE_GAP) / PAGE_TEXT_WIDTH) * 100));
 }
 
-/** The same content in another layout. `logoHtml` is used when it has no picture yet. */
+/** True when a layout adds the company logo: no picture yet, one inside a bordered table aside. */
+export function layoutTakesLogo(html: string): boolean {
+  return readParts(html).pictures.length === 0;
+}
+
+/** The same content in another layout. `logoHtml` is used when `layoutTakesLogo`. */
 export function applyFrameLayout(
   html: string,
   layout: FrameLayout,

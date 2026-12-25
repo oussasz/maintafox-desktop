@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useFormatters } from "@/hooks/use-formatters";
+import { localDateIso } from "@/lib/date-input";
 import { cn } from "@/lib/utils";
 import type { PmPlanRow as PmPlan } from "@/services/pm-service";
 import type {
@@ -226,7 +227,7 @@ export function PmVersionFormDialog({
       );
       setChangeReason(version.change_reason ?? "");
     } else {
-      setEffectiveFrom(new Date().toISOString().slice(0, 10));
+      setEffectiveFrom(localDateIso());
       setEffectiveTo("");
       setTrigger(PM_TRIGGER_FORM_START);
       setIntervalTyped(false);
@@ -243,6 +244,9 @@ export function PmVersionFormDialog({
     }
     setError(null);
   }, [open, mode, version, strategy]);
+
+  // A refusal is about what was typed: it leaves the form once that is corrected.
+  useEffect(() => setError(null), [trigger, parts, crewSize, effectiveFrom, effectiveTo]);
 
   const intervalWords = pmCalendarWords(t, trigger.intervalUnit, trigger.intervalValue);
 
