@@ -14,6 +14,7 @@
 
 use crate::errors::{AppError, AppResult};
 use crate::wo::workflow::state_machine::status_i18n_key;
+use chrono::{DateTime, TimeZone, Utc};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 use serde::{Deserialize, Serialize};
 
@@ -274,6 +275,16 @@ pub async fn add_labor_entry_by(
     input: AddLaborInput,
     changed_by: Option<i64>,
 ) -> AppResult<WoIntervener> {
+    add_labor_entry_in(db, input, changed_by, &chrono::Local).await
+}
+
+/// [`add_labor_entry_by`] with the time zone whose calendar day prices the labour.
+pub(crate) async fn add_labor_entry_in<Tz: TimeZone>(
+    db: &DatabaseConnection,
+    input: AddLaborInput,
+    changed_by: Option<i64>,
+    tz: &Tz,
+) -> AppResult<WoIntervener> {
     let personnel_id = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -299,6 +310,7 @@ pub async fn add_labor_entry_by(
             notes: input.notes,
             changed_by,
         },
+        tz,
     )
     .await
 }
@@ -369,6 +381,7 @@ pub async fn add_personnel_labor_entry(
             notes: input.notes,
             changed_by,
         },
+        &chrono::Local,
     )
     .await
 }
@@ -387,7 +400,18 @@ struct LaborBooking {
     changed_by: Option<i64>,
 }
 
-async fn book_labor(db: &DatabaseConnection, input: LaborBooking) -> AppResult<WoIntervener> {
+/// The calendar day in `tz` a labour entry is priced at: the day of its start, else of its end, else
+/// of `now`. The form shows the rate of that same local day before the entry is saved.
+fn work_day<Tz: TimeZone>(started_at: Option<&str>, ended_at: Option<&str>, now: DateTime<Utc>, tz: &Tz) -> String {
+    let at = [started_at, ended_at]
+        .into_iter()
+        .flatten()
+        .find_map(|raw| crate::wo::time::parse_utc_timestamp(raw, "started_at").ok())
+        .unwrap_or(now);
+    crate::clock::day_in(at, tz)
+}
+
+async fn book_labor<Tz: TimeZone>(db: &DatabaseConnection, input: LaborBooking, tz: &Tz) -> AppResult<WoIntervener> {
     let txn = db.begin().await?;
     let status_code = load_wo_status_code(&txn, input.wo_id).await?;
     require_labor_recording_status(&status_code)?;
@@ -438,15 +462,15 @@ async fn book_labor(db: &DatabaseConnection, input: LaborBooking) -> AppResult<W
     let (resolved_rate, rate_source) = if let Some(rate) = input.hourly_rate {
         (Some(rate), "provided".to_string())
     } else {
-        // Frozen at booking: the rate card valid on the day the work was done (its start, else
-        // its end, else today) — a later card change never re-prices it.
-        let work_day = input
-            .started_at
-            .as_deref()
-            .or(input.ended_at.as_deref())
-            .and_then(|t| t.get(..10))
-            .map(str::to_string)
-            .unwrap_or_else(|| crate::clock::now().format("%Y-%m-%d").to_string());
+        // Frozen at booking: the rate card valid on the day the work was done, on the calendar of
+        // the device that books it — a later card change never re-prices it, and every PC reads
+        // the stored rate.
+        let work_day = work_day(
+            input.started_at.as_deref(),
+            input.ended_at.as_deref(),
+            crate::clock::now(),
+            tz,
+        );
         match input.personnel_id {
             Some(pid) => match crate::personnel::queries::resolve_rate_pair_on(&txn, pid, &work_day).await? {
                 Some((normal, overtime)) => (

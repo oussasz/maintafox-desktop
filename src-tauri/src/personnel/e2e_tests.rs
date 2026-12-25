@@ -690,6 +690,15 @@ mod tests {
             .expect("has active");
         assert_eq!(active.effective_from, "2025-06-01");
         assert!((active.labor_rate - 20.0).abs() < f64::EPSILON);
+
+        // The card starts on its own day, not the day before.
+        for (day, rate) in [("2025-05-31", 10.0), ("2025-06-01", 20.0)] {
+            let card = crate::personnel::queries::get_rate_card_on(&db, p.id, day)
+                .await
+                .expect("query")
+                .expect("has a card");
+            assert!((card.labor_rate - rate).abs() < f64::EPSILON, "{day}");
+        }
     }
 
     /// V6 — `list_personnel` search narrows to matching names.

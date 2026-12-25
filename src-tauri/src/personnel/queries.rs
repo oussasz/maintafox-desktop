@@ -1713,7 +1713,7 @@ pub async fn list_rate_cards(db: &DatabaseConnection, personnel_id: i64) -> AppR
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "SELECT id, personnel_id, effective_from, labor_rate, overtime_rate, cost_center_id, source_type, created_at \
-             FROM personnel_rate_cards WHERE personnel_id = ? ORDER BY effective_from DESC",
+             FROM personnel_rate_cards WHERE personnel_id = ? ORDER BY effective_from DESC, id DESC",
             [personnel_id.into()],
         ))
         .await?;
@@ -1745,18 +1745,28 @@ fn map_rate_card_row(row: &sea_orm::QueryResult) -> AppResult<PersonnelRateCard>
     })
 }
 
+/// The rate card in force today, on the PC's local calendar day.
 pub async fn get_active_rate_card(
     db: &impl ConnectionTrait,
     personnel_id: i64,
+) -> AppResult<Option<PersonnelRateCard>> {
+    get_rate_card_on(db, personnel_id, &crate::clock::today_local()).await
+}
+
+/// The rate card in force on `day` (`YYYY-MM-DD`): the latest one effective on or before it.
+pub(crate) async fn get_rate_card_on(
+    db: &impl ConnectionTrait,
+    personnel_id: i64,
+    day: &str,
 ) -> AppResult<Option<PersonnelRateCard>> {
     let row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "SELECT id, personnel_id, effective_from, labor_rate, overtime_rate, cost_center_id, source_type, created_at \
              FROM personnel_rate_cards \
-             WHERE personnel_id = ? AND date(effective_from) <= date('now') \
-             ORDER BY effective_from DESC LIMIT 1",
-            [personnel_id.into()],
+             WHERE personnel_id = ? AND date(effective_from) <= date(?) \
+             ORDER BY effective_from DESC, id DESC LIMIT 1",
+            [personnel_id.into(), day.into()],
         ))
         .await?;
     row.map(|r| map_rate_card_row(&r)).transpose()
@@ -1807,7 +1817,8 @@ pub async fn create_rate_card(
     source_type: String,
     actor_id: i64,
 ) -> AppResult<PersonnelRateCard> {
-    let effective_from = crate::clock::now().format("%Y-%m-%d").to_string();
+    // The day the user reads on this PC, as labour is priced (`wo::labor`): stored and synchronised.
+    let effective_from = crate::clock::today_local();
     let now = crate::clock::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
 
     let insert_result = db

@@ -1768,6 +1768,72 @@ mod tests {
         assert!(matches!(wrong, Err(AppError::ValidationFailed(_))));
     }
 
+    /// Work done just after midnight in Algeria (UTC+1) is priced at the new day's rate card, though
+    /// it is still the day before in UTC.
+    #[tokio::test]
+    async fn labour_just_after_midnight_takes_the_rate_of_the_local_day() {
+        let db = setup().await;
+        let (wo_id, _) = create_wo_in_progress(&db).await;
+        let actor = admin_id(&db).await;
+        let run = |sql: String| {
+            let db = db.clone();
+            async move { db.execute_unprepared(&sql).await.expect("seed") }
+        };
+        run(
+            "INSERT INTO personnel (employee_code, full_name, employment_type, employment_origin, employment_status, \
+             availability_status, home_schedule_reference_value_id, row_version, created_at, updated_at) \
+             SELECT 'WO-MIDNIGHT', 'Night Tech', 'employee', 'internal', 'active', 'available', MIN(id), 1, \
+             datetime('now'), datetime('now') FROM reference_values"
+                .into(),
+        )
+        .await;
+        for (day, rate) in [("2026-04-01", 37.0), ("2026-04-11", 45.0)] {
+            run(format!(
+                "INSERT INTO personnel_rate_cards (personnel_id, effective_from, labor_rate, overtime_rate, source_type, \
+                 created_at) SELECT id, '{day}', {rate}, 60.0, 'manual', datetime('now') FROM personnel \
+                 WHERE employee_code = 'WO-MIDNIGHT'"
+            ))
+            .await;
+        }
+        run(format!(
+            "UPDATE user_accounts SET personnel_id = (SELECT id FROM personnel WHERE employee_code = 'WO-MIDNIGHT') \
+             WHERE id = {actor}"
+        ))
+        .await;
+        let entry = |start: &str, end: &str| AddLaborInput {
+            wo_id,
+            intervener_id: actor,
+            skill_id: None,
+            started_at: Some(start.into()),
+            ended_at: Some(end.into()),
+            hours_worked: None,
+            hourly_rate: None,
+            notes: None,
+        };
+        let algiers = chrono::FixedOffset::east_opt(3600).expect("UTC+1");
+
+        // 00:10 to 00:40 on 11 April in Algeria.
+        let after = entry("2026-04-10T23:10:00Z", "2026-04-10T23:40:00Z");
+        let after = labor::add_labor_entry_in(&db, after, None, &algiers)
+            .await
+            .expect("after");
+        assert_eq!(after.hourly_rate, Some(45.0), "the rate of 11 April");
+
+        // 23:20 to 23:50 on 10 April in Algeria.
+        let before = entry("2026-04-10T22:20:00Z", "2026-04-10T22:50:00Z");
+        let before = labor::add_labor_entry_in(&db, before, None, &algiers)
+            .await
+            .expect("before");
+        assert_eq!(before.hourly_rate, Some(37.0), "the rate of 10 April");
+
+        // Across midnight: the day it started.
+        let across = entry("2026-04-10T22:55:00Z", "2026-04-10T23:05:00Z");
+        let across = labor::add_labor_entry_in(&db, across, None, &algiers)
+            .await
+            .expect("across");
+        assert_eq!(across.hourly_rate, Some(37.0), "the rate of the day it started");
+    }
+
     #[tokio::test]
     async fn labour_in_the_future_is_rejected() {
         let db = setup().await;
