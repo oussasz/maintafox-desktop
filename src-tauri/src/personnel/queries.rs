@@ -1713,7 +1713,7 @@ pub async fn list_rate_cards(db: &DatabaseConnection, personnel_id: i64) -> AppR
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "SELECT id, personnel_id, effective_from, labor_rate, overtime_rate, cost_center_id, source_type, created_at \
-             FROM personnel_rate_cards WHERE personnel_id = ? ORDER BY effective_from DESC",
+             FROM personnel_rate_cards WHERE personnel_id = ? ORDER BY effective_from DESC, id DESC",
             [personnel_id.into()],
         ))
         .await?;
