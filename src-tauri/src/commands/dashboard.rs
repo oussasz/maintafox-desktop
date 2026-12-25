@@ -14,6 +14,7 @@ use crate::analytics::overview_kpis::{build_overview_kpis, OverviewKpisPayload};
 use crate::auth::rbac::{check_permission, PermissionScope};
 use crate::errors::{AppError, AppResult};
 use crate::kpi_definitions;
+use crate::pm::due_day::PmDays;
 use crate::require_session;
 use crate::state::AppState;
 
@@ -174,11 +175,20 @@ pub struct WorkloadSeries {
 }
 
 /// The activity chart in one query: the last `period` days (today included), each with the
-/// counts of the series the person may see.
+/// counts of the series the person may see. The days are the PC's (`pm::due_day`).
 pub async fn build_workload_chart(
     db: &impl ConnectionTrait,
     period: i64,
     series: WorkloadSeries,
+) -> AppResult<DashboardWorkloadChart> {
+    build_workload_chart_on(db, period, series, &PmDays::at(crate::clock::now())).await
+}
+
+pub(crate) async fn build_workload_chart_on(
+    db: &impl ConnectionTrait,
+    period: i64,
+    series: WorkloadSeries,
+    calendar: &PmDays,
 ) -> AppResult<DashboardWorkloadChart> {
     if !WORKLOAD_PERIODS.contains(&period) {
         return Err(AppError::ValidationFailed(vec![format!(
@@ -194,32 +204,42 @@ pub async fn build_workload_chart(
     };
     let sql = format!(
         "WITH RECURSIVE days(d) AS ( \
-           SELECT date('now', ?) UNION ALL SELECT date(d, '+1 day') FROM days WHERE d < date('now') \
+           SELECT ? UNION ALL SELECT date(d, '+1 day') FROM days WHERE d < ? \
          ) \
          SELECT days.d AS d, {di}, {wo}, {pm} FROM days ORDER BY days.d",
         di = col(
             series.di,
-            "SELECT COUNT(*) FROM intervention_requests ir WHERE date(ir.submitted_at) = days.d",
+            &format!(
+                "SELECT COUNT(*) FROM intervention_requests ir WHERE {} = days.d",
+                calendar.day_sql("ir.submitted_at")
+            ),
             "di_created"
         ),
         wo = col(
             series.wo,
-            "SELECT COUNT(*) FROM work_orders wo JOIN work_order_statuses s ON s.id = wo.status_id \
-             WHERE s.code = 'closed' AND date(wo.closed_at) = days.d",
+            &format!(
+                "SELECT COUNT(*) FROM work_orders wo JOIN work_order_statuses s ON s.id = wo.status_id \
+                 WHERE s.code = 'closed' AND {} = days.d",
+                calendar.day_sql("wo.closed_at")
+            ),
             "wo_completed"
         ),
         pm = col(
             series.pm,
-            "SELECT COUNT(*) FROM pm_occurrences po \
-             WHERE po.due_at IS NOT NULL AND date(po.due_at) = days.d AND po.status <> 'cancelled'",
+            &format!(
+                "SELECT COUNT(*) FROM pm_occurrences po \
+                 WHERE po.due_at IS NOT NULL AND {} = days.d AND po.status <> 'cancelled'",
+                calendar.due_day_sql()
+            ),
             "pm_due"
         ),
     );
+    let first = calendar.today() - chrono::Duration::days(period - 1);
     let rows = db
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             sql,
-            [format!("-{} days", period - 1).into()],
+            [first.to_string().into(), calendar.today().to_string().into()],
         ))
         .await?;
     let days = rows

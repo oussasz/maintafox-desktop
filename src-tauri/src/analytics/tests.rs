@@ -934,7 +934,7 @@ async fn executive_dashboard_fleet_wide_values() {
 
     // Workload axis: one entry per day of the horizon, ending today.
     assert_eq!(x.workload_days.len(), 30);
-    let today = chrono::Utc::now().date_naive();
+    let today = chrono::Local::now().date_naive();
     assert_eq!(
         x.workload_days.last().expect("day").date,
         today.format("%Y-%m-%d").to_string()

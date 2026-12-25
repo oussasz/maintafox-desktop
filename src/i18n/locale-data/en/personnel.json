@@ -908,7 +908,7 @@
       "workOrders_other": "{{count}} work orders",
       "onTime": "On time: {{pct}} % ({{onTime}}/{{total}})",
       "noClosed": "No closed work order with a deadline",
-      "onTimeHint": "Share of work orders closed by their planned end, among closed work orders that had a planned end (cancelled ones excluded)."
+      "onTimeHint": "Share of work orders closed by their due day, among closed work orders that have one (cancelled ones excluded)."
     }
   },
   "siteWeek": {

@@ -908,7 +908,7 @@
       "workOrders_other": "{{count}} OT confiés",
       "onTime": "Délais tenus : {{pct}} % ({{onTime}}/{{total}})",
       "noClosed": "Aucun OT clôturé avec échéance",
-      "onTimeHint": "Part des OT clôturés au plus tard à leur fin planifiée, parmi les OT clôturés qui avaient une fin planifiée (OT annulés exclus)."
+      "onTimeHint": "Part des OT clôturés au plus tard le jour de leur échéance, parmi les OT clôturés qui en ont une (OT annulés exclus)."
     }
   },
   "siteWeek": {
