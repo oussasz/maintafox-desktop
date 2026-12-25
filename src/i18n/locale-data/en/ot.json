@@ -1392,6 +1392,7 @@
     "rootCause": "Root cause",
     "correctiveAction": "Corrective action",
     "verification": "Technical verification",
+    "verificationVoid": "void: order reopened since",
     "verificationDate": "Verified on",
     "verificationResult": "Result",
     "returnToService": "Return to service",

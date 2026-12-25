@@ -1392,6 +1392,7 @@
     "rootCause": "Cause racine",
     "correctiveAction": "Action corrective",
     "verification": "Vérification technique",
+    "verificationVoid": "sans effet : OT rouvert depuis",
     "verificationDate": "Vérifié le",
     "verificationResult": "Résultat",
     "returnToService": "Retour en service",

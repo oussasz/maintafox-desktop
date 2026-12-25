@@ -20,6 +20,7 @@ import {
   PLANNING_UNASSIGNED_GROUP_ID,
   proposedItemId,
 } from "@/components/planning/planning-model";
+import { useSkillNames } from "@/components/planning/use-skill-names";
 import {
   ResourceTimeline,
   type ResourceTimelineGroup,
@@ -94,6 +95,7 @@ export function PlanningBoard({
 }: PlanningBoardProps) {
   const { t } = useTranslation("planning");
   const absenceType = useAbsenceTypeLookup();
+  const skillName = useSkillNames(true);
 
   const groups = useMemo<ResourceTimelineGroup[]>(() => {
     if (laneMode === "crew") {
@@ -207,6 +209,7 @@ export function PlanningBoard({
           tooltip: timelineItemTooltip(
             { title, conflictReasons: parseConflictReasons(commitment.conflict_reasons_json) },
             t,
+            skillName,
           ),
         });
       }
@@ -227,9 +230,9 @@ export function PlanningBoard({
       end_time: row.endMs,
       state: row.state,
       canMove: row.canMove,
-      tooltip: timelineItemTooltip(row, t),
+      tooltip: timelineItemTooltip(row, t, skillName),
     }));
-  }, [commitments, gantt, canDrag, laneMode, t, absenceType]);
+  }, [commitments, gantt, canDrag, laneMode, t, absenceType, skillName]);
 
   const items = useMemo(
     () => [...commitmentItems, ...proposedItems],

@@ -85,6 +85,7 @@ describe("the checks on the printed sheet", () => {
     await printWoFiche({ ...order(null), status_code: "closed" } as WorkOrder, (key) => key);
     const sheet = document.querySelector("iframe")?.contentDocument?.body.textContent ?? "";
     expect(sheet.match(/print\.verificationDate/g)).toHaveLength(2);
+    expect(sheet).not.toContain("print.verificationVoid");
     expect(sheet.indexOf("closeout.resultMonitor")).toBeGreaterThan(-1);
     expect(sheet.indexOf("closeout.resultMonitor")).toBeLessThan(
       sheet.indexOf("closeout.resultPass"),

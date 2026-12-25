@@ -280,7 +280,7 @@ function buildSheet(data: WoSheetData, t: TFn, locale: string): PrintableSheet {
               },
               {
                 label: t("print.verificationResult"),
-                value: `${VERIFICATION_RESULT_KEY[v.result] ? t(VERIFICATION_RESULT_KEY[v.result] as string) : v.result}${v.self_verified ? ` — ${t("audit.selfVerified")}` : ""}`,
+                value: `${VERIFICATION_RESULT_KEY[v.result] ? t(VERIFICATION_RESULT_KEY[v.result] as string) : v.result}${v.self_verified ? ` — ${t("audit.selfVerified")}` : ""}${v.counts === false ? ` — ${t("print.verificationVoid")}` : ""}`,
               },
               {
                 label: t("print.returnToService"),
