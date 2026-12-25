@@ -398,7 +398,7 @@ async fn an_order_waiting_for_its_hour_is_todays_work_from_its_plan_day_on() {
         ("WO-DUE-LATER", "2026-12-22T00:00:00Z", "NULL", "NULL"),
         ("WO-PLANNED", "2026-12-09T00:00:00Z", "'2027-01-05T08:00:00Z'", "NULL"),
         // Past its plan date, but within the plan's tolerance.
-        ("WO-TOLERATED", "2026-12-10T00:00:00Z", "NULL", "'2026-12-31T00:00:00Z'"),
+        ("WO-TOLERATED", "2026-12-11T00:00:00Z", "NULL", "'2026-12-31T00:00:00Z'"),
     ] {
         let wo = work_order(&db, code, "preventive", "planning", me, None, start, "NULL").await;
         exec(
@@ -429,7 +429,7 @@ async fn an_order_waiting_for_its_hour_is_todays_work_from_its_plan_day_on() {
             ("WO-DUE-PAST", Some("2026-12-10T00:00:00Z")),
             ("WO-PLANNED", None),
             ("WO-DUE-TODAY", Some("2026-12-21T00:00:00Z")),
-            ("WO-TOLERATED", Some("2026-12-10T00:00:00Z")),
+            ("WO-TOLERATED", Some("2026-12-11T00:00:00Z")),
             ("WO-DUE-LATER", Some("2026-12-22T00:00:00Z")),
         ]
     );
