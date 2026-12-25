@@ -3,9 +3,11 @@ import type * as ReactI18next from "react-i18next";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
+import { ConflictReasonList } from "@/components/planning/ConflictReasonList";
 import { i18n, initI18n } from "@/i18n";
 import enPlanning from "@/i18n/locale-data/en/planning.json";
 import frPlanning from "@/i18n/locale-data/fr/planning.json";
+import { mockInvoke } from "@/test/mocks/tauri";
 import type { CandidateConflictSummary, ScheduleCandidate } from "@shared/ipc-types";
 
 import { PlanningBacklogRail } from "../PlanningBacklogRail";
@@ -280,6 +282,30 @@ describe("conflict reasons", () => {
       `OT-0044\n• ${enPlanning.reasons.PREREQUISITE_BLOCKED}`,
     );
     expect(timelineItemTooltip({ title: "OT-0045" }, tPlanning)).toBe("OT-0045");
+  });
+
+  it("names the required skills, not their codes", async () => {
+    mockInvoke.mockImplementation(async (cmd: string) =>
+      cmd === "list_personnel_skill_reference_values"
+        ? [{ id: 1, code: "LUBRICATION", label: "Lubrification" }]
+        : null,
+    );
+    render(
+      <MemoryRouter>
+        <ConflictReasonList
+          reasons={[
+            {
+              conflict_type: "no_qualified_technician",
+              reason_code: "ASSIGNMENT_REQUIRED",
+              severity: "warning",
+              details_json: JSON.stringify({ required_skills: ["LUBRICATION"] }),
+            },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(/\(Lubrification\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/LUBRICATION/)).toBeNull();
   });
 
   it("shows why a card is blocked", () => {

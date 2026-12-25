@@ -10,6 +10,7 @@ import { HelpHint } from "@/components/ui/help-hint";
 import { mfCard, mfInput } from "@/design-system/tokens";
 import { type Tone, mfTone } from "@/design-system/tone";
 import { usePermissions } from "@/hooks/use-permissions";
+import { localDateIso } from "@/lib/date-input";
 import { usePermissionText } from "@/lib/permission-labels";
 import { cn } from "@/lib/utils";
 import type { PermissionName } from "@shared/rbac/permissions.generated";
@@ -222,9 +223,14 @@ export function periodFromMonths(
   return { start: start.toISOString(), end: now.toISOString() };
 }
 
-/** `YYYY-MM-DD` of an ISO instant (date inputs). */
+/** A typed day, stored as its first or last second (`dayToIso`): read back as written. */
+const WHOLE_DAY_END = /T(00:00:00|23:59:59)(\.0+)?(Z|\+00:00)$/;
+
+/** `YYYY-MM-DD` of an ISO instant (date inputs): this PC's day, unless the day was typed. */
 export function isoDay(iso: string): string {
-  return iso.slice(0, 10);
+  const at = new Date(iso);
+  if (WHOLE_DAY_END.test(iso) || Number.isNaN(at.getTime())) return iso.slice(0, 10);
+  return localDateIso(at);
 }
 
 /** Start or end of a day typed in a date input, as an ISO instant (UTC). */

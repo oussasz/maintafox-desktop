@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useStepUp } from "@/hooks/use-step-up";
 import { applyI18nFallbackLanguage } from "@/lib/i18n-fallback";
+import { formerRoleOf, useRoleText } from "@/lib/role-labels";
 import { listSettingChangeEvents, setSetting } from "@/services/settings-service";
 import { useLocaleStore } from "@/stores/locale-store";
 import type { CurrencyOption, SettingDefinitionView, SettingsChangeEvent } from "@shared/ipc-types";
@@ -459,6 +460,13 @@ export function SettingsCatalogSections({
 }: SettingsCatalogSectionsProps) {
   const { t: tTyped } = useTranslation("settings");
   const t = tTyped as unknown as Translate;
+  const role = useRoleText();
+  // Shipped roles by their names in the screen's language; a former role is left out while the
+  // role it stands for is named too.
+  const roleNames = rolesAllowed
+    .filter((name) => !rolesAllowed.includes(formerRoleOf(name) ?? ""))
+    .map((name) => role.label(name))
+    .join(", ");
   return (
     <>
       {categories.map((category) => {
@@ -472,7 +480,7 @@ export function SettingsCatalogSections({
               <span className="inline-flex flex-wrap items-center gap-f5">
                 <ShieldCheck className="size-f13" aria-hidden />
                 {rolesAllowed.length > 0
-                  ? t("catalog.whoMayChange", { roles: rolesAllowed.join(", ") })
+                  ? t("catalog.whoMayChange", { roles: roleNames })
                   : t("catalog.nobodyMayChange")}
               </span>
             }

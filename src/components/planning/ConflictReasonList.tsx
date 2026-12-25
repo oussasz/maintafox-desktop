@@ -14,6 +14,7 @@ import {
   conflictReasonText,
   isBlockingSeverity,
 } from "@/components/planning/planning-model";
+import { useSkillNames } from "@/components/planning/use-skill-names";
 import { mfTone } from "@/design-system/tone";
 import { cn } from "@/lib/utils";
 import type { ConflictReason } from "@shared/ipc-types";
@@ -28,6 +29,7 @@ type ConflictReasonListProps = {
 export function ConflictReasonList({ reasons, onOpenWindows, className }: ConflictReasonListProps) {
   const { t } = useTranslation("planning");
   const navigate = useNavigate();
+  const skillName = useSkillNames(reasons.some((r) => r.reason_code === "ASSIGNMENT_REQUIRED"));
   if (reasons.length === 0) return null;
   // Blocking reasons first.
   const ordered = [...reasons].sort(
@@ -57,7 +59,7 @@ export function ConflictReasonList({ reasons, onOpenWindows, className }: Confli
               aria-label={blocking ? t("reasonUi.blocking") : t("reasonUi.warning")}
             />
             <span className="min-w-0 flex-1 text-text-primary">
-              {conflictReasonText(reason, t)}
+              {conflictReasonText(reason, t, skillName)}
               {links.map((link) => {
                 if (link.kind === "windows") {
                   return onOpenWindows ? (

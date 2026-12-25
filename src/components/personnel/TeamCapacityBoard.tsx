@@ -28,6 +28,7 @@ import { mfInput, mfLayout } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { appErrorReason } from "@/lib/app-error";
+import { localDateIso } from "@/lib/date-input";
 import { formatOrgNodeLabel } from "@/lib/display";
 import { cn } from "@/lib/utils";
 import { getOrgDesignerSnapshot } from "@/services/org-designer-service";
@@ -63,10 +64,6 @@ type CrewTableRow = TeamSummary & {
 
 const TEAM_TYPES = ["maintenance", "inspection", "planning", "contractor", "hse"] as const;
 
-function toIsoDate(value: Date): string {
-  return value.toISOString().slice(0, 10);
-}
-
 export const TeamCapacityBoard = forwardRef<TeamCapacityBoardHandle, TeamCapacityBoardProps>(
   function TeamCapacityBoard({ entityId, onOpenPersonnel, openTeamId }, ref) {
     const { t } = useTranslation("personnel");
@@ -79,11 +76,11 @@ export const TeamCapacityBoard = forwardRef<TeamCapacityBoardHandle, TeamCapacit
     const { formatNumber, formatPercent } = useFormatters();
     const [error, setError] = useState<unknown>(null);
     const [reloadToken, setReloadToken] = useState(0);
-    const [dateFrom, setDateFrom] = useState(() => toIsoDate(new Date()));
+    const [dateFrom, setDateFrom] = useState(() => localDateIso(new Date()));
     const [dateTo, setDateTo] = useState(() => {
       const d = new Date();
       d.setDate(d.getDate() + 6);
-      return toIsoDate(d);
+      return localDateIso(d);
     });
     const [filterEntityId, setFilterEntityId] = useState<number | null>(entityId ?? null);
     const [entityNodes, setEntityNodes] = useState<OrgDesignerNodeRow[]>([]);
@@ -211,11 +208,11 @@ export const TeamCapacityBoard = forwardRef<TeamCapacityBoardHandle, TeamCapacit
     }, [crews, searchQuery, capacityByTeam]);
 
     const resetFilters = useCallback(() => {
-      const from = toIsoDate(new Date());
+      const from = localDateIso(new Date());
       const to = new Date();
       to.setDate(to.getDate() + 6);
       setDateFrom(from);
-      setDateTo(toIsoDate(to));
+      setDateTo(localDateIso(to));
       setFilterEntityId(entityId ?? null);
       setSearchInput("");
       setSearchQuery("");

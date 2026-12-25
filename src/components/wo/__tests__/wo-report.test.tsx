@@ -54,3 +54,46 @@ describe("the completion report on the PC order", () => {
     expect(await printed(null)).not.toContain("completion.report");
   });
 });
+
+describe("the checks on the printed sheet", () => {
+  it("are dated and read oldest first, so that the last one is the result", async () => {
+    const check = (id: number, result: string, verified_at: string, counts = true) => ({
+      counts,
+      id,
+      result,
+      verified_at,
+      return_to_service_confirmed: result === "pass",
+      self_verified: false,
+      notes: null,
+    });
+    mockInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "get_wo_analytics_snapshot") {
+        return {
+          failure_details: [],
+          // As the backend lists them: the newest first.
+          verifications: [
+            check(2, "pass", "2026-12-24T09:00:00Z"),
+            check(1, "monitor", "2026-12-23T09:00:00Z", false),
+          ],
+          labor_cost: 0,
+          parts_cost: 0,
+          service_cost: 0,
+          total_cost: 0,
+        };
+      }
+      return cmd.startsWith("list_") ? [] : null;
+    });
+    await printWoFiche({ ...order(null), status_code: "closed" } as WorkOrder, (key) => key);
+    const sheet = document.querySelector("iframe")?.contentDocument?.body.textContent ?? "";
+    expect(sheet.match(/print\.verificationDate/g)).toHaveLength(2);
+    // Only the check a reopening voided says so.
+    expect(sheet.match(/print\.verificationVoid/g)).toHaveLength(1);
+    expect(sheet.indexOf("print.verificationVoid")).toBeLessThan(
+      sheet.indexOf("closeout.resultPass"),
+    );
+    expect(sheet.indexOf("closeout.resultMonitor")).toBeGreaterThan(-1);
+    expect(sheet.indexOf("closeout.resultMonitor")).toBeLessThan(
+      sheet.indexOf("closeout.resultPass"),
+    );
+  });
+});

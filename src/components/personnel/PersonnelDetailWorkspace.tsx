@@ -42,6 +42,7 @@ import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useStepUp } from "@/hooks/use-step-up";
 import { appErrorReason } from "@/lib/app-error";
+import { localDateIso } from "@/lib/date-input";
 import { useWoOpenRuleText } from "@/lib/wo-open-rule";
 import {
   createRateCard,
@@ -135,7 +136,7 @@ function EmptyMsg({ msg }: { msg: string }) {
 }
 
 function pickActiveRateCard(cards: PersonnelRateCard[]): PersonnelRateCard | null {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateIso();
   const eligible = cards
     .filter((c) => String(c.effective_from).slice(0, 10) <= today)
     .sort((a, b) => String(b.effective_from).localeCompare(String(a.effective_from)));

@@ -42,6 +42,7 @@ import {
   timelineItemTooltip,
 } from "@/components/planning/planning-model";
 import { useAssigneeCapacity } from "@/components/planning/use-assignee-capacity";
+import { useSkillNames } from "@/components/planning/use-skill-names";
 import {
   ResourceTimeline,
   type ResourceTimelineGroup,
@@ -124,6 +125,7 @@ export function CommitDialog({
 }: CommitDialogProps) {
   const { t } = useTranslation("planning");
   const absenceType = useAbsenceTypeLookup();
+  const skillName = useSkillNames(open);
   const { formatCurrency, formatDecimal } = useFormatters();
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
@@ -461,7 +463,7 @@ export function CommitDialog({
         end_time: row.endMs,
         state: row.state,
         canMove: false,
-        tooltip: timelineItemTooltip(row, t),
+        tooltip: timelineItemTooltip(row, t, skillName),
       }));
     }
 
@@ -502,6 +504,7 @@ export function CommitDialog({
     laneMode,
     effectiveTeamId,
     absenceType,
+    skillName,
   ]);
 
   const highlights = useMemo(() => buildPlanningWindowHighlights(lockedWindows), [lockedWindows]);

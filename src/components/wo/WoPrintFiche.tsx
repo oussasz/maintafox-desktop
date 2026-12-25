@@ -267,13 +267,20 @@ function buildSheet(data: WoSheetData, t: TFn, locale: string): PrintableSheet {
     docSection(t("completion.report"), wo.conclusion?.trim() ? text(wo.conclusion) : ""),
     docSection(
       t("print.verification"),
-      verifications
+      // Oldest first, each with its date: the last one read is the result that stands.
+      [...verifications]
+        .sort((a, b) => String(a.verified_at).localeCompare(String(b.verified_at)) || a.id - b.id)
         .map((v) =>
           docFacts(
             [
               {
+                label: t("print.verificationDate"),
+                value: formatLocalDateTime(v.verified_at, locale),
+                wide: true,
+              },
+              {
                 label: t("print.verificationResult"),
-                value: `${VERIFICATION_RESULT_KEY[v.result] ? t(VERIFICATION_RESULT_KEY[v.result] as string) : v.result}${v.self_verified ? ` — ${t("audit.selfVerified")}` : ""}`,
+                value: `${VERIFICATION_RESULT_KEY[v.result] ? t(VERIFICATION_RESULT_KEY[v.result] as string) : v.result}${v.self_verified ? ` — ${t("audit.selfVerified")}` : ""}${v.counts === false ? ` — ${t("print.verificationVoid")}` : ""}`,
               },
               {
                 label: t("print.returnToService"),

@@ -831,8 +831,10 @@ export function PurchaseOrderWorkspace({
                     </Button>
                   ) : null}
                   {cancelTarget ? (
+                    // Quiet: undoing an order is never the next step; its confirmation is red.
                     <Button
-                      variant="destructive"
+                      variant="ghost"
+                      className="text-tone-danger-fg hover:text-tone-danger-fg"
                       disabled={saving}
                       onClick={() => setCancelConfirmOpen(true)}
                     >
@@ -845,11 +847,7 @@ export function PurchaseOrderWorkspace({
             {/* Receiving is its own right: a storekeeper receives without managing purchases. */}
             {order && onReceiveGoods && isReceivablePurchaseOrder(order.status) ? (
               <PermissionGate permission={P.INV_RECEIVE}>
-                <Button
-                  variant="outline"
-                  disabled={saving}
-                  onClick={() => onReceiveGoods(order.id)}
-                >
+                <Button disabled={saving} onClick={() => onReceiveGoods(order.id)}>
                   {t("procurement.poWorkspace.actions.receive")}
                 </Button>
               </PermissionGate>
