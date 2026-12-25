@@ -66,9 +66,14 @@ pub const RULE_NOT_YET_CLOSED: &str = "not_yet_closed";
 /// plan date is due on the last day that date can be met (`pm::due_day`); any other on the PC's day
 /// of its planned end, or of its planned start when it has no end.
 pub fn wo_due_day_sql() -> String {
+    wo_due_day_in("localtime")
+}
+
+/// [`wo_due_day_sql`] on the days of `zone`, a SQLite date modifier.
+pub(crate) fn wo_due_day_in(zone: &str) -> String {
     format!(
-        "COALESCE({}, date(COALESCE(wo.planned_end, wo.planned_start), 'localtime'))",
-        crate::pm::due_day::wo_plan_day_sql()
+        "COALESCE({}, date(COALESCE(wo.planned_end, wo.planned_start), '{zone}'))",
+        crate::pm::due_day::wo_plan_day_in(zone)
     )
 }
 

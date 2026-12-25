@@ -1945,16 +1945,25 @@ pub async fn create_authorization(
 // O/P/Q) external companies
 // ═══════════════════════════════════════════════════════════════════════════════
 
-/// Contractor company projection: contract facts plus the cost of the work orders given to it
-/// (its consumed amount), cancelled work orders excluded.
-const COMPANY_SELECT: &str = "SELECT id, name, service_domain, contract_start, contract_end, contract_number, \
-        contract_amount, COALESCE(contract_alert_days, 30) AS contract_alert_days, \
-        (SELECT COALESCE(SUM(COALESCE(wo.service_cost_input, wo.service_cost, 0.0)), 0.0) \
-           FROM work_orders wo \
-           WHERE wo.external_company_id = external_companies.id \
-             AND wo.status_id NOT IN (SELECT id FROM work_order_statuses WHERE code = 'cancelled')) AS consumed_amount,         (SELECT COUNT(*) FROM work_orders wo            WHERE wo.external_company_id = external_companies.id              AND wo.status_id NOT IN (SELECT id FROM work_order_statuses WHERE code = 'cancelled')) AS wo_count,         (SELECT COUNT(*) FROM work_orders wo            WHERE wo.external_company_id = external_companies.id AND wo.closed_at IS NOT NULL              AND wo.planned_end IS NOT NULL              AND wo.status_id NOT IN (SELECT id FROM work_order_statuses WHERE code = 'cancelled')) AS wo_closed_with_deadline,         (SELECT COUNT(*) FROM work_orders wo            WHERE wo.external_company_id = external_companies.id AND wo.closed_at IS NOT NULL              AND wo.planned_end IS NOT NULL AND wo.closed_at <= wo.planned_end              AND wo.status_id NOT IN (SELECT id FROM work_order_statuses WHERE code = 'cancelled')) AS wo_on_time, \
-        onboarding_status, insurance_status, notes, is_active, created_at, updated_at \
-     FROM external_companies";
+/// Contractor company projection: contract facts, the cost of the work orders given to it (its
+/// consumed amount) and how many of them were closed on time, cancelled work orders excluded. On
+/// time: closed no later than the order's due day (`wo::backlog::wo_due_day_sql`, the day a late
+/// order is judged on), on the days of `zone` (a SQLite date modifier; `localtime` outside tests).
+pub(super) fn company_select(zone: &str) -> String {
+    let given = "FROM work_orders wo WHERE wo.external_company_id = external_companies.id \
+                 AND wo.status_id NOT IN (SELECT id FROM work_order_statuses WHERE code = 'cancelled')";
+    let due = crate::wo::backlog::wo_due_day_in(zone);
+    format!(
+        "SELECT id, name, service_domain, contract_start, contract_end, contract_number, \
+         contract_amount, COALESCE(contract_alert_days, 30) AS contract_alert_days, \
+         (SELECT COALESCE(SUM(COALESCE(wo.service_cost_input, wo.service_cost, 0.0)), 0.0) {given}) AS consumed_amount, \
+         (SELECT COUNT(*) {given}) AS wo_count, \
+         (SELECT COUNT(*) {given} AND wo.closed_at IS NOT NULL AND {due} IS NOT NULL) AS wo_closed_with_deadline, \
+         (SELECT COUNT(*) {given} AND date(wo.closed_at, '{zone}') <= {due}) AS wo_on_time, \
+         onboarding_status, insurance_status, notes, is_active, created_at, updated_at \
+         FROM external_companies"
+    )
+}
 
 pub async fn list_external_companies(
     db: &DatabaseConnection,
@@ -1978,7 +1987,8 @@ pub async fn list_external_companies(
     }
 
     let sql = format!(
-        "{COMPANY_SELECT} WHERE {} ORDER BY name ASC",
+        "{} WHERE {} ORDER BY name ASC",
+        company_select("localtime"),
         where_clauses.join(" AND ")
     );
 
@@ -2075,7 +2085,7 @@ pub async fn create_external_company(
     let row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            format!("{COMPANY_SELECT} WHERE id = ?"),
+            format!("{} WHERE id = ?", company_select("localtime")),
             [company_id.into()],
         ))
         .await?
@@ -2172,7 +2182,7 @@ pub async fn update_external_company(
     let row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            format!("{COMPANY_SELECT} WHERE id = ?"),
+            format!("{} WHERE id = ?", company_select("localtime")),
             [input.id.into()],
         ))
         .await?

@@ -43,10 +43,15 @@ fn last_on_time_day_in(zone: &str) -> String {
 /// The last day on time of the plan date a work order (alias `wo`) was made from, on the PC's days:
 /// the earliest of its occurrences that was not cancelled, NULL for an order without one.
 pub fn wo_plan_day_sql() -> String {
+    wo_plan_day_in("localtime")
+}
+
+/// [`wo_plan_day_sql`] on the days of `zone`, a SQLite date modifier.
+pub(crate) fn wo_plan_day_in(zone: &str) -> String {
     format!(
         "(SELECT MIN({}) FROM pm_occurrences po WHERE po.linked_work_order_id = wo.id \
           AND po.due_at IS NOT NULL AND po.status <> 'cancelled')",
-        last_on_time_day_in("localtime")
+        last_on_time_day_in(zone)
     )
 }
 
@@ -68,8 +73,18 @@ impl PmDays {
         }
     }
 
+    /// Today on these days.
+    pub fn today(&self) -> NaiveDate {
+        self.today
+    }
+
+    /// The calendar day of a stored UTC instant (`column`) on these days.
+    pub fn day_sql(&self, column: &str) -> String {
+        format!("date({column}, '{}')", self.zone)
+    }
+
     /// The calendar day the occurrence is due.
-    fn due_day_sql(&self) -> String {
+    pub fn due_day_sql(&self) -> String {
         due_day_in(&self.zone)
     }
 
