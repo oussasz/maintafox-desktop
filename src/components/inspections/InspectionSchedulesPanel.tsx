@@ -31,6 +31,7 @@ import { ErrorState } from "@/components/ui/data-state";
 import { DateTimeLocalField } from "@/components/ui/date-time-local-field";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusChip } from "@/components/ui/status-chip";
+import { holdForBadTime } from "@/components/ui/time-input";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { listAssetMeters } from "@/services/asset-lifecycle-service";
@@ -408,6 +409,7 @@ export function InspectionScheduleDialog({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (holdForBadTime()) return;
     setSubmitted(true);
     if (Object.keys(issues).length > 0) return;
     setBusy(true);

@@ -57,6 +57,14 @@ export function anotherPermitTypeStands(wo: WorkOrder): boolean {
   return permitRuleFlagActive(wo) && wo.permit_rule_cleared_at != null;
 }
 
+/** The shipped rule in words; a rule the plant wrote keeps the code the plant gave it. */
+export function permitRuleName(
+  code: string | null | undefined,
+  t: (key: string) => string,
+): string {
+  return code === "CRITICITE_A" ? t("permitRule.shippedRuleName") : (code ?? "");
+}
+
 /** Why the permit box is locked (translation key and values); null when it is not. */
 export function permitLockedReasonKey(
   wo: WorkOrder,
@@ -140,7 +148,7 @@ export function WoPermitRuleNote({
     return (
       <p className={cn("text-xs text-text-secondary", className)} data-testid="wo-permit-rule">
         {t("permitRule.cleared", {
-          rule: wo.permit_rule_code,
+          rule: permitRuleName(wo.permit_rule_code, t),
           date: formatDateTime(wo.permit_rule_cleared_at),
           reason: wo.permit_rule_clear_reason ?? "",
         })}
@@ -176,7 +184,7 @@ export function WoPermitRuleNote({
         <span>
           {wo.permit_rule_permit_type
             ? t("permitRule.requiredBy", {
-                rule: wo.permit_rule_code,
+                rule: permitRuleName(wo.permit_rule_code, t),
                 // Only the code is recorded here: a shipped type by its translated name.
                 permitType: typeName(
                   wo.permit_rule_permit_type,
@@ -184,7 +192,7 @@ export function WoPermitRuleNote({
                     wo.permit_rule_permit_type,
                 ),
               })
-            : t("permitRule.requiredByNoType", { rule: wo.permit_rule_code })}
+            : t("permitRule.requiredByNoType", { rule: permitRuleName(wo.permit_rule_code, t) })}
         </span>
       </p>
       {active ? (
@@ -206,7 +214,10 @@ export function WoPermitRuleNote({
           if (!next) setReason("");
         }}
         title={t("permitRule.clearTitle")}
-        description={t("permitRule.clearBody", { code: wo.code, rule: wo.permit_rule_code })}
+        description={t("permitRule.clearBody", {
+          code: wo.code,
+          rule: permitRuleName(wo.permit_rule_code, t),
+        })}
         confirmLabel={t("permitRule.clearConfirm")}
         destructive
         confirmDisabled={!reasonOk}
@@ -294,7 +305,7 @@ function RequiredPermitsNote({
           >
             <span className="font-medium">{nameOf(p)}</span>
             <span className="text-text-secondary">
-              {t("permitRule.listRule", { rule: p.rule_code })}
+              {t("permitRule.listRule", { rule: permitRuleName(p.rule_code, t) })}
             </span>
             {p.primary ? (
               <span className="rounded-chip border border-surface-border px-1 text-[11px] text-text-secondary">
@@ -359,7 +370,7 @@ function RequiredPermitsNote({
         description={t("permitRule.clearTypeBody", {
           code: wo.code,
           permitType: nameOf(lifting),
-          rule: lifting?.rule_code ?? "",
+          rule: permitRuleName(lifting?.rule_code, t),
         })}
         confirmLabel={t("permitRule.clearConfirm")}
         destructive

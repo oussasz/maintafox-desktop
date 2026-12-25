@@ -26,6 +26,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorState } from "@/components/ui/data-state";
 import { DateTimeField } from "@/components/ui/date-time-field";
 import { StatusChip } from "@/components/ui/status-chip";
+import { holdForBadTime } from "@/components/ui/time-input";
 import { ISOLATION_STATE_TONE, PERMIT_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { useSession } from "@/hooks/use-session";
 import { appErrorReason } from "@/lib/app-error";
@@ -424,6 +425,7 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
   };
 
   const handleSaveExpiry = async () => {
+    if (holdForBadTime()) return;
     if (editingExpiry == null) return;
     const ok = await run(() =>
       updateWorkPermit({

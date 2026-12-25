@@ -32,7 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { TimeInput } from "@/components/ui/time-input";
+import { holdForBadTime, TimeInput } from "@/components/ui/time-input";
 import { mfCard } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -128,6 +128,7 @@ export function AnalyticsSchedulesPage() {
   }, [load]);
 
   const onAdd = async () => {
+    if (holdForBadTime()) return;
     if (!canManage || templateId === null || !built.ok) return;
     setSaving(true);
     try {

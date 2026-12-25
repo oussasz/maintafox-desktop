@@ -36,7 +36,7 @@ import { DecimalField } from "@/components/ui/decimal-field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StatusChip } from "@/components/ui/status-chip";
-import { TimeInput } from "@/components/ui/time-input";
+import { holdForBadTime, TimeInput } from "@/components/ui/time-input";
 import { mfCard, mfTable } from "@/design-system/tokens";
 import { mfTone } from "@/design-system/tone";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -265,6 +265,7 @@ export function ClasseHoraireEditor({
   };
 
   const save = useCallback(async () => {
+    if (holdForBadTime()) return;
     if (!canMutate || issue || !dateOk || utilisationValue == null) return;
     setSaving(true);
     setError(null);

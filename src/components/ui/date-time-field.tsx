@@ -72,6 +72,15 @@ export function DateTimeField({
     setTime(parts.time);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
+  // The offered day may be known only after the field is on screen (a record still loading). It is
+  // offered once: a day the person then clears does not come back.
+  const offered = useRef(Boolean(initialDate));
+  useEffect(() => {
+    if (!initialDate || offered.current) return;
+    offered.current = true;
+    if (!value && !localRef.current.date) setDate(initialDate);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialDate]);
 
   function changeDate(next: string) {
     setDate(next);
@@ -88,7 +97,7 @@ export function DateTimeField({
   // Layout classes go to the row; height, text and colour classes to both inputs.
   const classes = splitFieldClasses(className);
   return (
-    <div className={cn("flex items-start gap-2", classes.wrapper)}>
+    <div className={cn("flex flex-wrap items-start gap-2", classes.wrapper)}>
       <DateField
         {...(id ? { id } : {})}
         value={date}

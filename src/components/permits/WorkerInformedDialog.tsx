@@ -26,6 +26,7 @@ import {
 } from "@/components/ui";
 import { ErrorState } from "@/components/ui/data-state";
 import { DateTimeField } from "@/components/ui/date-time-field";
+import { holdForBadTime } from "@/components/ui/time-input";
 import { appErrorReason } from "@/lib/app-error";
 import {
   type PermitIsolationRecord,
@@ -82,6 +83,7 @@ export function WorkerInformedDialog({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (holdForBadTime()) return;
     setSubmitted(true);
     setError(null);
     const informedAt = localInputToIso(at);

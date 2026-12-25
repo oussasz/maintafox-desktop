@@ -162,9 +162,11 @@ function buildSheet(data: WoSheetData, t: TFn, locale: string): PrintableSheet {
       ? "—"
       : `${formatNumber(q, locale, { maximumFractionDigits: 3 })}${p.unit_symbol ? ` ${esc(p.unit_symbol)}` : ""}`;
   };
+  // `article_label` falls back to the catalogue code when the line holds no reference of its own.
+  const partRef = (p: WoExecPart) => p.article_label ?? p.article_ref ?? "";
   const partName = (p: WoExecPart) => {
     const name = p.article_name ?? p.article_label;
-    return name && name !== p.article_ref ? name : "";
+    return name && name !== partRef(p) ? name : "";
   };
 
   const body = [
@@ -206,7 +208,7 @@ function buildSheet(data: WoSheetData, t: TFn, locale: string): PrintableSheet {
               { label: t("print.unitCost"), kind: "num", width: "18%" },
             ],
             activeParts.map((p) => [
-              esc(p.article_ref),
+              esc(partRef(p)),
               esc(partName(p)),
               quantity(p),
               p.unit_cost != null ? esc(money(p.unit_cost)) : "—",

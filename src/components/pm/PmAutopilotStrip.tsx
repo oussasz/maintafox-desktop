@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Switch } from "@/components/ui/switch";
-import { TimeInput } from "@/components/ui/time-input";
+import { holdForBadTime, TimeInput } from "@/components/ui/time-input";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePmStore } from "@/stores/pm-store";
 import { P } from "@shared/rbac/permissions.generated";
@@ -74,7 +74,13 @@ export function PmAutopilotStrip() {
   };
 
   const saveSettings = async () => {
+    if (holdForBadTime()) return;
     if (!control) return;
+    // An emptied run time is asked for, never replaced by midnight.
+    if (dailyTime === "") {
+      setError(t("dateField.invalidTime", { ns: "common" }));
+      return;
+    }
     // A custom schedule (not daily) is kept unchanged unless the user switches to a daily time.
     const cron_expr = dailyTime == null ? control.cron_expr : cronOfDailyTime(dailyTime);
     setError(null);
@@ -157,7 +163,7 @@ export function PmAutopilotStrip() {
                   <TimeInput
                     id="pm-autopilot-time"
                     value={dailyTime ?? "00:00"}
-                    onChange={(v) => setDailyTime(v || "00:00")}
+                    onChange={(v) => setDailyTime(v)}
                   />
                   <p className="text-xs text-text-muted">{t("autopilot.runTimeHint")}</p>
                 </>

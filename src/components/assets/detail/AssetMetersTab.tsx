@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/select";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Textarea } from "@/components/ui/textarea";
+import { holdForBadTime } from "@/components/ui/time-input";
 import { useFormatters } from "@/hooks/use-formatters";
 import { gateSentenceText } from "@/lib/app-error";
 import { cn } from "@/lib/utils";
@@ -564,6 +565,7 @@ function RecordReadingDialog({
   const invalid = parsed === null || Number.isNaN(parsed) || !!valueError || future || !source;
 
   const save = async (confirmJump: boolean) => {
+    if (holdForBadTime()) return;
     if (invalid || parsed === null) return;
     setSaving(true);
     try {

@@ -17,6 +17,7 @@ import { fromDateTimeLocal, toDateTimeLocal } from "@/components/planning/planni
 import { WorkingRulesLink } from "@/components/settings/WorkingRulesLink";
 import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/ui/date-time-field";
+import { holdForBadTime } from "@/components/ui/time-input";
 import { describeAppError } from "@/lib/app-error";
 import { getDepannageTimes, setWoBreakdownAt, validateDepannageWo } from "@/services/wo-service";
 import { formatDate } from "@/utils/format-date";
@@ -82,6 +83,7 @@ export function WoDepannageFacts({
   const isStarter = userId != null && wo.requester_id === userId;
 
   const save = async () => {
+    if (holdForBadTime()) return;
     if (!value) return;
     setSaving(true);
     setError(null);

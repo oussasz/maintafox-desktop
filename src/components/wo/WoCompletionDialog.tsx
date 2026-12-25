@@ -24,6 +24,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { holdForBadTime } from "@/components/ui/time-input";
 import { WoCompletionGatesChecklist } from "@/components/wo/WoCompletionGatesChecklist";
 import { useSession } from "@/hooks/use-session";
 import { formatDurationMinutes, hoursToMinutes } from "@/lib/display";
@@ -269,6 +270,7 @@ export function WoCompletionDialog({
   }, [completionErrors, loadGates]);
 
   const handleSubmit = useCallback(async () => {
+    if (holdForBadTime()) return;
     const actorId = info?.user_id;
     if (actorId == null) return;
     const hours = hoursWorked.trim() ? Number(hoursWorked) : null;
@@ -434,7 +436,7 @@ export function WoCompletionDialog({
               </Button>
               <Button
                 onClick={() => void handleSubmit()}
-                disabled={submitting || blockingCount > 0 || hoursBooked === false}
+                disabled={submitting || !actualEnd || blockingCount > 0 || hoursBooked === false}
               >
                 {t("completion.submit")}
               </Button>

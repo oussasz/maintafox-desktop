@@ -29,6 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { StatusChip } from "@/components/ui/status-chip";
+import { holdForBadTime } from "@/components/ui/time-input";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useLicenceModules } from "@/hooks/use-licence-modules";
 import { useSession } from "@/hooks/use-session";
@@ -85,6 +86,7 @@ import { WoPermitRequirementField } from "./WoPermitRequirementField";
 import {
   WoPermitRuleNote,
   permitLockedReasonKey,
+  permitRuleName,
   permitRuleFlagActive,
   showSafetyOriginHint,
 } from "./WoPermitRuleNote";
@@ -740,6 +742,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
 
     /** Save job-prep without status change. Dates owned by Planning when committed. */
     const handleSavePlan = useCallback(async () => {
+      if (holdForBadTime()) return;
       if (!planReady || !requireActor) return;
       const crew = readCrewSize(crewSize);
       if (!crew.ok) {
@@ -826,7 +829,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
       : !PERMIT_REQUIREMENT_EDITABLE_STATUSES.has(statusCode)
         ? t("permitRequirement.frozen")
         : permitLock
-          ? t(permitLock.key, permitLock.values)
+          ? t(permitLock.key, { rule: permitRuleName(permitLock.values.rule, t) })
           : null;
     // The safety request's note (WoPermitRuleNote) already names that origin.
     const permitOriginHint = showSafetyOriginHint(wo) ? t("permitRequirement.fromSafetyDi") : null;

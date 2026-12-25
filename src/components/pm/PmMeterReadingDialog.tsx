@@ -26,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { holdForBadTime } from "@/components/ui/time-input";
 import { useFormatters } from "@/hooks/use-formatters";
 import {
   type PmAssetMeter,
@@ -108,6 +109,7 @@ export function PmMeterReadingDialog({ open, onClose, onRecorded }: PmMeterReadi
   const lower = meter != null && numeric != null && numeric < meter.current_reading;
 
   async function submit(confirmJump = false) {
+    if (holdForBadTime()) return;
     if (!meter || numeric == null || !Number.isFinite(numeric) || numeric < 0) {
       setError(t("errors.readingRequired"));
       return;

@@ -258,7 +258,7 @@ describe("WoPermitRuleNote — required permits", () => {
     const loto = screen.getByTestId("wo-required-permit-loto");
     expect(loto).toHaveAttribute("data-state", "live");
     expect(loto).toHaveTextContent("Consignation");
-    expect(loto).toHaveTextContent('permitRule.listRule {"rule":"CRITICITE_A"}');
+    expect(loto).toHaveTextContent('permitRule.listRule {"rule":"permitRule.shippedRuleName"}');
     expect(loto).toHaveTextContent("permitRule.listPrimary");
     expect(loto).toHaveTextContent(
       'permitRule.listLive {"permit":"PTW-0004","status":"status.active',

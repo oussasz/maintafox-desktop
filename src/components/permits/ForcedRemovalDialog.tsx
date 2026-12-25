@@ -37,6 +37,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { ErrorState } from "@/components/ui/data-state";
 import { DateTimeField } from "@/components/ui/date-time-field";
+import { holdForBadTime } from "@/components/ui/time-input";
 import { isStepUpCancelled, useStepUp } from "@/hooks/use-step-up";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { appErrorReason } from "@/lib/app-error";
@@ -219,6 +220,7 @@ export function ForcedLockRemovalDialog({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (holdForBadTime()) return;
     setSubmitted(true);
     setError(null);
     if (!target || !valid) return;

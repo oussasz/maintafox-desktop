@@ -36,6 +36,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { holdForBadTime } from "@/components/ui/time-input";
 import { useFormatters } from "@/hooks/use-formatters";
 import { formatOrDash } from "@/lib/display";
 import { useCanReadList } from "@/lib/list-access";
@@ -136,6 +137,7 @@ export function ProductionWindowDialog({
   }
 
   async function handleSubmit() {
+    if (holdForBadTime()) return;
     await onSubmit({
       entity_id: siteId,
       equipment_id: equipment?.id ?? null,

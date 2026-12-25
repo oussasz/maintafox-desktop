@@ -30,6 +30,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { Textarea } from "@/components/ui/textarea";
+import { holdForBadTime } from "@/components/ui/time-input";
 import { useUnsavedFormGuard } from "@/components/ui/unsaved-changes-guard";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useSession } from "@/hooks/use-session";
@@ -49,7 +50,7 @@ import type {
 } from "@shared/ipc-types";
 
 import { WoPermitRequirementField } from "./WoPermitRequirementField";
-import { permitLockedReasonKey } from "./WoPermitRuleNote";
+import { permitLockedReasonKey, permitRuleName } from "./WoPermitRuleNote";
 import { woNatureLabel, woTypeLabel } from "./use-wo-type-labels";
 
 const TITLE_MAX = 200;
@@ -178,7 +179,9 @@ export function WoCreateForm({
   // permit-issue right and a reason.
   const permitLock = initial != null ? permitLockedReasonKey(initial) : null;
   const permitLocked = permitLock != null;
-  const permitLockedReason = permitLock ? t(permitLock.key, permitLock.values) : null;
+  const permitLockedReason = permitLock
+    ? t(permitLock.key, { rule: permitRuleName(permitLock.values.rule, t) })
+    : null;
 
   // Equipment selection (shared AssetPicker)
   const [selectedAsset, setSelectedAsset] = useState<AssetSearchResult | null>(null);
@@ -388,6 +391,7 @@ export function WoCreateForm({
   // ── Submit ────────────────────────────────────────────────────────────
 
   const handleSubmit = useCallback(async () => {
+    if (holdForBadTime()) return;
     setTouched(new Set(["title", "typeCode", "urgencyId", "equipment", "plannedEnd"]));
     setSubmitError(null);
     if (!isValid || !catalogsReady || !info?.user_id) return;
