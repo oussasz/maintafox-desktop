@@ -56,6 +56,9 @@ export function useFleetKpiText() {
             ? [t("rams.observed.partly", { count: k.partly_observed_count })]
             : []),
         ];
+  /** Short visible note beside an MTBF that leaves out the failure(s) which started the clock. */
+  const leftOut = (count: number): string | null =>
+    count > 0 ? t("rams.observed.leftOut", { count }) : null;
   /** One equipment: since when, on what, and the failure left out of its MTBF. */
   const assetNotes = (o: ObservedFigures, failures: number): string[] => [
     ...(o.since == null ? [] : [t("rams.observed.since", { date: formatDate(o.since) })]),
@@ -135,6 +138,7 @@ export function useFleetKpiText() {
     rateContext,
     availableFrom,
     observedNotes,
+    leftOut,
     assetNotes,
   };
 }

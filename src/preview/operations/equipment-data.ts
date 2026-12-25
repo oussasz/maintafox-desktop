@@ -324,7 +324,7 @@ export const EQUIPMENT_ANSWERS: Record<string, Answer> = {
       mtbf_failures: 3,
       too_short: false,
       rates_available_from: null,
-      commissioning_missing: true,
+      commissioning_missing: false,
     },
     downtime_hours: 36.5,
     mtbf_hours: 1600,

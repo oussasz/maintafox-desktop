@@ -296,14 +296,24 @@ export function ClassFiguresTable({ view, scope }: { view: FleetView; scope: Ram
       meta: numeric,
       cell: ({ row }) => {
         const k = row.original.kpis;
+        const leftOut = fleetText.leftOut(k.mtbf_excluded_opening);
+        const notes = [
+          ...fleetText.observedNotes(k),
+          ...fleetText.exclusions([["opening", k.mtbf_excluded_opening]]),
+        ];
         return (
-          <span title={fleetText.observedNotes(k).join(" · ")}>
+          <span title={notes.join(" · ")}>
             {k.observation_too_short ? (
-              <span className="font-sans text-xs text-text-muted">
+              <span className="block whitespace-nowrap font-sans text-xs text-text-muted">
                 {fleetText.availableFrom(k.rates_available_from)}
               </span>
             ) : (
               hours(k.mtbf_hours)
+            )}
+            {leftOut == null ? null : (
+              <span className="block whitespace-nowrap font-sans text-xs text-text-muted">
+                {leftOut}
+              </span>
             )}
           </span>
         );

@@ -2567,6 +2567,31 @@ async fn hours_start_when_the_equipment_is_first_known() {
     close(k.exposure_hours, (365.0 + 54.0) * 24.0, 1e-6);
     close(k.mtbf_hours.expect("mtbf"), (365.0 + 54.0) * 24.0 / 3.0, 1e-6);
 
+    // The equipment source of a system model follows the same rule: counted, no time of its own.
+    let study = create_study(
+        &f.db,
+        CreateStudyInput {
+            title: None,
+            equipment_ids: vec![f.p101],
+            period_start: "2024-12-25T00:00:00Z".into(),
+            period_end: "2025-12-25T00:00:00Z".into(),
+            failure_mode_id: None,
+            accept_mixed_classes: false,
+            method: None,
+        },
+        f.admin,
+    )
+    .await
+    .expect("study");
+    let (data, _) = crate::reliability::study::system_model::load_source_data(&f.db, &study)
+        .await
+        .expect("sources");
+    let life = data.equipment.get(&f.p101).expect("equipment life");
+    assert!(life.observed_too_short);
+    assert_eq!((life.failures, life.mtbf_failures), (3, 3));
+    close(life.hours, 54.0 * 24.0, 1e-6);
+    assert!(life.mtbf_hours.is_none() && life.mttr_hours.is_none() && life.mean_down_time_hours.is_none());
+
     // Alone in its scope, the fleet says what the equipment says.
     exec(
         &f.db,

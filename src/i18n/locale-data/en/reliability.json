@@ -752,6 +752,8 @@
       "neverAvailable": "observed for under {{days}} days before it was taken out of service",
       "counted_one": "{{hours}} h observed, {{count}} failure counted",
       "counted_other": "{{hours}} h observed, {{count}} failures counted",
+      "leftOut_one": "{{count}} failure not counted",
+      "leftOut_other": "{{count}} failures not counted",
       "partly_one": "{{count}} equipment observed for only part of the period",
       "partly_other": "{{count}} equipment observed for only part of the period"
     },
@@ -1778,7 +1780,7 @@
         "no_source": "{{node}}: value to enter.",
         "no_fit": "{{node}}: the study has no life analysis.",
         "no_failures": "{{node}}: no failure recorded, the MTBF is unknown.",
-        "observed_too_short": "{{node}}: equipment observed for under 90 days, the MTBF is not given yet.",
+        "observed_too_short": "{{node}}: equipment observed for under 90 days in the study period, no MTBF or MTTR.",
         "unknown_equipment": "{{node}}: equipment outside the study.",
         "invalid_value": "{{node}}: invalid value.",
         "invalid_k": "{{node}}: invalid number of required elements.",

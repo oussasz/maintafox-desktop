@@ -325,16 +325,23 @@ export function RamsBadActorsPage() {
       meta: { className: numeric },
       cell: ({ row }) => {
         const { mtbf_hours: mtbf, observed, failures } = row.original;
-        const note = observed.too_short
+        const since = observed.too_short
           ? fleetText.availableFrom(observed.rates_available_from)
           : observed.since == null
             ? null
             : t("rams.observed.sinceShort", { date: formatDate(observed.since) });
+        // Beside the failures column: say when the MTBF was not divided by all of them.
+        const note =
+          [since, fleetText.leftOut(failures - observed.mtbf_failures)]
+            .filter((part) => part != null)
+            .join(" · ") || null;
         return (
           <span title={fleetText.assetNotes(observed, failures).join(" · ")}>
             {mtbf != null ? formatNumber(Math.round(mtbf)) : note == null ? "—" : null}
             {note == null ? null : (
-              <span className="block font-sans text-xs text-text-muted">{note}</span>
+              <span className="ms-auto block max-w-[8.5rem] whitespace-normal font-sans text-xs text-text-muted">
+                {note}
+              </span>
             )}
           </span>
         );

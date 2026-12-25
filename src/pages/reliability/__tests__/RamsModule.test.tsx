@@ -522,6 +522,20 @@ describe("RamsBadActorsPage (L2-17 / L2-23)", () => {
 });
 
 describe("RamsBadActorsPage indicators and views", () => {
+  it("says in the class table that the failure which started the clock is left out", async () => {
+    // The class table asks for the same view, one class at a time.
+    mockFleet({ ...fleetView, kpis: { ...fleetView.kpis, mtbf_excluded_opening: 1 } });
+    render(
+      <MemoryRouter initialEntries={["/reliability/bad-actors?view=classes"]}>
+        <RamsBadActorsPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("1 failure not counted")).toBeInTheDocument();
+    expect(
+      screen.getByTitle(/1 failure not counted in the MTBF: it started the count of hours/),
+    ).toBeInTheDocument();
+  });
+
   it("states each definition, names the filter and gives the figures per class", async () => {
     mockFleet();
     render(
@@ -617,7 +631,8 @@ describe("RamsBadActorsPage indicators and views", () => {
         <RamsBadActorsPage />
       </MemoryRouter>,
     );
-    expect(await screen.findByText(/^since /)).toBeInTheDocument();
+    // The failure left out is said in the cell itself, beside the failures column.
+    expect(await screen.findByText(/^since .* · 1 failure not counted$/)).toBeInTheDocument();
     // The failure left out is stated with the hours and failures the MTBF was divided from.
     expect(
       screen.getByTitle(

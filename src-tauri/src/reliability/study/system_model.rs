@@ -1138,8 +1138,9 @@ pub async fn load_source_data(db: &DatabaseConnection, study: &ReliabilityStudy)
                 mtbf_hours: (!observed_too_short && mtbf_failures > 0 && hours > 0.0)
                     .then(|| hours / mtbf_failures as f64),
                 observed_too_short,
-                mttr_hours: (n > 0).then(|| rep / n as f64),
-                mean_down_time_hours: (down_n > 0).then(|| down / down_n as f64),
+                // Under 90 days observed no time of its own is given, like its MTBF.
+                mttr_hours: (!observed_too_short && n > 0).then(|| rep / n as f64),
+                mean_down_time_hours: (!observed_too_short && down_n > 0).then(|| down / down_n as f64),
                 calendar_basis: !clock.is_operating(),
             },
         );

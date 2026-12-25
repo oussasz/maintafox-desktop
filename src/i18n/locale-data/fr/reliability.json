@@ -752,6 +752,8 @@
       "neverAvailable": "observé moins de {{days}} jours avant sa mise hors service",
       "counted_one": "{{hours}} h observées, {{count}} défaillance comptée",
       "counted_other": "{{hours}} h observées, {{count}} défaillances comptées",
+      "leftOut_one": "{{count}} défaillance non comptée",
+      "leftOut_other": "{{count}} défaillances non comptées",
       "partly_one": "{{count}} équipement observé sur une partie de la période seulement",
       "partly_other": "{{count}} équipements observés sur une partie de la période seulement"
     },
@@ -1778,7 +1780,7 @@
         "no_source": "{{node}} : valeur à saisir.",
         "no_fit": "{{node}} : l'étude n'a pas d'analyse de durée de vie.",
         "no_failures": "{{node}} : aucune défaillance enregistrée, le MTBF est inconnu.",
-        "observed_too_short": "{{node}} : équipement observé moins de 90 jours, le MTBF n'est pas encore donné.",
+        "observed_too_short": "{{node}} : équipement observé moins de 90 jours dans la période de l'étude, pas de MTBF ni de MTTR.",
         "unknown_equipment": "{{node}} : équipement hors de l'étude.",
         "invalid_value": "{{node}} : valeur invalide.",
         "invalid_k": "{{node}} : nombre d'éléments requis invalide.",
