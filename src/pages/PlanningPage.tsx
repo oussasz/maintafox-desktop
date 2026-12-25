@@ -58,6 +58,8 @@ import {
 import { useAssigneeCapacity } from "@/components/planning/use-assignee-capacity";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PeriodNotice } from "@/components/timeline/PeriodNotice";
+import { useTimelinePeriod } from "@/components/timeline/use-timeline-period";
 import { DateField } from "@/components/ui/date-field";
 import {
   DropdownMenu,
@@ -166,10 +168,18 @@ export function PlanningPage() {
   const [readinessFilter, setReadinessFilter] = useState<string | null>(null);
   const [sourceTypeFilter, setSourceTypeFilter] = useState<string | null>(null);
 
-  const [dateFrom, setDateFrom] = useState(() => toLocalIsoDate());
-  const [dateTo, setDateTo] = useState(() =>
-    addDaysIso(toLocalIsoDate(), PLANNING_DEFAULT_HORIZON_DAYS - 1),
-  );
+  // What the two date fields hold, and the period the board shows (`dateFrom`, `dateTo`).
+  const {
+    fields: periodFields,
+    setFrom: setDateFrom,
+    setTo: setDateTo,
+    from: dateFrom,
+    to: dateTo,
+    fault: periodFault,
+  } = useTimelinePeriod(() => ({
+    from: toLocalIsoDate(),
+    to: addDaysIso(toLocalIsoDate(), PLANNING_DEFAULT_HORIZON_DAYS - 1),
+  }));
   const horizonStart = useMemo(() => localDateStartMs(dateFrom), [dateFrom]);
   const horizonEnd = useMemo(() => localDateEndMs(dateTo), [dateTo]);
   const [visibleStart, setVisibleStart] = useState(() => {
@@ -410,10 +420,13 @@ export function PlanningPage() {
     }
   }
 
-  const handleCalendarVisibleRangeChange = useCallback((from: string, to: string) => {
-    setDateFrom((prev) => (prev === from ? prev : from));
-    setDateTo((prev) => (prev === to ? prev : to));
-  }, []);
+  const handleCalendarVisibleRangeChange = useCallback(
+    (from: string, to: string) => {
+      setDateFrom(from);
+      setDateTo(to);
+    },
+    [setDateFrom, setDateTo],
+  );
 
   const calendarCommitments = useMemo(
     () => filterCommitmentsForBoardScope(commitments, boardScope),
@@ -847,8 +860,8 @@ export function PlanningPage() {
             <DateField
               id="planning-date-from"
               className="w-[150px] text-sm"
-              value={dateFrom}
-              onChange={(v) => setDateFrom(v)}
+              value={periodFields.from}
+              onChange={setDateFrom}
             />
           </div>
           <div className="space-y-1">
@@ -861,8 +874,8 @@ export function PlanningPage() {
             <DateField
               id="planning-date-to"
               className="w-[150px] text-sm"
-              value={dateTo}
-              onChange={(v) => setDateTo(v)}
+              value={periodFields.to}
+              onChange={setDateTo}
             />
           </div>
           <div className="flex flex-wrap gap-1 pb-0.5">
@@ -884,6 +897,7 @@ export function PlanningPage() {
             ))}
           </div>
         </div>
+        <PeriodNotice fault={periodFault} />
       </div>
 
       <SmartFilterBar

@@ -39,6 +39,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/data-state";
+import { PeriodNotice } from "@/components/timeline/PeriodNotice";
+import { useTimelinePeriod } from "@/components/timeline/use-timeline-period";
 import { DateField } from "@/components/ui/date-field";
 import {
   RESOURCE_TIMELINE_BLOCK_LEGEND_STATES,
@@ -122,10 +124,18 @@ export const AvailabilityCalendar = forwardRef<
   const { can } = usePermissions();
   const canFilterByType = can(P.PER_SENSITIVEVIEW);
 
-  const [dateFrom, setDateFrom] = useState(() => toLocalIsoDate(new Date()));
-  const [dateTo, setDateTo] = useState(() =>
-    addDaysLocal(toLocalIsoDate(new Date()), AVAILABILITY_DEFAULT_HORIZON_DAYS - 1),
-  );
+  // What the two date fields hold, and the period the screen shows (`dateFrom`, `dateTo`).
+  const {
+    fields: periodFields,
+    setFrom: setDateFrom,
+    setTo: setDateTo,
+    from: dateFrom,
+    to: dateTo,
+    fault: periodFault,
+  } = useTimelinePeriod(() => ({
+    from: toLocalIsoDate(new Date()),
+    to: addDaysLocal(toLocalIsoDate(new Date()), AVAILABILITY_DEFAULT_HORIZON_DAYS - 1),
+  }));
   const [filterEntityId, setFilterEntityId] = useState<number | null>(entityId ?? null);
   const [filterTeamId, setFilterTeamId] = useState<number | null>(null);
   const [filterPersonId, setFilterPersonId] = useState<number | null>(null);
@@ -584,9 +594,9 @@ export const AvailabilityCalendar = forwardRef<
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-text-muted">{t("availability.from")}</span>
-        <DateField className="w-auto text-sm" value={dateFrom} onChange={(v) => setDateFrom(v)} />
+        <DateField className="w-auto text-sm" value={periodFields.from} onChange={setDateFrom} />
         <span className="text-xs text-text-muted">{t("availability.to")}</span>
-        <DateField className="w-auto text-sm" value={dateTo} onChange={(v) => setDateTo(v)} />
+        <DateField className="w-auto text-sm" value={periodFields.to} onChange={setDateTo} />
         {AVAILABILITY_HORIZON_PRESETS.map((days) => (
           <Button
             key={days}
@@ -599,6 +609,7 @@ export const AvailabilityCalendar = forwardRef<
           </Button>
         ))}
       </div>
+      <PeriodNotice fault={periodFault} />
 
       <SmartFilterBar
         searchPlaceholder=""
