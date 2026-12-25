@@ -91,6 +91,8 @@ describe("WoPartsRequisitionEntry", () => {
             shortages: [
               line,
               { ...line, work_order_part_id: 32, available_qty: 0, shortage_qty: 4 },
+              { ...line, work_order_part_id: 33, available_qty: 0, shortage_qty: 0.1 },
+              { ...line, work_order_part_id: 34, available_qty: 0, shortage_qty: 0.2 },
             ],
           } as WoMaterialReadiness
         }
@@ -100,7 +102,7 @@ describe("WoPartsRequisitionEntry", () => {
       await screen.findByRole("button", { name: "planning.shortage.createRequisition" }),
     );
     await waitFor(() =>
-      expect(inv.createProcurementRequisitionFromWoPart).toHaveBeenCalledWith(42, 9, 7, 5),
+      expect(inv.createProcurementRequisitionFromWoPart).toHaveBeenCalledWith(42, 9, 7.3, 5),
     );
   });
 

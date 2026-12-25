@@ -265,6 +265,30 @@ mod tests {
             .map(|s| (s.work_order_part_id, s.shortage_qty))
             .collect();
         assert_eq!(missing, vec![(part.id, 2.0), (second.id, 3.0)]);
+
+        // A line marked not used needs nothing more: the piece in store serves the other line. A
+        // used line needs only what is still to leave the store.
+        for (status, to_issue, still_missing) in [
+            ("not_used", 0.0, vec![(second.id, 2.0)]),
+            ("used", 0.0, vec![(second.id, 2.0)]),
+            ("used", 2.0, vec![(part.id, 1.0), (second.id, 3.0)]),
+        ] {
+            db.execute(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                "UPDATE work_order_parts SET consumption_status = ?, pending_issue_qty = ? WHERE id = ?",
+                [status.into(), to_issue.into(), part.id.into()],
+            ))
+            .await
+            .expect("settle the line");
+            let missing: Vec<(i64, f64)> = crate::inventory::procurement::check_wo_part_stock_availability(&db, wo_id)
+                .await
+                .expect("readiness")
+                .shortages
+                .iter()
+                .map(|s| (s.work_order_part_id, s.shortage_qty))
+                .collect();
+            assert_eq!(missing, still_missing, "{status}, {to_issue} to issue");
+        }
     }
 
     /// Any other refusal of the reservation leaves no line behind the error.

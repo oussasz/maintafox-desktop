@@ -2496,20 +2496,25 @@ pub async fn check_wo_part_stock_availability(
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "SELECT wop.id AS work_order_part_id, wop.article_id,
-                    COALESCE(wop.consumption_status, 'pending') AS consumption_status,
                     COALESCE(a.article_code, wop.article_ref, '') AS article_code,
                     COALESCE(a.article_name, wop.article_ref, '') AS article_name,
                     wop.quantity_planned AS planned_qty,
+                    -- What the line still needs: a settled one only what is left to issue.
+                    CASE WHEN wop.consumption_status = 'not_used' THEN 0.0
+                         WHEN wop.consumption_status = 'used' AND COALESCE(nslv.code, '') <> 'NON_STOCK'
+                         THEN wop.pending_issue_qty
+                         ELSE wop.quantity_planned END AS needed_qty,
                     COALESCE(wop.quantity_reserved, 0.0) AS quantity_reserved,
                     wop.stock_location_id AS preferred_location_id,
                     -- A hors-stock part (L3-04) is never in the store: what is available is what
                     -- the supplier delivered for this line.
-                    CASE WHEN EXISTS (SELECT 1 FROM lookup_values nslv
-                                       WHERE nslv.id = a.stocking_type_value_id AND nslv.code = 'NON_STOCK')
+                    CASE WHEN nslv.code = 'NON_STOCK'
                          THEN COALESCE(wop.non_stock_received_qty, 0.0)
-                         ELSE COALESCE(sb_sum.available_qty, 0.0) END AS available_qty
+                         ELSE COALESCE(sb_sum.available_qty, 0.0) END AS available_qty,
+                    COALESCE(nslv.code = 'NON_STOCK', 0) AS is_non_stock
              FROM work_order_parts wop
              LEFT JOIN articles a ON a.id = wop.article_id
+             LEFT JOIN lookup_values nslv ON nslv.id = a.stocking_type_value_id
              LEFT JOIN (
                 SELECT article_id, SUM(available_qty) AS available_qty
                 FROM stock_balances
@@ -2536,22 +2541,21 @@ pub async fn check_wo_part_stock_availability(
 
     for part in &parts {
         let planned: f64 = part.try_get("", "planned_qty").unwrap_or(0.0);
+        let needed: f64 = part.try_get("", "needed_qty").unwrap_or(planned);
         let mut available: f64 = part.try_get("", "available_qty").unwrap_or(0.0);
         let qty_reserved: f64 = part.try_get("", "quantity_reserved").unwrap_or(0.0);
         let article_id: i64 = part.try_get("", "article_id").unwrap_or(0);
-        let pending = part
-            .try_get::<String>("", "consumption_status")
-            .is_ok_and(|status| status == "pending");
-        if pending && qty_reserved < planned {
+        let from_store = part.try_get::<i64>("", "is_non_stock").unwrap_or(0) == 0;
+        if from_store && qty_reserved < needed {
             let used = taken.entry(article_id).or_insert(0.0);
             available = crate::inventory::unit_conversions::round_stock_quantity((available - *used).max(0.0));
-            *used += available.min(planned);
+            *used += available.min(needed);
         }
         let covered = qty_reserved.max(available);
         if qty_reserved >= planned {
             reserved_parts += 1;
             available_parts += 1;
-        } else if covered >= planned {
+        } else if covered >= needed {
             available_parts += 1;
         } else {
             missing_parts += 1;
@@ -2560,9 +2564,9 @@ pub async fn check_wo_part_stock_availability(
                 article_id,
                 article_code: part.try_get("", "article_code").unwrap_or_default(),
                 article_name: part.try_get("", "article_name").unwrap_or_default(),
-                requested_qty: planned,
+                requested_qty: needed,
                 available_qty: available,
-                shortage_qty: crate::inventory::unit_conversions::round_stock_quantity((planned - covered).max(0.0)),
+                shortage_qty: crate::inventory::unit_conversions::round_stock_quantity((needed - covered).max(0.0)),
                 preferred_location_id: part.try_get("", "preferred_location_id").ok().flatten(),
             });
         }

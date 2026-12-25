@@ -10,8 +10,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { roundStockQuantity } from "@/components/inventory/entered-unit";
 import { Button } from "@/components/ui/button";
 import { usePlantWideAccess } from "@/components/wo/WoSiteScope";
+import { useFormatters } from "@/hooks/use-formatters";
 import { describeAppError } from "@/lib/app-error";
 import { notifyWoCostChanged } from "@/lib/wo-cost-events";
 import {
@@ -31,6 +33,7 @@ interface WoShortageSectionProps {
 
 export function WoShortageSection({ woId, readiness }: WoShortageSectionProps) {
   const { t } = useTranslation("ot");
+  const { formatNumber } = useFormatters();
   // The short parts are information for every planner; only the request button needs inv.procure.
   const access = usePlantWideAccess();
   const canProcure = access.can(P.INV_PROCURE);
@@ -85,9 +88,9 @@ export function WoShortageSection({ woId, readiness }: WoShortageSectionProps) {
       sum
         ? {
             ...sum,
-            requested_qty: sum.requested_qty + line.requested_qty,
+            requested_qty: roundStockQuantity(sum.requested_qty + line.requested_qty),
             available_qty: Math.max(sum.available_qty, line.available_qty),
-            shortage_qty: sum.shortage_qty + line.shortage_qty,
+            shortage_qty: roundStockQuantity(sum.shortage_qty + line.shortage_qty),
           }
         : line,
     );
@@ -113,10 +116,10 @@ export function WoShortageSection({ woId, readiness }: WoShortageSectionProps) {
               <span className="font-medium">{shortage.article_code}</span>
               <span className="text-muted-foreground">— {shortage.article_name}</span>
               <span className="ml-auto tabular-nums text-tone-warning-fg">
-                {t("planning.shortage.columns.requested")}: {shortage.requested_qty} ·{" "}
-                {t("planning.shortage.columns.available")}: {shortage.available_qty} ·{" "}
+                {t("planning.shortage.columns.requested")}: {formatNumber(shortage.requested_qty)} ·{" "}
+                {t("planning.shortage.columns.available")}: {formatNumber(shortage.available_qty)} ·{" "}
                 <span className="font-semibold text-tone-danger-fg">
-                  {t("planning.shortage.columns.shortage")}: {shortage.shortage_qty}
+                  {t("planning.shortage.columns.shortage")}: {formatNumber(shortage.shortage_qty)}
                 </span>
               </span>
               {wasCreated ? (
