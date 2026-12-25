@@ -1392,6 +1392,7 @@
     "rootCause": "Cause racine",
     "correctiveAction": "Action corrective",
     "verification": "Vérification technique",
+    "verificationDate": "Vérifié le",
     "verificationResult": "Résultat",
     "returnToService": "Retour en service",
     "costSummary": "Coûts",

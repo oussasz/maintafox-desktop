@@ -1,6 +1,6 @@
 // The footer of a finished order says what comes next, also after a check that did not verify it.
 
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -20,7 +20,14 @@ vi.mock("@/components/wo/use-wo-execution-standing", () => ({
 }));
 vi.mock("@/components/wo/WoExecutionControls", () => ({ WoExecutionControls: () => null }));
 vi.mock("@/components/wo/WoPlanningPanel", () => ({ WoPlanningPanel: () => null }));
-vi.mock("@/components/wo/WoCloseOutPanel", () => ({ WoCloseOutPanel: () => null }));
+
+vi.mock("@/components/wo/WoCloseOutPanel", () => ({
+  WO_CLOSURE_ANCHOR: "wo-closure",
+  WO_VERIFICATION_ANCHOR: "wo-verification",
+  WoCloseOutPanel: ({ openVerification }: { openVerification?: boolean }) => (
+    <p>{openVerification ? "new check asked" : "no check asked"}</p>
+  ),
+}));
 vi.mock("@/components/wo/WoCompletionDialog", () => ({ WoCompletionDialog: () => null }));
 vi.mock("@/components/wo/WoCancelDialog", () => ({ WoCancelDialog: () => null }));
 vi.mock("@/components/wo/WoAuditTimeline", () => ({ WoAuditTimeline: () => null }));
@@ -96,4 +103,11 @@ it("asks for a first check once the order was reopened", async () => {
   });
   expect(screen.getByRole("button", { name: i18n.t("ot:footer.verify") })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: i18n.t("ot:footer.verifyAgain") })).toBeNull();
+});
+
+it("opens the new check, not only the place where it is", async () => {
+  audit.listWoChangeEvents.mockResolvedValue([done("verification_saved")]);
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: i18n.t("ot:footer.verifyAgain") }));
+  expect(await screen.findByText("new check asked")).toBeInTheDocument();
 });
