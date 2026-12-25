@@ -12,12 +12,12 @@ import {
   headerToPrint,
   loadCompanyLogo,
   loadCompanyName,
+  pictureProblemText,
 } from "@/export/templates/document-header";
 import type { DocumentField, DocumentFrame } from "@/export/templates/document-page";
 import { useFormatters } from "@/hooks/use-formatters";
 import { i18n } from "@/i18n/config";
 import { appErrorReason } from "@/lib/app-error";
-import { HEADER_IMAGE_MAX_BYTES } from "@/lib/document-header-image";
 import {
   documentHeaderIssue,
   isDocumentHeaderHtmlEmpty,
@@ -244,12 +244,10 @@ export function DocumentHeaderSettingsPanel({
             samples={samples}
             logo={companyLogo}
             disabled={saving}
-            onImageRejected={() =>
+            onImageRejected={(problem) =>
               onToast({
                 title: t("documentHeader.imageRejectedTitle"),
-                description: t("documentHeader.imageRejectedBody", {
-                  max_kb: String(Math.floor(HEADER_IMAGE_MAX_BYTES / 1000)),
-                }),
+                description: pictureProblemText(problem),
                 variant: "destructive",
               })
             }

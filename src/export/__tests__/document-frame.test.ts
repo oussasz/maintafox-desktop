@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { i18n, initI18n } from "@/i18n/config";
 import { applyFrameLayout, pictureColumnShare } from "@/lib/document-frame-layout";
@@ -117,6 +117,52 @@ describe("the company header and footer of a print", () => {
     expect(await loadCompanyLogo()).toBe("data:image/png;base64,OLD");
     shared.mockResolvedValue({ dataUrl: "data:image/png;base64,NEW" });
     expect(await loadCompanyLogo()).toBe("data:image/png;base64,NEW");
+  });
+});
+
+describe("a company logo on paper", () => {
+  const picture = (loads: boolean) =>
+    vi.stubGlobal(
+      "Image",
+      class {
+        naturalWidth = 300;
+        naturalHeight = 100;
+        onload?: () => void;
+        onerror?: () => void;
+        set src(_: string) {
+          queueMicrotask(() => (loads ? this.onload?.() : this.onerror?.()));
+        }
+      },
+    );
+  beforeEach(() => shared.mockResolvedValue({ dataUrl: "data:image/png;base64,QUJD" }));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("prints the logo beside the name on a window that cannot make WebP", async () => {
+    picture(true);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      drawImage: vi.fn(),
+      fillRect: vi.fn(),
+    } as unknown as RenderingContext);
+    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue(
+      "data:image/png;base64,QQ==",
+    );
+    const head = print(await loadDocumentFrame()).querySelector("#doc-head-source");
+    expect(head?.querySelector("img")?.getAttribute("src")).toBe("data:image/png;base64,QQ==");
+    expect(head?.textContent).toContain("Conserverie Tizra & Fils");
+    expect(useAppToastStore.getState().items).toHaveLength(0);
+  });
+
+  it("still prints the document, and says why, when the logo cannot be read", async () => {
+    picture(false);
+    const doc = print(await loadDocumentFrame());
+    expect(doc.querySelector("#doc-head-source")?.textContent).toBe("Conserverie Tizra & Fils");
+    expect(doc.body.textContent).toContain("corps");
+    const [toast] = useAppToastStore.getState().items;
+    expect(toast?.description).toContain("abîmé");
+    expect(toast?.description).not.toContain("lourde");
   });
 });
 

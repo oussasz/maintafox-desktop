@@ -1,8 +1,8 @@
 /**
  * Pictures placed in the document header (pasted, dropped or the logo) are stored inline in the
  * header text as `data:` URLs, and the engine refuses a header over `DOCUMENT_HEADER_MAX_BYTES`.
- * A picture is therefore re-encoded smaller before it is inserted, and refused (null) when it
- * cannot fit.
+ * A picture is therefore re-encoded smaller before it is inserted, and refused with the reason
+ * when that is not possible.
  */
 import { DOCUMENT_HEADER_MAX_BYTES } from "@/lib/document-header-sanitize";
 
@@ -47,37 +47,52 @@ function readAsDataUrl(blob: Blob): Promise<string> {
   });
 }
 
+/** Why a picture cannot be placed: its file, its weight once reduced, or this PC's conversion. */
+export type HeaderPictureProblem = "unreadable" | "tooHeavy" | "conversion";
+
 /**
- * Re-encode a picture (file or `data:` URL) as WebP, smaller step by step (width, then quality),
- * until it fits `HEADER_IMAGE_MAX_BYTES`. Null when it cannot fit or cannot be read.
+ * The drawn picture in the types this window can make, best first. The Linux window cannot make
+ * WebP (a canvas then answers with a PNG): PNG is used there, then JPEG on the white of the paper.
  */
-export async function shrinkImageForHeader(source: Blob | string): Promise<string | null> {
+function* encodings(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D): Generator<string> {
+  if (canvas.toDataURL("image/webp").startsWith("data:image/webp")) {
+    for (const quality of QUALITIES) yield canvas.toDataURL("image/webp", quality);
+    return;
+  }
+  yield canvas.toDataURL("image/png");
+  ctx.globalCompositeOperation = "destination-over";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  for (const quality of QUALITIES) yield canvas.toDataURL("image/jpeg", quality);
+}
+
+/**
+ * Re-encode a picture smaller step by step (width, then quality), until it fits
+ * `HEADER_IMAGE_MAX_BYTES`.
+ */
+function shrink(img: HTMLImageElement): { src: string } | { problem: HeaderPictureProblem } {
+  let converted = false;
   try {
-    const original = typeof source === "string" ? source : await readAsDataUrl(source);
-    const img = await loadImage(original);
-    if (!img.naturalWidth || !img.naturalHeight) return null;
     for (const scale of SCALES) {
       const [w, h] = scaledSize(img.naturalWidth, img.naturalHeight, scale);
       const canvas = document.createElement("canvas");
       canvas.width = w;
       canvas.height = h;
       const ctx = canvas.getContext("2d");
-      if (!ctx) return null;
+      if (!ctx) break;
       ctx.drawImage(img, 0, 0, w, h);
-      for (const quality of QUALITIES) {
-        const encoded = canvas.toDataURL("image/webp", quality);
-        if (
-          encoded.startsWith("data:image/webp") &&
-          dataUrlBytes(encoded) <= HEADER_IMAGE_MAX_BYTES
-        ) {
-          return encoded;
-        }
+      for (const src of encodings(canvas, ctx)) {
+        // A canvas that cannot be written answers "data:,".
+        if (!src.startsWith("data:image/")) continue;
+        converted = true;
+        if (dataUrlBytes(src) <= HEADER_IMAGE_MAX_BYTES) return { src };
       }
     }
-    return null;
-  } catch {
-    return null;
+  } catch (err) {
+    console.error("[document-header] picture conversion failed:", err);
+    return { problem: "conversion" };
   }
+  return { problem: converted ? "tooHeavy" : "conversion" };
 }
 
 /** Height a new picture prints at until it is resized, and its largest width (pixels). */
@@ -89,18 +104,25 @@ export interface HeaderPicture {
   width: number;
 }
 
-/** A picture shrunk for storage, with the width it first prints at; null when it cannot fit. */
-export async function headerPicture(source: Blob | string): Promise<HeaderPicture | null> {
-  const src = await shrinkImageForHeader(source);
-  if (!src) return null;
-  const img = await loadImage(src).catch(() => null);
-  if (!img?.naturalWidth || !img.naturalHeight) return null;
-  const width = Math.min(
-    NEW_PICTURE_MAX_WIDTH,
-    img.naturalWidth,
-    (NEW_PICTURE_HEIGHT * img.naturalWidth) / img.naturalHeight,
-  );
-  return { src, width: Math.max(1, Math.round(width)) };
+/**
+ * A picture (file or `data:` URL) shrunk for storage, with the width it first prints at, or the
+ * reason why it cannot be placed.
+ */
+export async function headerPicture(
+  source: Blob | string,
+): Promise<HeaderPicture | { problem: HeaderPictureProblem }> {
+  let img: HTMLImageElement;
+  try {
+    img = await loadImage(typeof source === "string" ? source : await readAsDataUrl(source));
+  } catch {
+    return { problem: "unreadable" };
+  }
+  if (!img.naturalWidth || !img.naturalHeight) return { problem: "unreadable" };
+  const shrunk = shrink(img);
+  if ("problem" in shrunk) return shrunk;
+  const [w, h] = scaledSize(img.naturalWidth, img.naturalHeight, 1);
+  const width = Math.min(NEW_PICTURE_MAX_WIDTH, w, (NEW_PICTURE_HEIGHT * w) / h);
+  return { src: shrunk.src, width: Math.max(1, Math.round(width)) };
 }
 
 export function headerPictureHtml(picture: HeaderPicture, alt: string): string {
