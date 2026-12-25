@@ -315,6 +315,99 @@ fn inserts_into_synchronised_tables_set_entity_sync_id() {
     );
 }
 
+/// Columns declared `unmapped` that a command can fill, although no screen sends them: a row that
+/// holds one is never sent. The reference must be mapped in `sync::row_spec` before a screen offers
+/// the field, and the line removed here.
+const UNMAPPED_COLUMNS_A_COMMAND_CAN_FILL: &[(&str, &str)] = &[
+    ("budget_commitments", "contract_id"),
+    ("failure_events", "component_id"),
+    ("fmeca_items", "component_id"),
+    ("inspection_checkpoints", "component_id"),
+];
+
+/// A reference declared `unmapped` is synchronised only while it is empty: filled, its row is never
+/// sent and becomes a conflict to examine. A statement that writes one with anything but `NULL`
+/// fails here (as the hors-stock purchase lines did until their work-order line was mapped). Reads
+/// the raw SQL of the program; migrations and test fixtures are excluded.
+#[test]
+fn unmapped_references_are_never_filled_by_the_program() {
+    use super::row_spec::{RefTarget, ROW_SPECS};
+    // Table -> its unmapped columns, each with the pattern of an assignment to it.
+    let mut unmapped: HashMap<&str, Vec<(&str, regex::Regex)>> = HashMap::new();
+    for spec in ROW_SPECS {
+        let table = registry::entity(spec.entity_type).expect("registered").table;
+        for reference in spec.refs {
+            if matches!(reference.target, RefTarget::Unmapped) {
+                let assigned = regex::Regex::new(&format!(r"(?i)\b{}\s*=\s*(\w+|\S)", reference.column));
+                unmapped
+                    .entry(table)
+                    .or_default()
+                    .push((reference.column, assigned.expect("column regex")));
+            }
+        }
+    }
+    assert!(!unmapped.is_empty(), "no unmapped reference left: remove this test");
+
+    // `[\s\\]*` also skips Rust string line continuations.
+    let insert = regex::Regex::new(
+        r"(?is)INSERT\s+(?:OR\s+\w+\s+)?INTO\s+(\w+)[\s\\]*\(([^)]*)\)(?:[\s\\]*VALUES[\s\\]*\(([^)]*)\))?",
+    )
+    .expect("insert regex");
+    let update = regex::Regex::new(r#"(?is)UPDATE\s+(\w+)[\s\\]+SET\s+([^"]*)"#).expect("update regex");
+    let items = |list: &str| -> Vec<String> {
+        list.split(',')
+            .map(|item| item.trim_matches(|c: char| c.is_whitespace() || c == '\\').to_string())
+            .collect()
+    };
+
+    let mut files = Vec::new();
+    rust_sources(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut files,
+    );
+    let mut filled: BTreeSet<(String, String)> = BTreeSet::new();
+    for file in files {
+        let source = std::fs::read_to_string(&file).expect("read source");
+        for caps in insert.captures_iter(&source) {
+            let Some(references) = unmapped.get(&caps[1]) else {
+                continue;
+            };
+            let columns = items(&caps[2]);
+            let values = caps.get(3).map(|m| items(m.as_str())).unwrap_or_default();
+            for (reference, _) in references {
+                let Some(position) = columns.iter().position(|c| c == reference) else {
+                    continue;
+                };
+                // No value list (a SELECT, or a value holding a parenthesis): counted as filled.
+                if !values.get(position).is_some_and(|v| v.eq_ignore_ascii_case("NULL")) {
+                    filled.insert((caps[1].to_string(), (*reference).to_string()));
+                }
+            }
+        }
+        for caps in update.captures_iter(&source) {
+            let Some(references) = unmapped.get(&caps[1]) else {
+                continue;
+            };
+            for (reference, assigned) in references {
+                if assigned
+                    .captures_iter(&caps[2])
+                    .any(|value| !value[1].eq_ignore_ascii_case("NULL"))
+                {
+                    filled.insert((caps[1].to_string(), (*reference).to_string()));
+                }
+            }
+        }
+    }
+    let known: BTreeSet<(String, String)> = UNMAPPED_COLUMNS_A_COMMAND_CAN_FILL
+        .iter()
+        .map(|(table, column)| ((*table).to_string(), (*column).to_string()))
+        .collect();
+    assert_eq!(
+        filled, known,
+        "a reference declared `unmapped` in sync::row_spec is filled by the program: map it"
+    );
+}
+
 /// Rows every device seeds itself (migrations and startup seeders) must have the same identity on
 /// every database, or two devices would hold two copies of the same catalog row; and none of them
 /// is queued for sync.

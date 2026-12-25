@@ -170,6 +170,12 @@ impl TestServer {
         }
     }
 
+    /// Keeps only the server's row `sync_id` from `device`: the rows that name it are sent before it.
+    pub fn hold_back_only(&mut self, device: &str, sync_id: &str) {
+        let held = self.held_back.entry(device.to_string()).or_default();
+        held.extend(self.state.keys().filter(|key| key.1 == sync_id).cloned());
+    }
+
     /// Sends what was held back from `device` at its next exchange.
     pub fn release(&mut self, device: &str) {
         if let Some(held) = self.held_back.remove(device) {
