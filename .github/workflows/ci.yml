@@ -345,7 +345,8 @@ jobs:
   rust-demo-company:
     name: Rust demo-company generator
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # Passes in under 30 minutes; a frozen runner is cut here instead of holding the queue for an hour.
+    timeout-minutes: 40
     env:
       CARGO_INCREMENTAL: "0"
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
