@@ -196,7 +196,7 @@ pub fn rfc3339(ts: DateTime<Utc>) -> String {
 /// The calendar days completed work is judged on (`pm::due_day`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TimingDays {
-    /// Day the work was recorded as done.
+    /// Day the work ended (the order's actual end, else the day it was recorded).
     pub done: NaiveDate,
     /// First day on time; `None`: no early bound.
     pub first: Option<NaiveDate>,

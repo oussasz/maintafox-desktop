@@ -595,6 +595,8 @@
     "title": "Marquer l'OT terminé",
     "description": "Confirmez l'heure de fin et les observations optionnelles.",
     "endDate": "Date / heure de fin",
+    "endInFuture": "La fin ne peut pas être dans le futur.",
+    "endBeforeStart": "Cette fin est avant le début enregistré ({{start}}). Vérifiez la date.",
     "hoursWorked": "Durée de l'intervention (h)",
     "hoursPlaceholder": "Facultatif",
     "noBookedHours": "Aucune heure de main-d'œuvre n'est enregistrée. Saisissez-les (ou arrêtez le pointage en cours) avant de terminer.",

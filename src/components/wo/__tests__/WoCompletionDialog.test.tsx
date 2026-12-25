@@ -210,4 +210,31 @@ describe("WoCompletionDialog", () => {
       vi.useRealTimers();
     }
   });
+
+  it("refuses an end in the future and only warns about one before the start", async () => {
+    gates.evaluateWoCompletionGates.mockResolvedValue([]);
+    render(
+      <WoCompletionDialog
+        wo={{ ...wo, actual_start: "2026-03-10T08:00:00Z" } as WorkOrder}
+        onCompleteInCloseout={vi.fn()}
+        onBookLabor={vi.fn()}
+      />,
+    );
+    const confirm = screen.getByRole("button", { name: "completion.summary.confirm" });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    fireEvent.click(confirm);
+    const submit = await screen.findByRole("button", { name: "completion.submit" });
+    await waitFor(() => expect(submit).toBeEnabled());
+
+    const date = document.getElementById("wo-complete-end") as HTMLInputElement;
+    fireEvent.change(date, { target: { value: "2026-03-09" } });
+    fireEvent.blur(date);
+    expect(await screen.findByText("completion.endBeforeStart")).toBeInTheDocument();
+    expect(submit).toBeEnabled();
+
+    fireEvent.change(date, { target: { value: "2100-01-01" } });
+    fireEvent.blur(date);
+    expect(await screen.findByText("completion.endInFuture")).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+  });
 });

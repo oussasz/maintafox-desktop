@@ -8,8 +8,8 @@
 //! An occurrence can be done on time up to its due day plus the late tolerance its window holds;
 //! it is late from the next day. So an occurrence is at most one of: late, due today, due in the
 //! days after today. One that is past its due day but inside its tolerance is none of the three.
-//! Work done is judged on the same days (`pm::schedule::classify_timing`): the day it was recorded,
-//! against the first and last day of the window.
+//! Work done is judged on the same days (`pm::schedule::classify_timing`): the day it ended (the
+//! order's actual end, else the day it is recorded), against the first and last day of the window.
 //!
 //! The screens apply the same rule (`src/components/pm/pm-model.ts`, `pmDueDay`).
 
@@ -19,6 +19,18 @@ use sea_orm::{ConnectionTrait, DbBackend, QueryResult, Statement};
 use super::queries::PM_PENDING_SQL;
 use super::schedule::TimingDays;
 use crate::errors::AppResult;
+
+/// SQL predicate (occurrence `po`): the work of its order is done and the order not yet closed
+/// (neither "Open (work to do)" nor closed, `wo::backlog`). The PM result is recorded at the
+/// closing; until then the occurrence is not late.
+pub const PM_WORK_FINISHED_SQL: &str = concat!(
+    "EXISTS (SELECT 1 FROM work_orders fw JOIN work_order_statuses fs ON fs.id = fw.status_id \
+     WHERE fw.id = po.linked_work_order_id AND fs.code NOT IN ",
+    crate::wo_open_statuses_sql!(),
+    " AND fs.code NOT IN ",
+    crate::wo_closed_statuses_sql!(),
+    ")"
+);
 
 /// Today and the PC's time zone at one instant: what a PM due date is judged against.
 ///
@@ -141,9 +153,12 @@ impl PmDays {
         )
     }
 
-    /// Still to do and late: the "overdue" of every page.
+    /// Still to do and late: the "overdue" of every page. Work finished on its order is not.
     pub fn overdue_sql(&self) -> String {
-        format!("{PM_PENDING_SQL} AND {}", self.late_sql())
+        format!(
+            "{PM_PENDING_SQL} AND NOT {PM_WORK_FINISHED_SQL} AND {}",
+            self.late_sql()
+        )
     }
 
     /// Due today or earlier (any status; the caller filters).

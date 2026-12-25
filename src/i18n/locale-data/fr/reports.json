@@ -84,7 +84,7 @@
         "tooShort": "Période trop courte (< {{days}} jours)"
       },
       "definition": {
-        "pmOverdue": "MP non réalisées dont la fenêtre de tolérance est dépassée (l’échéance, sans tolérance), comptées maintenant.",
+        "pmOverdue": "MP non réalisées dont la fenêtre de tolérance est dépassée (l’échéance, sans tolérance), comptées maintenant. Un travail terminé dont l’OT n’est pas clôturé n’est pas compté.",
         "pmDueToday": "MP encore ouvertes dont l’échéance tombe aujourd’hui.",
         "pmDueNext7d": "MP encore ouvertes dont l’échéance tombe entre maintenant et dans 7 jours."
       },
@@ -502,7 +502,7 @@
       "title": "Respect des MP",
       "none": "Aucune maintenance préventive n’était due sur la période.",
       "detail": "{{done}} sur {{total}} réalisées dans leur fenêtre",
-      "formula": "Occurrences de MP réalisées dans leur fenêtre de tolérance — ni avant son ouverture, ni après sa fermeture (sans tolérance : le jour d’échéance) ÷ occurrences de MP dues sur la période, réalisées ou dont la fenêtre est close. Les occurrences annulées sont exclues ; celles encore dans leur fenêtre ne sont pas encore comptées. Même chiffre que la page MP et la tuile d’accueil.",
+      "formula": "Occurrences de MP réalisées dans leur fenêtre de tolérance — ni avant son ouverture, ni après sa fermeture (sans tolérance : le jour d’échéance) ÷ occurrences de MP dues sur la période, réalisées ou dont la fenêtre est close. Les occurrences annulées sont exclues ; celles encore dans leur fenêtre ne sont pas encore comptées. Un travail terminé dont l’OT n’est pas clôturé est compté à la clôture. Même chiffre que la page MP et la tuile d’accueil.",
       "noneShort": "Aucune MP due sur la période"
     },
     "backlog": {

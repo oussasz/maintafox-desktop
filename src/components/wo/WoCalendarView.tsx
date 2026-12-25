@@ -3,7 +3,7 @@
  *
  * Month / week / day calendar view for work orders.
  * Same design as DiCalendarView — chips use border-l-2 urgency coloring.
- * WOs indexed by planned_start; an order from a plan date with no start yet sits on its due day,
+ * WOs indexed by the PC's day of planned_start; an order from a plan date with no start yet sits on its due day,
  * marked "time to be set" until the work begins.
  * Phase 2 – Sub-phase 05.
  */
@@ -16,6 +16,7 @@ import { urgencyBorderClass } from "@/components/common/urgency/use-urgency-scal
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { WO_STATUS_TONE, toneOf } from "@/design-system/tone";
+import { isIsoDate, localDateIso } from "@/lib/date-input";
 import { woDueDayToSay } from "@/lib/wo-late";
 import { woDayToTime, woTimeToBeSet } from "@/lib/wo-plan-day";
 import { formatShortDate } from "@/utils/format-date";
@@ -57,6 +58,16 @@ function dateKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** The day an order sits on: its planned start as this PC sees it, else the plan's due day. */
+function cellDay(wo: WorkOrder): string | null {
+  const start = wo.planned_start;
+  if (!start) return woDayToTime(wo);
+  // A day written with no time is that day; anything with a time is read on the PC's clock.
+  if (isIsoDate(start)) return start;
+  const at = new Date(start);
+  return Number.isNaN(at.getTime()) ? null : localDateIso(at);
+}
+
 const MAX_CHIPS = 3;
 
 function getDayNames(locale: string): string[] {
@@ -81,7 +92,7 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
   const wosByDate = useMemo(() => {
     const map = new Map<string, WorkOrder[]>();
     for (const wo of items) {
-      const key = wo.planned_start?.slice(0, 10) ?? woDayToTime(wo);
+      const key = cellDay(wo);
       if (!key) continue;
       const arr = map.get(key);
       if (arr) arr.push(wo);
@@ -143,7 +154,7 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
     woTimeToBeSet(wo) || wo.overdue ? "rounded-tile py-f3" : "rounded-chip";
   /** The due day of a late order, when the cell it sits on is another day. */
   const dueOn = (wo: WorkOrder) => {
-    const due = woDueDayToSay(wo, wo.planned_start?.slice(0, 10) ?? woDayToTime(wo));
+    const due = woDueDayToSay(wo, cellDay(wo));
     return due
       ? t("dashboard.dueOn", { date: formatShortDate(`${due}T12:00:00`, i18n.language) })
       : null;

@@ -1,6 +1,6 @@
 //! Backlog heatmap: planned load vs capacity rules, unscheduled / overdue buckets, blocked work.
 
-use chrono::{Duration, Utc};
+use chrono::{Duration, Local};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 
 use crate::wo::backlog::{get_wo_backlog_heatmap, WoBacklogHeatmapInput};
@@ -28,7 +28,7 @@ async fn setup() -> DatabaseConnection {
 }
 
 fn day(offset: i64) -> String {
-    (Utc::now().date_naive() + Duration::days(offset))
+    (Local::now().date_naive() + Duration::days(offset))
         .format("%Y-%m-%d")
         .to_string()
 }

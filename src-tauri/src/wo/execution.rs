@@ -135,6 +135,49 @@ pub struct WoMechCompleteInput {
     pub conclusion: Option<String>,
 }
 
+/// How far ahead of this PC's clock a typed actual end may be (a hand-set time, a slow clock).
+const ACTUAL_END_FUTURE_TOLERANCE_MINUTES: i64 = 5;
+
+/// Refuses an actual end that has not happened yet. Only for an end a person types and can correct
+/// (`commands::wo::complete_wo_mechanically`), never on arrival by sync: there a wrong clock
+/// elsewhere would leave finished work refused and stuck.
+pub fn refuse_future_end(actual_end: Option<&str>, now: chrono::DateTime<chrono::Utc>) -> AppResult<()> {
+    let ahead = actual_end
+        .and_then(|end| chrono::DateTime::parse_from_rfc3339(end).ok())
+        .is_some_and(|end| {
+            end.with_timezone(&chrono::Utc) > now + chrono::Duration::minutes(ACTUAL_END_FUTURE_TOLERANCE_MINUTES)
+        });
+    if ahead {
+        return Err(AppError::ValidationFailed(vec![
+            "GATE_COMPLETE_END_IN_FUTURE: the actual end cannot be in the future.".to_string(),
+        ]));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod actual_end_tests {
+    use super::refuse_future_end;
+
+    #[test]
+    fn an_end_beyond_the_tolerance_is_refused_whatever_its_offset() {
+        let now = chrono::DateTime::parse_from_rfc3339("2026-06-10T12:00:00Z")
+            .expect("now")
+            .with_timezone(&chrono::Utc);
+        for accepted in [
+            None,
+            Some("2026-06-09T23:30:00Z"),
+            Some("2026-06-10T12:05:00Z"),
+            Some("2026-06-10T13:00:00+01:00"),
+        ] {
+            assert!(refuse_future_end(accepted, now).is_ok(), "{accepted:?}");
+        }
+        for refused in ["2026-06-10T12:06:00Z", "2026-06-10T08:00:00-05:00"] {
+            assert!(refuse_future_end(Some(refused), now).is_err(), "{refused}");
+        }
+    }
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // Shared helpers
 // ═══════════════════════════════════════════════════════════════════════════════

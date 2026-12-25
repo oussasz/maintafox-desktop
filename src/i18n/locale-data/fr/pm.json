@@ -240,6 +240,7 @@
     "blockers": "{{count}} blocages",
     "ready": "Prête",
     "overdue": "En retard",
+    "toClose": "Terminé, à clôturer",
     "dueAtReading": "À {{value}} au compteur",
     "lastSeenOn": "Dernière fois le {{date}}",
     "followUps": "Suites",

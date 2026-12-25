@@ -259,6 +259,9 @@ pub struct PmOccurrence {
     /// `on_time` | `early` | `late` of the last execution, when recorded.
     #[serde(default)]
     pub timing_status: Option<String>,
+    /// The work of the linked order is done and the order not yet closed (`pm::due_day`).
+    #[serde(default)]
+    pub work_finished: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -404,6 +407,10 @@ pub struct PmExecution {
     /// `on_time` | `early` | `late` against the occurrence window.
     #[serde(default)]
     pub timing_status: Option<String>,
+    /// The linked order's actual end as it is now, shown instead of `executed_at` (when the
+    /// execution was recorded). The stored result is not judged again if it changes.
+    #[serde(default)]
+    pub work_ended_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

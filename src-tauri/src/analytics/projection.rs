@@ -570,7 +570,6 @@ pub async fn build_executive_dashboard(
     // ── RAMS series (pooled fleet ratios by snapshot date) + closed-WO cost by day ─
     let mut reliability_series: Vec<AnalyticsReliabilitySeriesPoint> = Vec::new();
     if can_rep {
-        let horizon_shift = format!("-{horizon} days");
         let mut by_date: BTreeMap<String, AnalyticsReliabilitySeriesPoint> = BTreeMap::new();
         // Pooled per date over the latest snapshot per equipment on that date.
         for (date, k) in pooled_fleet_series(
@@ -597,17 +596,23 @@ pub async fn build_executive_dashboard(
             );
         }
         if can_ot {
+            // The PC's days, as the other daily figures.
+            let calendar = PmDays::at(now);
+            let day = calendar.day_sql("wo.closed_at");
+            let first_day = (calendar.today() - chrono::Duration::days(horizon)).to_string();
             let cost_rows = db
                 .query_all(Statement::from_sql_and_values(
                     DbBackend::Sqlite,
-                    "SELECT date(wo.closed_at) AS d, COALESCE(SUM(wo.total_cost), 0) AS total
-                     FROM work_orders wo
-                     JOIN work_order_statuses st ON st.id = wo.status_id
-                     WHERE st.code = 'closed' AND wo.closed_at IS NOT NULL
-                       AND date(wo.closed_at) >= date('now', ?)
-                       AND (? IS NULL OR wo.entity_id IN (SELECT d.id FROM org_nodes d JOIN org_nodes a ON d.ancestor_path LIKE a.ancestor_path || '%' WHERE a.id = ?))
-                     GROUP BY date(wo.closed_at)",
-                    [horizon_shift.into(), org_bind.clone(), org_bind.clone()],
+                    format!(
+                        "SELECT {day} AS d, COALESCE(SUM(wo.total_cost), 0) AS total
+                         FROM work_orders wo
+                         JOIN work_order_statuses st ON st.id = wo.status_id
+                         WHERE st.code = 'closed' AND wo.closed_at IS NOT NULL
+                           AND {day} >= ?
+                           AND (? IS NULL OR wo.entity_id IN (SELECT d.id FROM org_nodes d JOIN org_nodes a ON d.ancestor_path LIKE a.ancestor_path || '%' WHERE a.id = ?))
+                         GROUP BY {day}"
+                    ),
+                    [first_day.into(), org_bind.clone(), org_bind.clone()],
                 ))
                 .await?;
             for r in cost_rows {

@@ -595,6 +595,8 @@
     "title": "Mark work order complete",
     "description": "Confirm end time and optional completion notes.",
     "endDate": "End date / time",
+    "endInFuture": "The end cannot be in the future.",
+    "endBeforeStart": "This end is before the recorded start ({{start}}). Check the date.",
     "hoursWorked": "Intervention duration (h)",
     "hoursPlaceholder": "Optional",
     "noBookedHours": "No labour hours are booked. Book them (or stop the running time entry) before completing.",

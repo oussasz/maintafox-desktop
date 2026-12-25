@@ -564,6 +564,7 @@ async fn on_work_order_closed_for_pm_inner(
         window_start_meter: None,
         window_end_meter: None,
         timing_status: None,
+        work_finished: false,
     };
 
     let occurrence = advance_occurrence_to_in_progress(db, occurrence, actor_id).await?;

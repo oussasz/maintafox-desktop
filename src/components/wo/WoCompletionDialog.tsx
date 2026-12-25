@@ -26,6 +26,7 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { holdForBadTime } from "@/components/ui/time-input";
 import { WoCompletionGatesChecklist } from "@/components/wo/WoCompletionGatesChecklist";
+import { useFormatters } from "@/hooks/use-formatters";
 import { useSession } from "@/hooks/use-session";
 import { formatDurationMinutes, hoursToMinutes } from "@/lib/display";
 import { getPlanAdherence, listLabor, type WoPlanAdherence } from "@/services/wo-execution-service";
@@ -37,6 +38,9 @@ function toDatetimeLocal(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+/** A typed end further ahead than this is refused (the PC command applies the same margin). */
+const END_FUTURE_TOLERANCE_MS = 5 * 60_000;
 
 function CompletionSummary({ adherence }: { adherence: WoPlanAdherence | null }) {
   const { t } = useTranslation("ot");
@@ -191,6 +195,7 @@ export function WoCompletionDialog({
   const closeCompletionDialog = useWoStore((s) => s.closeCompletionDialog);
   const completeWorkOrder = useWoStore((s) => s.completeWorkOrder);
   const completionErrors = useWoStore((s) => s.completionErrors);
+  const { formatDateTime } = useFormatters();
 
   const [step, setStep] = useState<DialogStep>("summary");
   const [adherence, setAdherence] = useState<WoPlanAdherence | null>(null);
@@ -299,6 +304,13 @@ export function WoCompletionDialog({
     wo.row_version,
   ]);
 
+  const endTime = actualEnd ? new Date(actualEnd).getTime() : Number.NaN;
+  const endInFuture = endTime > Date.now() + END_FUTURE_TOLERANCE_MS;
+  // Only said, never refused: the recorded start cannot be corrected here, so someone typing
+  // yesterday's job today could not write the truth.
+  const endBeforeStart =
+    wo.actual_start != null && endTime < new Date(wo.actual_start).getTime() - 60_000;
+
   const blockingCount = gates.filter((g) => g.required && !g.passed).length;
   const missingInCloseout = gates.some(
     (g) => g.required && !g.passed && CLOSEOUT_TAB_GATES.has(g.code),
@@ -353,6 +365,15 @@ export function WoCompletionDialog({
                   setActualEnd(v);
                 }}
               />
+              {endInFuture ? (
+                <p role="alert" className="text-xs text-tone-danger-fg">
+                  {t("completion.endInFuture")}
+                </p>
+              ) : endBeforeStart ? (
+                <p className="text-xs text-tone-warning-fg">
+                  {t("completion.endBeforeStart", { start: formatDateTime(wo.actual_start) })}
+                </p>
+              ) : null}
             </div>
             <div className="space-y-1">
               <Label htmlFor="wo-complete-hours">{t("completion.hoursWorked")}</Label>
@@ -436,7 +457,13 @@ export function WoCompletionDialog({
               </Button>
               <Button
                 onClick={() => void handleSubmit()}
-                disabled={submitting || !actualEnd || blockingCount > 0 || hoursBooked === false}
+                disabled={
+                  submitting ||
+                  !actualEnd ||
+                  endInFuture ||
+                  blockingCount > 0 ||
+                  hoursBooked === false
+                }
               >
                 {t("completion.submit")}
               </Button>

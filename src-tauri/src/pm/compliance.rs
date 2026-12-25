@@ -9,7 +9,7 @@
 //! - **Outcome known**: the work was done, or its window has closed (end of window, else the end
 //!   of the due day) by `now`, both as calendar days of this PC (`pm::due_day`). Work still
 //!   inside its window is `pending` and left out: it cannot
-//!   be judged yet.
+//!   be judged yet. So is finished work whose order is not closed yet: it is judged at the closing.
 //! - **Within the window**: the completion is `on_time` (`pm::schedule`). Work done before the
 //!   window opens (`early`) or after it closes (`late`) is not compliant; an occurrence whose
 //!   window closed without work is `not_done`.
@@ -25,7 +25,7 @@ use serde::Serialize;
 
 use crate::errors::{AppError, AppResult};
 use crate::pm::domain::{PmComplianceInput, PmComplianceReport};
-use crate::pm::due_day::{timing_days, PmDays};
+use crate::pm::due_day::{timing_days, PmDays, PM_WORK_FINISHED_SQL};
 use crate::pm::schedule::{classify_timing, compliance_pct, rfc3339};
 use crate::wo::access::ScopeSql;
 
@@ -156,6 +156,11 @@ async fn judged_occurrences(
                         (SELECT MIN(t.transitioned_at) FROM pm_occurrence_transitions t
                          WHERE t.pm_occurrence_id = po.id AND t.to_status = 'completed'),
                         po.updated_at) END)";
+    // Finished work of an order not yet closed is judged at the closing, not "not done".
+    let closed = format!(
+        "({}) AND (po.status = 'missed' OR NOT {PM_WORK_FINISHED_SQL})",
+        calendar.late_sql()
+    );
     let mut sql = format!(
         "SELECT po.window_start_meter, po.window_end_meter, {days}, ({closed}) AS window_closed,
                 done.timing_status, done.meter_reading,
@@ -174,7 +179,6 @@ async fn judged_occurrences(
          WHERE po.due_at IS NOT NULL AND po.status <> 'cancelled'
            AND datetime(po.due_at) >= datetime(?) AND datetime(po.due_at) < datetime(?)",
         days = calendar.timing_columns_sql(done_at),
-        closed = calendar.late_sql(),
     );
     let mut binds: Vec<sea_orm::Value> = vec![rfc3339(from).into(), rfc3339(until).into()];
     sql.push_str(" AND ");

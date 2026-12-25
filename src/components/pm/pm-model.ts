@@ -51,6 +51,7 @@ export function pmLastOnTimeDay(
  * Due windows, the same rule as the backend due KPIs (`get_pm_due_metrics`), so a KPI tile and the
  * list it opens show the same occurrences: overdue = past its last day on time; today = due today;
  * next 7 days = due from tomorrow to today + 7. An occurrence is at most one of the three.
+ * Work finished on its order and waiting for the closing is not overdue.
  */
 export function matchesDueWindow(
   occ: PmOccurrence,
@@ -61,7 +62,9 @@ export function matchesDueWindow(
   const dueDay = pmDueDay(occ.due_at);
   if (!dueDay) return false;
   const today = localDateIso(now);
-  if (window === "overdue") return (pmLastOnTimeDay(occ) ?? dueDay) < today;
+  if (window === "overdue") {
+    return !occ.work_finished && (pmLastOnTimeDay(occ) ?? dueDay) < today;
+  }
   if (window === "today") return dueDay === today;
   return dueDay > today && dueDay <= plusDays(today, 7);
 }
@@ -145,7 +148,8 @@ export function calendarOccurrenceTone(occ: PmOccurrence, now = new Date()): PmC
   if (occ.status === "completed") return "completed";
   if (occ.status === "missed" || occ.status === "cancelled") return "muted";
   const dueDay = pmDueDay(occ.due_at);
-  if (!dueDay || !ACTIVE_SET.has(occ.status)) return "pipeline";
+  // Work finished and waiting for the closing is not coloured as due.
+  if (!dueDay || !ACTIVE_SET.has(occ.status) || occ.work_finished) return "pipeline";
   // Overdue = past its last day on time: the same rule as the PM page KPI and the backend.
   if (matchesDueWindow(occ, "overdue", now)) return "overdue";
   // Due today, or past its due day but still inside its tolerance window: due, not yet late.

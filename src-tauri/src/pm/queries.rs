@@ -19,7 +19,7 @@ use crate::pm::domain::{
     PublishPmPlanVersionInput, TransitionPmOccurrenceInput, TransitionPmPlanLifecycleInput, UpdatePmPlanInput,
     UpdatePmPlanVersionInput,
 };
-use crate::pm::due_day::PmDays;
+use crate::pm::due_day::{PmDays, PM_WORK_FINISHED_SQL};
 use crate::wo::domain::WoCreateInput;
 use crate::wo::queries as wo_queries;
 use crate::wo::types::resolve_work_order_type_code_by_id;
@@ -1166,6 +1166,11 @@ const OCCURRENCE_COLUMNS: &str =
                 (SELECT pe.timing_status FROM pm_executions pe WHERE pe.pm_occurrence_id = po.id
                  ORDER BY pe.id DESC LIMIT 1) AS timing_status";
 
+/// The day the work really ended, over `wo` and `pe` (a completed execution): the order's actual
+/// end, unless it is after the recording (a value in the future is not believed).
+const WORK_ENDED_AT: &str = "CASE WHEN pe.execution_result IN ('completed_no_findings','completed_with_findings') \
+     AND datetime(wo.actual_end) <= datetime(pe.executed_at) THEN wo.actual_end END AS work_ended_at";
+
 /// Asset of an occurrence: its own (per-asset occurrence), else the one-equipment plan's.
 const OCCURRENCE_ASSET: &str =
     "COALESCE(po.equipment_id, CASE WHEN pp.asset_scope_type = 'equipment' THEN pp.asset_scope_id END)";
@@ -1198,6 +1203,7 @@ fn decode_pm_occurrence_row(row: &sea_orm::QueryResult) -> AppResult<PmOccurrenc
         window_start_meter: row.try_get("", "window_start_meter")?,
         window_end_meter: row.try_get("", "window_end_meter")?,
         timing_status: row.try_get("", "timing_status")?,
+        work_finished: row.try_get::<i64>("", "work_finished")? == 1,
     })
 }
 
@@ -1206,7 +1212,7 @@ pub async fn get_pm_occurrence_by_id(db: &impl ConnectionTrait, occurrence_id: i
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             format!(
-                "SELECT {OCCURRENCE_COLUMNS}
+                "SELECT {OCCURRENCE_COLUMNS}, {PM_WORK_FINISHED_SQL} AS work_finished
              FROM pm_occurrences po
              JOIN pm_plans pp ON pp.id = po.pm_plan_id
          LEFT JOIN equipment eq ON eq.id = {OCCURRENCE_ASSET}
@@ -1331,7 +1337,7 @@ pub async fn list_pm_occurrences_scoped(
 ) -> AppResult<Vec<PmOccurrence>> {
     let visible = occurrence_view_filter(scope);
     let mut sql = format!(
-        "SELECT {OCCURRENCE_COLUMNS}
+        "SELECT {OCCURRENCE_COLUMNS}, {PM_WORK_FINISHED_SQL} AS work_finished
          FROM pm_occurrences po
          JOIN pm_plans pp ON pp.id = po.pm_plan_id
          LEFT JOIN equipment eq ON eq.id = {OCCURRENCE_ASSET}
@@ -1463,7 +1469,7 @@ pub async fn list_pm_planning_readiness(
     let limit = input.limit.unwrap_or(200).clamp(1, 1000);
 
     let mut sql = format!(
-        "SELECT {OCCURRENCE_COLUMNS},
+        "SELECT {OCCURRENCE_COLUMNS}, {PM_WORK_FINISHED_SQL} AS work_finished,
                 pv.required_parts_json, pv.required_skills_json, pp.requires_permit, pp.requires_shutdown
          FROM pm_occurrences po
          JOIN pm_plans pp ON pp.id = po.pm_plan_id
@@ -1633,10 +1639,10 @@ pub async fn get_pm_governance_kpi_report(
     let compliance_denominator = compliance.due_count;
 
     // Overdue: the one rule of the due pages (`pm::due_day`).
-    let late = PmDays::at(crate::clock::now()).late_sql();
+    let overdue = PmDays::at(crate::clock::now()).overdue_sql();
     let mut overdue_sql = format!(
         "SELECT
-            COALESCE(SUM(CASE WHEN po.status NOT IN ('completed','cancelled','missed') AND {late} THEN 1 ELSE 0 END), 0) AS numerator,
+            COALESCE(SUM(CASE WHEN {overdue} THEN 1 ELSE 0 END), 0) AS numerator,
             COALESCE(SUM(CASE WHEN po.status NOT IN ('completed','cancelled','missed') THEN 1 ELSE 0 END), 0) AS denominator
          FROM pm_occurrences po
          JOIN pm_plans pp ON pp.id = po.pm_plan_id
@@ -2054,6 +2060,7 @@ fn decode_pm_execution_row(row: &sea_orm::QueryResult) -> AppResult<PmExecution>
         created_at: row.try_get("", "created_at")?,
         meter_reading: row.try_get("", "meter_reading")?,
         timing_status: row.try_get("", "timing_status")?,
+        work_ended_at: row.try_get("", "work_ended_at")?,
     })
 }
 
@@ -2659,14 +2666,14 @@ async fn follow_up_work_order_type_code(db: &DatabaseConnection, explicit_type_i
 }
 
 pub async fn list_pm_executions(db: &DatabaseConnection, filter: PmExecutionFilter) -> AppResult<Vec<PmExecution>> {
-    let mut sql = String::from(
+    let mut sql = format!(
         "SELECT pe.id, pe.pm_occurrence_id, pe.work_order_id, wo.code AS work_order_code, pe.execution_result,
                 pe.executed_at, pe.notes, pe.actor_id, pe.actual_duration_hours, pe.actual_labor_hours, pe.created_at,
-                pe.meter_reading, pe.timing_status
+                pe.meter_reading, pe.timing_status, {WORK_ENDED_AT}
          FROM pm_executions pe
          LEFT JOIN work_orders wo ON wo.id = pe.work_order_id
          LEFT JOIN pm_occurrences po ON po.id = pe.pm_occurrence_id
-         WHERE 1 = 1",
+         WHERE 1 = 1"
     );
     let mut binds: Vec<sea_orm::Value> = Vec::new();
 
@@ -2867,6 +2874,8 @@ pub async fn execute_pm_occurrence(
     // is never recorded with its follow-up refused halfway (AU-73, review S4).
     refuse_follow_ups_that_cannot_be_created(db, input.occurrence_id, &findings_input, input.actor_id).await?;
 
+    let executed_at = now_rfc3339();
+
     // The work order the execution names is checked before anything is written too (#185 N-R2-1).
     // The transition below never links a work order (`generate_work_order: false`), so the
     // occurrence's link read now is the one the execution is recorded against.
@@ -2885,10 +2894,12 @@ pub async fn execute_pm_occurrence(
         Some(wo_id) => Some(
             db.query_one(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
-                "SELECT id, code, actual_duration_hours, active_labor_hours
+                // The order's actual end, unless it is after this recording (`WORK_ENDED_AT`).
+                "SELECT id, code, actual_duration_hours, active_labor_hours,
+                        CASE WHEN datetime(actual_end) <= datetime(?) THEN actual_end END AS work_ended_at
                  FROM work_orders
                  WHERE id = ?",
-                [wo_id.into()],
+                [executed_at.clone().into(), wo_id.into()],
             ))
             .await?
             .ok_or_else(|| {
@@ -2929,27 +2940,29 @@ pub async fn execute_pm_occurrence(
     let mut work_order_code: Option<String> = None;
     let mut actual_duration_hours: Option<f64> = None;
     let mut actual_labor_hours: Option<f64> = None;
+    let mut work_ended_at: Option<String> = None;
 
     if let Some(wo_row) = wo_row {
         work_order_code = wo_row.try_get("", "code")?;
         actual_duration_hours = wo_row.try_get("", "actual_duration_hours")?;
         actual_labor_hours = wo_row.try_get("", "active_labor_hours")?;
+        work_ended_at = wo_row.try_get("", "work_ended_at")?;
     }
 
     // Completed work: lifetime meter reading (anchor of the next meter cycle) and timing against
     // the occurrence's tolerance window.
-    let executed_at = now_rfc3339();
     let (meter_reading, timing_status) = if matches!(
         execution_result.as_str(),
         "completed_no_findings" | "completed_with_findings"
     ) {
         let reading = occurrence_meter_reading(db, &occurrence).await?;
-        // The day it is recorded as done, against the window's days, on this PC's days. Stored
-        // with the execution: a PC that receives it keeps this judgement.
+        // The day the work ended (the order's actual end, else this recording), against the
+        // window's days, on this PC's days. Stored with the execution: a PC that receives it
+        // keeps this judgement.
         let days = match occurrence.window_end_at {
             Some(_) => {
                 crate::pm::due_day::PmDays::at(crate::clock::now())
-                    .timing_days_of(db, occurrence.id, &executed_at)
+                    .timing_days_of(db, occurrence.id, work_ended_at.as_deref().unwrap_or(&executed_at))
                     .await?
             }
             None => None,
@@ -2988,12 +3001,14 @@ pub async fn execute_pm_occurrence(
     let execution_row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT pe.id, pe.pm_occurrence_id, pe.work_order_id, wo.code AS work_order_code, pe.execution_result,
-                    pe.executed_at, pe.notes, pe.actor_id, pe.actual_duration_hours, pe.actual_labor_hours, pe.created_at,
-                pe.meter_reading, pe.timing_status
-             FROM pm_executions pe
-             LEFT JOIN work_orders wo ON wo.id = pe.work_order_id
-             WHERE pe.id = ?",
+            format!(
+                "SELECT pe.id, pe.pm_occurrence_id, pe.work_order_id, wo.code AS work_order_code,
+                        pe.execution_result, pe.executed_at, pe.notes, pe.actor_id, pe.actual_duration_hours,
+                        pe.actual_labor_hours, pe.created_at, pe.meter_reading, pe.timing_status, {WORK_ENDED_AT}
+                 FROM pm_executions pe
+                 LEFT JOIN work_orders wo ON wo.id = pe.work_order_id
+                 WHERE pe.id = ?"
+            ),
             [execution_id.into()],
         ))
         .await?

@@ -65,6 +65,18 @@ const PM_END: &str = "CASE WHEN po.status IN ('completed','cancelled','missed') 
 (SELECT MAX(t.transitioned_at) FROM pm_occurrence_transitions t \
  WHERE t.pm_occurrence_id = po.id AND t.to_status = po.status), po.updated_at) END";
 
+/// `pm::due_day::PM_WORK_FINISHED_SQL` as it stood at a past instant (two binds, both that
+/// instant): the order's work was done by then and the order not yet closed.
+fn pm_work_finished_at_sql() -> &'static str {
+    concat!(
+        "EXISTS (SELECT 1 FROM work_orders fw JOIN work_order_statuses fs ON fs.id = fw.status_id \
+         WHERE fw.id = po.linked_work_order_id AND fs.code <> 'cancelled' AND fs.code NOT IN ",
+        crate::wo_open_statuses_sql!(),
+        " AND datetime(COALESCE(fw.mechanically_completed_at, fw.updated_at)) <= datetime(?) \
+         AND (fw.closed_at IS NULL OR datetime(fw.closed_at) > datetime(?)))"
+    )
+}
+
 /// `COUNT(*) AS cnt` — a missing row or an unreadable count is an error, never 0.
 async fn count(db: &DatabaseConnection, sql: &str, binds: Vec<Value>) -> AppResult<i64> {
     let row = db
@@ -221,9 +233,16 @@ pub async fn pm_overdue_where_at(
          WHERE {late} \
            AND datetime(po.created_at) <= datetime(?) \
            AND ({PM_END} IS NULL OR datetime({PM_END}) > datetime(?)) \
-           AND ({predicate})"
+           AND NOT {finished} \
+           AND ({predicate})",
+        finished = pm_work_finished_at_sql(),
     );
-    let mut values: Vec<Value> = vec![at_s.clone().into(), at_s.into()];
+    let mut values: Vec<Value> = vec![
+        at_s.clone().into(),
+        at_s.clone().into(),
+        at_s.clone().into(),
+        at_s.into(),
+    ];
     values.extend(binds);
     count(db, &sql, values).await
 }

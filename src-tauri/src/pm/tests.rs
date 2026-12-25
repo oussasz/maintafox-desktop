@@ -2392,6 +2392,130 @@ async fn wo_close_without_findings_on_the_ot_completes_without_findings() {
     assert_eq!(completed, 1);
 }
 
+#[tokio::test]
+async fn a_pm_is_judged_on_the_actual_end_of_its_work_order() {
+    let db = setup_db().await;
+    seed_execution_asset(&db).await;
+    for (code, typed_end, expected, shown) in [
+        // Ended on the due day, recorded today, long after the window.
+        ("PM-END-IN-TIME", None, "on_time", true),
+        // An end after the recording is not believed: judged on the recording.
+        ("PM-END-AHEAD", Some("2100-01-01T12:00:00Z"), "late", false),
+    ] {
+        let (plan_id, _) =
+            create_plan_with_published_version(&db, code, "fixed", r#"{"interval_unit":"day","interval_value":1}"#)
+                .await;
+        let occ = occurrence_in_progress(&db, plan_id).await;
+        let due_day = occ.due_at.as_deref().expect("due")[..10].to_string();
+        let actual_end = typed_end.map_or_else(|| format!("{due_day}T12:00:00Z"), str::to_string);
+        let wo_code = format!("WO-{code}");
+        db.execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "INSERT INTO work_orders (entity_sync_id, code, type_id, status_id, title, actual_end, row_version, \
+             created_at, updated_at) SELECT ?, ?, (SELECT v.id FROM reference_values v JOIN reference_sets s \
+             ON s.id = v.set_id JOIN reference_domains d ON d.id = s.domain_id WHERE d.code = 'WORK.ORDER_TYPES' \
+             AND v.code = 'preventive'), (SELECT id FROM work_order_statuses WHERE code = 'completed'), ?, ?, 1, \
+             strftime('%Y-%m-%dT%H:%M:%SZ','now'), strftime('%Y-%m-%dT%H:%M:%SZ','now')",
+            [
+                crate::sync::identity::new_entity_sync_id().into(),
+                wo_code.clone().into(),
+                code.into(),
+                actual_end.clone().into(),
+            ],
+        ))
+        .await
+        .expect("insert work order");
+        let wo_id: i64 = db
+            .query_one(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                "SELECT id FROM work_orders WHERE code = ?",
+                [wo_code.into()],
+            ))
+            .await
+            .expect("work order")
+            .expect("row")
+            .try_get("", "id")
+            .expect("id");
+
+        let mut input = execute_input(&occ, vec![]);
+        input.execution_result = "completed_no_findings".to_string();
+        input.findings = None;
+        input.work_order_id = Some(wo_id);
+        let done = queries::execute_pm_occurrence(&db, input).await.expect("execute");
+
+        assert_eq!(done.execution.timing_status.as_deref(), Some(expected), "{code}");
+        assert_eq!(done.execution.work_ended_at, shown.then_some(actual_end), "{code}");
+        assert_ne!(
+            done.execution.executed_at[..10],
+            due_day,
+            "the recording date stays as it is"
+        );
+    }
+}
+
+async fn set_order_status(db: &DatabaseConnection, wo_id: i64, status: &str, finished_at: Option<&str>) {
+    db.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "UPDATE work_orders SET status_id = (SELECT id FROM work_order_statuses WHERE code = ?), \
+         mechanically_completed_at = ? WHERE id = ?",
+        [status.into(), finished_at.map(str::to_string).into(), wo_id.into()],
+    ))
+    .await
+    .expect("set order status");
+}
+
+#[tokio::test]
+async fn finished_work_waiting_for_the_closing_is_not_a_late_pm() {
+    let db = setup_db().await;
+    let occ = occurrence_with_generated_wo(&db, "PM-FINISHED").await;
+    let wo_id = occ.linked_work_order_id.expect("linked OT");
+    db.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "UPDATE pm_occurrences SET due_at = '2026-01-05T00:00:00Z', window_start_at = NULL, \
+         window_end_at = NULL, created_at = '2026-01-01T00:00:00Z' WHERE id = ?",
+        [occ.id.into()],
+    ))
+    .await
+    .expect("date the occurrence");
+    // The generation made a second date for the plan: only the one with the order is judged here.
+    db.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "UPDATE pm_occurrences SET status = 'cancelled' WHERE pm_plan_id = ? AND id <> ?",
+        [occ.pm_plan_id.into(), occ.id.into()],
+    ))
+    .await
+    .expect("cancel the rest");
+    let then = chrono::DateTime::parse_from_rfc3339("2026-01-10T12:00:00Z")
+        .expect("then")
+        .with_timezone(&chrono::Utc);
+    let january = || crate::pm::domain::PmComplianceInput {
+        from: "2026-01-01T00:00:00Z".to_string(),
+        to: "2026-02-01T00:00:00Z".to_string(),
+        pm_plan_id: Some(occ.pm_plan_id),
+    };
+
+    // Still to do, then finished and waiting for the closing.
+    for (status, finished_at, late) in [("in_progress", None, 1), ("completed", Some("2026-01-20T10:00:00Z"), 0)] {
+        set_order_status(&db, wo_id, status, finished_at).await;
+        let metrics = queries::get_pm_due_metrics(&db).await.expect("metrics");
+        assert_eq!(metrics.overdue_count, late, "{status}");
+        let read = queries::get_pm_occurrence_by_id(&db, occ.id).await.expect("occurrence");
+        assert_eq!(read.work_finished, late == 0, "{status}");
+        let compliance = crate::pm::compliance::get_pm_compliance(&db, january())
+            .await
+            .expect("compliance");
+        assert_eq!(compliance.due_count, late, "{status}: judged only at the closing");
+        let now = crate::analytics::as_of::pm_overdue_at(&db, chrono::Utc::now(), None)
+            .await
+            .expect("overdue now");
+        assert_eq!(now, late, "{status}");
+        let before = crate::analytics::as_of::pm_overdue_at(&db, then, None)
+            .await
+            .expect("overdue then");
+        assert_eq!(before, 1, "{status}: the work was not done yet on 10 January");
+    }
+}
+
 #[test]
 fn meter_threshold_counts_from_start_reading_without_replaying_missed_intervals() {
     // Not reached yet: next threshold ahead.
