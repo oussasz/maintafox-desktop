@@ -77,6 +77,28 @@ describe("a part on the printed sheet", () => {
     expect(sheet).toContain("GARN-32");
     expect(sheet).toContain("Garniture mécanique");
   });
+
+  it("prints the reference alone when the line holds the code with the name", async () => {
+    mockInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "list_wo_parts")
+        return [
+          {
+            id: 1,
+            article_id: 4,
+            article_ref: "GARN-32 - Garniture mécanique",
+            article_label: "GARN-32 - Garniture mécanique",
+            article_name: "Garniture mécanique",
+            quantity_planned: 1,
+            consumption_status: "used",
+          },
+        ];
+      return cmd.startsWith("list_") ? [] : null;
+    });
+    await printWoFiche(order(null), (key) => key);
+    const sheet = document.querySelector("iframe")?.contentDocument?.body.textContent ?? "";
+    expect(sheet).not.toContain("GARN-32 - ");
+    expect(sheet.match(/Garniture mécanique/g)).toHaveLength(1);
+  });
 });
 
 describe("the checks on the printed sheet", () => {

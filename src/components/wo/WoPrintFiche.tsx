@@ -163,7 +163,12 @@ function buildSheet(data: WoSheetData, t: TFn, locale: string): PrintableSheet {
       : `${formatNumber(q, locale, { maximumFractionDigits: 3 })}${p.unit_symbol ? ` ${esc(p.unit_symbol)}` : ""}`;
   };
   // `article_label` falls back to the catalogue code when the line holds no reference of its own.
-  const partRef = (p: WoExecPart) => p.article_label ?? p.article_ref ?? "";
+  // A line planned from the catalogue holds "code - name": the sheet has a column for each.
+  const partRef = (p: WoExecPart) => {
+    const ref = p.article_label ?? p.article_ref ?? "";
+    const named = p.article_name ? ` - ${p.article_name}` : "";
+    return named && ref.endsWith(named) ? ref.slice(0, -named.length) : ref;
+  };
   const partName = (p: WoExecPart) => {
     const name = p.article_name ?? p.article_label;
     return name && name !== partRef(p) ? name : "";

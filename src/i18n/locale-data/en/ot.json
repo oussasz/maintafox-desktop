@@ -124,6 +124,7 @@
     "breakdownAt": {
       "save": "Save",
       "edit": "Correct the breakdown time",
+      "time": "Time of the breakdown",
       "label": "Breakdown found at",
       "required": "Enter the date and time the breakdown was found.",
       "future": "A breakdown cannot be found in the future."

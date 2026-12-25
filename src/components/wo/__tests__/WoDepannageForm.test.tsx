@@ -6,6 +6,7 @@ import { P } from "@shared/rbac/permissions.generated";
 
 const i18nMock = vi.hoisted(() => ({
   t: (key: string, opts?: Record<string, unknown>) => {
+    if (opts && "fields" in opts) return `${key}:${String(opts["fields"])}`;
     if (opts && "types" in opts) return `${key}:${String(opts["types"])}`;
     if (opts && "count" in opts && "code" in opts)
       return `${key}:${String(opts["code"])}:${String(opts["count"])}`;
@@ -79,6 +80,15 @@ describe("WoDepannageForm", () => {
     expect(screen.getByTestId("depannage-submit")).toBeDisabled();
     fireEvent.click(screen.getByText("depannage.machineStopped.no"));
     expect(screen.getByTestId("depannage-submit")).toBeEnabled();
+  });
+
+  it("asks for the time, not the whole breakdown field, when only the time cannot be read", () => {
+    render(<WoDepannageForm onClose={vi.fn()} onOpenWo={vi.fn()} />);
+    fillRequired();
+    const time = document.querySelector<HTMLInputElement>('input[id$="-time"]') as HTMLInputElement;
+    fireEvent.change(time, { target: { value: "25:99" } });
+    expect(screen.getByText("form.missingFields:depannage.breakdownAt.time")).toBeInTheDocument();
+    expect(screen.getByTestId("depannage-submit")).toBeDisabled();
   });
 
   it("sends the facts with the breakdown time defaulted to now, and shows the started outcome", async () => {
