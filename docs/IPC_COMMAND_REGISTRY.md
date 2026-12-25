@@ -667,10 +667,10 @@ Modules `commands/wo.rs`, `commands/qualification.rs`, `commands/finance.rs`; TS
 |---|---|---|---|---|---|
 | `correct_labor` | `intervenerId`, `startedAt`, `endedAt?` | `WoIntervener` | `ot.edit` at the site + own labour entry | 0.9.5 | A person corrects the start and end of their own time entry |
 | `complete_closed_wo_coding` | `input: PostCloseCodingInput` | `PostCloseCodingSaved` | `ot.edit` at the site | 0.9.5 | Completes the failure coding of a closed failure order; audited before and after |
-| `list_refused_wo_changes` | None | `RefusedChange[]` | Session; own changes only | 0.9.5 | Starts, pauses and finishes of this person that the server did not accept |
+| `list_refused_wo_changes` | None | `RefusedChange[]` | Session; own changes only | 0.9.5 | Starts, resumes, pauses and finishes of this person that the server did not accept |
 | `mark_refused_wo_change_read` | `id` | `()` | Session; own changes only | 0.9.5 | Marks one of them as read |
 | `get_wo_start_qualifications` | `woId` | `WoStartQualifications` | `ot.view` + `trn.certify` | 0.9.5 | Assignee and crew as the start of the order will judge their qualifications |
-| `get_late_wo_cost_summary` | None | `LateCostSummary` | `fin.view` | 0.9.4 | Summary of costs that reached work orders late |
+| `get_late_wo_cost_summary` | None | `LateCostSummary` | `fin.view` | 0.9.4 | What the Finance cost catch-up would do now on this PC: settled orders to book, orders waiting for synchronisation, received cost documents not yet tied to an order |
 
 #### Local AI assistants (additions)
 
