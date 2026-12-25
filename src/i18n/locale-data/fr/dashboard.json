@@ -162,6 +162,7 @@
     "definitionsAria": "Définitions — {{title}}",
     "overdueBadge": "En retard",
     "toCloseBadge": "Terminé, à clôturer",
+    "toCloseLateBadge": "Terminé, à clôturer · hors délai",
     "noUrgency": "Sans urgence",
     "none": "—",
     "hours": "{{value}} h",

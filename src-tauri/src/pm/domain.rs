@@ -256,7 +256,8 @@ pub struct PmOccurrence {
     pub window_start_meter: Option<f64>,
     #[serde(default)]
     pub window_end_meter: Option<f64>,
-    /// `on_time` | `early` | `late` of the last execution, when recorded.
+    /// `on_time` | `early` | `late` of the last execution, when recorded; for finished work not
+    /// yet closed, the judgement the closing will store.
     #[serde(default)]
     pub timing_status: Option<String>,
     /// The work of the linked order is done and the order not yet closed (`pm::due_day`).

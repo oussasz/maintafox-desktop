@@ -108,6 +108,8 @@ pub struct MyPmItem {
     pub overdue: bool,
     /// The work of the order is done and the order not yet closed (`pm::due_day`).
     pub work_finished: bool,
+    /// Finished after its window (`pm::compliance::finished_work_timing`).
+    pub finished_late: bool,
 }
 
 /// Pending PM occurrences whose work order the person is primary responsible for.
@@ -447,7 +449,7 @@ pub async fn my_pm(db: &DatabaseConnection, user_id: i64, now: DateTime<Utc>) ->
             binds(Vec::new()),
         ))
         .await?;
-    let items = item_rows
+    let mut items = item_rows
         .iter()
         .map(|r| {
             Ok(MyPmItem {
@@ -458,9 +460,14 @@ pub async fn my_pm(db: &DatabaseConnection, user_id: i64, now: DateTime<Utc>) ->
                 work_order_code: decode(r, "work_order_code")?,
                 overdue: decode::<i64>(r, "overdue")? == 1,
                 work_finished: decode::<i64>(r, "work_finished")? == 1,
+                finished_late: false,
             })
         })
         .collect::<AppResult<Vec<_>>>()?;
+    for item in items.iter_mut().filter(|i| i.work_finished) {
+        item.finished_late =
+            crate::pm::compliance::finished_work_timing(db, item.id, crate::clock::now()).await? == Some("late");
+    }
     Ok(MyPm {
         overdue: decode(&row, "overdue")?,
         due_next_7_days: decode(&row, "due_next_7_days")?,

@@ -265,7 +265,7 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
                 badge: o.overdue
                   ? t("home.overdueBadge")
                   : o.work_finished
-                    ? t("home.toCloseBadge")
+                    ? t(o.finished_late ? "home.toCloseLateBadge" : "home.toCloseBadge")
                     : undefined,
                 tone: o.overdue ? "danger" : undefined,
                 to: homeLinks.pmOccurrence(o.id),

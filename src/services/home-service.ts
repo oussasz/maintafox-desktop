@@ -95,6 +95,7 @@ const MyWorkSchema = z.object({
           work_order_code: z.string(),
           overdue: z.boolean(),
           work_finished: z.boolean().optional(),
+          finished_late: z.boolean().optional(),
         }),
       ),
     })

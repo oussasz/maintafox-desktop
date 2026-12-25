@@ -145,7 +145,12 @@ export function PmOccurrenceStatus({
       ) : null}
       {occurrence.work_finished &&
       !["completed", "cancelled", "missed"].includes(occurrence.status) ? (
-        <StatusChip label={t("labels.toClose")} tone="info" />
+        <>
+          <StatusChip label={t("labels.toClose")} tone="info" />
+          {occurrence.timing_status === "late" ? (
+            <StatusChip label={t("labels.outsideWindow")} tone="warning" />
+          ) : null}
+        </>
       ) : null}
       {occurrence.status === "completed" ? (
         <PmTimingChip timing={occurrence.timing_status} />

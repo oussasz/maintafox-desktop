@@ -162,6 +162,7 @@
     "definitionsAria": "Definitions — {{title}}",
     "overdueBadge": "Overdue",
     "toCloseBadge": "Done, to close",
+    "toCloseLateBadge": "Done, to close · late",
     "noUrgency": "No urgency",
     "none": "—",
     "hours": "{{value}} h",

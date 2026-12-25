@@ -6,7 +6,7 @@
 //! |---|---|
 //! | Schedule compliance | baseline hours whose work was finished by the end of their week ÷ baseline hours (`weekly_schedule_baseline_items`: the latest frozen baseline of each week that ended in the window — `planning::kpis`, the same number as the planning KPIs) |
 //! | Planned / reactive / emergency work | labour hours (`work_order_interveners`, else `actual_duration_hours`) of work orders completed in the window, by type; work-order counts when no hours are recorded |
-//! | PM compliance | PM occurrences done inside their tolerance window (not early, not late; window = `window_start_at`–`window_end_at`, else the due day) ÷ occurrences due in the window that are done or whose window has closed (cancelled excluded; finished work of an order not yet closed waits for the closing) — `pm::compliance`, the same number as the PM page |
+//! | PM compliance | PM occurrences done inside their tolerance window (not early, not late; window = `window_start_at`–`window_end_at`, else the due day) ÷ occurrences due in the window that are done or whose window has closed (cancelled excluded; finished work of an order not yet closed is judged on its actual end) — `pm::compliance`, the same number as the PM page |
 //! | Backlog | planned hours of work orders not done ÷ weekly crew hours (active personnel × weekly hours of their work schedule) |
 //! | Cost / replacement asset value | annualised cost of work orders closed in the window on assets with a replacement value ÷ their total replacement value |
 //!
