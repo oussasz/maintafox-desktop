@@ -10,7 +10,7 @@
 //! it happened on. SQL `'now'` follows the same clock through the generator's SQLite VFS
 //! ([`simulated::register_vfs`]).
 
-use chrono::{DateTime, Local, Utc};
+use chrono::{DateTime, Local, TimeZone, Utc};
 
 /// Current time of the business services (UTC).
 pub fn now() -> DateTime<Utc> {
@@ -24,6 +24,34 @@ pub fn now() -> DateTime<Utc> {
 /// Current time of the business services in the PC's time zone.
 pub fn now_local() -> DateTime<Local> {
     now().with_timezone(&Local)
+}
+
+/// Calendar day (`YYYY-MM-DD`) of `at` in `tz`. Services pass [`Local`]; tests pass a fixed offset,
+/// because a machine set to UTC (as CI) never shows a day taken in the wrong zone.
+pub fn day_in<Tz: TimeZone>(at: DateTime<Utc>, tz: &Tz) -> String {
+    at.with_timezone(tz).date_naive().format("%Y-%m-%d").to_string()
+}
+
+/// Today's calendar day (`YYYY-MM-DD`) in the PC's time zone.
+pub fn today_local() -> String {
+    day_in(now(), &Local)
+}
+
+#[cfg(test)]
+mod day_tests {
+    use chrono::{FixedOffset, TimeZone, Utc};
+
+    use super::day_in;
+
+    #[test]
+    fn the_hour_after_midnight_belongs_to_the_new_local_day() {
+        let algiers = FixedOffset::east_opt(3600).expect("UTC+1");
+        let at = |h, m| Utc.with_ymd_and_hms(2026, 12, 24, h, m, 0).single().expect("instant");
+        assert_eq!(day_in(at(22, 59), &algiers), "2026-12-24");
+        assert_eq!(day_in(at(23, 0), &algiers), "2026-12-25");
+        assert_eq!(day_in(at(23, 40), &algiers), "2026-12-25");
+        assert_eq!(day_in(at(23, 40), &Utc), "2026-12-24");
+    }
 }
 
 /// Simulated clock of the demo-company generator. Developer-only (feature `demo-company`).
