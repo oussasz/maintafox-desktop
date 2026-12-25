@@ -734,7 +734,7 @@
     "GATE_WO_JOIN_ALREADY_ON_IT": "Your time is already running on this work order.",
     "GATE_COMPLETE_OPEN_LABOR": "Time is still running on this work order.",
     "GATE_COMPLETE_TASKS_INCOMPLETE": "Mandatory tasks have no result.",
-    "GATE_COMPLETE_PARTS_UNDISPOSED": "Some planned parts are not declared used or not used.",
+    "GATE_COMPLETE_PARTS_UNDISPOSED": "Some planned parts are not declared used or not used. A part still being purchased is received on a PC.",
     "GATE_COMPLETE_PARTS_UNCONFIRMED": "Record the parts used, or that none was.",
     "GATE_COMPLETE_OPEN_DOWNTIME": "An equipment stop is still open: it is ended on the PC.",
     "GATE_COMPLETE_SYMPTOM_REQUIRED": "The failure symptom is missing.",

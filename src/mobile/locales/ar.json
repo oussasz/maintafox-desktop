@@ -734,7 +734,7 @@
     "GATE_WO_JOIN_ALREADY_ON_IT": "وقتك جارٍ بالفعل على أمر العمل هذا.",
     "GATE_COMPLETE_OPEN_LABOR": "لا يزال هناك وقت جارٍ على أمر العمل هذا.",
     "GATE_COMPLETE_TASKS_INCOMPLETE": "توجد مهام إلزامية بدون نتيجة.",
-    "GATE_COMPLETE_PARTS_UNDISPOSED": "قطع مخططة لم يُصرَّح باستعمالها أو عدمه.",
+    "GATE_COMPLETE_PARTS_UNDISPOSED": "قطع مخططة لم يُصرَّح باستعمالها أو عدمه. القطعة التي لا تزال قيد الشراء تُستلم على حاسوب.",
     "GATE_COMPLETE_PARTS_UNCONFIRMED": "سجّل القطع المستعملة، أو أنه لم تُستعمل أي قطعة.",
     "GATE_COMPLETE_OPEN_DOWNTIME": "لا يزال توقف المعدّة مفتوحاً: يتم إنهاؤه على الحاسوب.",
     "GATE_COMPLETE_SYMPTOM_REQUIRED": "عَرَض العطل ناقص.",

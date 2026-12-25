@@ -1267,7 +1267,7 @@ async fn refuse_non_stock_not_used<C: ConnectionTrait>(conn: &C, part: &WoPart) 
     if purchase_holds_line(conn, part.id).await? {
         return Err(part_line_refusal(
             part_line_codes::NON_STOCK_PURCHASE_OPEN,
-            "The purchase of this hors-stock part is still open: cancel the request or the order first.",
+            "The purchase of this hors-stock part is still open: cancel its order if there is one, then its request.",
             &[],
         ));
     }
@@ -1367,7 +1367,7 @@ pub async fn cancel_planned_part(
     if part.is_non_stock && purchase_holds_line(&txn, part.id).await? {
         return Err(part_line_refusal(
             part_line_codes::NON_STOCK_PURCHASE_OPEN,
-            "The purchase of this hors-stock part is still open: cancel the request or order first.",
+            "The purchase of this hors-stock part is still open: cancel its order if there is one, then its request.",
             &[],
         ));
     }

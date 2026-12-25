@@ -734,7 +734,7 @@
     "GATE_WO_JOIN_ALREADY_ON_IT": "Votre temps est déjà en cours sur cet OT.",
     "GATE_COMPLETE_OPEN_LABOR": "Un temps est encore en cours sur cet OT.",
     "GATE_COMPLETE_TASKS_INCOMPLETE": "Des tâches obligatoires n'ont pas de résultat.",
-    "GATE_COMPLETE_PARTS_UNDISPOSED": "Des pièces prévues ne sont pas déclarées utilisées ou non utilisées.",
+    "GATE_COMPLETE_PARTS_UNDISPOSED": "Des pièces prévues ne sont pas déclarées utilisées ou non utilisées. Une pièce encore en achat se réceptionne sur un PC.",
     "GATE_COMPLETE_PARTS_UNCONFIRMED": "Indiquez les pièces utilisées, ou qu'aucune ne l'a été.",
     "GATE_COMPLETE_OPEN_DOWNTIME": "Un arrêt de l'équipement est encore ouvert : il se termine sur PC.",
     "GATE_COMPLETE_SYMPTOM_REQUIRED": "Le symptôme de la panne manque.",
