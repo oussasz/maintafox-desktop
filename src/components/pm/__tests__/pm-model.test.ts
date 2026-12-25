@@ -15,6 +15,7 @@ import {
   pmLastOnTimeDay,
   requiredPartsJson,
   withIntervalUnit,
+  isOccurrenceOverdue,
 } from "@/components/pm/pm-model";
 import { pmRemainingSteps } from "@/components/pm/pm-remaining-steps";
 import type { PmOccurrenceRow } from "@/services/pm-service";
@@ -187,5 +188,16 @@ describe("pm-model", () => {
     expect(
       calendarOccurrenceTone({ ...due("2026-10-01T08:00:00Z"), status: "completed" }, NOW),
     ).toBe("completed");
+  });
+});
+
+describe("work finished, order not yet closed", () => {
+  it("is not overdue", () => {
+    const late = { status: "in_progress", due_at: "2026-01-05T00:00:00Z" } as Parameters<
+      typeof isOccurrenceOverdue
+    >[0];
+    const now = new Date("2026-02-01T12:00:00Z");
+    expect(isOccurrenceOverdue(late, now)).toBe(true);
+    expect(isOccurrenceOverdue({ ...late, work_finished: true }, now)).toBe(false);
   });
 });

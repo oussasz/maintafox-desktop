@@ -67,6 +67,8 @@ export type PmOccurrenceRow = PmOccurrence &
     window_start_meter?: number | null | undefined;
     window_end_meter?: number | null | undefined;
     timing_status?: string | null | undefined;
+    /** The work of the linked order is done and the order not yet closed: not late. */
+    work_finished?: boolean | undefined;
   };
 
 /** Execution with the meter reading at completion, its timing and the day it is judged on. */
@@ -227,6 +229,7 @@ const PmOccurrenceSchema = z.object({
   window_start_meter: z.number().nullable().optional(),
   window_end_meter: z.number().nullable().optional(),
   timing_status: z.string().nullable().optional(),
+  work_finished: z.boolean().optional(),
 });
 
 const PmDueMetricsSchema = z.object({

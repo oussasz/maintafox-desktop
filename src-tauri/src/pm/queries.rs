@@ -19,7 +19,7 @@ use crate::pm::domain::{
     PublishPmPlanVersionInput, TransitionPmOccurrenceInput, TransitionPmPlanLifecycleInput, UpdatePmPlanInput,
     UpdatePmPlanVersionInput,
 };
-use crate::pm::due_day::PmDays;
+use crate::pm::due_day::{PmDays, PM_WORK_FINISHED_SQL};
 use crate::wo::domain::WoCreateInput;
 use crate::wo::queries as wo_queries;
 use crate::wo::types::resolve_work_order_type_code_by_id;
@@ -1203,6 +1203,7 @@ fn decode_pm_occurrence_row(row: &sea_orm::QueryResult) -> AppResult<PmOccurrenc
         window_start_meter: row.try_get("", "window_start_meter")?,
         window_end_meter: row.try_get("", "window_end_meter")?,
         timing_status: row.try_get("", "timing_status")?,
+        work_finished: row.try_get::<i64>("", "work_finished")? == 1,
     })
 }
 
@@ -1211,7 +1212,7 @@ pub async fn get_pm_occurrence_by_id(db: &impl ConnectionTrait, occurrence_id: i
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             format!(
-                "SELECT {OCCURRENCE_COLUMNS}
+                "SELECT {OCCURRENCE_COLUMNS}, {PM_WORK_FINISHED_SQL} AS work_finished
              FROM pm_occurrences po
              JOIN pm_plans pp ON pp.id = po.pm_plan_id
          LEFT JOIN equipment eq ON eq.id = {OCCURRENCE_ASSET}
@@ -1336,7 +1337,7 @@ pub async fn list_pm_occurrences_scoped(
 ) -> AppResult<Vec<PmOccurrence>> {
     let visible = occurrence_view_filter(scope);
     let mut sql = format!(
-        "SELECT {OCCURRENCE_COLUMNS}
+        "SELECT {OCCURRENCE_COLUMNS}, {PM_WORK_FINISHED_SQL} AS work_finished
          FROM pm_occurrences po
          JOIN pm_plans pp ON pp.id = po.pm_plan_id
          LEFT JOIN equipment eq ON eq.id = {OCCURRENCE_ASSET}
@@ -1468,7 +1469,7 @@ pub async fn list_pm_planning_readiness(
     let limit = input.limit.unwrap_or(200).clamp(1, 1000);
 
     let mut sql = format!(
-        "SELECT {OCCURRENCE_COLUMNS},
+        "SELECT {OCCURRENCE_COLUMNS}, {PM_WORK_FINISHED_SQL} AS work_finished,
                 pv.required_parts_json, pv.required_skills_json, pp.requires_permit, pp.requires_shutdown
          FROM pm_occurrences po
          JOIN pm_plans pp ON pp.id = po.pm_plan_id
@@ -1638,10 +1639,10 @@ pub async fn get_pm_governance_kpi_report(
     let compliance_denominator = compliance.due_count;
 
     // Overdue: the one rule of the due pages (`pm::due_day`).
-    let late = PmDays::at(crate::clock::now()).late_sql();
+    let overdue = PmDays::at(crate::clock::now()).overdue_sql();
     let mut overdue_sql = format!(
         "SELECT
-            COALESCE(SUM(CASE WHEN po.status NOT IN ('completed','cancelled','missed') AND {late} THEN 1 ELSE 0 END), 0) AS numerator,
+            COALESCE(SUM(CASE WHEN {overdue} THEN 1 ELSE 0 END), 0) AS numerator,
             COALESCE(SUM(CASE WHEN po.status NOT IN ('completed','cancelled','missed') THEN 1 ELSE 0 END), 0) AS denominator
          FROM pm_occurrences po
          JOIN pm_plans pp ON pp.id = po.pm_plan_id

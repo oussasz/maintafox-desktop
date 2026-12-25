@@ -51,6 +51,7 @@ export function pmLastOnTimeDay(
  * Due windows, the same rule as the backend due KPIs (`get_pm_due_metrics`), so a KPI tile and the
  * list it opens show the same occurrences: overdue = past its last day on time; today = due today;
  * next 7 days = due from tomorrow to today + 7. An occurrence is at most one of the three.
+ * Work finished on its order and waiting for the closing is not overdue.
  */
 export function matchesDueWindow(
   occ: PmOccurrence,
@@ -61,7 +62,9 @@ export function matchesDueWindow(
   const dueDay = pmDueDay(occ.due_at);
   if (!dueDay) return false;
   const today = localDateIso(now);
-  if (window === "overdue") return (pmLastOnTimeDay(occ) ?? dueDay) < today;
+  if (window === "overdue") {
+    return !occ.work_finished && (pmLastOnTimeDay(occ) ?? dueDay) < today;
+  }
   if (window === "today") return dueDay === today;
   return dueDay > today && dueDay <= plusDays(today, 7);
 }

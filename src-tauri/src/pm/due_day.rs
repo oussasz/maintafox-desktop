@@ -20,6 +20,18 @@ use super::queries::PM_PENDING_SQL;
 use super::schedule::TimingDays;
 use crate::errors::AppResult;
 
+/// SQL predicate (occurrence `po`): the work of its order is done and the order not yet closed
+/// (neither "Open (work to do)" nor closed, `wo::backlog`). The PM result is recorded at the
+/// closing; until then the occurrence is not late.
+pub const PM_WORK_FINISHED_SQL: &str = concat!(
+    "EXISTS (SELECT 1 FROM work_orders fw JOIN work_order_statuses fs ON fs.id = fw.status_id \
+     WHERE fw.id = po.linked_work_order_id AND fs.code NOT IN ",
+    crate::wo_open_statuses_sql!(),
+    " AND fs.code NOT IN ",
+    crate::wo_closed_statuses_sql!(),
+    ")"
+);
+
 /// Today and the PC's time zone at one instant: what a PM due date is judged against.
 ///
 /// The methods give SQL over `pm_occurrences po`, without bind parameters: the only values written
@@ -141,9 +153,12 @@ impl PmDays {
         )
     }
 
-    /// Still to do and late: the "overdue" of every page.
+    /// Still to do and late: the "overdue" of every page. Work finished on its order is not.
     pub fn overdue_sql(&self) -> String {
-        format!("{PM_PENDING_SQL} AND {}", self.late_sql())
+        format!(
+            "{PM_PENDING_SQL} AND NOT {PM_WORK_FINISHED_SQL} AND {}",
+            self.late_sql()
+        )
     }
 
     /// Due today or earlier (any status; the caller filters).

@@ -259,6 +259,9 @@ pub struct PmOccurrence {
     /// `on_time` | `early` | `late` of the last execution, when recorded.
     #[serde(default)]
     pub timing_status: Option<String>,
+    /// The work of the linked order is done and the order not yet closed (`pm::due_day`).
+    #[serde(default)]
+    pub work_finished: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

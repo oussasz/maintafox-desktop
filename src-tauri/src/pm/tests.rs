@@ -2453,6 +2453,61 @@ async fn a_pm_is_judged_on_the_actual_end_of_its_work_order() {
     }
 }
 
+async fn set_order_status(db: &DatabaseConnection, wo_id: i64, status: &str, finished_at: Option<&str>) {
+    db.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "UPDATE work_orders SET status_id = (SELECT id FROM work_order_statuses WHERE code = ?), \
+         mechanically_completed_at = ? WHERE id = ?",
+        [status.into(), finished_at.map(str::to_string).into(), wo_id.into()],
+    ))
+    .await
+    .expect("set order status");
+}
+
+#[tokio::test]
+async fn finished_work_waiting_for_the_closing_is_not_a_late_pm() {
+    let db = setup_db().await;
+    let occ = occurrence_with_generated_wo(&db, "PM-FINISHED").await;
+    let wo_id = occ.linked_work_order_id.expect("linked OT");
+    db.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "UPDATE pm_occurrences SET due_at = '2026-01-05T00:00:00Z', window_start_at = NULL, \
+         window_end_at = NULL, created_at = '2026-01-01T00:00:00Z' WHERE id = ?",
+        [occ.id.into()],
+    ))
+    .await
+    .expect("date the occurrence");
+    let then = chrono::DateTime::parse_from_rfc3339("2026-01-10T12:00:00Z")
+        .expect("then")
+        .with_timezone(&chrono::Utc);
+    let january = || crate::pm::domain::PmComplianceInput {
+        from: "2026-01-01T00:00:00Z".to_string(),
+        to: "2026-02-01T00:00:00Z".to_string(),
+        pm_plan_id: Some(occ.pm_plan_id),
+    };
+
+    // Still to do, then finished and waiting for the closing.
+    for (status, finished_at, late) in [("in_progress", None, 1), ("completed", Some("2026-01-20T10:00:00Z"), 0)] {
+        set_order_status(&db, wo_id, status, finished_at).await;
+        let metrics = queries::get_pm_due_metrics(&db).await.expect("metrics");
+        assert_eq!(metrics.overdue_count, late, "{status}");
+        let read = queries::get_pm_occurrence_by_id(&db, occ.id).await.expect("occurrence");
+        assert_eq!(read.work_finished, late == 0, "{status}");
+        let compliance = crate::pm::compliance::get_pm_compliance(&db, january())
+            .await
+            .expect("compliance");
+        assert_eq!(compliance.due_count, late, "{status}: judged only at the closing");
+        let now = crate::analytics::as_of::pm_overdue_at(&db, chrono::Utc::now(), None)
+            .await
+            .expect("overdue now");
+        assert_eq!(now, late, "{status}");
+        let before = crate::analytics::as_of::pm_overdue_at(&db, then, None)
+            .await
+            .expect("overdue then");
+        assert_eq!(before, 1, "{status}: the work was not done yet on 10 January");
+    }
+}
+
 #[test]
 fn meter_threshold_counts_from_start_reading_without_replaying_missed_intervals() {
     // Not reached yet: next threshold ahead.
