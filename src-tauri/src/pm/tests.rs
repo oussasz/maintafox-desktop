@@ -1818,6 +1818,23 @@ async fn occurrence_with_generated_wo(db: &DatabaseConnection, code: &str) -> cr
     .expect("ready with OT")
 }
 
+/// An OT made from a plan date has the date as its plan due date, not as an hour to start at: the
+/// planner chooses the day and time.
+#[tokio::test]
+async fn an_order_from_a_plan_date_leaves_the_start_for_the_planner() {
+    let db = setup_db().await;
+    let occ = occurrence_with_generated_wo(&db, "PM-WO-HOUR").await;
+    let wo_id = occ.linked_work_order_id.expect("linked OT");
+    let wo = crate::wo::queries::get_work_order(&db, wo_id)
+        .await
+        .expect("read")
+        .expect("OT");
+    assert_eq!(wo.planned_start, None);
+    assert_eq!(wo.planned_end, None);
+    assert!(wo.pm_due_at.is_some());
+    assert_eq!(wo.pm_due_at, occ.due_at);
+}
+
 /// AU-20 (a): the occurrence is claimed and its OT created in one transaction. When someone else
 /// changes the occurrence while the OT is being created (simulated by a trigger firing on the OT
 /// insert), the transition is refused and no orphan OT is left.

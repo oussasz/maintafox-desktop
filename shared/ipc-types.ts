@@ -5811,6 +5811,8 @@ export interface WorkOrder {
   source_pm_plan_code?: string | null;
   source_pm_plan_title?: string | null;
   source_pm_occurrence_id?: number | null;
+  /** Due date of the plan date this OT was made from. */
+  pm_due_at?: string | null;
 }
 
 export interface WoTransitionRow {

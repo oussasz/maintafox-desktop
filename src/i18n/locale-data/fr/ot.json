@@ -431,6 +431,7 @@
     "plannerToName": "planificateur à désigner",
     "plannerRightRequired": "Seul un approbateur ou un planificateur peut choisir le planificateur de l'OT.",
     "plannedStart": "Début prévu",
+    "pmDueHint": "Échéance du plan : {{date}}",
     "plannedEnd": "Fin prévue",
     "selectShift": "Sélectionner le poste",
     "shiftNone": "Aucun poste",

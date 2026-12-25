@@ -270,7 +270,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
     const modules = useLicenceModules();
     // Without training the card that grants the exemption is not shown.
     const exemptionPossible = modules.includes(P.TRN_CERTIFY);
-    const { formatCurrency, formatDateTime } = useFormatters();
+    const { formatCurrency, formatDate, formatDateTime } = useFormatters();
     // Teams come from the personnel module and parts from the inventory: lists the user may not
     // read are not requested, and the planning form says which right is missing.
     const lists = useReadableLists(["teams", "articles"] as const);
@@ -1294,6 +1294,11 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
                     }}
                     disabled={allFieldsDisabled}
                   />
+                  {wo.pm_due_at ? (
+                    <p className="text-xs text-text-muted">
+                      {t("planning.pmDueHint", { date: formatDate(wo.pm_due_at) })}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="space-y-1">
                   <Label>{t("planning.plannedEnd")}</Label>

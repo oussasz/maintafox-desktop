@@ -207,6 +207,7 @@ fn wo_join_cols() -> String {
     src_tpl.name AS source_inspection_round_title, src_round.scheduled_at AS source_inspection_round_scheduled_at, \
     src_pm.plan_id AS source_pm_plan_id, src_pm.plan_code AS source_pm_plan_code, \
     src_pm.plan_title AS source_pm_plan_title, src_pm.occurrence_id AS source_pm_occurrence_id, \
+    src_occ.due_at AS pm_due_at, \
     ar.asset_id_code AS asset_code, ar.name AS asset_label, \
     COALESCE(up.display_name, up.username) AS planner_username, \
     COALESCE(ur.display_name, ur.username) AS responsible_username, \
@@ -261,6 +262,11 @@ fn wo_joins() -> String {
           JOIN pm_plans pp ON pp.id = po.pm_plan_id \
          WHERE pf.follow_up_work_order_id IS NOT NULL \
          GROUP BY pf.follow_up_work_order_id) src_pm ON src_pm.wo_id = wo.id \
+    LEFT JOIN ( \
+        SELECT linked_work_order_id AS wo_id, MIN(due_at) AS due_at \
+          FROM pm_occurrences \
+         WHERE linked_work_order_id IS NOT NULL \
+         GROUP BY linked_work_order_id) src_occ ON src_occ.wo_id = wo.id \
     LEFT JOIN teams tm ON tm.id = wo.assigned_team_id AND tm.deleted_at IS NULL",
         nature = crate::wo::types::nature_code_sql("wot.semantic_tag")
     )

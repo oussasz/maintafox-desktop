@@ -1970,7 +1970,9 @@ pub async fn transition_pm_occurrence(
                     .clone()
                     .map(|n| n.trim().to_string())
                     .filter(|n| !n.is_empty()),
-                planned_start: current.due_at.clone(),
+                // A due date is a day, not an hour, and the new OT has no team yet, so no
+                // Classe horaire gives one: the planner chooses the day and time.
+                planned_start: None,
                 planned_end: None,
                 shift: None,
                 expected_duration_hours: content.expected_duration_hours,
@@ -2621,7 +2623,7 @@ async fn create_follow_up_wo_from_finding(
             description: Some(finding.description.clone()),
             // The origin is the PM finding → OT link (`pm_findings.follow_up_work_order_id`).
             notes: None,
-            planned_start: occurrence.due_at.clone(),
+            planned_start: None,
             planned_end: None,
             shift: None,
             expected_duration_hours: None,

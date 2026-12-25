@@ -431,6 +431,7 @@
     "plannerToName": "planner to be named",
     "plannerRightRequired": "Only an approver or a planner can choose the work order's planner.",
     "plannedStart": "Planned start",
+    "pmDueHint": "Plan due date: {{date}}",
     "plannedEnd": "Planned end",
     "selectShift": "Select shift",
     "shiftNone": "No shift",
