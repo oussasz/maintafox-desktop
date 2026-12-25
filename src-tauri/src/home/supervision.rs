@@ -15,7 +15,7 @@ use crate::assets::taxonomy_reference::{
 use crate::di::queries::DiQueueCounts;
 use crate::di::stats::{DiSlaClosingOutcome, DiSlaOpenSplit, DiStatsFilter};
 use crate::errors::AppResult;
-use crate::wo::backlog::{OPEN_STATUS_SQL, WO_OVERDUE_SQL};
+use crate::wo::backlog::{wo_overdue_sql, OPEN_STATUS_SQL};
 use crate::wo::types::MaintenanceNature;
 
 /// Open requests against their SLA (`di::stats::sla_open_split`), SLA compliance of the requests
@@ -44,7 +44,7 @@ pub struct SupervisionWorkOrders {
     pub open: i64,
     /// Which "open OT" rule `open` counts: `wo::backlog::RULE_OPEN_WORK_TO_DO`.
     pub open_rule: String,
-    /// Of `open`, the OTs past their planned end (`wo::backlog::WO_OVERDUE_SQL`, the OT
+    /// Of `open`, the OTs past their due day (`wo::backlog::wo_late_sql`, the OT
     /// dashboard's one overdue rule).
     pub overdue: i64,
     pub planned: i64,
@@ -243,7 +243,8 @@ pub async fn work_orders(db: &DatabaseConnection, now: DateTime<Utc>) -> AppResu
                     DbBackend::Sqlite,
                     format!(
                         "SELECT COUNT(*) AS cnt FROM work_orders wo \
-                         JOIN work_order_statuses s ON s.id = wo.status_id WHERE {WO_OVERDUE_SQL}"
+                         JOIN work_order_statuses s ON s.id = wo.status_id WHERE {}",
+                        wo_overdue_sql()
                     ),
                     [instant(now).into()],
                 ))

@@ -18,6 +18,8 @@ import { DATE_PARAMS, DATE_TIME_PARAMS } from "@/utils/date-params";
 export const MESSAGE_KEYS = [
   "wo_assigned",
   "wo_overdue",
+  // The same, told by the plan's day (an order made from a plan date) instead of a planned end.
+  "wo_overdue_day",
   // A dépannage started, or waiting for its permit (planners, node responsibles), and the permit
   // to issue for it (permit issuers of its site).
   "wo_depannage_started",

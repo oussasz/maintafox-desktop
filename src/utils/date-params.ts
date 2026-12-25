@@ -67,7 +67,7 @@ export const NUMBER_PARAMS: ReadonlySet<string> = new Set([
 const PLAIN_DECIMAL = /^-?\d+(?:\.\d+)?$/;
 
 /** Parameters holding a calendar day: shown as a local date. */
-export const DATE_PARAMS: ReadonlySet<string> = new Set(["expires_on", "date", "until"]);
+export const DATE_PARAMS: ReadonlySet<string> = new Set(["expires_on", "date", "until", "due_day"]);
 
 /** A time with no zone ("YYYY-MM-DD HH:MM:SS", SQLite's form): stored in UTC, as the backend reads it. */
 const ZONELESS_TIME = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)$/;

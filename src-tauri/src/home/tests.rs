@@ -264,8 +264,9 @@ async fn my_work_orders_are_my_open_work_overdue_first_then_most_urgent() {
         "ready",
         me,
         Some("emergency"),
+        "strftime('%Y-%m-%dT%H:%M:%SZ','now','-3 hours')",
+        // Its planned end is reached: it is late from tomorrow only.
         "strftime('%Y-%m-%dT%H:%M:%SZ','now')",
-        "strftime('%Y-%m-%dT%H:%M:%SZ','now','+1 minutes')",
     )
     .await;
     work_order(
@@ -391,19 +392,21 @@ async fn an_order_waiting_for_its_hour_is_todays_work_from_its_plan_day_on() {
     // 23:30 UTC on the 20th is already the 21st on a PC one hour ahead.
     let now: chrono::DateTime<Utc> = "2026-12-20T23:30:00Z".parse().expect("now");
     let days = crate::pm::due_day::PmDays::at_offset(now, chrono::FixedOffset::east_opt(3600).expect("offset"));
-    for (code, due, start) in [
-        ("WO-DUE-TODAY", "2026-12-21T00:00:00Z", "NULL"),
-        ("WO-DUE-PAST", "2026-12-10T00:00:00Z", "NULL"),
-        ("WO-DUE-LATER", "2026-12-22T00:00:00Z", "NULL"),
-        ("WO-PLANNED", "2026-12-09T00:00:00Z", "'2027-01-05T08:00:00Z'"),
+    for (code, due, start, window_end) in [
+        ("WO-DUE-TODAY", "2026-12-21T00:00:00Z", "NULL", "NULL"),
+        ("WO-DUE-PAST", "2026-12-10T00:00:00Z", "NULL", "NULL"),
+        ("WO-DUE-LATER", "2026-12-22T00:00:00Z", "NULL", "NULL"),
+        ("WO-PLANNED", "2026-12-09T00:00:00Z", "'2027-01-05T08:00:00Z'", "NULL"),
+        // Past its plan date, but within the plan's tolerance.
+        ("WO-TOLERATED", "2026-12-11T00:00:00Z", "NULL", "'2026-12-31T00:00:00Z'"),
     ] {
         let wo = work_order(&db, code, "preventive", "planning", me, None, start, "NULL").await;
         exec(
             &db,
             &format!(
-                "INSERT INTO pm_occurrences (pm_plan_id, plan_version_id, due_basis, due_at, status, \
+                "INSERT INTO pm_occurrences (pm_plan_id, plan_version_id, due_basis, due_at, window_end_at, status, \
                  linked_work_order_id) VALUES ({plan_id}, (SELECT id FROM pm_plan_versions \
-                 WHERE pm_plan_id = {plan_id} ORDER BY id LIMIT 1), 'calendar', '{due}', 'forecasted', {wo})"
+                 WHERE pm_plan_id = {plan_id} ORDER BY id LIMIT 1), 'calendar', '{due}', {window_end}, 'forecasted', {wo})"
             ),
         )
         .await;
@@ -413,7 +416,8 @@ async fn an_order_waiting_for_its_hour_is_todays_work_from_its_plan_day_on() {
         .await
         .expect("my work orders");
 
-    assert_eq!((mine.today, mine.overdue), (2, 0));
+    // Late by its plan date, hour chosen or not; within the tolerance it is still today's work.
+    assert_eq!((mine.today, mine.overdue), (2, 2));
     let listed: Vec<(&str, Option<&str>)> = mine
         .items
         .iter()
@@ -422,11 +426,18 @@ async fn an_order_waiting_for_its_hour_is_todays_work_from_its_plan_day_on() {
     assert_eq!(
         listed,
         vec![
-            ("WO-DUE-TODAY", Some("2026-12-21T00:00:00Z")),
             ("WO-DUE-PAST", Some("2026-12-10T00:00:00Z")),
-            ("WO-DUE-LATER", Some("2026-12-22T00:00:00Z")),
             ("WO-PLANNED", None),
+            ("WO-DUE-TODAY", Some("2026-12-21T00:00:00Z")),
+            ("WO-TOLERATED", Some("2026-12-11T00:00:00Z")),
+            ("WO-DUE-LATER", Some("2026-12-22T00:00:00Z")),
         ]
+    );
+    // The due day is the plan date's last day on time, whatever start was chosen.
+    let due: Vec<&str> = mine.items.iter().filter_map(|i| i.due_day.as_deref()).collect();
+    assert_eq!(
+        due,
+        ["2026-12-10", "2026-12-09", "2026-12-21", "2026-12-31", "2026-12-22"]
     );
 }
 
@@ -438,7 +449,8 @@ async fn my_pm_follows_the_pm_page_overdue_rule() {
     let plan_id = pm_plan(&db, eq).await;
     let wo = work_order(&db, "WO-PM", "preventive", "ready", me, None, "NULL", "NULL").await;
     // Due 3 days ago with a window still open tomorrow: not overdue (the PM page's rule);
-    // due 2 days ago without a window: overdue; due in 2 days: due within 7 days.
+    // due 2 days ago without a window: overdue. Within 7 days: that first one, today's and the
+    // one due in 2 days.
     for (due, window_end) in [
         (
             "strftime('%Y-%m-%dT%H:%M:%SZ','now','-3 days')",
@@ -446,6 +458,7 @@ async fn my_pm_follows_the_pm_page_overdue_rule() {
         ),
         ("strftime('%Y-%m-%dT%H:%M:%SZ','now','-2 days')", "NULL"),
         ("strftime('%Y-%m-%dT%H:%M:%SZ','now','+2 days')", "NULL"),
+        ("strftime('%Y-%m-%dT%H:%M:%SZ','now')", "NULL"),
     ] {
         exec(
             &db,
@@ -459,8 +472,8 @@ async fn my_pm_follows_the_pm_page_overdue_rule() {
         .await;
     }
     let pm = my_pm(&db, me, Utc::now()).await.expect("my pm");
-    assert_eq!((pm.overdue, pm.due_next_7_days), (1, 1));
-    assert_eq!(pm.items.len(), 3);
+    assert_eq!((pm.overdue, pm.due_next_7_days), (1, 3));
+    assert_eq!(pm.items.len(), 4);
     assert!(pm.items[0].overdue, "overdue first");
     assert!(pm.items.iter().all(|i| i.work_order_code == "WO-PM"));
 }
@@ -950,7 +963,7 @@ async fn activity_chart_is_one_row_per_day_and_hides_forbidden_series() {
 fn the_overdue_rule_stays_inside_the_open_statuses() {
     let open = crate::wo::backlog::OPEN_STATUS_SQL;
     assert!(
-        crate::wo::backlog::WO_OVERDUE_SQL.contains(&format!("s.code IN {open}")),
+        crate::wo::backlog::wo_overdue_sql().contains(&format!("s.code IN {open}")),
         "overdue must be part of the work still ahead"
     );
 }
@@ -1048,6 +1061,14 @@ async fn the_ot_list_scopes_list_what_the_open_and_overdue_counts_count() {
     let mut codes: Vec<&str> = overdue.items.iter().map(|x| x.code.as_str()).collect();
     codes.sort_unstable();
     assert_eq!(codes, ["L-HOLD", "L-LATE"]);
+    // Each row of the list carries its mark and its due day, the PC's day of the planned end.
+    let day = (chrono::Local::now() - chrono::Duration::days(1))
+        .format("%Y-%m-%d")
+        .to_string();
+    assert!(overdue
+        .items
+        .iter()
+        .all(|x| x.overdue && x.due_day.as_deref() == Some(day.as_str())));
 }
 
 fn di_scope(open_only: bool, waiting_days: Option<i64>) -> crate::di::queries::DiListFilter {

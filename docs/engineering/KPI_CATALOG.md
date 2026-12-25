@@ -1650,16 +1650,17 @@ Module:
 Work Orders / Overview
 
 Description:
-Count of non-terminal WOs whose planned end is before now. **WO-only** — not combined DI+PM overdue.
+Count of work orders whose work is still ahead and whose due day is past (late from the next day, on the PC's days). **WO-only** — not combined DI+PM overdue.
 
 Formula:
-COUNT work_orders WHERE planned_end < now AND status NOT IN (closed, cancelled)
+COUNT work_orders WHERE status in the open statuses AND due day < today. Due day: the last day on time of the plan date the order was made from (`pm::due_day`, tolerance included, cancelled occurrences ignored); else the local day of `planned_end`, or of `planned_start` without one. One rule (`wo::backlog::wo_late_sql`) for the lists, the counts, the trend and the `wo_overdue` notification.
 
 Inputs:
-- `work_orders.planned_end`, status
+- `work_orders.planned_end`, `planned_start`, status
+- `pm_occurrences.due_at`, `window_end_at` of the linked plan date
 
 Required fields:
-- planned_end, status_id
+- status_id (an order with no plan date and no planned date is never overdue)
 
 Semantic key:
 `OT_OVERDUE`
@@ -1682,7 +1683,8 @@ Stable band:
 Displayed:
 - Vue d'ensemble Overview strip
 - Home « À traiter maintenant » block (2026-12): the home panels' own figure, `get_home_supervision.work_orders.overdue` for a supervisor, else the user's `get_home_my_work.work_orders.overdue` ("Mes OT en retard")
-- Home « Mes OT » « Aujourd'hui » (`get_home_my_work.work_orders.today`): the planned window includes today, or an open order from a plan date has no planned start and its due day (`pm::due_day`) is today or earlier. Such an order is never counted as overdue here: the PM figures count the late date
+- Home « Mes OT » « Aujourd'hui » (`get_home_my_work.work_orders.today`): the planned window includes today, or an open order from a plan date has no planned start and its due day (`pm::due_day`) is today or earlier. Once that due day is late it counts as overdue instead
+- Home « Mes MP » « Dues sous 7 jours » (`get_home_my_work.pm.due_next_7_days`): pending occurrences of the user's orders, not overdue, due today or in the 7 days after
 
 Status:
 Implemented
@@ -2474,12 +2476,12 @@ Module:
 Analytics hub
 
 Description:
-Requests waiting more than 7 days, plus PM occurrences past their tolerance window, plus work orders past their planned end. Each part is counted only when the user holds its view permission.
+Requests waiting more than 7 days, plus PM occurrences past their tolerance window, plus work orders past their due day (the `OT_OVERDUE` rule). Each part is counted only when the user holds its view permission.
 
 Formula:
 COUNT intervention_requests open for 7 days or more (`di.view`)
 + COUNT pm_occurrences pending and overdue (`pm.view`)
-+ COUNT work_orders whose work is not done and planned_end is past (`ot.view`)
++ COUNT work_orders whose work is not done and whose due day is past (`ot.view`, the `OT_OVERDUE` rule)
 Computed in Rust by `analytics::projection::build_executive_dashboard` (parts: `as_of::di_open_at` with a 7-day wait, `as_of::pm_overdue_at`, `as_of::wo_overdue_at`). The trend compares the same measure now and at the start of the horizon.
 
 Semantic key:

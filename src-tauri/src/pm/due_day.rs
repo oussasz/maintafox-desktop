@@ -26,6 +26,30 @@ pub struct PmDays {
     zone: String,
 }
 
+/// The calendar day an occurrence (`po`) is due, on the days of `zone` (a SQLite date modifier).
+fn due_day_in(zone: &str) -> String {
+    format!("CASE WHEN time(po.due_at) = '00:00:00' THEN date(po.due_at) ELSE date(po.due_at, '{zone}') END")
+}
+
+/// The window ends on a UTC day counted from the UTC day of `due_at`: it moves with the due day.
+fn last_on_time_day_in(zone: &str) -> String {
+    let due_day = due_day_in(zone);
+    format!(
+        "date(COALESCE(po.window_end_at, po.due_at), \
+         printf('%+d days', CAST(julianday({due_day}) - julianday(date(po.due_at)) AS INTEGER)))"
+    )
+}
+
+/// The last day on time of the plan date a work order (alias `wo`) was made from, on the PC's days:
+/// the earliest of its occurrences that was not cancelled, NULL for an order without one.
+pub fn wo_plan_day_sql() -> String {
+    format!(
+        "(SELECT MIN({}) FROM pm_occurrences po WHERE po.linked_work_order_id = wo.id \
+          AND po.due_at IS NOT NULL AND po.status <> 'cancelled')",
+        last_on_time_day_in("localtime")
+    )
+}
+
 impl PmDays {
     /// The PC's days at `at`.
     pub fn at(at: DateTime<Utc>) -> Self {
@@ -46,20 +70,12 @@ impl PmDays {
 
     /// The calendar day the occurrence is due.
     fn due_day_sql(&self) -> String {
-        format!(
-            "CASE WHEN time(po.due_at) = '00:00:00' THEN date(po.due_at) ELSE date(po.due_at, '{}') END",
-            self.zone
-        )
+        due_day_in(&self.zone)
     }
 
-    /// The last day the occurrence can be done on time. The window ends on a UTC day counted from
-    /// the UTC day of `due_at`: it moves with the due day.
+    /// The last day the occurrence can be done on time.
     fn last_on_time_day_sql(&self) -> String {
-        let due_day = self.due_day_sql();
-        format!(
-            "date(COALESCE(po.window_end_at, po.due_at), \
-             printf('%+d days', CAST(julianday({due_day}) - julianday(date(po.due_at)) AS INTEGER)))"
-        )
+        last_on_time_day_in(&self.zone)
     }
 
     /// Past the last day it could be done on time, whatever its status. For a caller that decides

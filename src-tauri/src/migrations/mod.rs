@@ -287,6 +287,7 @@ mod m20261211_000309_wo_line_authors;
 mod m20261222_000310_signing_carried_passwords;
 mod m20261224_000311_new_request_notice;
 pub(crate) mod m20261224_000312_technician_model_phone_rights;
+mod m20261225_000313_pm_occurrence_order_index;
 mod m_test;
 
 pub struct Migrator;
@@ -578,6 +579,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261222_000310_signing_carried_passwords::Migration),
             Box::new(m20261224_000311_new_request_notice::Migration),
             Box::new(m20261224_000312_technician_model_phone_rights::Migration),
+            Box::new(m20261225_000313_pm_occurrence_order_index::Migration),
         ]
     }
 }

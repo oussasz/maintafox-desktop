@@ -21,6 +21,7 @@ This document is the human-readable companion to migrations/mod.rs.
 | 304 | m20261210_000304_work_order_real_failure | work_orders (is_failure: "vraie panne", the equipment really failed; NULL until decided and on non-corrective work; undecided closed corrective work orders back-filled 1, capture suppressed; v_ram_data_quality_issues recreated: real failures only) | feature | F4 |
 | 311 | m20261224_000311_new_request_notice | notification_categories, notification_rules (`di_new`: every new request told once to the di.review holders of its site; its rows stay on each PC) | feature | Notifications |
 | 312 | m20261224_000312_technician_model_phone_rights | role_templates (the "Technicien" role model gains `ref.view` and `sync.view`; no role and no grant is changed; made on each PC, nothing is sent) | feature | Roles |
+| 313 | m20261225_000313_pm_occurrence_order_index | pm_occurrences (index `idx_pm_occurrences_work_order` on linked_work_order_id, read by the "late work order" rule; no column or row changed) | ux-fix | Work orders |
 
 ## Upcoming (reserved for Phase 2)
 

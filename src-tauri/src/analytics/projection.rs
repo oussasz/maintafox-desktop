@@ -229,7 +229,7 @@ pub async fn build_executive_dashboard(
     };
 
     // Overdue items, at each instant: requests waiting more than 7 days + PM occurrences past their
-    // tolerance window + work orders past their planned end (`as_of::wo_overdue_at`, the OT rule).
+    // tolerance window + work orders past their due day (`as_of::wo_overdue_at`, the OT rule).
     let overdue_items = if can_di || can_pm || can_ot {
         let mut total = 0_i64;
         let mut prev_total = 0_i64;

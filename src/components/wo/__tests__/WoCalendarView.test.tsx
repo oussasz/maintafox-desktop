@@ -37,4 +37,29 @@ describe("WoCalendarView", () => {
       screen.getByRole("button", { name: /OT-HOURED/ }).getAttribute("aria-label"),
     ).not.toContain("Heure à choisir");
   });
+
+  it("says the due day of a late order sitting on another day", () => {
+    render(
+      <WoCalendarView
+        items={[
+          order("OT-SAME", {
+            planned_start: "2026-12-10T08:00:00Z",
+            overdue: true,
+            due_day: "2026-12-10",
+          }),
+          order("OT-EARLIER", {
+            planned_start: "2026-12-18T08:00:00Z",
+            overdue: true,
+            due_day: "2026-12-12",
+          }),
+        ]}
+        onSelect={vi.fn()}
+      />,
+    );
+    const name = (code: RegExp) =>
+      screen.getByRole("button", { name: code }).getAttribute("aria-label");
+    expect(name(/OT-SAME/)).toContain("En retard");
+    expect(name(/OT-SAME/)).not.toContain("échéance");
+    expect(name(/OT-EARLIER/)).toContain("En retard · échéance 12/12");
+  });
 });

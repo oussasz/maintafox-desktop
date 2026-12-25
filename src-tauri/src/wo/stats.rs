@@ -95,7 +95,7 @@ pub async fn get_wo_stats_in_scope(
     // ── Completed count (completed + closed) ──
     let completed = count_by_macro_state(db, &["completed", "closed"], scope).await?;
 
-    // ── Overdue count (`wo::backlog::WO_OVERDUE_SQL`: work still ahead, planned end past) ──
+    // ── Overdue count (`wo::backlog::wo_late_sql`: work still ahead, due day past) ──
     let overdue = {
         let row = db
             .query_one(Statement::from_sql_and_values(
@@ -103,7 +103,7 @@ pub async fn get_wo_stats_in_scope(
                 format!(
                     "SELECT COUNT(*) AS cnt FROM work_orders wo \
                      JOIN work_order_statuses s ON s.id = wo.status_id WHERE {} AND ({pred})",
-                    crate::wo::backlog::WO_OVERDUE_SQL
+                    crate::wo::backlog::wo_overdue_sql()
                 ),
                 with_scope(vec![crate::analytics::as_of::instant(crate::clock::now()).into()]),
             ))

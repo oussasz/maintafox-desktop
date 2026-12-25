@@ -5208,6 +5208,8 @@ export interface HomeMyWorkOrderItem {
   planned_end: string | null;
   asset_label: string | null;
   overdue: boolean;
+  /** The day the order is due, `YYYY-MM-DD`. */
+  due_day?: string | null | undefined;
   /** The plan's due date of an order with no planned start yet (its hour is to be chosen). */
   pm_due_at?: string | null | undefined;
 }
@@ -5817,6 +5819,10 @@ export interface WorkOrder {
   source_pm_occurrence_id?: number | null;
   /** Due date of the plan date this OT was made from. */
   pm_due_at?: string | null;
+  /** Work still ahead and due day past: the engine's one rule (`wo_late_sql`). */
+  overdue?: boolean | undefined;
+  /** The day the order is due, `YYYY-MM-DD`: late from the day after it. */
+  due_day?: string | null | undefined;
   /** Equipment class of the machine (`EQUIPMENT.CLASS`). */
   asset_class_code?: string | null;
 }
@@ -5967,7 +5973,7 @@ export interface WoListFilter {
   date_to?: string | null;
   /** Only work still ahead: the "open OT" count's rule (`wo::backlog::OPEN_STATUS_SQL`). */
   open_only?: boolean | null;
-  /** Only overdue work: the "overdue OT" count's rule (`wo::backlog::WO_OVERDUE_SQL`). */
+  /** Only overdue work: the "overdue OT" count's rule (`wo::backlog::wo_late_sql`). */
   overdue_only?: boolean | null;
   /** Only OTs not yet closed: the reports' / analytics "open OT" rule (`wo::backlog::NOT_CLOSED_SQL`). */
   not_closed_only?: boolean | null;
