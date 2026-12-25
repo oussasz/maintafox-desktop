@@ -299,6 +299,7 @@ permit is handled on paper; the confirmation is kept in the order's history.
 
 | Limit | Impact | Handled in |
 |---|---|---|
+| Preventive work is judged early, on time or late by calendar day of the PC that records it, and counts on the day it is recorded (with a work order: the day it is closed), not the day it was physically done. The result is stored and every PC keeps it. A PC still on an older version judges by UTC day: in Algeria (UTC+1), work recorded from 00:00 to 00:59 on the day after its window closes is stored as on time there, late on an updated PC. Results recorded before this version keep their judgement. | Data | Accepted (coordinator decision 2026-12-25) |
 | A PM follow-up work order is deferred corrective (EN 13306) and keeps its PM link; follow-ups created before the change were re-tagged only where the link was unambiguous. | Data | Accepted |
 | PM / request qualification gaps cannot be overridden before the work order exists (overrides are recorded on work orders). | UX | Accepted |
 | The PM auto-pilot is set as a daily run time; a non-daily schedule set elsewhere is kept and shown as "custom", and can only be changed by switching back to daily. | UX | Accepted |

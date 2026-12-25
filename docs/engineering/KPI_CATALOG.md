@@ -1444,6 +1444,7 @@ Formula:
 PM_adherence_% = (COUNT occurrences completed on/before due in horizon
  / COUNT occurrences that were due in horizon) × 100
 (Interim Partial: may surface overdue / due-today / next-7d counts from `get_pm_due_metrics` until on-time completion fields are queryable end-to-end)
+The SMRP compliance figure (`pm::compliance`): work done inside its tolerance window ÷ occurrences whose outcome is known. Inside and outside are calendar days of this PC (`pm::due_day`): the window closes at the end of its last day. Work counts on the day it is recorded (with a work order: the day it is closed); the result stored with it is not judged again.
 
 Inputs:
 - `pm_occurrences.due_at`, `status`, completion timestamps
@@ -3616,10 +3617,10 @@ Required fields:
 - the timestamps above
 
 Permission:
-`di.view`, `ot.view`, `pm.view` (each series on its own)
+`di.view`, `ot.view`, `pm.view` (each series on its own; analytics also needs `rep.view`)
 
 Displayed:
-- Home, activity chart; Analytics dashboards, workload chart
+- Home, activity chart. `get_analytics_executive_dashboard` returns the same series (`workload_days`); no screen draws it.
 
 Status:
 Implemented (0.9.5)
