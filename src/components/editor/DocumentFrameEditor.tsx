@@ -48,7 +48,7 @@ import {
   DOCUMENT_FRAME_CSS,
   type DocumentField,
 } from "@/export/templates/document-page";
-import { FRAME_LAYOUTS, applyFrameLayout } from "@/lib/document-frame-layout";
+import { FRAME_LAYOUTS, applyFrameLayout, layoutTakesLogo } from "@/lib/document-frame-layout";
 import {
   type HeaderPictureProblem,
   headerPicture,
@@ -340,8 +340,7 @@ export function DocumentFrameEditor({
   };
 
   const applyLayout = async (layout: (typeof FRAME_LAYOUTS)[number]) => {
-    // The logo is added only to a header that has no picture yet (`applyFrameLayout`).
-    const wantsLogo = part === "header" && logo && !editor.getHTML().includes("<img");
+    const wantsLogo = part === "header" && logo && layoutTakesLogo(editor.getHTML());
     const own = wantsLogo ? await headerPicture(logo) : null;
     if (own && "problem" in own) handlers.current.onImageRejected(own.problem);
     const logoHtml =

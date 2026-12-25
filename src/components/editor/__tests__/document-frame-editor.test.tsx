@@ -11,10 +11,10 @@ const HEADER =
   '<td style="width: 87%"><p>Conserverie Tizra</p></td></tr></tbody></table>';
 const onChange = vi.fn();
 const onImageRejected = vi.fn();
-const logoProblem = vi.hoisted(() => vi.fn());
+const prepareLogo = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/document-header-image", async (original) => ({
   ...(await original<object>()),
-  headerPicture: logoProblem,
+  headerPicture: prepareLogo,
 }));
 
 beforeAll(async () => {
@@ -29,7 +29,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   onChange.mockReset();
   onImageRejected.mockReset();
-  logoProblem.mockReset().mockResolvedValue({ problem: "unreadable" });
+  prepareLogo.mockReset().mockResolvedValue({ problem: "unreadable" });
   render(
     <DocumentFrameEditor
       headerHtml={HEADER}
@@ -73,24 +73,34 @@ it("names the colours", () => {
   expect(item("Rouge")).toBeInTheDocument();
 });
 
-it("says why a layout comes without the logo, only when the header has no picture", async () => {
-  const layout = async () => {
-    openMenu("Modèles");
-    fireEvent.click(item("Tout au centre"));
-    await act(() => new Promise((done) => setTimeout(done, 0)));
-  };
-  await layout();
+const PICTURE = '<img src="data:image/png;base64,QQ==" alt="">';
+const applyLayout = async () => {
+  openMenu("Modèles");
+  fireEvent.click(item("Tout au centre"));
+  await act(() => new Promise((done) => setTimeout(done, 0)));
+  return onChange.mock.lastCall?.[1] as string;
+};
+const setHeader = (html: string) =>
+  act(() => void editorOf("En-tête").commands.setContent(html, { emitUpdate: true }));
+
+it("says why a layout comes without the logo", async () => {
+  expect(await applyLayout()).toContain("Conserverie Tizra");
   expect(onImageRejected).toHaveBeenCalledTimes(1);
   expect(onImageRejected).toHaveBeenCalledWith("unreadable");
-  expect(onChange.mock.lastCall?.[1]).toContain("Conserverie Tizra");
+});
 
-  onImageRejected.mockReset();
-  act(
-    () =>
-      void editorOf("En-tête").commands.insertContent(
-        '<img src="data:image/png;base64,QQ==" alt="">',
-      ),
-  );
-  await layout();
+it("leaves the logo aside, without a word, when the header has a picture", async () => {
+  setHeader(`<p>Usine Nord ${PICTURE}</p>`);
+  expect(await applyLayout()).toContain('<p style="text-align: center;"><img');
+  expect(prepareLogo).not.toHaveBeenCalled();
+  expect(onImageRejected).not.toHaveBeenCalled();
+});
+
+it("adds the logo above a bordered table that holds a picture", async () => {
+  prepareLogo.mockResolvedValue({ src: "data:image/png;base64,TE9HTw==", width: 64 });
+  setHeader(`<p>Usine Nord</p><table><tbody><tr><td><p>${PICTURE}</p></td></tr></tbody></table>`);
+  const html = await applyLayout();
+  expect(html).toContain("TE9HTw==");
+  expect(html).toContain("QQ==");
   expect(onImageRejected).not.toHaveBeenCalled();
 });
