@@ -130,10 +130,10 @@ pub async fn wo_overdue_at(db: &DatabaseConnection, at: DateTime<Utc>, org: Opti
     let at_s = instant(at);
     let sql = format!(
         "SELECT COUNT(*) AS cnt FROM work_orders wo JOIN work_order_statuses s ON s.id = wo.status_id \
-         WHERE IFNULL({due_day} < date(?, 'localtime'), 0) \
-           AND datetime(wo.created_at) <= datetime(?) \
+         WHERE datetime(wo.created_at) <= datetime(?) \
            AND ({WO_END_WORK} IS NULL OR datetime({WO_END_WORK}) > datetime(?)) \
-           AND (? IS NULL OR wo.entity_id IN (SELECT d.id FROM org_nodes d JOIN org_nodes a ON d.ancestor_path LIKE a.ancestor_path || '%' WHERE a.id = ?))",
+           AND (? IS NULL OR wo.entity_id IN (SELECT d.id FROM org_nodes d JOIN org_nodes a ON d.ancestor_path LIKE a.ancestor_path || '%' WHERE a.id = ?)) \
+           AND IFNULL({due_day} < date(?, 'localtime'), 0)",
         due_day = crate::wo::backlog::wo_due_day_sql()
     );
     count(
@@ -142,9 +142,9 @@ pub async fn wo_overdue_at(db: &DatabaseConnection, at: DateTime<Utc>, org: Opti
         vec![
             at_s.clone().into(),
             at_s.clone().into(),
+            org.into(),
+            org.into(),
             at_s.into(),
-            org.into(),
-            org.into(),
         ],
     )
     .await
