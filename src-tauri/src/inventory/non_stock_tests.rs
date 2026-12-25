@@ -1077,8 +1077,8 @@ async fn hors_stock_purchase_lines_refused_before_the_update_are_applied_after_i
 }
 
 /// A part asked for while both PCs were connected, then ordered, received and its work order closed
-/// on A while B was off: B receives all of it at once. The request reads as not ordered until the
-/// order line is applied, so the close waits for it instead of being refused, then applies.
+/// on A while B was off. The request reads as not ordered on B until the order line is applied, so the
+/// close waits for it instead of being refused, then applies.
 #[tokio::test]
 async fn a_close_received_with_the_order_of_its_hors_stock_part_waits_for_it() {
     let TwoPcs {
@@ -1137,7 +1137,14 @@ async fn a_close_received_with_the_order_of_its_hors_stock_part_waits_for_it() {
             vec![],
         )
     };
-    // One pass: the work order comes before the order line, and waits.
+    // The order header is late: its line waits for it, and the close for the line.
+    let po_sync = text(
+        &a,
+        "SELECT entity_sync_id FROM purchase_orders WHERE id = ?",
+        vec![po.id.into()],
+    )
+    .await;
+    server.hold_back_only("B", &po_sync);
     let report = server.exchange("B", &b).await;
     assert!(
         report.materialized.errors.is_empty(),
@@ -1146,13 +1153,10 @@ async fn a_close_received_with_the_order_of_its_hors_stock_part_waits_for_it() {
     );
     assert_eq!(open_conflicts(&b).await, 0, "the close is not refused");
     assert_eq!(status_on_b().await, "in_progress");
-    assert_eq!(lines_naming(&b, &part_sync).await, (1, 1));
+    assert_eq!(lines_naming(&b, &part_sync).await, (1, 0));
 
-    // The program's run goes over the waiting rows again.
-    let report = crate::sync::materialize::materialize_inbox(&b, 200, true)
-        .await
-        .expect("materialize");
-    assert!(report.errors.is_empty(), "{:?}", report.errors);
-    assert_eq!(open_conflicts(&b).await, 0);
+    server.release("B");
+    sync_clean(&mut server, "B", &b).await;
+    assert_eq!(lines_naming(&b, &part_sync).await, (1, 1));
     assert_eq!(status_on_b().await, "closed");
 }
