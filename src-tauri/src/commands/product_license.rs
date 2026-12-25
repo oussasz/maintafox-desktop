@@ -54,6 +54,8 @@ pub struct ProductLicenseOnboardingState {
     pub next_retry_at: Option<String>,
     pub retry_attempt: u32,
     pub last_reconciled_at: Option<String>,
+    /// Last answer of the licence server ([`last_contact_at`]): what the offline grace counts from.
+    pub last_licence_contact_at: Option<String>,
     pub last_error_code: Option<String>,
     pub last_error_message: Option<String>,
     /// Activated tenant id from the last successful claim (when present).
@@ -803,11 +805,9 @@ fn onboarding_state_from_record(record: &ProductLicenseStateRecord) -> ProductLi
         } else {
             record.deny_reason_code.clone()
         },
+        // The screens word the offline grace themselves, from the code and the date below.
         deny_message: if grace_expired {
-            Some(format!(
-                "No contact with the licence server since {}. Connect this device to the internet to continue.",
-                last_contact_at(record).unwrap_or("activation")
-            ))
+            None
         } else {
             record.deny_message.clone()
         },
@@ -815,6 +815,7 @@ fn onboarding_state_from_record(record: &ProductLicenseStateRecord) -> ProductLi
         next_retry_at: record.reconciliation.next_retry_at.clone(),
         retry_attempt: record.reconciliation.retry_attempt,
         last_reconciled_at: record.last_reconciled_at.clone(),
+        last_licence_contact_at: last_contact_at(record).map(str::to_string),
         last_error_code: record.reconciliation.last_error_code.clone(),
         last_error_message: record.reconciliation.last_error_message.clone(),
         tenant_id: record.activation_claim.as_ref().map(|c| c.tenant_id.clone()),
@@ -1604,6 +1605,7 @@ pub async fn get_product_license_onboarding_state(
             next_retry_at: None,
             retry_attempt: 0,
             last_reconciled_at: None,
+            last_licence_contact_at: None,
             last_error_code: None,
             last_error_message: None,
             tenant_id: None,
@@ -4690,6 +4692,8 @@ mod lifecycle_tests {
         let view = onboarding_state_from_record(&r);
         assert_eq!(view.status, ProductLicenseActivationStatus::DeniedOfflineGraceExpired);
         assert_eq!(view.deny_reason_code.as_deref(), Some(OFFLINE_GRACE_EXPIRED_CODE));
+        assert_eq!(view.deny_message, None, "worded by the screen, in the user's language");
+        assert_eq!(view.last_licence_contact_at.as_deref(), Some("2020-01-01T00:00:00Z"));
         assert!(view.pending_online_validation, "must keep retrying when back online");
     }
 }

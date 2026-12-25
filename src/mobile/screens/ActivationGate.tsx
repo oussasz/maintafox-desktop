@@ -140,7 +140,7 @@ export function ActivationGate({ children }: { children: ReactNode }) {
             console.error(
               "[maintafox-mobile] licence denied",
               reason,
-              onboarding.deny_message ?? "",
+              onboarding.deny_message ?? onboarding.last_licence_contact_at ?? "",
             );
           }
           denied = licenceDenial(onboarding.deny_reason_code);

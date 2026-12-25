@@ -115,6 +115,8 @@ const ProductLicenseOnboardingStateSchema = z.object({
   next_retry_at: z.string().nullable().optional(),
   retry_attempt: z.number().int().nonnegative().optional(),
   last_reconciled_at: z.string().nullable().optional(),
+  /** Last answer of the licence server: what the offline grace counts from. */
+  last_licence_contact_at: z.string().nullable().optional(),
   last_error_code: z.string().nullable().optional(),
   last_error_message: z.string().nullable().optional(),
   tenant_id: z.string().nullable().optional(),
