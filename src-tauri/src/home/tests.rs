@@ -433,6 +433,12 @@ async fn an_order_waiting_for_its_hour_is_todays_work_from_its_plan_day_on() {
             ("WO-DUE-LATER", Some("2026-12-22T00:00:00Z")),
         ]
     );
+    // The due day is the plan date's last day on time, whatever start was chosen.
+    let due: Vec<&str> = mine.items.iter().filter_map(|i| i.due_day.as_deref()).collect();
+    assert_eq!(
+        due,
+        ["2026-12-10", "2026-12-09", "2026-12-21", "2026-12-31", "2026-12-22"]
+    );
 }
 
 #[tokio::test]
@@ -1055,6 +1061,14 @@ async fn the_ot_list_scopes_list_what_the_open_and_overdue_counts_count() {
     let mut codes: Vec<&str> = overdue.items.iter().map(|x| x.code.as_str()).collect();
     codes.sort_unstable();
     assert_eq!(codes, ["L-HOLD", "L-LATE"]);
+    // Each row of the list carries its mark and its due day, the PC's day of the planned end.
+    let day = (chrono::Local::now() - chrono::Duration::days(1))
+        .format("%Y-%m-%d")
+        .to_string();
+    assert!(overdue
+        .items
+        .iter()
+        .all(|x| x.overdue && x.due_day.as_deref() == Some(day.as_str())));
 }
 
 fn di_scope(open_only: bool, waiting_days: Option<i64>) -> crate::di::queries::DiListFilter {

@@ -1242,6 +1242,7 @@
     "inProgress": "En cours",
     "completed": "Terminés",
     "overdue": "En retard",
+    "dueOn": "échéance {{date}}",
     "lifecycleDistribution": "Répartition par cycle de vie",
     "statusDistribution": "Répartition par statut",
     "urgencyDistribution": "Répartition par urgence",

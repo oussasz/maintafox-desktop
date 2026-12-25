@@ -31,6 +31,8 @@ pub struct MyWorkOrderItem {
     pub planned_end: Option<String>,
     pub asset_label: Option<String>,
     pub overdue: bool,
+    /// The day the order is due (`wo::backlog::wo_due_day_sql`), `YYYY-MM-DD`.
+    pub due_day: Option<String>,
     /// The plan's due date of an order that has no planned start yet (its hour is to be chosen).
     pub pm_due_at: Option<String>,
 }
@@ -212,13 +214,15 @@ pub(super) async fn my_work_orders_on(
                         wo.planned_start, wo.planned_end, \
                         COALESCE(e.asset_id_code || ' — ' || e.name, e.name) AS asset_label, \
                         CASE WHEN {late} THEN 1 ELSE 0 END AS overdue, \
+                        {due_day} AS due_day, \
                         CASE WHEN wo.planned_start IS NULL THEN \
                              (SELECT MIN(po.due_at) FROM pm_occurrences po WHERE po.linked_work_order_id = wo.id) \
                         END AS pm_due_at \
                  {from} \
                  ORDER BY overdue DESC, {to_time} DESC, {rank} ASC, \
                           CASE WHEN wo.planned_end IS NULL THEN 1 ELSE 0 END, wo.planned_end ASC, wo.id ASC \
-                 LIMIT {ITEM_LIMIT}"
+                 LIMIT {ITEM_LIMIT}",
+                due_day = crate::wo::backlog::wo_due_day_sql(),
             ),
             vec![at.into(), user_id.into()],
         ))
@@ -236,6 +240,7 @@ pub(super) async fn my_work_orders_on(
                 planned_end: decode(r, "planned_end")?,
                 asset_label: decode(r, "asset_label")?,
                 overdue: decode::<i64>(r, "overdue")? == 1,
+                due_day: decode(r, "due_day")?,
                 pm_due_at: decode(r, "pm_due_at")?,
             })
         })
@@ -304,6 +309,7 @@ async fn my_deisolation(db: &DatabaseConnection, user_id: i64) -> AppResult<(i64
                 asset_label: decode(r, "asset_label")?,
                 // The work is done: a planned end passed is not "overdue" work.
                 overdue: false,
+                due_day: None,
                 pm_due_at: None,
             })
         })

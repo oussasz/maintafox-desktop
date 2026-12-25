@@ -13,8 +13,9 @@ import { useVisibleDiQueues } from "@/components/di/DiQueueBar";
 import { pmDueDay } from "@/components/pm/pm-model";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useMyPersonnelLink } from "@/hooks/use-my-personnel-link";
+import { woDueDayToSay, woLocalDay } from "@/lib/wo-late";
 import { useWoOpenRuleText } from "@/lib/wo-open-rule";
-import { woTimeToBeSet } from "@/lib/wo-plan-day";
+import { woDayToTime, woTimeToBeSet } from "@/lib/wo-plan-day";
 import { getHomeMyWork } from "@/services/home-service";
 import { statusToI18nKey } from "@/utils/wo-status";
 import type { HomeMyWork } from "@shared/ipc-types";
@@ -59,7 +60,12 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
   const { t: tOt } = useTranslation("ot");
   const { t: tIns } = useTranslation("inspections");
   const ruleText = useWoOpenRuleText();
-  const { formatNumber, formatDateTime, formatDate } = useFormatters();
+  const { formatNumber, formatDateTime, formatDate, formatDayMonth } = useFormatters();
+  /** A late order's due day, when the date in its row is another day. */
+  const dueOnText = (i: NonNullable<HomeMyWork["work_orders"]>["items"][number]) => {
+    const due = woDueDayToSay(i, woLocalDay(i.planned_end) ?? woDayToTime(i));
+    return due ? tOt("dashboard.dueOn", { date: formatDayMonth(`${due}T12:00:00`) }) : null;
+  };
   const { labelOf: urgencyLabel } = useUrgencyScale();
   const queues = useVisibleDiQueues();
   const n = (v: number) => formatNumber(v);
@@ -119,16 +125,18 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
               secondary: [tOt(`status.${statusToI18nKey(i.status_code)}` as never), i.asset_label]
                 .filter(Boolean)
                 .join(" · "),
-              meta: i.planned_end
-                ? formatDateTime(i.planned_end)
-                : i.pm_due_at && !i.planned_start
-                  ? [
-                      formatDate(pmDueDay(i.pm_due_at)),
-                      woTimeToBeSet(i) ? tOt("calendar.timeToBeSet") : null,
-                    ]
-                      .filter(Boolean)
-                      .join("\n")
-                  : undefined,
+              meta:
+                [
+                  i.planned_end
+                    ? formatDateTime(i.planned_end)
+                    : i.pm_due_at && !i.planned_start
+                      ? formatDate(pmDueDay(i.pm_due_at))
+                      : null,
+                  !i.planned_end && woTimeToBeSet(i) ? tOt("calendar.timeToBeSet") : null,
+                  dueOnText(i),
+                ]
+                  .filter(Boolean)
+                  .join("\n") || undefined,
               badge: i.overdue
                 ? t("home.overdueBadge")
                 : i.urgency_code

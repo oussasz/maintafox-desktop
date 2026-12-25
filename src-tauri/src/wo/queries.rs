@@ -204,6 +204,7 @@ fn wo_join_cols() -> String {
     format!(
         "\
     {late} AS overdue, \
+    {due} AS due_day, \
     wos.code  AS status_code,  wos.label AS status_label,  wos.color AS status_color, \
     wot.code  AS type_code,    wot.label AS type_label, {type_ar} AS type_label_ar, \
     {nature} AS nature_code, wnat.label AS nature_label, \
@@ -236,6 +237,7 @@ fn wo_join_cols() -> String {
         type_ar = crate::reference::label_ar::metadata_label_ar_sql("wot"),
         urgency_ar = crate::reference::label_ar::metadata_label_ar_sql("ul"),
         late = crate::wo::backlog::wo_late_sql("wos", &today),
+        due = crate::wo::backlog::wo_due_day_sql(),
     )
 }
 

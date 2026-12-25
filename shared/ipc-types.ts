@@ -5206,6 +5206,8 @@ export interface HomeMyWorkOrderItem {
   planned_end: string | null;
   asset_label: string | null;
   overdue: boolean;
+  /** The day the order is due, `YYYY-MM-DD`. */
+  due_day?: string | null | undefined;
   /** The plan's due date of an order with no planned start yet (its hour is to be chosen). */
   pm_due_at?: string | null | undefined;
 }
@@ -5817,6 +5819,8 @@ export interface WorkOrder {
   pm_due_at?: string | null;
   /** Work still ahead and due day past: the engine's one rule (`wo_late_sql`). */
   overdue?: boolean | undefined;
+  /** The day the order is due, `YYYY-MM-DD`: late from the day after it. */
+  due_day?: string | null | undefined;
   /** Equipment class of the machine (`EQUIPMENT.CLASS`). */
   asset_class_code?: string | null;
 }

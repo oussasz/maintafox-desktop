@@ -41,6 +41,7 @@ const MyWorkSchema = z.object({
           planned_end: nullableString,
           asset_label: nullableString,
           overdue: z.boolean(),
+          due_day: nullableString.optional(),
           pm_due_at: nullableString.optional(),
         }),
       ),

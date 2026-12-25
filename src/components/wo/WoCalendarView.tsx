@@ -16,7 +16,9 @@ import { urgencyBorderClass } from "@/components/common/urgency/use-urgency-scal
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { WO_STATUS_TONE, toneOf } from "@/design-system/tone";
+import { woDueDayToSay } from "@/lib/wo-late";
 import { woDayToTime, woTimeToBeSet } from "@/lib/wo-plan-day";
+import { formatShortDate } from "@/utils/format-date";
 import { statusToI18nKey } from "@/utils/wo-status";
 import type { WorkOrder } from "@shared/ipc-types";
 
@@ -139,10 +141,18 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
   /** A capsule holds one line; with "time to be set" under the code it takes the tile corners. */
   const chipShape = (wo: WorkOrder) =>
     woTimeToBeSet(wo) || wo.overdue ? "rounded-tile py-f3" : "rounded-chip";
+  /** The due day of a late order, when the cell it sits on is another day. */
+  const dueOn = (wo: WorkOrder) => {
+    const due = woDueDayToSay(wo, wo.planned_start?.slice(0, 10) ?? woDayToTime(wo));
+    return due
+      ? t("dashboard.dueOn", { date: formatShortDate(`${due}T12:00:00`, i18n.language) })
+      : null;
+  };
   const label = (wo: WorkOrder) =>
     [
       `${wo.code} – ${wo.title}`,
       wo.overdue ? t("dashboard.overdue") : null,
+      dueOn(wo),
       woTimeToBeSet(wo) ? t("calendar.timeToBeSet") : null,
     ]
       .filter(Boolean)
@@ -284,6 +294,9 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
                             {t("dashboard.overdue")}
                           </span>
                         ) : null}
+                        {dueOn(wo) ? (
+                          <span className="w-full truncate text-tone-danger-fg">{dueOn(wo)}</span>
+                        ) : null}
                         {woTimeToBeSet(wo) ? (
                           <span className="w-full truncate text-text-muted">
                             {t("calendar.timeToBeSet")}
@@ -328,7 +341,7 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
                       </Badge>
                       {wo.overdue ? (
                         <span className="text-xs font-medium text-tone-danger-fg">
-                          {t("dashboard.overdue")}
+                          {[t("dashboard.overdue"), dueOn(wo)].filter(Boolean).join(" · ")}
                         </span>
                       ) : null}
                       {woTimeToBeSet(wo) ? (

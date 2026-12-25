@@ -1242,6 +1242,7 @@
     "inProgress": "In Progress",
     "completed": "Completed",
     "overdue": "Overdue",
+    "dueOn": "due {{date}}",
     "lifecycleDistribution": "Lifecycle Distribution",
     "statusDistribution": "Status Distribution",
     "urgencyDistribution": "Urgency Breakdown",
