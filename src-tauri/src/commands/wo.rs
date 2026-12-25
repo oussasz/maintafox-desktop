@@ -1419,6 +1419,7 @@ pub async fn complete_wo_mechanically(
     require_execution_on_wo(&state, user.user_id, crate::rbac::permissions::OT_EDIT, input.wo_id).await?;
     // The actor is the signed-in user, never an id sent by the screen.
     input.actor_id = i64::from(user.user_id);
+    execution::refuse_future_end(input.actual_end.as_deref(), crate::clock::now())?;
     let before = queries::get_work_order(&state.db, input.wo_id).await.ok().flatten();
     let expected = input.expected_row_version;
     let wo = execution::complete_wo_mechanically(&state.db, input).await?;
