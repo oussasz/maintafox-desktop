@@ -1919,6 +1919,15 @@ async fn s19_the_catch_up_waits_for_a_complete_copy_and_the_waiting_costs_are_co
     )
     .await;
 
+    // The server's own rows (a user's signing key) are kept as received and never applied: every PC
+    // whose users sign holds some, and they hold nothing back.
+    for (server_only, _) in crate::sync::signing_rules::SERVER_ONLY_TYPES {
+        inbox_row(&db, server_only, "s19-server-row", "pending").await;
+    }
+    settlement::ensure_complete_copy_for_late_costs(&db, true)
+        .await
+        .expect("a row that is never applied is not a synchronisation in progress");
+
     // Waiting rows of another kind, or of an OT not settled here, hold nothing back.
     inbox_row(&db, "teams", "s19-team-waits", "deferred").await;
     inbox_row_with(

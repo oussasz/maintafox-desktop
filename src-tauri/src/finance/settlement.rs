@@ -1297,24 +1297,17 @@ pub async fn late_cost_waits<C: ConnectionTrait>(db: &C) -> AppResult<LateCostWa
 
 /// Finance's catch-up books against the cost this PC holds. It is refused while this PC has not
 /// completed a sync since it started (`synced_since_start`, `planning::scheduler::shared_actions_allowed`),
-/// while received rows are not applied yet (a PC joining the plant receives a settlement in one pass
-/// and its labour and parts in later ones), and while a received cost document waits for a row
-/// that ties it to an OT (it may belong to any settled OT). Otherwise it returns the settled OTs
-/// whose received cost documents still wait here: the catch-up leaves those OTs for later
+/// while received rows are still to be applied (`sync::materialize::rows_to_apply`: a PC joining the
+/// plant receives a settlement in one pass and its labour and parts in later ones), and while a
+/// received cost document waits for a row that ties it to an OT (it may belong to any settled OT).
+/// Otherwise it returns the settled OTs whose received cost documents still wait here: the catch-up
+/// leaves those OTs for later
 /// ([`post_all_late_costs_except`]) and books the others.
 pub async fn ensure_complete_copy_for_late_costs<C: ConnectionTrait>(
     db: &C,
     synced_since_start: bool,
 ) -> AppResult<LateCostWaits> {
-    let pending = db
-        .query_one(Statement::from_string(
-            DbBackend::Sqlite,
-            "SELECT COUNT(*) AS n FROM sync_inbox WHERE apply_status = 'pending'".to_string(),
-        ))
-        .await?
-        .map(|r| decode::<i64>(&r, "n"))
-        .transpose()?
-        .unwrap_or(0);
+    let pending = crate::sync::materialize::rows_to_apply(db).await?;
     let waits = if synced_since_start && pending == 0 {
         late_cost_waits(db).await?
     } else {
