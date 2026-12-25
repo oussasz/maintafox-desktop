@@ -113,6 +113,8 @@ jobs:
           if sudo mkdir -p /sys/fs/cgroup/build && echo 14G | sudo tee /sys/fs/cgroup/build/memory.max >/dev/null \
              && echo $$ | sudo tee /sys/fs/cgroup/build/cgroup.procs >/dev/null; then echo "Build held to 14 GB."
           else echo "::warning::The build memory could not be limited."; fi
+          # Under the cap Node picks a 2 GB heap instead of 4 GB, and tsc runs out.
+          export NODE_OPTIONS="--max-old-space-size=4096"
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           # SQLCipher's vendored OpenSSL calls the old GNU tool names (aarch64-linux-android-ranlib,
@@ -232,6 +234,8 @@ jobs:
           if sudo mkdir -p /sys/fs/cgroup/build && echo 14G | sudo tee /sys/fs/cgroup/build/memory.max >/dev/null \
              && echo $$ | sudo tee /sys/fs/cgroup/build/cgroup.procs >/dev/null; then echo "Build held to 14 GB."
           else echo "::warning::The build memory could not be limited."; fi
+          # Under the cap Node picks a 2 GB heap instead of 4 GB, and tsc runs out.
+          export NODE_OPTIONS="--max-old-space-size=4096"
           conf="$RUNNER_TEMP/test.conf.json"
           printf '%s\n' '{"bundle":{"createUpdaterArtifacts":false}}' > "$conf"
           pnpm tauri build --bundles appimage --config "$conf"
