@@ -20,6 +20,7 @@ import { PersonScheduleExceptions } from "@/components/personnel/PersonScheduleE
 import { PersonnelPortrait } from "@/components/personnel/PersonnelPortrait";
 import { PersonCapacityDays } from "@/components/personnel/TeamCapacityDays";
 import { absenceBlockTitle } from "@/components/personnel/absence-block-display";
+import { pickActiveRateCard } from "@/components/personnel/active-rate-card";
 import { personnelEmploymentTone } from "@/components/personnel/personnel-status-styles";
 import { PersonQualificationSheet } from "@/components/personnel/qualification/PersonQualificationSheet";
 import { usePersonnelLists } from "@/components/personnel/use-personnel-lists";
@@ -57,7 +58,6 @@ import type {
   PersonnelAssignmentHistoryEntry,
   PersonnelAvailabilityBlock,
   PersonnelDetailPayload,
-  PersonnelRateCard,
   PersonnelTeamAssignment,
   PersonnelWorkHistoryEntry,
   PersonnelWorkloadSummary,
@@ -132,14 +132,6 @@ export function toWorkHistoryEntry(h: PersonnelWorkHistoryEntry, t: Translate): 
 
 function EmptyMsg({ msg }: { msg: string }) {
   return <p className="text-sm text-text-muted">{msg}</p>;
-}
-
-function pickActiveRateCard(cards: PersonnelRateCard[]): PersonnelRateCard | null {
-  const today = new Date().toISOString().slice(0, 10);
-  const eligible = cards
-    .filter((c) => String(c.effective_from).slice(0, 10) <= today)
-    .sort((a, b) => String(b.effective_from).localeCompare(String(a.effective_from)));
-  return eligible[0] ?? null;
 }
 
 /** Data read for the detail tabs (each may fail on its own). */
