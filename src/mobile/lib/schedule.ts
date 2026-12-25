@@ -1,7 +1,7 @@
 // When a work order is planned (day, hours, shift) and where it goes in "my work orders": late and
 // today's first. "Late" is the engine's own rule (`list_wo`, `overdue_only`), never decided here.
 
-import { woDayToTime } from "@/lib/wo-plan-day";
+import { woDayToTime, woTimeToBeSet } from "@/lib/wo-plan-day";
 import type { WorkOrder } from "@shared/ipc-types";
 
 import type { MobileLanguage, MobileT } from "../i18n";
@@ -47,8 +47,8 @@ function dayToTime(wo: Pick<WorkOrder, "planned_start" | "pm_due_at" | "status_c
 }
 
 /**
- * "Aujourd'hui · 08:00–12:00", or from one day and hour to another; a plan's day with its hour
- * still to be set; null when not planned.
+ * "Aujourd'hui · 08:00–12:00", or from one day and hour to another; a plan's day, with "time to be
+ * set" until the work begins; null when not planned.
  */
 export function plannedSlot(
   wo: Pick<WorkOrder, "planned_start" | "planned_end" | "pm_due_at" | "status_code">,
@@ -59,7 +59,9 @@ export function plannedSlot(
   const start = instant(wo.planned_start);
   if (!start) {
     const day = dayToTime(wo);
-    return day ? `${formatDay(day, language, t, now)} · ${t("wo.timeToBeSet")}` : null;
+    if (!day) return null;
+    const date = formatDay(day, language, t, now);
+    return woTimeToBeSet(wo) ? `${date} · ${t("wo.timeToBeSet")}` : date;
   }
   const end = instant(wo.planned_end);
   const from = formatClock(wo.planned_start, language) as string;

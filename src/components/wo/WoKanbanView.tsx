@@ -13,7 +13,7 @@
  * lane's next page, not only the cards the list page happened to hold.
  */
 
-import { Calendar as CalendarIcon, Power, User } from "lucide-react";
+import { Calendar as CalendarIcon, Clock, Power, User } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -26,6 +26,7 @@ import { KanbanBoard, type ServerLaneDef, useServerColumns } from "@/components/
 import type { KanbanBadge, KanbanCard, KanbanColumn } from "@/components/kanban";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { WO_STATUS_TONE, toneOf } from "@/design-system/tone";
+import { woDayToTime, woTimeToBeSet } from "@/lib/wo-plan-day";
 import { listWos } from "@/services/wo-service";
 import { formatShortDate, intlLocaleForLanguage } from "@/utils/format-date";
 import type { WoListFilter, WorkOrder } from "@shared/ipc-types";
@@ -147,6 +148,16 @@ export function WoKanbanView({ filter, reloadSignal, onCardClick }: WoKanbanView
     [t],
   );
 
+  /** The planned end; else the plan's day of an order with no start yet. */
+  const plannedDateLabel = useCallback(
+    (wo: WorkOrder) => {
+      if (wo.planned_end) return formatShortDate(wo.planned_end, locale);
+      const day = woDayToTime(wo);
+      return day ? formatShortDate(`${day}T12:00:00`, locale) : "—";
+    },
+    [locale],
+  );
+
   const cards = useMemo<KanbanCard[]>(() => {
     const map = new Map<string, WorkOrder>();
     const result = items.map<KanbanCard>((wo) => {
@@ -160,6 +171,10 @@ export function WoKanbanView({ filter, reloadSignal, onCardClick }: WoKanbanView
           tone: urgency,
           level: urgencyLevel(wo.urgency_code),
         });
+      }
+      // A line of its own: the footer has no room for it beside the date.
+      if (woTimeToBeSet(wo) && !wo.planned_end) {
+        badges.push({ label: t("calendar.timeToBeSet"), tone: "neutral", icon: Clock });
       }
       if (wo.requires_shutdown) {
         badges.push({ label: t("shutdownRequirement.badge"), tone: "warning", icon: Power });
@@ -181,17 +196,14 @@ export function WoKanbanView({ filter, reloadSignal, onCardClick }: WoKanbanView
               t("kanban.unassigned"),
             icon: User,
           },
-          {
-            label: wo.planned_end ? formatShortDate(wo.planned_end, locale) : "—",
-            icon: CalendarIcon,
-          },
+          { label: plannedDateLabel(wo), icon: CalendarIcon },
         ],
         accent: urgency ?? "neutral",
       };
     });
     byId.current = map;
     return result;
-  }, [items, locale, t, urgencyLabel]);
+  }, [items, plannedDateLabel, t, urgencyLabel]);
 
   const handleCardClick = useCallback(
     (card: KanbanCard) => {

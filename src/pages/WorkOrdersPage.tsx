@@ -50,6 +50,7 @@ import { WoDiManagementPanel } from "@/components/wo/WoDiManagementPanel";
 import { WoFormDialog } from "@/components/wo/WoFormDialog";
 import { WoIntegrityWorkbench } from "@/components/wo/WoIntegrityWorkbench";
 import { WoKanbanView } from "@/components/wo/WoKanbanView";
+import { WoPlannedDateCell } from "@/components/wo/WoPlannedDateCell";
 import { printWoFiche } from "@/components/wo/WoPrintFiche";
 import { WoRetiredEquipmentReviewPanel } from "@/components/wo/WoRetiredEquipmentReviewPanel";
 import { WoShutdownBadge } from "@/components/wo/WoShutdownRequirementField";
@@ -773,11 +774,7 @@ export function WorkOrdersPage() {
       {
         accessorKey: "planned_end",
         header: t("list.columns.plannedEnd"),
-        cell: ({ row }) => (
-          <span className="text-xs text-text-muted">
-            {row.original.planned_end ? formatDate(row.original.planned_end, i18n.language) : "—"}
-          </span>
-        ),
+        cell: ({ row }) => <WoPlannedDateCell wo={row.original} />,
       },
       {
         id: "actions",

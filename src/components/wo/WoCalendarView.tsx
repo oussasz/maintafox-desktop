@@ -4,7 +4,7 @@
  * Month / week / day calendar view for work orders.
  * Same design as DiCalendarView — chips use border-l-2 urgency coloring.
  * WOs indexed by planned_start; an order from a plan date with no start yet sits on its due day,
- * marked "time to be set".
+ * marked "time to be set" until the work begins.
  * Phase 2 – Sub-phase 05.
  */
 
@@ -16,7 +16,7 @@ import { urgencyBorderClass } from "@/components/common/urgency/use-urgency-scal
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { WO_STATUS_TONE, toneOf } from "@/design-system/tone";
-import { woDayToTime } from "@/lib/wo-plan-day";
+import { woDayToTime, woTimeToBeSet } from "@/lib/wo-plan-day";
 import { statusToI18nKey } from "@/utils/wo-status";
 import type { WorkOrder } from "@shared/ipc-types";
 
@@ -137,9 +137,9 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
 
   const today = new Date();
   /** A capsule holds one line; with "time to be set" under the code it takes the tile corners. */
-  const chipShape = (wo: WorkOrder) => (woDayToTime(wo) ? "rounded-tile py-f3" : "rounded-chip");
+  const chipShape = (wo: WorkOrder) => (woTimeToBeSet(wo) ? "rounded-tile py-f3" : "rounded-chip");
   const label = (wo: WorkOrder) =>
-    [`${wo.code} – ${wo.title}`, woDayToTime(wo) ? t("calendar.timeToBeSet") : null]
+    [`${wo.code} – ${wo.title}`, woTimeToBeSet(wo) ? t("calendar.timeToBeSet") : null]
       .filter(Boolean)
       .join(" · ");
 
@@ -221,7 +221,7 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
                         onClick={() => onSelect(wo)}
                       >
                         <span className="w-full truncate">{wo.code}</span>
-                        {woDayToTime(wo) ? (
+                        {woTimeToBeSet(wo) ? (
                           <span className="w-full truncate text-text-muted">
                             {t("calendar.timeToBeSet")}
                           </span>
@@ -269,7 +269,7 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
                       >
                         <span className="shrink-0 font-mono">{wo.code}</span>
                         <span className="min-w-0 truncate">{wo.title}</span>
-                        {woDayToTime(wo) ? (
+                        {woTimeToBeSet(wo) ? (
                           <span className="w-full truncate text-text-muted">
                             {t("calendar.timeToBeSet")}
                           </span>
@@ -311,7 +311,7 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
                       >
                         {t(`status.${statusToI18nKey(wo.status_code ?? "draft")}`)}
                       </Badge>
-                      {woDayToTime(wo) ? (
+                      {woTimeToBeSet(wo) ? (
                         <span className="text-xs text-text-muted">{t("calendar.timeToBeSet")}</span>
                       ) : null}
                     </div>

@@ -22,6 +22,11 @@ describe("an order waiting for its hour", () => {
     );
   });
 
+  it("keeps the day and drops the mark once the work has begun", () => {
+    const started = { ...order("2026-12-21T00:00:00Z"), status_code: "on_hold" };
+    expect(plannedSlot(started, "fr", t, now)).toBe("wo.today");
+  });
+
   it("follows the planned start once there is one", () => {
     const planned = order("2026-12-10T00:00:00Z", new Date(2026, 11, 28, 8, 0).toISOString());
     expect(groupOf(planned, new Set(), now)).toBe("upcoming");
