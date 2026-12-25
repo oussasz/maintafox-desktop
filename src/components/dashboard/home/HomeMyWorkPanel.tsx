@@ -121,7 +121,7 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
               meta: i.planned_end
                 ? formatDateTime(i.planned_end)
                 : i.pm_due_at && !i.planned_start
-                  ? `${formatDate(pmDueDay(i.pm_due_at))} · ${tOt("calendar.timeToBeSet")}`
+                  ? `${formatDate(pmDueDay(i.pm_due_at))}\n${tOt("calendar.timeToBeSet")}`
                   : undefined,
               badge: i.overdue
                 ? t("home.overdueBadge")

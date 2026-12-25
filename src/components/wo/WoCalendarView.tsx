@@ -136,6 +136,8 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
   }, [cursor]);
 
   const today = new Date();
+  /** A capsule holds one line; with "time to be set" under the code it takes the tile corners. */
+  const chipShape = (wo: WorkOrder) => (woDayToTime(wo) ? "rounded-tile py-f3" : "rounded-chip");
   const label = (wo: WorkOrder) =>
     [`${wo.code} – ${wo.title}`, woDayToTime(wo) ? t("calendar.timeToBeSet") : null]
       .filter(Boolean)
@@ -215,7 +217,7 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
                         type="button"
                         aria-label={label(wo)}
                         title={label(wo)}
-                        className={`flex min-h-f21 w-full cursor-pointer flex-col justify-center rounded-chip border-l-2 bg-surface-1 px-f8 text-start text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${urgencyBorderClass(wo.urgency_code)}`}
+                        className={`flex min-h-f21 w-full cursor-pointer flex-col justify-center border-l-2 bg-surface-1 px-f8 text-start text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${chipShape(wo)} ${urgencyBorderClass(wo.urgency_code)}`}
                         onClick={() => onSelect(wo)}
                       >
                         <span className="w-full truncate">{wo.code}</span>
@@ -262,7 +264,7 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
                         type="button"
                         aria-label={label(wo)}
                         title={label(wo)}
-                        className={`flex min-h-f21 w-full cursor-pointer flex-wrap items-center gap-x-f5 rounded-chip border-l-2 bg-surface-1 px-f8 py-f3 text-start text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${urgencyBorderClass(wo.urgency_code)}`}
+                        className={`flex min-h-f21 w-full cursor-pointer flex-wrap items-center gap-x-f5 border-l-2 bg-surface-1 px-f8 py-f3 text-start text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${urgencyBorderClass(wo.urgency_code)} ${chipShape(wo)}`}
                         onClick={() => onSelect(wo)}
                       >
                         <span className="shrink-0 font-mono">{wo.code}</span>
