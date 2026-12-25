@@ -492,7 +492,7 @@
     "showHistory": "Change history",
     "hideHistory": "Hide history",
     "system": "System",
-    "whoMayChange": "Can be changed by the roles: {{roles}} (permission adm.settings)",
+    "whoMayChange": "Can be changed by the roles: {{roles}}",
     "nobodyMayChange": "No active role holds the adm.settings permission.",
     "outOfRange": "Value out of range ({{min}} to {{max}}).",
     "locked": {

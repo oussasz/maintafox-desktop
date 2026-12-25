@@ -7,7 +7,7 @@ import { useFormatters } from "@/hooks/use-formatters";
 import { cn } from "@/lib/utils";
 import type { PmOccurrenceRow } from "@/services/pm-service";
 
-import { isOccurrenceOverdue } from "./pm-model";
+import { isOccurrenceOverdue, pmDueDay, pmLastOnTimeDay } from "./pm-model";
 
 /** Asset code then its name; "—" when the plan has no single equipment. `clip` keeps a list row on
  *  one line; a record's own page shows the whole name. */
@@ -80,12 +80,13 @@ export function PmDueLabel({
     lines.push(
       t("labels.window", {
         from: formatDate(occurrence.window_start_at),
-        to: formatDate(occurrence.window_end_at),
+        // The last day on time: the window closes at 23:59 UTC, the next day here.
+        to: formatDate(pmLastOnTimeDay(occurrence)),
       }),
     );
   }
   const main = occurrence.due_at
-    ? formatDate(occurrence.due_at)
+    ? formatDate(pmDueDay(occurrence.due_at))
     : occurrence.due_meter_value != null
       ? t("labels.dueAtReading", { value: formatNumber(occurrence.due_meter_value) })
       : null;

@@ -9,7 +9,8 @@ use super::{decode, one_row, urgency_rank_sql, ITEM_LIMIT};
 use crate::analytics::as_of::instant;
 use crate::errors::AppResult;
 use crate::inspection::insights::{ROUND_OVERDUE_SQL, ROUND_TODO_SQL};
-use crate::pm::queries::{PM_DUE_NEXT_7D_SQL, PM_OVERDUE_SQL, PM_PENDING_SQL};
+use crate::pm::due_day::PmDays;
+use crate::pm::queries::PM_PENDING_SQL;
 use crate::wo::backlog::OPEN_STATUS_SQL;
 
 /// Open work orders of one urgency level (`None`: no urgency set).
@@ -105,9 +106,9 @@ pub struct MyPmItem {
 /// Pending PM occurrences whose work order the person is primary responsible for.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct MyPm {
-    /// Past the end of their tolerance window (`pm::queries::PM_OVERDUE_SQL`, the PM page's rule).
+    /// Past their last day on time (`pm::due_day`, the PM page's rule).
     pub overdue: i64,
-    /// Due within the next 7 days (`pm::queries::PM_DUE_NEXT_7D_SQL`).
+    /// Due in the 7 days after today (`pm::due_day`).
     pub due_next_7_days: i64,
     /// Every pending occurrence (`pm::queries::PM_PENDING_SQL`; the list shows the first ones).
     pub pending: i64,
@@ -369,7 +370,9 @@ pub async fn my_rounds(db: &DatabaseConnection, user_id: i64, now: DateTime<Utc>
 }
 
 pub async fn my_pm(db: &DatabaseConnection, user_id: i64, now: DateTime<Utc>) -> AppResult<MyPm> {
-    let at = instant(now);
+    let days = PmDays::at(now);
+    let overdue = days.overdue_sql();
+    let due_next = days.due_next_sql(7);
     let from = "FROM pm_occurrences po \
          JOIN pm_plans pp ON pp.id = po.pm_plan_id \
          JOIN work_orders wo ON wo.id = po.linked_work_order_id \
@@ -383,12 +386,12 @@ pub async fn my_pm(db: &DatabaseConnection, user_id: i64, now: DateTime<Utc>) ->
         db.query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             format!(
-                "SELECT COALESCE(SUM(CASE WHEN {PM_OVERDUE_SQL} THEN 1 ELSE 0 END), 0) AS overdue, \
-                        COALESCE(SUM(CASE WHEN {PM_DUE_NEXT_7D_SQL} THEN 1 ELSE 0 END), 0) AS due_next_7_days, \
+                "SELECT COALESCE(SUM(CASE WHEN {overdue} THEN 1 ELSE 0 END), 0) AS overdue, \
+                        COALESCE(SUM(CASE WHEN {PM_PENDING_SQL} AND {due_next} THEN 1 ELSE 0 END), 0) AS due_next_7_days, \
                         COALESCE(SUM(CASE WHEN {PM_PENDING_SQL} THEN 1 ELSE 0 END), 0) AS pending \
                  {from}"
             ),
-            binds(vec![at.clone().into(), at.clone().into(), at.clone().into()]),
+            binds(Vec::new()),
         ))
         .await?,
         "my pm",
@@ -398,12 +401,12 @@ pub async fn my_pm(db: &DatabaseConnection, user_id: i64, now: DateTime<Utc>) ->
             DbBackend::Sqlite,
             format!(
                 "SELECT po.id, pp.code AS plan_code, pp.title AS plan_title, po.due_at, wo.code AS work_order_code, \
-                        CASE WHEN {PM_OVERDUE_SQL} THEN 1 ELSE 0 END AS overdue \
+                        CASE WHEN {overdue} THEN 1 ELSE 0 END AS overdue \
                  {from} AND {PM_PENDING_SQL} \
                  ORDER BY overdue DESC, CASE WHEN po.due_at IS NULL THEN 1 ELSE 0 END, po.due_at ASC, po.id ASC \
                  LIMIT {ITEM_LIMIT}"
             ),
-            binds(vec![at.into()]),
+            binds(Vec::new()),
         ))
         .await?;
     let items = item_rows
