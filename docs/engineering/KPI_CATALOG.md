@@ -3560,3 +3560,68 @@ Status:
 Implemented (0.9.5)
 
 ---
+
+# KPI-085
+
+Nom:
+Contractor on-time rate
+
+Module:
+Personnel / External companies
+
+Description:
+Share of a contractor's closed work orders that were closed no later than their due day.
+
+Formula:
+COUNT orders of the company with `closed_at` on or before the due day ÷ COUNT orders of the company with a `closed_at` and a due day; cancelled orders excluded. Due day: the one a late order is judged on (`wo::backlog::wo_due_day_sql`, KPI of overdue work orders). Both days are the PC's days.
+
+Inputs:
+- `work_orders.external_company_id`, `closed_at`, `planned_end`, `planned_start`, status
+- `pm_occurrences.due_at`, `window_end_at` of the linked plan date
+
+Required fields:
+- `work_orders.external_company_id`, `closed_at`
+
+Permission:
+`per.view`
+
+Displayed:
+- Personnel › External companies, each company card
+
+Status:
+Implemented (0.9.5)
+
+---
+
+# KPI-086
+
+Nom:
+Activity per day
+
+Module:
+Home / Analytics
+
+Description:
+Requests, work order closures and preventive due dates, day by day.
+
+Formula:
+Per day of this PC: COUNT requests (home: `submitted_at`; analytics: `created_at`), COUNT work orders with status closed by `closed_at`, COUNT PM occurrences by due day (PM due-day rule, `pm::due_day`; the home chart leaves cancelled ones out).
+
+Inputs:
+- `intervention_requests.submitted_at`, `created_at`
+- `work_orders.closed_at`, status
+- `pm_occurrences.due_at`, `status`
+
+Required fields:
+- the timestamps above
+
+Permission:
+`di.view`, `ot.view`, `pm.view` (each series on its own)
+
+Displayed:
+- Home, activity chart; Analytics dashboards, workload chart
+
+Status:
+Implemented (0.9.5)
+
+---
