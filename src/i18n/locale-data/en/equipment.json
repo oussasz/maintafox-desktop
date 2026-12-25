@@ -787,6 +787,8 @@
     "hoursUnit": "h",
     "tooShort": "Period too short to calculate the MTBF.",
     "noMtbf": "No failure in the period: no MTBF or MTTR.",
+    "commissioningMissing": "Commissioning date not filled in.",
+    "commissioningFill": "Fill it in",
     "open": "Open in RAMS",
     "hint": "Used by RAMS to convert calendar time into operating time."
   },

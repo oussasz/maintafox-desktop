@@ -5153,9 +5153,16 @@ export interface OverviewKpiCell {
 export interface OverviewFleetBasis {
   /** The last `window_months` calendar months. */
   window_months: number;
-  /** The fields the card wording reads (window, hours basis, exclusions). */
+  /** The fields the card wording reads (window, observed time, hours basis, exclusions). */
   kpis: {
     window_too_short: boolean;
+    /** No equipment observed for 90 days yet; `rates_available_from` says when. */
+    observation_too_short: boolean;
+    rates_available_from: string | null;
+    partly_observed_count: number;
+    exposure_hours: number;
+    eligible_failure_count: number;
+    mtbf_excluded_opening: number;
     operating_basis_count: number;
     calendar_basis_count: number;
     mtbf_excluded_missing_date: number;

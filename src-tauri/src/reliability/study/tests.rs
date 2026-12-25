@@ -116,13 +116,14 @@ async fn setup() -> Fixture {
             .expect("failure mode");
     }
     let class_id = scalar(&db, "SELECT id FROM equipment_classes WHERE code = 'ST_PUMP'").await;
+    // In Maintafox since 2020: observed over every period of these tests.
     for (code, name) in [("P-101", "Pompe de transfert 1"), ("P-102", "Pompe de transfert 2")] {
         exec(
             &db,
             &format!(
                 "INSERT INTO equipment (entity_sync_id, asset_id_code, name, class_id, lifecycle_status, \
                  installed_at_node_id, created_at, updated_at) VALUES ('st-{code}', '{code}', '{name}', {class_id}, \
-                 'active_in_service', 1, datetime('now'), datetime('now'))"
+                 'active_in_service', 1, '2020-01-01 00:00:00', '2020-01-01 00:00:00')"
             ),
         )
         .await;
@@ -2008,28 +2009,40 @@ fn fleet_kpis_hours_mix_counts() {
     use std::collections::HashMap;
 
     use crate::reliability::study::clock::{SOURCE_CALENDAR, SOURCE_METER, SOURCE_RUNTIME_LOGS};
-    use crate::reliability::study::fleet_kpis::{kpis_of, AssetAgg, AssetHours, FleetScope};
+    use crate::reliability::study::fleet_kpis::{kpis_of, AssetAgg, FleetScope, ObservedHours};
+    use crate::reliability::study::observation::Observation;
     let scope = FleetScope::new("2025-01-01T00:00:00Z", "2025-12-31T00:00:00Z", None, None).expect("scope");
-    let hours: HashMap<i64, AssetHours> = [
+    let observed = Observation {
+        start: scope.start,
+        end: scope.end,
+        from_first_trace: false,
+        opening_failures: 0,
+        commissioning_missing: true,
+        ended: false,
+    };
+    let hours: HashMap<i64, ObservedHours> = [
         (
             1,
-            AssetHours {
+            ObservedHours {
                 hours: 4000.0,
                 source: SOURCE_METER,
+                observed,
             },
         ),
         (
             2,
-            AssetHours {
+            ObservedHours {
                 hours: 2000.0,
                 source: SOURCE_RUNTIME_LOGS,
+                observed,
             },
         ),
         (
             3,
-            AssetHours {
+            ObservedHours {
                 hours: 8736.0,
                 source: SOURCE_CALENDAR,
+                observed,
             },
         ),
     ]
@@ -2489,6 +2502,211 @@ async fn fleet_hours_clip_to_commissioning_and_decommissioning() {
     let k = fleet_kpis(&f.db, &scope).await.expect("kpis");
     assert_eq!(k.equipment_count, 1);
     close(k.exposure_hours, 183.0 * 24.0, 1e-6);
+}
+
+/// Sets when an equipment was entered in Maintafox.
+async fn entered(f: &Fixture, equipment: i64, at: &str) {
+    exec(
+        &f.db,
+        &format!("UPDATE equipment SET created_at = '{at}' WHERE id = {equipment}"),
+    )
+    .await;
+}
+
+/// 2025 up to December 25, over the pumps of the tests.
+fn year_2025(f: &Fixture) -> crate::reliability::study::fleet_kpis::FleetScope {
+    crate::reliability::study::fleet_kpis::FleetScope::new(
+        "2024-12-25T00:00:00Z",
+        "2025-12-25T00:00:00Z",
+        Some(f.class_id),
+        None,
+    )
+    .expect("scope")
+}
+
+async fn figures(f: &Fixture, equipment: i64) -> crate::reliability::study::domain::AssetReliabilityFigures {
+    crate::reliability::study::fleet_view::asset_figures(
+        &f.db,
+        equipment,
+        "2024-12-25T00:00:00Z",
+        "2025-12-25T00:00:00Z",
+    )
+    .await
+    .expect("figures")
+}
+
+/// An equipment without a commissioning date, entered in the middle of the period: the months
+/// before are not failure-free hours. Under 90 days observed it has no MTBF of its own, and its
+/// hours and failures still count in the fleet.
+#[tokio::test]
+async fn hours_start_when_the_equipment_is_first_known() {
+    use crate::reliability::study::fleet_kpis::fleet_kpis;
+    let f = setup().await;
+    let m = Some(f.mode_id);
+    entered(&f, f.p101, "2025-11-01T00:00:00+00:00").await;
+    for (tag, at, back) in [
+        ("a", "2025-11-10T00:00:00Z", "2025-11-10T08:00:00Z"),
+        ("b", "2025-11-25T00:00:00Z", "2025-11-25T08:00:00Z"),
+        ("c", "2025-12-15T00:00:00Z", "2025-12-15T08:00:00Z"),
+    ] {
+        failure(&f.db, tag, f.p101, at, Some(back), m, None, 8.0).await;
+    }
+    let own = figures(&f, f.p101).await;
+    let o = own.observed.expect("observed");
+    assert_eq!(o.since.as_deref(), Some("2025-11-01T00:00:00+00:00"));
+    assert_eq!(o.rates_available_from.as_deref(), Some("2026-01-30T00:00:00+00:00"));
+    assert!(o.too_short && o.commissioning_missing);
+    assert_eq!((own.failures, o.mtbf_failures), (3, 3));
+    close(o.hours, 54.0 * 24.0, 1e-6);
+    assert!(own.mtbf_hours.is_none() && own.mttr_hours.is_none());
+
+    // The fleet: P-102 over the 365 days, P-101 over its 54 days with its three failures.
+    let k = fleet_kpis(&f.db, &year_2025(&f)).await.expect("kpis");
+    assert_eq!((k.equipment_count, k.partly_observed_count), (2, 1));
+    assert!(!k.observation_too_short && k.rates_available_from.is_none());
+    close(k.exposure_hours, (365.0 + 54.0) * 24.0, 1e-6);
+    close(k.mtbf_hours.expect("mtbf"), (365.0 + 54.0) * 24.0 / 3.0, 1e-6);
+
+    // The equipment source of a system model follows the same rule: counted, no time of its own.
+    let study = create_study(
+        &f.db,
+        CreateStudyInput {
+            title: None,
+            equipment_ids: vec![f.p101],
+            period_start: "2024-12-25T00:00:00Z".into(),
+            period_end: "2025-12-25T00:00:00Z".into(),
+            failure_mode_id: None,
+            accept_mixed_classes: false,
+            method: None,
+        },
+        f.admin,
+    )
+    .await
+    .expect("study");
+    let (data, _) = crate::reliability::study::system_model::load_source_data(&f.db, &study)
+        .await
+        .expect("sources");
+    let life = data.equipment.get(&f.p101).expect("equipment life");
+    assert!(life.observed_too_short);
+    assert_eq!((life.failures, life.mtbf_failures), (3, 3));
+    close(life.hours, 54.0 * 24.0, 1e-6);
+    assert!(life.mtbf_hours.is_none() && life.mttr_hours.is_none() && life.mean_down_time_hours.is_none());
+
+    // Alone in its scope, the fleet says what the equipment says.
+    exec(
+        &f.db,
+        &format!(
+            "UPDATE equipment SET deleted_at = '2025-12-20T00:00:00Z' WHERE id = {}",
+            f.p102
+        ),
+    )
+    .await;
+    let k = fleet_kpis(&f.db, &year_2025(&f)).await.expect("kpis");
+    assert!(k.observation_too_short && !k.window_too_short);
+    assert_eq!(k.rates_available_from.as_deref(), Some("2026-01-30T00:00:00+00:00"));
+    assert_eq!(k.failure_count, 3);
+    assert!(k.mtbf_hours.is_none() && k.mttr_hours.is_none() && k.availability_operational.is_none());
+
+    // Entered on August 1: long enough, over its own hours only.
+    entered(&f, f.p101, "2025-08-01T00:00:00+00:00").await;
+    let own = figures(&f, f.p101).await;
+    close(own.mtbf_hours.expect("mtbf"), 146.0 * 24.0 / 3.0, 1e-6);
+    close(own.mttr_hours.expect("mttr"), 8.0, 1e-6);
+}
+
+/// The failure that starts the clock stays in the number of failures and the restore time, not in
+/// the MTBF; the order and request it came from are not traces of their own.
+#[tokio::test]
+async fn the_failure_that_starts_the_clock_is_not_in_the_mtbf() {
+    use crate::reliability::study::fleet_kpis::fleet_kpis;
+    let f = setup().await;
+    let m = Some(f.mode_id);
+    entered(&f, f.p101, "2025-11-01T00:00:00+00:00").await;
+    // Requested a day before the work: the failure is dated at the work start.
+    let wo = wo_from_di(&f, "OT-OPEN", f.p101, "2025-04-30T00:00:00Z").await;
+    failure(
+        &f.db,
+        "open",
+        f.p101,
+        "2025-05-01T00:00:00Z",
+        Some("2025-05-01T06:00:00Z"),
+        m,
+        Some(wo),
+        6.0,
+    )
+    .await;
+    failure(
+        &f.db,
+        "next",
+        f.p101,
+        "2025-08-01T00:00:00Z",
+        Some("2025-08-01T10:00:00Z"),
+        m,
+        None,
+        10.0,
+    )
+    .await;
+    let own = figures(&f, f.p101).await;
+    let o = own.observed.clone().expect("observed");
+    assert_eq!(o.since.as_deref(), Some("2025-05-01T00:00:00+00:00"));
+    assert_eq!((own.failures, o.mtbf_failures), (2, 1));
+    // May 1 to December 25 = 238 days, one failure since the clock started.
+    close(own.mtbf_hours.expect("mtbf"), 238.0 * 24.0, 1e-6);
+    close(own.mttr_hours.expect("mttr"), 8.0, 1e-6);
+    let k = fleet_kpis(&f.db, &year_2025(&f)).await.expect("kpis");
+    assert_eq!(
+        (k.failure_count, k.eligible_failure_count, k.mtbf_excluded_opening),
+        (2, 1, 1)
+    );
+    close(k.downtime_hours, 16.0, 1e-9);
+
+    // Work done before the failure is an earlier trace: it starts the clock, both failures count.
+    pm_wo(&f, "OT-PM", f.p101, "2025-04-01T00:00:00Z").await;
+    let own = figures(&f, f.p101).await;
+    let o = own.observed.clone().expect("observed");
+    assert_eq!(o.since.as_deref(), Some("2025-04-01T00:00:00+00:00"));
+    assert_eq!((own.failures, o.mtbf_failures), (2, 2));
+}
+
+/// Dates that cannot be a trace do not move the start: an event in the future, or before the
+/// commissioning date. The date used is when the event happened, not when it was typed in.
+#[tokio::test]
+async fn impossible_dates_do_not_move_the_start() {
+    let f = setup().await;
+    let m = Some(f.mode_id);
+    entered(&f, f.p101, "2025-07-01T00:00:00+00:00").await;
+    pm_wo(&f, "OT-FUTURE", f.p101, "2999-01-01T00:00:00Z").await;
+    let since = |x: crate::reliability::study::domain::AssetReliabilityFigures| x.observed.expect("observed").since;
+    assert_eq!(
+        since(figures(&f, f.p101).await).as_deref(),
+        Some("2025-07-01T00:00:00+00:00")
+    );
+    // Typed in December, happened on June 1.
+    failure(&f.db, "typed", f.p101, "2025-06-01T00:00:00Z", None, m, None, 1.0).await;
+    exec(
+        &f.db,
+        "UPDATE failure_events SET created_at = '2025-12-01T00:00:00Z' WHERE entity_sync_id = 'st-fe-typed'",
+    )
+    .await;
+    assert_eq!(
+        since(figures(&f, f.p101).await).as_deref(),
+        Some("2025-06-01T00:00:00+00:00")
+    );
+    // Commissioned after that failure: the failure is outside the service period, the entry of
+    // the equipment starts the hours.
+    exec(
+        &f.db,
+        &format!(
+            "UPDATE equipment SET commissioning_date = '2025-06-15' WHERE id = {}",
+            f.p101
+        ),
+    )
+    .await;
+    let own = figures(&f, f.p101).await;
+    assert_eq!(own.failures, 0);
+    let o = own.observed.expect("observed");
+    assert_eq!(o.since.as_deref(), Some("2025-07-01T00:00:00+00:00"));
+    assert!(!o.commissioning_missing);
 }
 
 /// Failures count only inside their equipment's service period (the window of its hours); the

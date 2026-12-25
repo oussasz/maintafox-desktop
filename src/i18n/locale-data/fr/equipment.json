@@ -787,6 +787,8 @@
     "hoursUnit": "h",
     "tooShort": "Période trop courte pour calculer le MTBF.",
     "noMtbf": "Aucune panne sur la période : pas de MTBF ni de MTTR.",
+    "commissioningMissing": "Date de mise en service non renseignée.",
+    "commissioningFill": "La renseigner",
     "open": "Ouvrir dans RAMS",
     "hint": "Utilisé par le module RAMS pour convertir le temps calendaire en temps de fonctionnement."
   },

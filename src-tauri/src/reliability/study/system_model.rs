@@ -34,6 +34,8 @@ use crate::reliability::study::analysis::life_analysis;
 use crate::reliability::study::availability::{load_study_availability, SavedMarkovModel, SavedPetriModel};
 use crate::reliability::study::clock::{load_clock, parse_instant, StudyClock};
 use crate::reliability::study::domain::{LifeAnalysisRequest, ReliabilityStudy};
+use crate::reliability::study::fleet_kpis::FleetScope;
+use crate::reliability::study::observation::observations;
 use crate::reliability::study::records::BASIS_OPERATING;
 use crate::reliability::study::sif::{load_study_sif, SavedSif};
 use crate::reliability::study::store::{ensure_editable, get, get_study};
@@ -162,6 +164,7 @@ pub struct SourceBasis {
 pub struct ModelIssue {
     pub node_id: String,
     /// `missing_node` | `cycle` | `duplicate_id` | `no_source` | `no_fit` | `no_failures`
+    /// | `observed_too_short`
     /// | `unknown_equipment` | `invalid_value` | `invalid_k` | `empty_structure` | `wrong_source`
     /// | `needs_life_distribution` | `needs_mttr` | `duplicate_input` | `invalid_inhibit`
     /// | `invalid_ccf_group` | `invalid_ccf_factor` | `ccf_unequal` | `too_many_cut_sets`.
@@ -277,8 +280,13 @@ pub struct EquipmentLife {
     pub asset_code: String,
     pub asset_name: String,
     pub failures: i64,
+    /// Failures counted in the MTBF: `failures` less the one that started the clock.
+    pub mtbf_failures: i64,
+    /// Hours of the observed part of the study period (`study::observation`).
     pub hours: f64,
+    /// Not given under the minimum observed window (`observed_too_short`).
     pub mtbf_hours: Option<f64>,
+    pub observed_too_short: bool,
     pub mttr_hours: Option<f64>,
     /// Mean down time: failure → return to service (waiting included), over the failures with
     /// both times (IEC 61703 mean down time, the availability models' repair time).
@@ -307,14 +315,18 @@ pub fn life_of(source: &LifeSource, data: &SourceData) -> Result<(f64, f64, Sour
         }
         LifeSource::EquipmentHistory { equipment_id } => {
             let eq = data.equipment.get(equipment_id).ok_or("unknown_equipment")?;
-            let mtbf = eq.mtbf_hours.ok_or("no_failures")?;
+            let mtbf = eq.mtbf_hours.ok_or(if eq.observed_too_short {
+                "observed_too_short"
+            } else {
+                "no_failures"
+            })?;
             Ok((
                 1.0,
                 mtbf,
                 SourceBasis {
                     kind: "equipment_history".into(),
                     mtbf_hours: Some(mtbf),
-                    failures: Some(eq.failures),
+                    failures: Some(eq.mtbf_failures),
                     hours: Some(eq.hours),
                     asset_code: Some(eq.asset_code.clone()),
                     ..SourceBasis::default()
@@ -1050,10 +1062,24 @@ pub async fn load_source_data(db: &DatabaseConnection, study: &ReliabilityStudy)
     let operating = a.effective_time_basis == BASIS_OPERATING;
     let start = parse_instant(&study.period_start)?;
     let end = built.period_end;
+    // The observed part of the study period, as for the fleet and equipment figures.
+    let observed = observations(
+        db,
+        &FleetScope {
+            start,
+            end,
+            equipment_class_id: None,
+            org_node_id: None,
+        },
+    )
+    .await?;
     let mut equipment = HashMap::new();
     let mut repair_sum = 0.0;
     let mut repair_n = 0_i64;
     for asset in &study.assets {
+        let window = observed.get(&asset.equipment_id);
+        // Not observed at any time of the period: no hours and no failures.
+        let (from, to) = window.map_or((end, start), |o| (o.start, o.end));
         let row = db
             .query_one(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
@@ -1071,8 +1097,8 @@ pub async fn load_source_data(db: &DatabaseConnection, study: &ReliabilityStudy)
                    AND datetime(COALESCE(failed_at, detected_at, created_at)) <= datetime(?)",
                 [
                     asset.equipment_id.into(),
-                    start.to_rfc3339().into(),
-                    end.to_rfc3339().into(),
+                    from.to_rfc3339().into(),
+                    to.to_rfc3339().into(),
                 ],
             ))
             .await?;
@@ -1091,7 +1117,13 @@ pub async fn load_source_data(db: &DatabaseConnection, study: &ReliabilityStudy)
         } else {
             StudyClock::Calendar
         };
-        let hours = clock.hours_between(start, end);
+        let hours = if window.is_some() {
+            clock.hours_between(from, to)
+        } else {
+            0.0
+        };
+        let mtbf_failures = n - window.map_or(0, |o| o.opening_failures);
+        let observed_too_short = window.is_some_and(|o| !o.long_enough());
         repair_sum += rep;
         repair_n += n;
         equipment.insert(
@@ -1101,10 +1133,14 @@ pub async fn load_source_data(db: &DatabaseConnection, study: &ReliabilityStudy)
                 asset_code: asset.asset_code.clone(),
                 asset_name: asset.asset_name.clone(),
                 failures: n,
+                mtbf_failures,
                 hours,
-                mtbf_hours: (n > 0 && hours > 0.0).then(|| hours / n as f64),
-                mttr_hours: (n > 0).then(|| rep / n as f64),
-                mean_down_time_hours: (down_n > 0).then(|| down / down_n as f64),
+                mtbf_hours: (!observed_too_short && mtbf_failures > 0 && hours > 0.0)
+                    .then(|| hours / mtbf_failures as f64),
+                observed_too_short,
+                // Under 90 days observed no time of its own is given, like its MTBF.
+                mttr_hours: (!observed_too_short && n > 0).then(|| rep / n as f64),
+                mean_down_time_hours: (!observed_too_short && down_n > 0).then(|| down / down_n as f64),
                 calendar_basis: !clock.is_operating(),
             },
         );

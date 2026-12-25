@@ -183,8 +183,29 @@ const HOURS_PER_ASSET = 8760;
 
 const className = (id: number) => CLASSES.find((c) => c.id === id)?.label ?? null;
 
+/** Days observed of the equipment entered during the period (the others: the whole period). */
+const OBSERVED_DAYS: Record<number, number> = { 7: 200, 13: 40 };
+
+/** The observed part of the period (`study::observation`): P-103 opened by a failure, C-203 new. */
+function observedOf(a: Asset) {
+  const days = OBSERVED_DAYS[a.id];
+  const tooShort = days != null && days < 90;
+  return {
+    since: days == null ? null : iso(daysAgo(days)),
+    hours: days == null ? HOURS_PER_ASSET : days * 24,
+    mtbf_failures: a.id === 7 ? a.failures - 1 : a.failures,
+    too_short: tooShort,
+    rates_available_from: tooShort ? iso(daysAgo(days - 90)) : null,
+    commissioning_missing: days != null,
+  };
+}
+
 function row(a: Asset) {
-  const mtbf = a.failures > 0 ? HOURS_PER_ASSET / a.failures : null;
+  const observed = observedOf(a);
+  const mtbf =
+    !observed.too_short && observed.mtbf_failures > 0
+      ? observed.hours / observed.mtbf_failures
+      : null;
   return {
     equipment_id: a.id,
     asset_code: a.code,
@@ -192,10 +213,11 @@ function row(a: Asset) {
     class_id: a.classId,
     class_name: className(a.classId),
     failures: a.failures,
+    observed,
     downtime_hours: a.downtime,
     downtime_share: a.downtime / TOTAL_DOWNTIME,
     mtbf_hours: mtbf,
-    mttr_hours: a.failures > 0 ? a.downtime / a.failures : null,
+    mttr_hours: !observed.too_short && a.failures > 0 ? a.downtime / a.failures : null,
     failure_cost: a.cost,
     time_basis: "calendar",
     data_quality: a.quality,
@@ -236,7 +258,8 @@ function fleetView(args: Args) {
   const limit = f.limit ?? 50;
   const failures = rows.reduce((s, r) => s + r.failures, 0);
   const downtime = rows.reduce((s, r) => s + r.downtime_hours, 0);
-  const exposure = rows.length * HOURS_PER_ASSET;
+  const exposure = rows.reduce((s, r) => s + r.observed.hours, 0);
+  const counted = rows.reduce((s, r) => s + r.observed.mtbf_failures, 0);
   // A record is complete with its mode and its cause: complete + missing mode + missing cause = all.
   const missingMode = Math.round(failures * 0.06);
   const missingCause = Math.round(failures * 0.12);
@@ -248,13 +271,17 @@ function fleetView(args: Args) {
       period_start: f.period_start ?? iso(monthsAgo(12)),
       period_end: f.period_end ?? iso(NOW),
       window_too_short: false,
+      observation_too_short: false,
+      rates_available_from: null,
+      partly_observed_count: rows.filter((r) => r.observed.since != null).length,
       equipment_count: rows.length,
       failure_count: failures,
       downtime_hours: downtime,
       exposure_hours: exposure,
       availability_operational: 1 - downtime / exposure,
-      mtbf_hours: exposure / Math.max(1, failures),
-      eligible_failure_count: failures,
+      mtbf_hours: exposure / Math.max(1, counted),
+      eligible_failure_count: counted,
+      mtbf_excluded_opening: failures - counted,
       mtbf_excluded_missing_date: 0,
       mtbf_excluded_outside_service: 0,
       mttr_hours: downtime / Math.max(1, failures),
@@ -1397,8 +1424,10 @@ function systemModel(args: Args) {
             asset_code: "C-201",
             asset_name: "Compresseur vis n°1",
             failures: 7,
+            mtbf_failures: 7,
             hours: 29200,
             mtbf_hours: 4171,
+            observed_too_short: false,
             mttr_hours: 14,
             mean_down_time_hours: 22,
             calendar_basis: true,
@@ -1408,8 +1437,10 @@ function systemModel(args: Args) {
             asset_code: "C-202",
             asset_name: "Compresseur vis n°2",
             failures: 4,
+            mtbf_failures: 4,
             hours: 28800,
             mtbf_hours: 7200,
+            observed_too_short: false,
             mttr_hours: 11,
             mean_down_time_hours: 18,
             calendar_basis: true,
@@ -1422,8 +1453,10 @@ function systemModel(args: Args) {
               asset_code: "CV-301",
               asset_name: "Convoyeur d'entrée",
               failures: 6,
+              mtbf_failures: 6,
               hours: 30100,
               mtbf_hours: 5017,
+              observed_too_short: false,
               mttr_hours: 6,
               mean_down_time_hours: 9,
               calendar_basis: true,
@@ -1433,8 +1466,10 @@ function systemModel(args: Args) {
               asset_code: "CV-302",
               asset_name: "Convoyeur de sortie",
               failures: 5,
+              mtbf_failures: 5,
               hours: 29800,
               mtbf_hours: 5960,
+              observed_too_short: false,
               mttr_hours: 5,
               mean_down_time_hours: 8,
               calendar_basis: true,
@@ -1446,8 +1481,10 @@ function systemModel(args: Args) {
               asset_code: "P-101",
               asset_name: "Pompe alimentation chaudière",
               failures: 9,
+              mtbf_failures: 9,
               hours: 29600,
               mtbf_hours: 3289,
+              observed_too_short: false,
               mttr_hours: 12,
               mean_down_time_hours: 31,
               calendar_basis: true,
@@ -1457,8 +1494,10 @@ function systemModel(args: Args) {
               asset_code: "P-102",
               asset_name: "Pompe alimentation chaudière (secours)",
               failures: 5,
+              mtbf_failures: 5,
               hours: 29000,
               mtbf_hours: 5800,
+              observed_too_short: false,
               mttr_hours: 10,
               mean_down_time_hours: 24,
               calendar_basis: true,

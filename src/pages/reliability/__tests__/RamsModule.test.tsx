@@ -66,6 +66,9 @@ const fleetView = {
     period_start: "2025-10-01T00:00:00Z",
     period_end: TS,
     window_too_short: false,
+    observation_too_short: false,
+    rates_available_from: null,
+    partly_observed_count: 0,
     equipment_count: 3,
     failure_count: 10,
     downtime_hours: 244,
@@ -73,6 +76,7 @@ const fleetView = {
     availability_operational: 0.964,
     mtbf_hours: 2310,
     eligible_failure_count: 10,
+    mtbf_excluded_opening: 0,
     mtbf_excluded_missing_date: 1,
     mtbf_excluded_outside_service: 2,
     mttr_hours: 6.8,
@@ -99,6 +103,14 @@ const fleetView = {
       class_id: 3,
       class_name: "Centrifugal pump",
       failures: 6,
+      observed: {
+        since: null,
+        hours: 10920,
+        mtbf_failures: 6,
+        too_short: false,
+        rates_available_from: null,
+        commissioning_missing: false,
+      },
       downtime_hours: 148,
       downtime_share: 0.6066,
       mtbf_hours: 1820,
@@ -118,6 +130,14 @@ const fleetView = {
       class_id: 3,
       class_name: "Centrifugal pump",
       failures: 4,
+      observed: {
+        since: null,
+        hours: 9640,
+        mtbf_failures: 4,
+        too_short: false,
+        rates_available_from: null,
+        commissioning_missing: false,
+      },
       downtime_hours: 96,
       downtime_share: 0.3934,
       mtbf_hours: 2410,
@@ -502,6 +522,20 @@ describe("RamsBadActorsPage (L2-17 / L2-23)", () => {
 });
 
 describe("RamsBadActorsPage indicators and views", () => {
+  it("says in the class table that the failure which started the clock is left out", async () => {
+    // The class table asks for the same view, one class at a time.
+    mockFleet({ ...fleetView, kpis: { ...fleetView.kpis, mtbf_excluded_opening: 1 } });
+    render(
+      <MemoryRouter initialEntries={["/reliability/bad-actors?view=classes"]}>
+        <RamsBadActorsPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("1 failure not counted")).toBeInTheDocument();
+    expect(
+      screen.getByTitle(/1 failure not counted in the MTBF: it started the count of hours/),
+    ).toBeInTheDocument();
+  });
+
   it("states each definition, names the filter and gives the figures per class", async () => {
     mockFleet();
     render(
@@ -561,6 +595,52 @@ describe("RamsBadActorsPage indicators and views", () => {
     );
     expect(await screen.findByText("Mean repair person-hours")).toBeInTheDocument();
     expect(screen.getAllByText("period too short for the MTBF (under 90 days)").length).toBe(4);
+  });
+
+  it("says since when an equipment is observed, and when its MTBF will be available", async () => {
+    const [first, second] = fleetView.rows;
+    mockFleet({
+      ...fleetView,
+      rows: [
+        {
+          ...first,
+          observed: {
+            ...first!.observed,
+            since: "2026-05-01T12:00:00Z",
+            hours: 3650,
+            mtbf_failures: 5,
+          },
+          mtbf_hours: 730,
+        },
+        {
+          ...second,
+          observed: {
+            ...second!.observed,
+            since: "2026-09-01T12:00:00Z",
+            hours: 710,
+            too_short: true,
+            rates_available_from: "2026-11-30T12:00:00Z",
+          },
+          mtbf_hours: null,
+          mttr_hours: null,
+        },
+      ],
+    });
+    render(
+      <MemoryRouter>
+        <RamsBadActorsPage />
+      </MemoryRouter>,
+    );
+    // The failure left out is said in the cell itself, beside the failures column.
+    expect(await screen.findByText(/^since .* · 1 failure not counted$/)).toBeInTheDocument();
+    // The failure left out is stated with the hours and failures the MTBF was divided from.
+    expect(
+      screen.getByTitle(
+        /Observed since .* · 3,650 h observed, 5 failures counted · 1 failure not counted in the MTBF/,
+      ),
+    ).toHaveTextContent("730");
+    expect(screen.getByText(/^available from /)).toBeInTheDocument();
+    expect(screen.getByTitle(/710 h observed, 4 failures counted/)).toBeInTheDocument();
   });
 
   it("keeps period, site and class in the address and analyses the ticked equipment", async () => {

@@ -102,6 +102,12 @@ describe("OverviewMetricCards trend", () => {
     window_months: 12,
     kpis: {
       window_too_short: false,
+      observation_too_short: false,
+      rates_available_from: null,
+      partly_observed_count: 0,
+      exposure_hours: 8760,
+      eligible_failure_count: 4,
+      mtbf_excluded_opening: 0,
       operating_basis_count: 0,
       calendar_basis_count: 4,
       mtbf_excluded_missing_date: 0,
@@ -141,5 +147,32 @@ describe("OverviewMetricCards trend", () => {
   it("says the period is too short for the MTBF under 90 days", () => {
     renderCards(fleetCell("MTBF", { available: false, fleet: fleet({ window_too_short: true }) }));
     expect(screen.getByText("rams.fleet.periodMonths · rams.kpi.tooShort")).toBeInTheDocument();
+  });
+
+  it("says when the MTBF will be available while no equipment is observed for 90 days", () => {
+    renderCards(
+      fleetCell("MTBF", {
+        available: false,
+        fleet: fleet({
+          observation_too_short: true,
+          rates_available_from: "2027-01-30T00:00:00+00:00",
+          partly_observed_count: 4,
+        }),
+      }),
+    );
+    expect(
+      screen.getByText(
+        "rams.fleet.periodMonths · rams.observed.availableFrom · rams.observed.counted · rams.observed.partly",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("states the hours and failures counted when a failure started the clock", () => {
+    renderCards(fleetCell("MTBF", { fleet: fleet({ mtbf_excluded_opening: 1 }) }));
+    expect(
+      screen.getByText(
+        "rams.kpi.mtbfHint[rams.fleet.basisCalendar] · rams.observed.counted · rams.kpi.excluded.opening · rams.kpi.excluded.outsideService",
+      ),
+    ).toBeInTheDocument();
   });
 });

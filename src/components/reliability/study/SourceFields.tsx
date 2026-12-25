@@ -6,6 +6,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { MIN_RATE_WINDOW_DAYS } from "@/components/reliability/use-fleet-kpi-text";
 import { DecimalField } from "@/components/ui/decimal-field";
 import { useFormatters } from "@/hooks/use-formatters";
 import { cn } from "@/lib/utils";
@@ -154,9 +155,14 @@ export function SourceFields({
                   ? t("rams.system.equipmentOption", {
                       code: eq.asset_code,
                       mtbf: formatNumber(Math.round(eq.mtbf_hours)),
-                      failures: eq.failures,
+                      failures: eq.mtbf_failures,
                     })
-                  : t("rams.system.equipmentNoFailure", { code: eq.asset_code })}
+                  : t(
+                      eq.observed_too_short
+                        ? "rams.system.equipmentTooShort"
+                        : "rams.system.equipmentNoFailure",
+                      { code: eq.asset_code, days: MIN_RATE_WINDOW_DAYS },
+                    )}
               </option>
             ))}
           </select>

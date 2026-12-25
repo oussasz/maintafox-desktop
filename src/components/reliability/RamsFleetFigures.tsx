@@ -66,18 +66,24 @@ export function FleetKpiStrip({ view, scope }: { view: FleetView | null; scope: 
     excluded: readonly (readonly [string, number])[],
     short: readonly (string | null)[],
     rate = true,
+    notes: readonly string[] = [],
   ) => {
     const left = excluded.reduce((n, [, c]) => n + c, 0);
     return {
       hint:
         rate && k?.window_too_short
           ? fleetText.tooShort()
-          : [...short, left > 0 ? t("rams.kpi.excludedShort", { count: left }) : null]
-              .filter((x): x is string => x != null && x !== "")
-              .join(" · "),
+          : rate && k?.observation_too_short
+            ? fleetText.availableFrom(k.rates_available_from)
+            : [...short, left > 0 ? t("rams.kpi.excludedShort", { count: left }) : null]
+                .filter((x): x is string => x != null && x !== "")
+                .join(" · "),
       help: (
         <>
           <p>{definition}</p>
+          {notes.map((x) => (
+            <p key={x}>{x}</p>
+          ))}
           {exclusions(excluded).map((x) => (
             <p key={x}>{x}</p>
           ))}
@@ -112,6 +118,8 @@ export function FleetKpiStrip({ view, scope }: { view: FleetView | null; scope: 
           t("rams.kpi.availabilityHint", { period: periodLabel, basis: basisHint }),
           [],
           [periodLabel, basisShort],
+          true,
+          fleetText.observedNotes(k),
         )}
       />
       <KpiTile
@@ -122,10 +130,13 @@ export function FleetKpiStrip({ view, scope }: { view: FleetView | null; scope: 
         {...explain(
           t("rams.kpi.mtbfHint", { period: periodLabel, basis: basisHint }),
           [
+            ["opening", k?.mtbf_excluded_opening ?? 0],
             ["outsideService", k?.mtbf_excluded_outside_service ?? 0],
             ["missingDate", k?.mtbf_excluded_missing_date ?? 0],
           ],
           [periodLabel, basisShort],
+          true,
+          fleetText.observedNotes(k),
         )}
       />
       <KpiTile
@@ -212,6 +223,7 @@ export function FleetKpiStrip({ view, scope }: { view: FleetView | null; scope: 
 /** The fleet figures of each equipment class of the scope (one class chosen: that one). */
 export function ClassFiguresTable({ view, scope }: { view: FleetView; scope: RamsScope }) {
   const { t } = useTranslation("reliability");
+  const fleetText = useFleetKpiText();
   const { formatNumber, formatDecimal, formatPercent } = useFormatters();
   const { period, orgNodeId, classId } = scope;
   const [byClass, setByClass] = useState<ClassFigures[] | null>(null);
@@ -282,8 +294,30 @@ export function ClassFiguresTable({ view, scope }: { view: FleetView; scope: Ram
       header: t("rams.fleet.colMtbf"),
       enableSorting: false,
       meta: numeric,
-      cell: ({ row }) =>
-        row.original.kpis.window_too_short ? "—" : hours(row.original.kpis.mtbf_hours),
+      cell: ({ row }) => {
+        const k = row.original.kpis;
+        const leftOut = fleetText.leftOut(k.mtbf_excluded_opening);
+        const notes = [
+          ...fleetText.observedNotes(k),
+          ...fleetText.exclusions([["opening", k.mtbf_excluded_opening]]),
+        ];
+        return (
+          <span title={notes.join(" · ")}>
+            {k.observation_too_short ? (
+              <span className="ms-auto block w-44 whitespace-normal font-sans text-xs text-text-muted">
+                {fleetText.availableFrom(k.rates_available_from)}
+              </span>
+            ) : (
+              hours(k.mtbf_hours)
+            )}
+            {leftOut == null ? null : (
+              <span className="block whitespace-nowrap font-sans text-xs text-text-muted">
+                {leftOut}
+              </span>
+            )}
+          </span>
+        );
+      },
     },
     {
       id: "mttr",

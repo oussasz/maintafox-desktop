@@ -723,7 +723,8 @@ fn capture(
         c.equipment_id = Some(id);
         c.asset_code = Some(e.asset_code.clone());
         c.asset_name = Some(e.asset_name.clone());
-        c.failures = Some(e.failures);
+        // What the captured MTBF was computed from.
+        c.failures = Some(e.mtbf_failures);
         c.hours = Some(e.hours);
         c.mtbf_hours = e.mtbf_hours;
         c.mean_down_time_hours = e.mean_down_time_hours;

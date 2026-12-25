@@ -44,6 +44,15 @@ pub struct FleetKpis {
     /// Window shorter than `fleet_kpis::MIN_RATE_WINDOW_DAYS`: MTBF, MTTR, mean active repair
     /// and A_o are not given (counts only).
     pub window_too_short: bool,
+    /// The period is long enough but no equipment has been observed for that minimum yet: the same
+    /// figures are not given.
+    pub observation_too_short: bool,
+    /// With `observation_too_short`: when the first equipment reaches the minimum (`None` when none
+    /// will: all out of service).
+    pub rates_available_from: Option<String>,
+    /// Equipment whose hours start at their first trace in Maintafox, after the period start and
+    /// their commissioning date (`study::observation`).
+    pub partly_observed_count: i64,
     pub equipment_count: i64,
     /// Unplanned failure records of the window.
     pub failure_count: i64,
@@ -62,10 +71,14 @@ pub struct FleetKpis {
     /// Failures counted in the MTTR whose restore time is the work-order close (no return to
     /// service recorded): their MTTR includes the administrative time up to the close.
     pub restore_close_fallback_count: i64,
-    /// Σ hours / unplanned failures of the scope (every one, whatever its coding).
+    /// Σ hours / `eligible_failure_count`.
     pub mtbf_hours: Option<f64>,
-    /// Failures counted in the MTBF (every unplanned failure of the scope: = `failure_count`).
+    /// Failures counted in the MTBF: every unplanned failure of the scope, whatever its coding, less
+    /// `mtbf_excluded_opening`.
     pub eligible_failure_count: i64,
+    /// Failures that started the clock of their equipment (its first trace in Maintafox): in
+    /// `failure_count`, not in the MTBF.
+    pub mtbf_excluded_opening: i64,
     /// Unplanned records of the class / org node left out of the MTBF: failure date unreadable.
     pub mtbf_excluded_missing_date: i64,
     /// Unplanned records of the window dated outside their equipment's service period (before
@@ -105,6 +118,8 @@ pub struct FleetAssetRow {
     pub class_id: Option<i64>,
     pub class_name: Option<String>,
     pub failures: i64,
+    /// What the MTBF rests on (hours, failures counted, observed since).
+    pub observed: ObservedFigures,
     pub downtime_hours: f64,
     /// Share of the fleet downtime (0–1).
     pub downtime_share: f64,
@@ -125,6 +140,21 @@ pub struct FleetAssetRow {
     pub last_study_updated_at: Option<String>,
 }
 
+/// The observed part of a period behind the figures of one equipment (`study::observation`).
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+pub struct ObservedFigures {
+    /// Start of its hours when later than the period start.
+    pub since: Option<String>,
+    pub hours: f64,
+    /// Failures counted in its MTBF: its failures less the one that started the clock.
+    pub mtbf_failures: i64,
+    /// Observed for less than the minimum: MTBF, MTTR and availability are not given.
+    pub too_short: bool,
+    /// With `too_short`: when the minimum is reached (`None` once out of service).
+    pub rates_available_from: Option<String>,
+    pub commissioning_missing: bool,
+}
+
 /// Failure figures of one equipment over a period: the same calculation as the fleet view row.
 #[derive(Debug, Clone, Serialize)]
 pub struct AssetReliabilityFigures {
@@ -134,6 +164,8 @@ pub struct AssetReliabilityFigures {
     /// Window under the minimum for rates: MTBF and MTTR are not given.
     pub window_too_short: bool,
     pub failures: i64,
+    /// `None` when the equipment was not observed at any time of the period.
+    pub observed: Option<ObservedFigures>,
     pub downtime_hours: f64,
     pub mtbf_hours: Option<f64>,
     pub mttr_hours: Option<f64>,

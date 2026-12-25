@@ -15,6 +15,7 @@ pub mod fleet_kpis;
 pub mod fleet_view;
 pub mod fmeca;
 pub mod life;
+pub(crate) mod observation;
 pub mod pm_interval;
 pub mod rcm;
 pub mod records;
