@@ -18,6 +18,7 @@ use chrono::{DateTime, Duration, SecondsFormat, Utc};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TryGetable, Value};
 
 use crate::errors::{AppError, AppResult};
+use crate::pm::due_day::PmDays;
 
 /// RFC 3339 UTC with a `Z` suffix — the format SQLite `datetime()` parses.
 pub fn instant(at: DateTime<Utc>) -> String {
@@ -188,9 +189,8 @@ pub async fn wo_in_progress_at(db: &DatabaseConnection, at: DateTime<Utc>, org: 
     count(db, &sql, vec![at_s.clone().into(), org.into(), org.into(), at_s.into()]).await
 }
 
-/// PM occurrences still pending at `at` and already overdue then: past the end of their tolerance
-/// window, the due date when they have none (`pm::queries::PM_OVERDUE_FROM_SQL`) — at now, the PM
-/// page's and the home page's `PM_OVERDUE_SQL`.
+/// PM occurrences still pending at `at` and already overdue then: past their last day on time
+/// (`pm::due_day`) — at now, the PM page's and the home page's "overdue".
 pub async fn pm_overdue_at(db: &DatabaseConnection, at: DateTime<Utc>, org: Option<i64>) -> AppResult<i64> {
     pm_overdue_where_at(
         db,
@@ -212,17 +212,17 @@ pub async fn pm_overdue_where_at(
     binds: Vec<Value>,
 ) -> AppResult<i64> {
     let at_s = instant(at);
-    let overdue_from = crate::pm::queries::PM_OVERDUE_FROM_SQL;
+    let late = PmDays::at(at).late_sql();
     let sql = format!(
         "SELECT COUNT(*) AS cnt FROM pm_occurrences po \
          JOIN pm_plans pp ON pp.id = po.pm_plan_id \
          LEFT JOIN equipment e ON e.id = pp.asset_scope_id AND pp.asset_scope_type = 'equipment' \
-         WHERE po.due_at IS NOT NULL AND datetime({overdue_from}) < datetime(?) \
+         WHERE {late} \
            AND datetime(po.created_at) <= datetime(?) \
            AND ({PM_END} IS NULL OR datetime({PM_END}) > datetime(?)) \
            AND ({predicate})"
     );
-    let mut values: Vec<Value> = vec![at_s.clone().into(), at_s.clone().into(), at_s.into()];
+    let mut values: Vec<Value> = vec![at_s.clone().into(), at_s.into()];
     values.extend(binds);
     count(db, &sql, values).await
 }
@@ -230,9 +230,9 @@ pub async fn pm_overdue_where_at(
 /// Which due dates a PM "due" count looks at, relative to the instant it is evaluated at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PmDueWindow {
-    /// Due on the calendar day (UTC) of the instant.
+    /// Due on the PC's day of the instant (`pm::due_day`).
     SameDay,
-    /// Due between the instant and `n` days after it.
+    /// Due after that day, up to `n` days later.
     NextDays(i64),
 }
 
@@ -244,17 +244,15 @@ pub async fn pm_due_at(
     org: Option<i64>,
 ) -> AppResult<i64> {
     let at_s = instant(at);
-    let (window_sql, mut binds): (&str, Vec<Value>) = match window {
-        PmDueWindow::SameDay => ("date(po.due_at) = date(?)", vec![at_s.clone().into()]),
-        PmDueWindow::NextDays(n) => (
-            "datetime(po.due_at) >= datetime(?) AND datetime(po.due_at) <= datetime(?)",
-            vec![at_s.clone().into(), instant(at + Duration::days(n)).into()],
-        ),
+    let days = PmDays::at(at);
+    let window_sql = match window {
+        PmDueWindow::SameDay => days.due_today_sql(),
+        PmDueWindow::NextDays(n) => days.due_next_sql(n),
     };
     let sql = format!(
-        "SELECT COUNT(*) AS cnt FROM pm_occurrences po          JOIN pm_plans pp ON pp.id = po.pm_plan_id          LEFT JOIN equipment e ON e.id = pp.asset_scope_id AND pp.asset_scope_type = 'equipment'          WHERE po.due_at IS NOT NULL AND {window_sql}            AND datetime(po.created_at) <= datetime(?)            AND ({PM_END} IS NULL OR datetime({PM_END}) > datetime(?))            AND (? IS NULL OR e.installed_at_node_id IN (SELECT d.id FROM org_nodes d JOIN org_nodes a ON d.ancestor_path LIKE a.ancestor_path || '%' WHERE a.id = ?))"
+        "SELECT COUNT(*) AS cnt FROM pm_occurrences po          JOIN pm_plans pp ON pp.id = po.pm_plan_id          LEFT JOIN equipment e ON e.id = pp.asset_scope_id AND pp.asset_scope_type = 'equipment'          WHERE {window_sql}            AND datetime(po.created_at) <= datetime(?)            AND ({PM_END} IS NULL OR datetime({PM_END}) > datetime(?))            AND (? IS NULL OR e.installed_at_node_id IN (SELECT d.id FROM org_nodes d JOIN org_nodes a ON d.ancestor_path LIKE a.ancestor_path || '%' WHERE a.id = ?))"
     );
-    binds.extend([at_s.clone().into(), at_s.into(), org.into(), org.into()]);
+    let binds = vec![at_s.clone().into(), at_s.into(), org.into(), org.into()];
     count(db, &sql, binds).await
 }
 
