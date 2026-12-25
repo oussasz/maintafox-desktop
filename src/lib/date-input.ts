@@ -46,6 +46,16 @@ export function dateInputFormat(language: string | undefined): DateInputFormat {
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+/**
+ * The calendar day of `at` on this PC, `YYYY-MM-DD`. `toISOString()` gives the day in UTC: the day
+ * before, between midnight and 01:00 in Algeria.
+ */
+export function localDateIso(at: Date = new Date()): string {
+  const month = String(at.getMonth() + 1).padStart(2, "0");
+  const day = String(at.getDate()).padStart(2, "0");
+  return `${at.getFullYear()}-${month}-${day}`;
+}
+
 /** True for a real calendar date written `YYYY-MM-DD`. */
 export function isIsoDate(value: string): boolean {
   const m = ISO_DATE.exec(value);

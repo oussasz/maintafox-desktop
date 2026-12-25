@@ -774,7 +774,7 @@
       "reopenTask": "Could not reopen the task.",
       "resumeWo": "Unable to resume work order.",
       "submitDelay": "Unable to submit delay action.",
-      "intervenerId": "Intervener ID is required.",
+      "intervenerId": "Choose the technician.",
       "startLabor": "Unable to start labor entry.",
       "closeLabor": "Unable to close labor entry.",
       "invalidManualEntry": "Intervener ID and manual hours must be valid.",

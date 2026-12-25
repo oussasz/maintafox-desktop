@@ -37,6 +37,7 @@ import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { StatusChip } from "@/components/ui/status-chip";
 import { mfTone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
+import { localDateIso } from "@/lib/date-input";
 import { cn } from "@/lib/utils";
 import { useDiStatsStore } from "@/stores/di-stats-store";
 import { useDiStore } from "@/stores/di-store";
@@ -48,7 +49,7 @@ const PERIODS: TrendPeriod[] = ["3M", "6M", "12M", "24M", "all"];
 function subtractMonths(months: number): string {
   const d = new Date();
   d.setMonth(d.getMonth() - months);
-  return d.toISOString().slice(0, 10);
+  return localDateIso(d);
 }
 
 interface DiDashboardViewProps {

@@ -71,6 +71,8 @@ describe("preventive number fields", () => {
 
     type(field, "1");
     expect(field).toHaveValue("1");
+    // The refusal leaves the form with the fault it was about.
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByTestId("pm-version-interval-words")).toHaveTextContent("Every day");
     create();
     await waitFor(() => expect(onCreate).toHaveBeenCalled());

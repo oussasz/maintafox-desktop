@@ -11,6 +11,8 @@ export interface WoLaborPersonOption {
   /** `personnel.id` as a string (Select value). */
   value: string;
   label: string;
+  /** The person's login, when they have one. */
+  userId?: number | null;
   /** Primary team, for the team filter (absent on people only known from past entries). */
   teamId?: number | null;
   teamName?: string | null;
@@ -58,6 +60,7 @@ export function useWoLaborPeople(): {
             .map((p) => ({
               value: String(p.personnel_id),
               label: woLaborPersonLabel(p),
+              userId: p.user_id,
               teamId: p.team_id,
               teamName: p.team_name,
               isSelf: p.is_self,
