@@ -180,6 +180,11 @@ describe("DateTimeField", () => {
     expect(dateBox().value).toBe("");
     rerender(field("2026-12-27"));
     expect(dateBox().value).toBe("27/12/2026");
+    // Cleared by the person, then the form is busy for a moment: the day stays cleared.
+    fireEvent.change(dateBox(), { target: { value: "" } });
+    rerender(field());
+    rerender(field("2026-12-27"));
+    expect(dateBox().value).toBe("");
   });
 
   it("offers a day with the time left to type, and reports nothing until then", () => {

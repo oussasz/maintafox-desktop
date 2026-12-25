@@ -76,8 +76,13 @@ export function PmAutopilotStrip() {
   const saveSettings = async () => {
     if (holdForBadTime()) return;
     if (!control) return;
+    // An emptied run time is asked for, never replaced by midnight.
+    if (dailyTime === "") {
+      setError(t("dateField.invalidTime", { ns: "common" }));
+      return;
+    }
     // A custom schedule (not daily) is kept unchanged unless the user switches to a daily time.
-    const cron_expr = dailyTime == null ? control.cron_expr : cronOfDailyTime(dailyTime || "00:00");
+    const cron_expr = dailyTime == null ? control.cron_expr : cronOfDailyTime(dailyTime);
     setError(null);
     if (horizonDays == null || horizonDays < 1 || horizonDays > MAX_HORIZON_DAYS) {
       setError(t("errors.horizonRequired", { max: MAX_HORIZON_DAYS }));

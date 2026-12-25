@@ -72,9 +72,13 @@ export function DateTimeField({
     setTime(parts.time);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
-  // The offered day may be known only after the field is on screen (a record still loading).
+  // The offered day may be known only after the field is on screen (a record still loading). It is
+  // offered once: a day the person then clears does not come back.
+  const offered = useRef(Boolean(initialDate));
   useEffect(() => {
-    if (initialDate && !value && !localRef.current.date) setDate(initialDate);
+    if (!initialDate || offered.current) return;
+    offered.current = true;
+    if (!value && !localRef.current.date) setDate(initialDate);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialDate]);
 

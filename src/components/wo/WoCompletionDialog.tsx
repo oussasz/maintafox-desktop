@@ -436,7 +436,7 @@ export function WoCompletionDialog({
               </Button>
               <Button
                 onClick={() => void handleSubmit()}
-                disabled={submitting || blockingCount > 0 || hoursBooked === false}
+                disabled={submitting || !actualEnd || blockingCount > 0 || hoursBooked === false}
               >
                 {t("completion.submit")}
               </Button>
