@@ -356,7 +356,11 @@ export function HomeRecordList(props: {
                 {r.badge ? (
                   <StatusChip tone={r.tone ?? "neutral"} label={r.badge} className="shrink-0" />
                 ) : null}
-                {r.meta ? <span className="shrink-0 text-xs text-text-muted">{r.meta}</span> : null}
+                {r.meta ? (
+                  <span className="shrink-0 whitespace-pre-line text-right text-xs text-text-muted">
+                    {r.meta}
+                  </span>
+                ) : null}
                 <ChevronRight className="h-f13 w-f13 shrink-0 text-text-muted" aria-hidden />
               </span>
             </button>

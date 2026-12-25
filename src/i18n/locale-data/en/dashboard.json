@@ -414,7 +414,7 @@
     "def": {
       "myWoOpen": "Work orders you are primary responsible for whose work is still ahead (draft, planning, ready, in progress, on hold).",
       "woOverdue": "Work orders whose work is still ahead (draft to on hold) and whose planned end is past — the work order module's one rule.",
-      "myWoToday": "Work orders whose planned period includes today (local day) and that are not overdue.",
+      "myWoToday": "Work orders whose planned period includes today (local day), and orders from a plan date reached by today that have no planned start; overdue ones are not included.",
       "myWoDeisolation": "Completed work orders with a lock still fitted under their permits, that you are responsible for or whose lock you fitted: they stay here until the removal of the last lock is verified.",
       "myDiOpen": "Requests you submitted, neither closed nor turned into a work order (queue “My requests”).",
       "myDiAwaiting": "Your requests returned for clarification: they are waiting for your answer.",

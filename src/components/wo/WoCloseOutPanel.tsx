@@ -74,6 +74,7 @@ import {
   describeAppError,
 } from "@/lib/app-error";
 import { formatPersonLabel } from "@/lib/display";
+import { failureModeFitsClass } from "@/lib/failure-families";
 import { permitOnPaper } from "@/lib/paper-permit";
 import { usePermissionText } from "@/lib/permission-labels";
 import { cn } from "@/lib/utils";
@@ -1134,6 +1135,10 @@ export function WoCloseOutPanel({
               id="wo-failure-mode"
               referenceType="work.failure_mode"
               valueMode="id"
+              narrow={{
+                keep: (code) => failureModeFitsClass(code, wo.asset_class_code),
+                showAllLabel: t("closeout.allFailureModes"),
+              }}
               value={failureModeId != null ? String(failureModeId) : null}
               onChange={(idStr) => {
                 setFailureModeId(idStr ? Number(idStr) : null);

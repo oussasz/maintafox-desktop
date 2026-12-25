@@ -14,6 +14,7 @@ import { pmDueDay } from "@/components/pm/pm-model";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useMyPersonnelLink } from "@/hooks/use-my-personnel-link";
 import { useWoOpenRuleText } from "@/lib/wo-open-rule";
+import { woTimeToBeSet } from "@/lib/wo-plan-day";
 import { getHomeMyWork } from "@/services/home-service";
 import { statusToI18nKey } from "@/utils/wo-status";
 import type { HomeMyWork } from "@shared/ipc-types";
@@ -118,7 +119,16 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
               secondary: [tOt(`status.${statusToI18nKey(i.status_code)}` as never), i.asset_label]
                 .filter(Boolean)
                 .join(" · "),
-              meta: i.planned_end ? formatDateTime(i.planned_end) : undefined,
+              meta: i.planned_end
+                ? formatDateTime(i.planned_end)
+                : i.pm_due_at && !i.planned_start
+                  ? [
+                      formatDate(pmDueDay(i.pm_due_at)),
+                      woTimeToBeSet(i) ? tOt("calendar.timeToBeSet") : null,
+                    ]
+                      .filter(Boolean)
+                      .join("\n")
+                  : undefined,
               badge: i.overdue
                 ? t("home.overdueBadge")
                 : i.urgency_code

@@ -414,7 +414,7 @@
     "def": {
       "myWoOpen": "OT dont vous êtes le responsable principal et dont le travail reste à faire (brouillon, planification, prêt, en cours, en attente).",
       "woOverdue": "OT dont le travail reste à faire (brouillon à en attente) et dont la fin planifiée est dépassée — la règle unique du module OT.",
-      "myWoToday": "OT dont la période planifiée comprend aujourd'hui (jour local) et qui ne sont pas en retard.",
+      "myWoToday": "OT dont la période planifiée comprend aujourd'hui (jour local), et OT issus d'une date de plan atteinte, sans début prévu ; les OT en retard n'y sont pas.",
       "myWoDeisolation": "OT terminés dont un cadenas est encore posé sous leurs permis, dont vous êtes responsable ou dont vous avez posé un cadenas : ils restent ici jusqu'à la vérification de la dépose du dernier cadenas.",
       "myDiOpen": "Demandes que vous avez soumises, ni clôturées ni transformées en OT (file « Mes demandes »).",
       "myDiAwaiting": "Vos demandes renvoyées pour complément : elles attendent votre réponse.",

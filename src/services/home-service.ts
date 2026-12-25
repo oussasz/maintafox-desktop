@@ -41,6 +41,7 @@ const MyWorkSchema = z.object({
           planned_end: nullableString,
           asset_label: nullableString,
           overdue: z.boolean(),
+          pm_due_at: nullableString.optional(),
         }),
       ),
       deisolation_pending: z.number(),

@@ -1682,6 +1682,7 @@ Stable band:
 Displayed:
 - Vue d'ensemble Overview strip
 - Home « À traiter maintenant » block (2026-12): the home panels' own figure, `get_home_supervision.work_orders.overdue` for a supervisor, else the user's `get_home_my_work.work_orders.overdue` ("Mes OT en retard")
+- Home « Mes OT » « Aujourd'hui » (`get_home_my_work.work_orders.today`): the planned window includes today, or an open order from a plan date has no planned start and its due day (`pm::due_day`) is today or earlier. Such an order is never counted as overdue here: the PM figures count the late date
 
 Status:
 Implemented

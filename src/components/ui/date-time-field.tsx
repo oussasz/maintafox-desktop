@@ -27,6 +27,11 @@ export interface DateTimeFieldProps {
   className?: string;
   /** Time used when a date is picked before any time is set. */
   defaultTime?: string;
+  /**
+   * A day offered while `value` is empty (`YYYY-MM-DD`): the date shows it and the time stays to be
+   * typed. Nothing is reported until then.
+   */
+  initialDate?: string | undefined;
   "aria-label"?: string;
   "aria-invalid"?: boolean;
 }
@@ -44,6 +49,7 @@ export function DateTimeField({
   size = "md",
   className,
   defaultTime = "08:00",
+  initialDate,
   "aria-label": ariaLabel,
   "aria-invalid": ariaInvalid,
 }: DateTimeFieldProps) {
@@ -53,7 +59,7 @@ export function DateTimeField({
   const parts = splitDateTime(value);
   // The two parts are kept apart while one of them is still empty, so a date picked first is not
   // lost before the time is typed.
-  const [date, setDate] = useState(parts.date);
+  const [date, setDate] = useState(parts.date || (initialDate ?? ""));
   const [time, setTime] = useState(parts.time);
   const localRef = useRef({ date, time });
   localRef.current = { date, time };

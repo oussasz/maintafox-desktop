@@ -31,6 +31,8 @@ pub struct MyWorkOrderItem {
     pub planned_end: Option<String>,
     pub asset_label: Option<String>,
     pub overdue: bool,
+    /// The plan's due date of an order that has no planned start yet (its hour is to be chosen).
+    pub pm_due_at: Option<String>,
 }
 
 /// Work orders the person is primary responsible for whose work is still ahead (draft to on hold,
@@ -42,7 +44,8 @@ pub struct MyWorkOrders {
     pub open_rule: String,
     /// Planned end passed (`wo::backlog::WO_OVERDUE_SQL`, the OT module's one overdue rule).
     pub overdue: i64,
-    /// Planned window includes today (local day) and not overdue.
+    /// Not overdue, and either the planned window includes today (local day) or the order comes
+    /// from a plan date reached by today and has no planned start yet.
     pub today: i64,
     /// Most urgent first on the shared scale; no urgency last.
     pub by_urgency: Vec<UrgencyCount>,
@@ -140,7 +143,23 @@ const WO_TODAY: &str = "(COALESCE(wo.planned_start, wo.planned_end) IS NOT NULL 
      AND date(COALESCE(wo.planned_end, wo.planned_start), 'localtime') >= date(?, 'localtime'))";
 
 pub async fn my_work_orders(db: &DatabaseConnection, user_id: i64, now: DateTime<Utc>) -> AppResult<MyWorkOrders> {
+    my_work_orders_on(db, user_id, now, &PmDays::at(now)).await
+}
+
+pub(super) async fn my_work_orders_on(
+    db: &DatabaseConnection,
+    user_id: i64,
+    now: DateTime<Utc>,
+    days: &PmDays,
+) -> AppResult<MyWorkOrders> {
     let at = instant(now);
+    // An order made from a plan date has a day but no hour: it is today's work from that day on,
+    // until a start is planned. It is never "overdue" here: the PM page counts the late date.
+    let to_time = format!(
+        "(wo.planned_start IS NULL AND EXISTS (SELECT 1 FROM pm_occurrences po \
+          WHERE po.linked_work_order_id = wo.id AND {}))",
+        days.due_by_today_sql()
+    );
     let from = format!(
         "FROM work_orders wo JOIN work_order_statuses s ON s.id = wo.status_id \
          LEFT JOIN reference_values ul ON ul.id = wo.urgency_id \
@@ -153,7 +172,7 @@ pub async fn my_work_orders(db: &DatabaseConnection, user_id: i64, now: DateTime
             format!(
                 "SELECT COUNT(*) AS open, \
                         COALESCE(SUM(CASE WHEN {WO_OVERDUE} THEN 1 ELSE 0 END), 0) AS overdue, \
-                        COALESCE(SUM(CASE WHEN {WO_TODAY} AND NOT {WO_OVERDUE} THEN 1 ELSE 0 END), 0) AS today \
+                        COALESCE(SUM(CASE WHEN ({WO_TODAY} OR {to_time}) AND NOT {WO_OVERDUE} THEN 1 ELSE 0 END), 0) AS today \
                  {from}"
             ),
             vec![
@@ -193,9 +212,12 @@ pub async fn my_work_orders(db: &DatabaseConnection, user_id: i64, now: DateTime
                 "SELECT wo.id, wo.code, wo.title, s.code AS status_code, ul.code AS urgency_code, \
                         wo.planned_start, wo.planned_end, \
                         COALESCE(e.asset_id_code || ' — ' || e.name, e.name) AS asset_label, \
-                        CASE WHEN {WO_OVERDUE} THEN 1 ELSE 0 END AS overdue \
+                        CASE WHEN {WO_OVERDUE} THEN 1 ELSE 0 END AS overdue, \
+                        CASE WHEN wo.planned_start IS NULL THEN \
+                             (SELECT MIN(po.due_at) FROM pm_occurrences po WHERE po.linked_work_order_id = wo.id) \
+                        END AS pm_due_at \
                  {from} \
-                 ORDER BY overdue DESC, {rank} ASC, \
+                 ORDER BY overdue DESC, {to_time} DESC, {rank} ASC, \
                           CASE WHEN wo.planned_end IS NULL THEN 1 ELSE 0 END, wo.planned_end ASC, wo.id ASC \
                  LIMIT {ITEM_LIMIT}"
             ),
@@ -215,6 +237,7 @@ pub async fn my_work_orders(db: &DatabaseConnection, user_id: i64, now: DateTime
                 planned_end: decode(r, "planned_end")?,
                 asset_label: decode(r, "asset_label")?,
                 overdue: decode::<i64>(r, "overdue")? == 1,
+                pm_due_at: decode(r, "pm_due_at")?,
             })
         })
         .collect::<AppResult<Vec<_>>>()?;
@@ -282,6 +305,7 @@ async fn my_deisolation(db: &DatabaseConnection, user_id: i64) -> AppResult<(i64
                 asset_label: decode(r, "asset_label")?,
                 // The work is done: a planned end passed is not "overdue" work.
                 overdue: false,
+                pm_due_at: None,
             })
         })
         .collect::<AppResult<Vec<_>>>()?;

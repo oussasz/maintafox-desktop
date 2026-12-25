@@ -23,6 +23,7 @@ import { SettingsPanel } from "@/components/ui/settings-panel";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Textarea } from "@/components/ui/textarea";
 import { usePermissions } from "@/hooks/use-permissions";
+import { usePermitWording } from "@/hooks/use-permit-wording";
 import { useStepUp } from "@/hooks/use-step-up";
 import {
   type SiteSettingView,
@@ -57,6 +58,7 @@ export function DecideAlonePanel({
   reloadKey: number;
 }) {
   const { t } = useTranslation("settings");
+  const { context } = usePermitWording();
   const { withStepUp, StepUpDialogElement } = useStepUp();
   const maySwitchOn = usePermissions().can(P.ADM_ROLES);
   const [rules, setRules] = useState<RuleSites[] | null>(null);
@@ -134,7 +136,9 @@ export function DecideAlonePanel({
           <p className="text-sm text-text-primary">
             {t(allOn ? "siteRules.decideAlone.allOn" : "siteRules.decideAlone.help")}
           </p>
-          <p className="text-xs text-text-secondary">{t("siteRules.decideAlone.unchanged")}</p>
+          <p className="text-xs text-text-secondary">
+            {t("siteRules.decideAlone.unchanged", { context })}
+          </p>
           {!allOn && !maySwitchOn ? (
             <p className="text-xs text-text-secondary">{t("siteRules.decideAlone.adminOnly")}</p>
           ) : null}
@@ -190,7 +194,7 @@ export function DecideAlonePanel({
           })}
         </ul>
         <p className="rounded-tile border border-surface-border px-f13 py-f8 text-sm text-text-secondary">
-          {t("siteRules.decideAlone.unchanged")}
+          {t("siteRules.decideAlone.unchanged", { context })}
         </p>
         {stopped ? (
           <p role="alert" className="text-sm text-tone-danger-fg">

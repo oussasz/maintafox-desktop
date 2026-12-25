@@ -11,6 +11,7 @@ import {
   toSave,
   undeterminedCauseRule,
 } from "@/components/wo/closeout-form";
+import { failureModeFitsClass } from "@/lib/failure-families";
 import {
   getWoForCloseOut,
   isRecordChangedElsewhere,
@@ -66,6 +67,7 @@ interface Loaded extends Asked {
   /** The description was typed in here: it stays on screen, since a save sends it. */
   descriptionEdited: boolean;
   lists: { symptom: ReferenceValue[]; mode: ReferenceValue[]; cause: ReferenceValue[] };
+  classCode: string | null | undefined;
 }
 
 const askedBy = (gates: WoCompletionGate[]): Asked => ({
@@ -89,6 +91,7 @@ async function read(woId: number): Promise<Loaded> {
     descriptionEdited: false,
     ...askedBy(gates),
     lists: { symptom, mode, cause },
+    classCode: wo.asset_class_code,
   };
 }
 
@@ -113,6 +116,7 @@ export function CodingSection({
 }) {
   const { t } = useMobileT();
   const [open, setOpen] = useState(false);
+  const [allModes, setAllModes] = useState(false);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<UserError | null>(null);
   /** A save refused after the symptom, mode and cause had already gone through. */
@@ -263,6 +267,11 @@ export function CodingSection({
     loaded?.required.has(gate) ? `${label} (${t("coding.required")})` : label;
 
   const form = loaded?.form;
+  // The machine's own failure modes first; the chosen one always stays listed.
+  const fitting = (loaded?.lists.mode ?? []).filter(
+    (v) => v.id === form?.failureModeId || failureModeFitsClass(v.code, loaded?.classCode),
+  );
+  const modes = allModes ? (loaded?.lists.mode ?? []) : fitting;
   const failure = form ? realFailureShown(form.isFailure) : true;
   const causeUnknown = loaded?.causeUnknown ?? null;
   const unknownRefused = causeUnknown?.allowed === false;
@@ -318,14 +327,17 @@ export function CodingSection({
                         : marked(t("coding.mode"), "FAILURE_MODE")
                     }
                     placeholder={t("common.choose")}
-                    options={options(
-                      loaded.lists.mode,
-                      form.failureModeId,
-                      loaded.detail?.failure_mode_label,
-                    )}
+                    options={options(modes, form.failureModeId, loaded.detail?.failure_mode_label)}
                     value={form.failureModeId === null ? "" : String(form.failureModeId)}
                     onChange={(v) => edit({ failureModeId: Number(v) })}
                   />
+                  {fitting.length < loaded.lists.mode.length ? (
+                    <ToggleRow
+                      label={t("coding.allModes")}
+                      checked={allModes}
+                      onChange={setAllModes}
+                    />
+                  ) : null}
                   {!unknownRefused || form.causeNotDetermined ? (
                     <ToggleRow
                       label={t("coding.causeUnknown")}

@@ -13,6 +13,7 @@ import { useNavigate } from "react-router-dom";
 import { PartNecessityChoice, PartOptionalChip } from "@/components/common/PartNecessityChoice";
 import { UrgencySelect } from "@/components/common/urgency/UrgencySelect";
 import { OverrideReasonDialog } from "@/components/planning/OverrideReasonDialog";
+import { pmDueDay } from "@/components/pm/pm-model";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DateTimeField } from "@/components/ui/date-time-field";
@@ -32,6 +33,7 @@ import { useFormatters } from "@/hooks/use-formatters";
 import { useLicenceModules } from "@/hooks/use-licence-modules";
 import { useSession } from "@/hooks/use-session";
 import { appErrorReason, appErrorReasons, appErrorText, describeAppError } from "@/lib/app-error";
+import { localDateIso } from "@/lib/date-input";
 import { formatOrDash, formatPersonLabel } from "@/lib/display";
 import { useReadableLists } from "@/lib/list-access";
 import { notifyWoCostChanged } from "@/lib/wo-cost-events";
@@ -270,7 +272,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
     const modules = useLicenceModules();
     // Without training the card that grants the exemption is not shown.
     const exemptionPossible = modules.includes(P.TRN_CERTIFY);
-    const { formatCurrency, formatDateTime } = useFormatters();
+    const { formatCurrency, formatDate, formatDateTime } = useFormatters();
     // Teams come from the personnel module and parts from the inventory: lists the user may not
     // read are not requested, and the planning form says which right is missing.
     const lists = useReadableLists(["teams", "articles"] as const);
@@ -689,6 +691,9 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
 
     const assignReady = assignedTeamId.trim().length > 0 || primaryResponsibleId.trim().length > 0;
     const hasCommitment = wo.schedule_commitment_id != null;
+    /** The plan's due day, offered as the start's date while none is planned; never a past day. */
+    const planDay = wo.planned_start ? null : pmDueDay(wo.pm_due_at);
+    const startDayToOffer = planDay && planDay >= localDateIso() ? planDay : undefined;
     /** Planned start / end that pick the team's shifts: as typed (local), or as stored. */
     const shiftPlannedStart = hasCommitment ? wo.planned_start : plannedStart.trim() || null;
     const shiftPlannedEnd = hasCommitment ? wo.planned_end : plannedEnd.trim() || null;
@@ -1287,13 +1292,25 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
                 <div className="space-y-1">
                   <Label>{t("planning.plannedStart")}</Label>
                   <DateTimeField
+                    key={wo.id}
                     value={plannedStart}
+                    initialDate={allFieldsDisabled ? undefined : startDayToOffer}
                     onChange={(v) => {
                       setPlannedStart(v);
                       refillEnd(v, expectedHours);
                     }}
                     disabled={allFieldsDisabled}
                   />
+                  {wo.pm_due_at ? (
+                    <p className="text-xs text-text-muted">
+                      {t(
+                        !plannedStart && startDayToOffer && !allFieldsDisabled
+                          ? "planning.pmDueAddTime"
+                          : "planning.pmDueHint",
+                        { date: formatDate(pmDueDay(wo.pm_due_at)) },
+                      )}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="space-y-1">
                   <Label>{t("planning.plannedEnd")}</Label>

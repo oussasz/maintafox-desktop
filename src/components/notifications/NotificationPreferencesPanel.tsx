@@ -19,6 +19,7 @@ import {
 import { SettingsPanel } from "@/components/ui/settings-panel";
 import { Switch } from "@/components/ui/switch";
 import { mfEntityForm } from "@/design-system/tokens";
+import { usePermitWording } from "@/hooks/use-permit-wording";
 import {
   getNotificationChannelStatus,
   getNotificationPreferences,
@@ -48,9 +49,21 @@ const COL_MUTE =
 
 /** Category of the daily digest notification itself: always delivered instantly. */
 const DIGEST_CATEGORY = "daily_digest";
+/**
+ * Permit and padlock notices filed outside the permits group. Their choices are locked (safety), so
+ * hiding a row changes nothing that is delivered.
+ */
+const PERMIT_CATEGORIES = [
+  "loto_forced_removal",
+  "permit_suspended_work_held",
+  "permit_ended_under_work",
+  "wo_permit_rule_missing",
+  "wo_depannage_permit_needed",
+];
 
 export function NotificationPreferencesPanel() {
   const { t } = useTranslation("notifications");
+  const { permits } = usePermitWording();
   const [rows, setRows] = useState<UserPreferenceRow[]>([]);
   const [channels, setChannels] = useState<NotificationChannelStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -275,6 +288,10 @@ export function NotificationPreferencesPanel() {
     [t, emailAvailable, emailUnavailableText, muteDrafts, patchRow, typeMuteUntil],
   );
 
+  const shown = permits
+    ? rows
+    : rows.filter((r) => r.module_code !== "ptw" && !PERMIT_CATEGORIES.includes(r.category_code));
+
   if (loading && rows.length === 0) {
     return <LoadingState label={t("preferences.loading")} />;
   }
@@ -293,7 +310,7 @@ export function NotificationPreferencesPanel() {
     <SettingsPanel
       title={t("preferences.title")}
       actions={
-        <Badge variant="outline">{t("preferences.categories", { count: rows.length })}</Badge>
+        <Badge variant="outline">{t("preferences.categories", { count: shown.length })}</Badge>
       }
     >
       {emailUnavailableText && (
@@ -310,7 +327,7 @@ export function NotificationPreferencesPanel() {
         <p className="mt-f5">{t("preferences.digestHelp")}</p>
       </details>
 
-      {groupByModule(rows).map(([moduleCode, groupRows], groupIndex) => {
+      {groupByModule(shown).map(([moduleCode, groupRows], groupIndex) => {
         const configurable = groupRows.filter((r) => r.is_user_configurable);
         const allOn = configurable.every((r) => r.in_app_enabled);
         return (

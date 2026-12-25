@@ -431,6 +431,8 @@
     "plannerToName": "planificateur à désigner",
     "plannerRightRequired": "Seul un approbateur ou un planificateur peut choisir le planificateur de l'OT.",
     "plannedStart": "Début prévu",
+    "pmDueHint": "Échéance du plan : {{date}}",
+    "pmDueAddTime": "Échéance du plan : {{date}}. Saisissez l'heure pour planifier.",
     "plannedEnd": "Fin prévue",
     "selectShift": "Sélectionner le poste",
     "shiftNone": "Aucun poste",
@@ -989,6 +991,7 @@
     "causeNotDeterminedRefused": "Non autorisé sur ce site : la cause racine est obligatoire.",
     "failureMode": "Mode de défaillance",
     "failureModePlaceholder": "Mode…",
+    "allFailureModes": "Voir les modes des autres équipements",
     "failureCause": "Cause",
     "failureCausePlaceholder": "Cause…",
     "failureEffect": "Effet",
@@ -1223,6 +1226,7 @@
     "missingRatesHint": "Des heures de main-d'œuvre sont saisies mais le coût est à 0 — certaines entrées n'ont peut-être pas de grille de taux."
   },
   "calendar": {
+    "timeToBeSet": "Heure à choisir",
     "today": "Aujourd'hui",
     "mode": {
       "month": "Mois",

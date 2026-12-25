@@ -342,6 +342,12 @@ pub struct WorkOrder {
     pub source_pm_plan_title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source_pm_occurrence_id: Option<i64>,
+    /// Due date of the plan date this OT was made from.
+    #[serde(default)]
+    pub pm_due_at: Option<String>,
+    /// Equipment class of the machine (`EQUIPMENT.CLASS`): the failure lists start with its own.
+    #[serde(default)]
+    pub asset_class_code: Option<String>,
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -767,6 +773,8 @@ pub fn map_work_order(row: &QueryResult) -> AppResult<WorkOrder> {
         source_pm_occurrence_id: row
             .try_get::<Option<i64>>("", "source_pm_occurrence_id")
             .unwrap_or(None),
+        pm_due_at: row.try_get::<Option<String>>("", "pm_due_at").unwrap_or(None),
+        asset_class_code: row.try_get::<Option<String>>("", "asset_class_code").unwrap_or(None),
     })
 }
 

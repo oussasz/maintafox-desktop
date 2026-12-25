@@ -431,6 +431,8 @@
     "plannerToName": "planner to be named",
     "plannerRightRequired": "Only an approver or a planner can choose the work order's planner.",
     "plannedStart": "Planned start",
+    "pmDueHint": "Plan due date: {{date}}",
+    "pmDueAddTime": "Plan due date: {{date}}. Type the time to plan it.",
     "plannedEnd": "Planned end",
     "selectShift": "Select shift",
     "shiftNone": "No shift",
@@ -989,6 +991,7 @@
     "causeNotDeterminedRefused": "Not allowed on this site: the root cause is required.",
     "failureMode": "Failure mode",
     "failureModePlaceholder": "Mode…",
+    "allFailureModes": "Show other equipment's failure modes",
     "failureCause": "Cause",
     "failureCausePlaceholder": "Cause…",
     "failureEffect": "Effect",
@@ -1223,6 +1226,7 @@
     "missingRatesHint": "Labor hours are logged but labor cost is 0 — some entries may be missing an hourly rate card."
   },
   "calendar": {
+    "timeToBeSet": "Time to be set",
     "today": "Today",
     "mode": {
       "month": "Month",

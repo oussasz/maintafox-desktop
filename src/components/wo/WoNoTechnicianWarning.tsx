@@ -1,9 +1,7 @@
 import { useTranslation } from "react-i18next";
 
+import { WO_WORK_TO_DO_STATUSES } from "@/lib/wo-open-rule";
 import type { WorkOrder } from "@shared/ipc-types";
-
-/** The statuses of "Open (work to do)" (`wo::backlog::OPEN_STATUS_SQL`). */
-const WORK_TO_DO = new Set(["draft", "planning", "ready", "in_progress", "on_hold"]);
 
 /**
  * When the sheet lets the technician be named: not in a frozen week (the assignment fields are
@@ -22,7 +20,7 @@ function namingHint(status: string, frozen: boolean): "chooseNow" | "chooseLater
 export function WoNoTechnicianWarning({ wo, canEdit }: { wo: WorkOrder; canEdit: boolean }) {
   const { t } = useTranslation("ot");
   const status = wo.status_code ?? "";
-  if (wo.primary_responsible_id != null || !WORK_TO_DO.has(status)) return null;
+  if (wo.primary_responsible_id != null || !WO_WORK_TO_DO_STATUSES.has(status)) return null;
   const hint = canEdit ? namingHint(status, Boolean(wo.schedule_frozen)) : null;
   return (
     <div
