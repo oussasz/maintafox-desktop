@@ -44,7 +44,8 @@ fn window_end(due: &str, tolerance: Option<&Tolerance>) -> String {
 async fn bucket(db: &DatabaseConnection, days: &PmDays, due: &str, end: Option<&str>) -> &'static str {
     let sql = format!(
         "SELECT ({}) AS late, ({}) AS today, ({}) AS next \
-         FROM (SELECT ? AS due_at, ? AS window_end_at, 'generated' AS status) po",
+         FROM (SELECT ? AS due_at, ? AS window_end_at, 'generated' AS status, \
+         NULL AS linked_work_order_id) po",
         days.overdue_sql(),
         days.due_today_sql(),
         days.due_next_sql(7)
@@ -69,7 +70,17 @@ async fn bucket(db: &DatabaseConnection, days: &PmDays, due: &str, end: Option<&
 }
 
 async fn memory() -> DatabaseConnection {
-    Database::connect("sqlite::memory:").await.expect("database")
+    let db = Database::connect("sqlite::memory:").await.expect("database");
+    // "Overdue" looks at the linked order; here there is none.
+    for sql in [
+        "CREATE TABLE work_orders (id INTEGER, status_id INTEGER)",
+        "CREATE TABLE work_order_statuses (id INTEGER, code TEXT)",
+    ] {
+        db.execute(Statement::from_string(DbBackend::Sqlite, sql.to_string()))
+            .await
+            .expect("table");
+    }
+    db
 }
 
 #[tokio::test]
@@ -147,7 +158,7 @@ async fn closed_occurrences_are_never_overdue() {
                 DbBackend::Sqlite,
                 format!(
                     "SELECT ({}) AS late FROM (SELECT '2026-12-01T00:00:00Z' AS due_at, \
-                     NULL AS window_end_at, ? AS status) po",
+                     NULL AS window_end_at, ? AS status, NULL AS linked_work_order_id) po",
                     days.overdue_sql()
                 ),
                 [status.into()],

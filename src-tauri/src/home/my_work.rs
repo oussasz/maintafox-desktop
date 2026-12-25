@@ -9,7 +9,7 @@ use super::{decode, one_row, urgency_rank_sql, ITEM_LIMIT};
 use crate::analytics::as_of::instant;
 use crate::errors::AppResult;
 use crate::inspection::insights::{ROUND_OVERDUE_SQL, ROUND_TODO_SQL};
-use crate::pm::due_day::PmDays;
+use crate::pm::due_day::{PmDays, PM_WORK_FINISHED_SQL};
 use crate::pm::queries::PM_PENDING_SQL;
 use crate::wo::backlog::OPEN_STATUS_SQL;
 
@@ -106,6 +106,8 @@ pub struct MyPmItem {
     pub due_at: Option<String>,
     pub work_order_code: String,
     pub overdue: bool,
+    /// The work of the order is done and the order not yet closed (`pm::due_day`).
+    pub work_finished: bool,
 }
 
 /// Pending PM occurrences whose work order the person is primary responsible for.
@@ -436,7 +438,8 @@ pub async fn my_pm(db: &DatabaseConnection, user_id: i64, now: DateTime<Utc>) ->
             DbBackend::Sqlite,
             format!(
                 "SELECT po.id, pp.code AS plan_code, pp.title AS plan_title, po.due_at, wo.code AS work_order_code, \
-                        CASE WHEN {overdue} THEN 1 ELSE 0 END AS overdue \
+                        CASE WHEN {overdue} THEN 1 ELSE 0 END AS overdue, \
+                        {PM_WORK_FINISHED_SQL} AS work_finished \
                  {from} AND {PM_PENDING_SQL} \
                  ORDER BY overdue DESC, CASE WHEN po.due_at IS NULL THEN 1 ELSE 0 END, po.due_at ASC, po.id ASC \
                  LIMIT {ITEM_LIMIT}"
@@ -454,6 +457,7 @@ pub async fn my_pm(db: &DatabaseConnection, user_id: i64, now: DateTime<Utc>) ->
                 due_at: decode(r, "due_at")?,
                 work_order_code: decode(r, "work_order_code")?,
                 overdue: decode::<i64>(r, "overdue")? == 1,
+                work_finished: decode::<i64>(r, "work_finished")? == 1,
             })
         })
         .collect::<AppResult<Vec<_>>>()?;

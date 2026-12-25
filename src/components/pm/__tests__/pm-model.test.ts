@@ -199,5 +199,6 @@ describe("work finished, order not yet closed", () => {
     const now = new Date("2026-02-01T12:00:00Z");
     expect(isOccurrenceOverdue(late, now)).toBe(true);
     expect(isOccurrenceOverdue({ ...late, work_finished: true }, now)).toBe(false);
+    expect(calendarOccurrenceTone({ ...late, work_finished: true }, now)).toBe("pipeline");
   });
 });

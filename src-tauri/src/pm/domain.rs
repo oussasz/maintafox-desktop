@@ -407,8 +407,8 @@ pub struct PmExecution {
     /// `on_time` | `early` | `late` against the occurrence window.
     #[serde(default)]
     pub timing_status: Option<String>,
-    /// The linked order's actual end, when the work is judged and shown on it instead of
-    /// `executed_at` (when the execution was recorded).
+    /// The linked order's actual end as it is now, shown instead of `executed_at` (when the
+    /// execution was recorded). The stored result is not judged again if it changes.
     #[serde(default)]
     pub work_ended_at: Option<String>,
 }

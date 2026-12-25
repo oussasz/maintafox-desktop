@@ -71,7 +71,7 @@ export type PmOccurrenceRow = PmOccurrence &
     work_finished?: boolean | undefined;
   };
 
-/** Execution with the meter reading at completion, its timing and the day it is judged on. */
+/** Execution with the meter reading at completion, its timing and the day the work ended. */
 export type PmExecutionRow = PmExecution & {
   meter_reading?: number | null | undefined;
   timing_status?: string | null | undefined;

@@ -5266,6 +5266,8 @@ export interface HomeMyPmItem {
   due_at: string | null;
   work_order_code: string;
   overdue: boolean;
+  /** The work of the order is done and the order not yet closed. */
+  work_finished?: boolean | undefined;
 }
 
 export interface HomeMyPm {

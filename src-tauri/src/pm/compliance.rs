@@ -175,7 +175,10 @@ async fn judged_occurrences(
            AND datetime(po.due_at) >= datetime(?) AND datetime(po.due_at) < datetime(?)",
         days = calendar.timing_columns_sql(done_at),
         // Finished work of an order not yet closed is judged at the closing, not "not done".
-        closed = format!("({}) AND NOT {PM_WORK_FINISHED_SQL}", calendar.late_sql()),
+        closed = format!(
+            "({}) AND (po.status = 'missed' OR NOT {PM_WORK_FINISHED_SQL})",
+            calendar.late_sql()
+        ),
     );
     let mut binds: Vec<sea_orm::Value> = vec![rfc3339(from).into(), rfc3339(until).into()];
     sql.push_str(" AND ");

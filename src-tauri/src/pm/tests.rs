@@ -2477,6 +2477,14 @@ async fn finished_work_waiting_for_the_closing_is_not_a_late_pm() {
     ))
     .await
     .expect("date the occurrence");
+    // The generation made a second date for the plan: only the one with the order is judged here.
+    db.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "UPDATE pm_occurrences SET status = 'cancelled' WHERE pm_plan_id = ? AND id <> ?",
+        [occ.pm_plan_id.into(), occ.id.into()],
+    ))
+    .await
+    .expect("cancel the rest");
     let then = chrono::DateTime::parse_from_rfc3339("2026-01-10T12:00:00Z")
         .expect("then")
         .with_timezone(&chrono::Utc);

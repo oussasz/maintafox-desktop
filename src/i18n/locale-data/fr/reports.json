@@ -84,7 +84,7 @@
         "tooShort": "Période trop courte (< {{days}} jours)"
       },
       "definition": {
-        "pmOverdue": "MP non réalisées dont la fenêtre de tolérance est dépassée (l’échéance, sans tolérance), comptées maintenant.",
+        "pmOverdue": "MP non réalisées dont la fenêtre de tolérance est dépassée (l’échéance, sans tolérance), comptées maintenant. Un travail terminé dont l’OT n’est pas clôturé n’est pas compté.",
         "pmDueToday": "MP encore ouvertes dont l’échéance tombe aujourd’hui.",
         "pmDueNext7d": "MP encore ouvertes dont l’échéance tombe entre maintenant et dans 7 jours."
       },

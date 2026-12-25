@@ -8,8 +8,8 @@
 //! An occurrence can be done on time up to its due day plus the late tolerance its window holds;
 //! it is late from the next day. So an occurrence is at most one of: late, due today, due in the
 //! days after today. One that is past its due day but inside its tolerance is none of the three.
-//! Work done is judged on the same days (`pm::schedule::classify_timing`): the day it was recorded,
-//! against the first and last day of the window.
+//! Work done is judged on the same days (`pm::schedule::classify_timing`): the day it ended (the
+//! order's actual end, else the day it is recorded), against the first and last day of the window.
 //!
 //! The screens apply the same rule (`src/components/pm/pm-model.ts`, `pmDueDay`).
 
