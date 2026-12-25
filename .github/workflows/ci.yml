@@ -234,7 +234,13 @@ jobs:
           # Memory and disk every 30 s, so a lost runner leaves its last readings in the log.
           ( while true; do echo "[mon] $(date +%H:%M:%S) mem_used_mb=$(free -m | awk 'NR==2{print $3}') swap_used_mb=$(free -m | awk 'NR==3{print $3}') disk_free=$(df -h / | awk 'NR==2{print $4}')"; sleep 30; done ) &
           MON=$!
-          trap 'kill "$MON" 2>/dev/null || true' EXIT
+          trap 'grep -s . /sys/fs/cgroup/build/memory.{peak,swap.peak,events} || true; kill "$MON" 2>/dev/null || true' EXIT
+          # The build of the large test program peaks near the runner's 16 GB and can freeze the machine (the
+          # job is then lost, without a log). This shell and the build are held to 14 GiB (14336 in the readings above), the
+          # rest goes to swap: the runner itself keeps its memory. The peak and the limit hits are printed at the end.
+          if sudo mkdir -p /sys/fs/cgroup/build && echo 14G | sudo tee /sys/fs/cgroup/build/memory.max >/dev/null \
+             && echo $$ | sudo tee /sys/fs/cgroup/build/cgroup.procs >/dev/null; then echo "Build held to 14 GB."
+          else echo "::warning::The build memory could not be limited."; fi
           # Build once, list every test, then run only this shard's tests (exact names). The built program is
           # run directly: a second `cargo test` compiled the crate again (5 more minutes at the memory peak).
           cargo test --lib --no-run --message-format=json-render-diagnostics > "$RUNNER_TEMP/lib-build.json"
@@ -345,7 +351,8 @@ jobs:
   rust-demo-company:
     name: Rust demo-company generator
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # Passes in under 30 minutes; a frozen runner is cut here instead of holding the queue for an hour.
+    timeout-minutes: 40
     env:
       CARGO_INCREMENTAL: "0"
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
@@ -399,7 +406,13 @@ jobs:
           # Memory and disk every 30 s, so a lost runner leaves its last readings in the log.
           ( while true; do echo "[mon] $(date +%H:%M:%S) mem_used_mb=$(free -m | awk 'NR==2{print $3}') swap_used_mb=$(free -m | awk 'NR==3{print $3}') disk_free=$(df -h / | awk 'NR==2{print $4}')"; sleep 30; done ) &
           MON=$!
-          trap 'kill "$MON" 2>/dev/null || true' EXIT
+          trap 'grep -s . /sys/fs/cgroup/build/memory.{peak,swap.peak,events} || true; kill "$MON" 2>/dev/null || true' EXIT
+          # The build of the large test program peaks near the runner's 16 GB and can freeze the machine (the
+          # job is then lost, without a log). This shell and the build are held to 14 GiB (14336 in the readings above), the
+          # rest goes to swap: the runner itself keeps its memory. The peak and the limit hits are printed at the end.
+          if sudo mkdir -p /sys/fs/cgroup/build && echo 14G | sudo tee /sys/fs/cgroup/build/memory.max >/dev/null \
+             && echo $$ | sudo tee /sys/fs/cgroup/build/cgroup.procs >/dev/null; then echo "Build held to 14 GB."
+          else echo "::warning::The build memory could not be limited."; fi
           cargo clippy --features demo-company --example demo-company -- -D warnings
           cargo test --features demo-company --lib demo_company::
 
