@@ -95,6 +95,14 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 
 ### Fixed
 
+- Synchronisation: the request and order lines of a non-stock part travel with their work-order line
+  (each was refused before it was sent, one conflict per line). Lines already refused go out, or are
+  applied, after the update, and their open conflicts close (#583).
+- Finance: « Imputer les coûts tardifs » and the automatic booking of late costs no longer wait for
+  received rows that are never applied, such as a user's signing key (#585).
+- Non-stock parts: the completion check names the purchase that is waited for, the return to the
+  supplier is no longer offered where it is always refused, and the refusals about an open purchase say
+  how to end it: its order, then its request (#585 and its text follow-up).
 - The company's logo prints on documents from a Linux PC too: it was left out there, and the message
   wrongly said that the picture was too heavy. A picture that cannot be placed now gives the true
   reason, and the document still prints.
