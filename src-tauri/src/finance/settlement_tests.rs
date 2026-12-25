@@ -19,7 +19,8 @@
 //!   by itself (a PC joining the plant pushed hundreds of them, in nobody's name): Finance's
 //!   catch-up books it, in the name of the person who runs it; S19 the catch-up waits until this PC
 //!   has synchronised since it started and applied what it received, and the worklist counts the
-//!   settled OTs whose costs wait for it.
+//!   settled OTs whose costs wait for it; S20 a cost that arrives after the close while the
+//!   settlement is pending leaves one total on every screen, print and PC.
 
 use chrono::{Datelike, Local};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
@@ -2191,4 +2192,198 @@ async fn s19_the_catch_up_waits_for_a_complete_copy_and_the_waiting_costs_are_co
         0
     );
     assert_eq!(summary(db.clone()).await, settlement::LateCostSummary::default());
+}
+
+// ── S20: one total on a closed OT whose settlement is still pending ─────────────────────────
+
+/// The total of an OT everywhere a person reads it, by the name of the screen or print.
+async fn totals_shown(db: &DatabaseConnection, wo_id: i64) -> Vec<(&'static str, f64)> {
+    use crate::reports::export::{ReportAudience, ReportLocale};
+    let panel = settlement::get_wo_cost_view(db, wo_id, true).await.expect("cost panel");
+    let sheet = crate::wo::analytics::get_wo_analytics_snapshot(db, wo_id)
+        .await
+        .expect("printed sheet");
+    let assets = crate::finance::asset_costs::list_asset_cost_history(db, Default::default())
+        .await
+        .expect("equipment costs");
+    let equipment = assets.rows.iter().find(|r| r.equipment_id == 1).expect("the pump");
+    let profile = crate::assets::maintenance_profile::get_asset_maintenance_profile(db, 1, false, chrono::Utc::now())
+        .await
+        .expect("equipment record");
+    // The monthly report covers the last complete month: read it one month later.
+    let next_month = chrono::Utc::now()
+        .checked_add_months(chrono::Months::new(1))
+        .expect("next month");
+    let audience = ReportAudience {
+        can_ot: true,
+        can_pm: true,
+        can_fin: true,
+    };
+    let monthly = crate::reports::monthly::gather(db, ReportLocale::Fr, next_month, audience)
+        .await
+        .expect("monthly report");
+    let by_type = monthly.cost_by_type.expect("cost by type");
+    vec![
+        ("cost panel", panel.breakdown.total.actual),
+        ("printed sheet", sheet.total_cost),
+        ("equipment costs", equipment.lifetime_cost),
+        ("equipment record", profile.cost_lifetime.total),
+        ("monthly report", by_type.iter().map(|(_, _, total, _)| total).sum()),
+    ]
+}
+
+async fn assert_one_total(db: &DatabaseConnection, wo_id: i64, expected: f64, when: &str) {
+    let shown = totals_shown(db, wo_id).await;
+    assert!(
+        shown.iter().all(|(_, total)| close_to(*total, expected)),
+        "{when}: every reader shows {expected}, got {shown:?}"
+    );
+}
+
+/// A closed OT of a company without an approved budget: 460.00, its settlement pending.
+async fn closed_without_a_budget(db: &DatabaseConnection) -> i64 {
+    seed_plant(db, Some(CC_CODE)).await;
+    exec(db, "DELETE FROM budget_lines", vec![]).await;
+    exec(db, "DELETE FROM budget_versions", vec![]).await;
+    let wo_id = wo_in_progress(db).await;
+    add_costs(db, wo_id).await;
+    complete_and_close(db, wo_id).await;
+    let s = settlement::active_settlement(db, wo_id)
+        .await
+        .expect("query")
+        .expect("settlement");
+    assert_eq!(s.status, "pending");
+    assert_eq!(s.pending_reason.as_deref(), Some(settlement::PENDING_NO_BUDGET_VERSION));
+    wo_id
+}
+
+/// The contractor's last unit (120.00) is received after the close, then the receipt command's hook.
+async fn receive_after_the_close(db: &DatabaseConnection, wo_id: i64) {
+    exec(
+        db,
+        "INSERT INTO goods_receipt_lines (goods_receipt_id, po_line_id, article_id, location_id, received_qty,
+             accepted_qty, unit_price, unit_cost_tenant)
+         SELECT grl.goods_receipt_id, grl.po_line_id, grl.article_id, grl.location_id, 1, 1, 120.0, 120.0
+           FROM goods_receipt_lines grl JOIN purchase_order_lines pol ON pol.id = grl.po_line_id
+          WHERE pol.demand_source_type = 'WORK_ORDER' AND pol.demand_source_id = ? LIMIT 1",
+        vec![wo_id.into()],
+    )
+    .await;
+    settlement::post_late_costs_best_effort(db, &[wo_id], admin_id(db).await, true).await;
+}
+
+#[tokio::test]
+async fn s20_a_late_receipt_on_a_pending_settlement_leaves_one_total() {
+    let db = setup().await;
+    let wo_id = closed_without_a_budget(&db).await;
+    assert_one_total(&db, wo_id, 460.0, "at the close").await;
+
+    receive_after_the_close(&db, wo_id).await;
+    assert_one_total(&db, wo_id, 580.0, "after the contractor's receipt").await;
+}
+
+#[tokio::test]
+async fn s20_a_part_returned_after_the_close_on_a_pending_settlement_leaves_one_total() {
+    let db = setup().await;
+    let wo_id = closed_without_a_budget(&db).await;
+    let reservation = scalar_i64(
+        &db,
+        "SELECT id FROM stock_reservations WHERE source_id = ? AND quantity_issued > 0",
+        vec![wo_id.into()],
+    )
+    .await;
+    crate::inventory::queries::return_reserved_stock(
+        &db,
+        InventoryReturnInput {
+            reservation_id: reservation,
+            quantity: 1.0,
+            notes: Some("non utilisé".into()),
+        },
+    )
+    .await
+    .expect("return after the close");
+    settlement::post_late_costs_best_effort(&db, &[wo_id], admin_id(&db).await, true).await;
+    assert_one_total(&db, wo_id, 455.0, "after the part came back").await;
+}
+
+/// The issue was made offline before the close and arrives after it: Finance's catch-up is what
+/// looks at the costs a sync brought.
+#[tokio::test]
+async fn s20_an_issue_synced_after_the_close_on_a_pending_settlement_leaves_one_total() {
+    let db = setup().await;
+    let wo_id = closed_without_a_budget(&db).await;
+    offline_issue(&db, wo_id).await;
+    settlement::post_all_late_costs(&db, admin_id(&db).await)
+        .await
+        .expect("catch-up");
+    assert_one_total(&db, wo_id, 485.0, "after the issue made offline arrived").await;
+}
+
+/// Sends to `to` every row `from` changed since its journal was emptied, as the sync does: each
+/// row's current state into the inbox, then the inbox applied.
+async fn sync_changes(from: &DatabaseConnection, to: &DatabaseConnection, batch: &str) {
+    let changed = from
+        .query_all(Statement::from_string(
+            DbBackend::Sqlite,
+            "SELECT entity_type, entity_sync_id FROM sync_capture_journal
+              WHERE entity_sync_id IS NOT NULL AND operation = 'upsert'
+              GROUP BY entity_type, entity_sync_id ORDER BY MIN(id)"
+                .to_string(),
+        ))
+        .await
+        .expect("journal");
+    assert!(!changed.is_empty(), "something to send");
+    for r in changed {
+        let entity_type: String = r.try_get("", "entity_type").expect("type");
+        let sync_id: String = r.try_get("", "entity_sync_id").expect("sync id");
+        let payload = crate::sync::test_support::current_payload(from, &entity_type, &sync_id, &Default::default())
+            .await
+            .expect("payload")
+            .expect("row");
+        let json = serde_json::Value::Object(payload).to_string();
+        exec(
+            to,
+            "INSERT INTO sync_inbox (server_batch_id, checkpoint_token, entity_type, entity_sync_id, operation,
+                                     row_version, payload_json, payload_hash, apply_status)
+             VALUES (?, 'c1', ?, ?, 'upsert', 1000, ?, ?, 'pending')",
+            vec![
+                batch.into(),
+                entity_type.into(),
+                sync_id.into(),
+                json.clone().into(),
+                crate::sync::queries::hash_payload(&json).into(),
+            ],
+        )
+        .await;
+    }
+    crate::sync::materialize::materialize_inbox(to, 200, true)
+        .await
+        .expect("materialize");
+    let left = scalar_i64(
+        to,
+        "SELECT COUNT(*) FROM sync_inbox WHERE server_batch_id = ? AND apply_status <> 'applied'",
+        vec![batch.into()],
+    )
+    .await;
+    assert_eq!(
+        left, 0,
+        "every row is applied on the second PC, none waits or conflicts"
+    );
+}
+
+/// A second PC that holds the closed OT ends with the same total, though nobody runs anything there.
+#[tokio::test]
+async fn s20_a_second_pc_ends_with_the_same_total() {
+    let office = setup().await;
+    let wo_id = closed_without_a_budget(&office).await;
+    // Both PCs hold the closed OT, synchronised: identities given, nothing left to send.
+    crate::sync::capture::install_capture(&office).await.expect("capture");
+    exec(&office, "DELETE FROM sync_capture_journal", vec![]).await;
+    let workshop = crate::db::test_db::copy_of(&office).await;
+    assert_one_total(&workshop, wo_id, 460.0, "the second PC at the close").await;
+
+    receive_after_the_close(&office, wo_id).await;
+    sync_changes(&office, &workshop, "s20-late-receipt").await;
+    assert_one_total(&office, wo_id, 580.0, "the PC that received").await;
+    assert_one_total(&workshop, wo_id, 580.0, "the second PC").await;
 }
