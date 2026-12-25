@@ -28,6 +28,13 @@ jobs:
           - { name: "Fresh install", key: "fresh", previous: "", seed: false }
           - { name: "Upgrade over 0.9.3", key: "upgrade", previous: "v0.9.3", seed: false }
           - { name: "Upgrade over 0.9.3 with data", key: "upgrade-data", previous: "v0.9.3", seed: true }
+          # 0.9.3 with data, then the trial installer handed over, then the build under check.
+          - name: "Upgrade over the trial with data"
+            key: "upgrade-trial"
+            previous: "v0.9.3"
+            seed: true
+            trial_run: "51676784330"
+            trial_sha: "8d64af86146cbf30bd8a8c08f020cea7ccdee928f9e58ec0343e12d7fd9f55c5"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -49,6 +56,16 @@ jobs:
           merge-multiple: true
           path: installer
           run-id: ${{ steps.build.outputs.run }}
+          github-token: ${{ github.token }}
+
+      - name: Get the trial installer
+        if: matrix.trial_run != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: maintafox-test-installer-*
+          merge-multiple: true
+          path: trial
+          run-id: ${{ matrix.trial_run }}
           github-token: ${{ github.token }}
 
       - name: Get the published version
@@ -103,7 +120,7 @@ jobs:
         shell: pwsh
         run: |
           $seed = if ("${{ matrix.seed }}" -eq "true") { "seed/maintafox.exe" } else { "" }
-          ./scripts/windows-check/check.ps1 -Out check -Upgrade:$${{ matrix.previous != '' }} -Seed $seed
+          ./scripts/windows-check/check.ps1 -Out check -Upgrade:$${{ matrix.previous != '' }} -Seed $seed -TrialSha "${{ matrix.trial_sha }}"
 
       - name: Keep the screenshots and logs
         if: always()

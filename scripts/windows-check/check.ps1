@@ -2,7 +2,11 @@
 # Expects installer/*-setup.exe (and previous/*-setup.exe with -Upgrade). Writes to -Out.
 # -Seed: a throwaway build of the previous version that fills its database with the invented demo
 # plant and users before the published previous version is installed (never shipped).
-param([Parameter(Mandatory)][string]$Out, [switch]$Upgrade, [string]$Seed = "")
+# -TrialSha: the trial installer in trial/*-setup.exe is installed over the previous version first
+# and the build under check goes over it, the path a person holding the trial takes.
+# The database is never opened. What is still in it is read from the counts the program's own
+# notification watchers write to its log; which migrations ran is read from the migrator's lines.
+param([Parameter(Mandatory)][string]$Out, [switch]$Upgrade, [string]$Seed = "", [string]$TrialSha = "")
 
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -62,6 +66,39 @@ function Running { @(Get-Process -Name "maintafox" -ErrorAction SilentlyContinue
 function Titled { @(Running | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -eq "Maintafox" }) }
 
 function WindowVisible { [Win.User]::IsWindowVisible($script:window) }
+
+# What the program's watchers find true in the database during one start, per watcher.
+function Watched($label) {
+  $seen = @{}
+  $pattern = 'watchers round.*watcher="(\w+)" raised=(\d+) already_true=(\d+)'
+  foreach ($line in @(Select-String -Path "$Out/$label.log" -Pattern $pattern)) {
+    $g = $line.Matches[0].Groups
+    $n = [int]$g[2].Value + [int]$g[3].Value
+    if ($n -gt [int]$seen[$g[1].Value]) { $seen[$g[1].Value] = $n }
+  }
+  $text = ($seen.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join ", "
+  Note "  $label : the watchers find: $text"
+  return $seen
+}
+
+# How many migrations were applied during one start; none of them twice.
+function Applied($label) {
+  $names = @(Select-String -Path "$Out/$label.log" -Pattern "Applying migration '([^']+)'" |
+      ForEach-Object { $_.Matches[0].Groups[1].Value })
+  Note "  $label : $($names.Count) migration(s) applied"
+  if (@($names | Sort-Object -Unique).Count -ne $names.Count) { Fail "$label : a migration ran twice" }
+  return $names.Count
+}
+
+# Every kind of record found before must still be found.
+function Still-There($before, $after, $label) {
+  $data = @($before.Keys | Where-Object { $_ -ne "sync_conflict" })
+  if ($data.Count -eq 0) { Fail "$label : no count to compare with, the data check would prove nothing" }
+  foreach ($watcher in $data) {
+    if ([int]$after[$watcher] -le 0) { Fail "$label : $watcher found $($before[$watcher]) before and nothing now" }
+    Note "OK: $label : $watcher $($before[$watcher]) before, $($after[$watcher]) now"
+  }
+}
 
 function Install($folder, $label) {
   $found = @(Get-ChildItem $folder -Filter "*-setup.exe" -Recurse)
@@ -188,12 +225,34 @@ New-ItemProperty -Path $policy -Name "maintafox.exe" -Value "--remote-debugging-
 
 if (Test-Path $db) { Fail "a database is there before the install: the machine is not clean" }
 
+$env:RUST_LOG = "maintafox=info,sea_orm_migration=info"
+# Long enough for two rounds of the notification watchers (one a minute).
+$settle = 90
+
 if ($Upgrade) {
   if ($Seed) { Seed-Data }
   Install "previous" "install 0.9.3"
   Start-App "old-version"
   Check-Database "old-version"
   Stop-App
+  if ($Seed) { $before = Watched "seed" }
+
+  if ($TrialSha) {
+    $found = @(Get-ChildItem "trial" -Filter "*-setup.exe" -Recurse)
+    if ($found.Count -ne 1) { Fail "expected one trial installer, found $($found.Count)" }
+    $sha = (Get-FileHash -LiteralPath $found[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($sha -ne $TrialSha) { Fail "this is not the trial installer that was handed over: $sha" }
+    Install "trial" "install the trial over 0.9.3"
+    Start-App "trial"
+    Check-Database "trial"
+    Start-Sleep -Seconds $settle
+    Stop-App
+    if ((Applied "trial") -eq 0) { Fail "trial : no migration line read, so a zero below would prove nothing" }
+    $now = Watched "trial"
+    Still-There $before $now "trial"
+    $before = $now
+  }
+
   Install "installer" "install over it"
   Start-App "upgraded"
   Check-Database "upgraded"
@@ -201,9 +260,22 @@ if ($Upgrade) {
     Fail "the upgrade did not complete its migrations"
   }
   Note "OK: upgraded : migrations complete"
+  if ($Seed) { Start-Sleep -Seconds $settle }
   Stop-App
+  $first = Applied "upgraded"
+  if (-not $TrialSha -and $first -eq 0) { Fail "upgraded : no migration line read" }
   if ($Seed) {
-    Note "RESULT: upgrade check passed on a database with the invented demo plant and users (their content was not read back after the upgrade)"
+    $after = Watched "upgraded"
+    Still-There $before $after "upgraded"
+  }
+
+  Start-App "upgraded-again"
+  Check-Database "upgraded-again"
+  Stop-App
+  if ((Applied "upgraded-again") -ne 0) { Fail "a migration ran again on the second start" }
+  Note "OK: no migration ran a second time"
+  if ($Seed) {
+    Note "RESULT: upgrade check passed on a database with the invented demo plant and users (the program's watchers still find the same kinds of records; no screen with data was opened)"
   } else {
     Note "RESULT: upgrade check passed (on a database with no plant and no user data)"
   }
