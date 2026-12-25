@@ -276,7 +276,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
     const modules = useLicenceModules();
     // Without training the card that grants the exemption is not shown.
     const exemptionPossible = modules.includes(P.TRN_CERTIFY);
-    const { formatCurrency, formatDate, formatDateTime } = useFormatters();
+    const { formatCurrency, formatDate, formatDateTime, formatNumber } = useFormatters();
     // Teams come from the personnel module and parts from the inventory: lists the user may not
     // read are not requested, and the planning form says which right is missing.
     const lists = useReadableLists(["teams", "articles"] as const);
@@ -1716,10 +1716,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
               const cancelled = isCancelledPart(part);
               const savedPending = part.persisted && !cancelled;
               const shortage = materialReadiness?.shortages.find(
-                (s) =>
-                  s.article_id === part.article_id &&
-                  s.preferred_location_id === part.stock_location_id &&
-                  s.requested_qty === parseNumber(part.quantity_planned),
+                (s) => s.work_order_part_id === part.id,
               );
               const editableSaved = isEditableSavedPart(part);
               const filteredArticles = articleOptions
@@ -1951,9 +1948,9 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
                       <p role="status" className="text-xs text-tone-warning-fg">
                         {shortage
                           ? t("planning.parts.savedShort", {
-                              available: shortage.available_qty,
-                              requested: shortage.requested_qty,
-                              missing: shortage.shortage_qty,
+                              available: formatNumber(shortage.available_qty),
+                              requested: formatNumber(shortage.requested_qty),
+                              missing: formatNumber(shortage.shortage_qty),
                               unit: part.unit_symbol ?? "",
                             })
                           : part.savedUnreserved

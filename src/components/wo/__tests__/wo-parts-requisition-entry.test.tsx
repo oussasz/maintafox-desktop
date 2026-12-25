@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WoPartsRequisitionEntry } from "@/components/wo/WoPartsRequisitionEntry";
 import { WO_SHORTAGE_ANCHOR, WoShortageSection } from "@/components/wo/WoShortageSection";
 import { notifyWoCostChanged } from "@/lib/wo-cost-events";
+import type { WoMaterialReadiness } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
 
 const i18nMock = vi.hoisted(() => ({
@@ -38,6 +39,7 @@ const readiness = {
   is_fully_available: false,
   shortages: [
     {
+      work_order_part_id: 31,
       article_id: 9,
       article_code: "ROU-6204",
       article_name: "Roulement 6204",
@@ -76,6 +78,30 @@ describe("WoPartsRequisitionEntry", () => {
     expect(
       await screen.findByText(/planning\.shortage\.requisitionCreatedNumber:DA-0007/),
     ).toBeTruthy();
+  });
+
+  it("asks once for all the short lines of an article", async () => {
+    const [line] = readiness.shortages;
+    render(
+      <WoShortageSection
+        woId={42}
+        readiness={
+          {
+            ...readiness,
+            shortages: [
+              line,
+              { ...line, work_order_part_id: 32, available_qty: 0, shortage_qty: 4 },
+            ],
+          } as WoMaterialReadiness
+        }
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "planning.shortage.createRequisition" }),
+    );
+    await waitFor(() =>
+      expect(inv.createProcurementRequisitionFromWoPart).toHaveBeenCalledWith(42, 9, 7, 5),
+    );
   });
 
   it("is hidden without the right and does not read the stock", () => {

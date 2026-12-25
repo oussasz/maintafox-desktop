@@ -252,6 +252,19 @@ mod tests {
         assert_eq!(readiness.shortages.len(), 1);
         assert_eq!(readiness.shortages[0].available_qty, 1.0);
         assert_eq!(readiness.shortages[0].shortage_qty, 2.0);
+        assert_eq!(readiness.shortages[0].work_order_part_id, part.id);
+
+        // The one piece in store is not counted again for a second line of the same article.
+        let second = add_planned(&db, wo_id, article_id, location_id, 3.0).await;
+        let readiness = crate::inventory::procurement::check_wo_part_stock_availability(&db, wo_id)
+            .await
+            .expect("readiness");
+        let missing: Vec<(i64, f64)> = readiness
+            .shortages
+            .iter()
+            .map(|s| (s.work_order_part_id, s.shortage_qty))
+            .collect();
+        assert_eq!(missing, vec![(part.id, 2.0), (second.id, 3.0)]);
     }
 
     /// Any other refusal of the reservation leaves no line behind the error.

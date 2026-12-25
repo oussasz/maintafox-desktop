@@ -1207,6 +1207,18 @@ async fn foreign_currency_po_is_valued_in_tenant_currency_at_the_receipt_rate() 
     let (on_hand, _, avg) = on_hand_and_reserved(&db, article_id, location_id).await;
     assert!(close(on_hand, 4.0));
     assert!(close(avg.expect("avg"), 1450.0), "(2 × 1500 + 2 × 1400) / 4");
+    // The cost proposed on a work-order line is the last receipt's, not its price of 10 EUR.
+    let warehouse_id = scalar_i64(
+        &db,
+        "SELECT warehouse_id FROM stock_locations WHERE id = ?",
+        vec![location_id.into()],
+    )
+    .await;
+    let proposed = crate::inventory::valuation::evaluate_unit_cost(&db, article_id, warehouse_id, location_id)
+        .await
+        .expect("proposed cost");
+    assert_eq!(proposed.source_type, "LAST_RECEIPT");
+    assert!(close(proposed.unit_cost, 1400.0), "{}", proposed.unit_cost);
 
     let resolved = fx::resolve_rate(&db, "EUR".to_string(), None).await.expect("resolve");
     assert!(close(resolved.rate.expect("rate"), 140.0));

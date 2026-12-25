@@ -737,6 +737,8 @@ pub struct InventoryDocumentLinkInput {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WoPartShortage {
+    /// The work-order line that is short.
+    pub work_order_part_id: i64,
     pub article_id: i64,
     pub article_code: String,
     pub article_name: String,

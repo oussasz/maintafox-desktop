@@ -18,7 +18,7 @@ import {
   createProcurementRequisitionFromWoPart,
   listWorkOrderRequisitionNumbers,
 } from "@/services/inventory-service";
-import type { WoMaterialReadiness } from "@shared/ipc-types";
+import type { WoMaterialReadiness, WoPartShortage } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
 
 /** The block on screen, for the cost line's button to scroll to. */
@@ -76,6 +76,23 @@ export function WoShortageSection({ woId, readiness }: WoShortageSectionProps) {
 
   if (!readiness || readiness.is_fully_available || readiness.shortages.length === 0) return null;
 
+  // One request per article: its short lines are added together.
+  const byArticle = new Map<number, WoPartShortage>();
+  for (const line of readiness.shortages) {
+    const sum = byArticle.get(line.article_id);
+    byArticle.set(
+      line.article_id,
+      sum
+        ? {
+            ...sum,
+            requested_qty: sum.requested_qty + line.requested_qty,
+            available_qty: Math.max(sum.available_qty, line.available_qty),
+            shortage_qty: sum.shortage_qty + line.shortage_qty,
+          }
+        : line,
+    );
+  }
+
   return (
     <section
       id={WO_SHORTAGE_ANCHOR}
@@ -84,7 +101,7 @@ export function WoShortageSection({ woId, readiness }: WoShortageSectionProps) {
       <h3 className="text-sm font-semibold text-tone-warning-fg">{t("planning.shortage.title")}</h3>
       <p className="text-xs text-tone-warning-fg">{t("planning.shortage.description")}</p>
       <div className="space-y-1.5">
-        {readiness.shortages.map((shortage) => {
+        {[...byArticle.values()].map((shortage) => {
           const createdNumber = created[shortage.article_id];
           const wasCreated = createdNumber !== undefined;
           const inProgressNumber = existing[shortage.article_id];

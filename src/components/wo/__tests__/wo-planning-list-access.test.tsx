@@ -62,6 +62,7 @@ vi.mock("@/hooks/use-formatters", () => ({
   useFormatters: () => ({
     formatCurrency: (v: number) => `${v.toFixed(2)} DA`,
     formatDateTime: (v: string | null) => v ?? "—",
+    formatNumber: (v: number) => String(v),
     // Used by DecimalField: the stored number as typed text, and the typed text as a number.
     formatDecimalInput: (v: number | null) => (v === null ? "" : String(v)),
     parseDecimal: (raw: string) => {
@@ -552,6 +553,7 @@ describe("WoPlanningPanel — a part planned above the stock", () => {
       is_fully_available: false,
       shortages: [
         {
+          work_order_part_id: savedPart(SHORT_LINE).id,
           article_id: 4,
           article_code: "BRG-6207",
           article_name: "Bearing",

@@ -690,6 +690,7 @@ const InventoryDocumentLinkSchema = z.object({
 });
 
 const WoPartShortageSchema = z.object({
+  work_order_part_id: z.number(),
   article_id: z.number(),
   article_code: z.string(),
   article_name: z.string(),

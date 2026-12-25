@@ -115,11 +115,18 @@ pub async fn evaluate_unit_cost(
                 let r = db
                     .query_one(Statement::from_sql_and_values(
                         DbBackend::Sqlite,
-                        "SELECT pol.unit_price AS up, gr.gr_number
+                        // In the tenant currency, at the rate of the receipt. A receipt recorded
+                        // before orders had a currency kept no cost: its order price is one.
+                        "SELECT COALESCE(grl.unit_cost_tenant,
+                                         CASE WHEN po.currency_code IS NULL THEN pol.unit_price END) AS up,
+                                gr.gr_number
                          FROM goods_receipt_lines grl
                          JOIN goods_receipts gr ON gr.id = grl.goods_receipt_id
                          JOIN purchase_order_lines pol ON pol.id = grl.po_line_id
-                         WHERE grl.article_id = ? AND grl.accepted_qty > 0 AND pol.unit_price IS NOT NULL
+                         JOIN purchase_orders po ON po.id = pol.purchase_order_id
+                         WHERE grl.article_id = ? AND grl.accepted_qty > 0
+                           AND COALESCE(grl.unit_cost_tenant,
+                                        CASE WHEN po.currency_code IS NULL THEN pol.unit_price END) IS NOT NULL
                          ORDER BY grl.id DESC LIMIT 1",
                         [article_id.into()],
                     ))

@@ -2096,11 +2096,17 @@ async fn received_reservations_are_recomputed_in_the_sync_pass() {
 #[tokio::test]
 async fn a_part_bought_for_a_work_order_keeps_the_price_of_its_planned_line() {
     let db = crate::db::test_db::seeded().await;
-    let article_id = stock_article(&db, "PLAN-PRICE", 0.0).await;
+    let article_id = stock_article(&db, "PLAN-PRICE", 5.0).await;
     let (wo_id, _) = wo_in_planning(&db).await;
     let location_id = main_location(&db).await;
-    // One line without a price, two with one: 1 × 6 000 and 3 × 4 000 average 4 500.
-    for (quantity, unit_cost) in [(2.0, None), (1.0, Some(6_000.0)), (3.0, Some(4_000.0))] {
+    // The first line takes the whole stock: it is not bought, its price does not count. Then one
+    // line without a price, two with one: 1 × 6 000 and 3 × 4 000 average 4 500.
+    for (quantity, unit_cost, reserved) in [
+        (5.0, Some(9_000.0), true),
+        (2.0, None, false),
+        (1.0, Some(6_000.0), false),
+        (3.0, Some(4_000.0), false),
+    ] {
         let line = parts::add_planned_part(
             &db,
             AddPartInput {
@@ -2119,7 +2125,7 @@ async fn a_part_bought_for_a_work_order_keeps_the_price_of_its_planned_line() {
         )
         .await
         .expect("planned part");
-        assert_eq!(line.reservation_id, None);
+        assert_eq!(line.reservation_id.is_some(), reserved);
     }
 
     let mut req =

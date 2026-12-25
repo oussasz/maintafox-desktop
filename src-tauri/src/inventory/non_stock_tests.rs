@@ -305,6 +305,39 @@ async fn a_hors_stock_part_is_received_without_stock_and_booked_to_its_work_orde
         .await
         .expect("handed to");
     assert_eq!(handed.handed_to_personnel_id, Some(technician));
+
+    // Moved to stock afterwards, what was received on the work order still never entered the store.
+    non_stock::review_non_stock_article(
+        &db,
+        ReviewNonStockArticleInput {
+            article_id: article.id,
+            action: "PROMOTE".to_string(),
+            duplicate_of_article_id: None,
+        },
+        approver,
+    )
+    .await
+    .expect("promote");
+    let lines = procurement::list_goods_receipt_lines(&db, receipt)
+        .await
+        .expect("lines");
+    assert!(lines[0].article_is_non_stock, "{lines:?}");
+    let refused = procurement::return_goods_to_supplier(
+        &db,
+        crate::inventory::domain::ReturnGoodsToSupplierInput {
+            goods_receipt_line_id: lines[0].id,
+            quantity: 1.0,
+            reason: "Mauvaise référence".to_string(),
+            lot_id: None,
+            actor_id: Some(approver),
+        },
+    )
+    .await
+    .expect_err("nothing to take out of the store");
+    assert!(
+        message(&refused).contains("GATE_INV_NON_STOCK_NOT_IN_STORE"),
+        "{refused:?}"
+    );
 }
 
 async fn person(db: &DatabaseConnection, code: &str) -> i64 {

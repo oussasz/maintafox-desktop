@@ -4094,6 +4094,8 @@ export interface InventoryDocumentLinkInput {
 // ── WO material readiness ─────────────────────────────────────────────────────
 
 export interface WoPartShortage {
+  /** The work-order line that is short. */
+  work_order_part_id: number;
   article_id: number;
   article_code: string;
   article_name: string;
