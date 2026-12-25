@@ -438,6 +438,7 @@ export function WoDetailDialog({
                 />
                 <InfoRow
                   label={t("permitRequirement.short")}
+                  wrap
                   value={
                     wo.requires_permit
                       ? permitOnPaper(wo)
@@ -998,14 +999,23 @@ function FooterActions({
   );
 }
 
-function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
+function InfoRow({
+  label,
+  value,
+  wrap = false,
+}: {
+  label: string;
+  value: React.ReactNode;
+  /** A sentence that must be read whole: it takes a second line instead of being cut. */
+  wrap?: boolean;
+}) {
   const { t } = useTranslation("common");
   return (
     <div className="flex min-w-0 items-center gap-1.5">
       <span className="shrink-0 whitespace-nowrap text-muted-foreground">
         {t("label.withColon", { label })}
       </span>
-      {typeof value === "string" ? (
+      {typeof value === "string" && !wrap ? (
         <span className="min-w-0 truncate font-medium" title={value}>
           {value}
         </span>

@@ -61,5 +61,7 @@ describe("WoCalendarView", () => {
     expect(name(/OT-SAME/)).toContain("En retard");
     expect(name(/OT-SAME/)).not.toContain("échéance");
     expect(name(/OT-EARLIER/)).toContain("En retard · échéance 12/12");
+    // Written in the month cell too, not only when pointed at.
+    expect(screen.getByRole("button", { name: /OT-EARLIER/ })).toHaveTextContent("échéance 12/12");
   });
 });

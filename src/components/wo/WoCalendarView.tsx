@@ -241,6 +241,9 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
                             {t("dashboard.overdue")}
                           </span>
                         ) : null}
+                        {dueOn(wo) ? (
+                          <span className="w-full truncate text-tone-danger-fg">{dueOn(wo)}</span>
+                        ) : null}
                         {woTimeToBeSet(wo) ? (
                           <span className="w-full truncate text-text-muted">
                             {t("calendar.timeToBeSet")}

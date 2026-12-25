@@ -207,9 +207,13 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
 
   const breakdownFuture =
     breakdownAt !== "" && new Date(fromDateTimeLocal(breakdownAt)).getTime() > Date.now() + 60_000;
+  const [breakdownTimeMissing, setBreakdownTimeMissing] = useState(false);
   const missing: string[] = [];
   if (equipmentId == null) missing.push(t("form.equipment.label"));
-  if (!breakdownAt) missing.push(t("depannage.breakdownAt.label"));
+  if (!breakdownAt)
+    missing.push(
+      t(breakdownTimeMissing ? "depannage.breakdownAt.time" : "depannage.breakdownAt.label"),
+    );
   if (machineStopped === null) missing.push(t("depannage.machineStopped.label"));
   if (!title.trim()) missing.push(t("form.title.label"));
   const valid = missing.length === 0 && !breakdownFuture;
@@ -383,6 +387,7 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
             id="depannage-breakdown-at"
             value={breakdownAt}
             onChange={setBreakdownAt}
+            onTimeMissing={setBreakdownTimeMissing}
           />
         </FormField>
 

@@ -346,14 +346,11 @@ describe("WoCreateForm permit box in edit mode", () => {
 });
 
 describe("WoCreateForm greyed save button", () => {
-  it("says which fields are still missing, instead of staying silent", async () => {
-    const { findByTestId } = render(
+  it("says once, above the button, what is still missing", async () => {
+    const { findAllByText, queryByText } = render(
       <WoCreateForm initial={null} onSubmitted={vi.fn()} onCancel={vi.fn()} />,
     );
-    const note = await findByTestId("wo-create-missing");
-    // The sentence names the fields still missing (equipment and title on an empty form).
-    expect(note).toHaveTextContent("form.missingFields");
-    expect(note).toHaveTextContent("form.equipment.label");
-    expect(note).toHaveTextContent("form.title.label");
+    expect(await findAllByText(/form\.missingHint/)).toHaveLength(1);
+    expect(queryByText(/form\.missingFields/)).toBeNull();
   });
 });

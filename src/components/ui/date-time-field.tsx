@@ -32,6 +32,8 @@ export interface DateTimeFieldProps {
    * typed. Nothing is reported until then.
    */
   initialDate?: string | undefined;
+  /** Told when the date is filled and the time is missing or cannot be read. */
+  onTimeMissing?: ((missing: boolean) => void) | undefined;
   "aria-label"?: string;
   "aria-invalid"?: boolean;
 }
@@ -50,6 +52,7 @@ export function DateTimeField({
   className,
   defaultTime = "08:00",
   initialDate,
+  onTimeMissing,
   "aria-label": ariaLabel,
   "aria-invalid": ariaInvalid,
 }: DateTimeFieldProps) {
@@ -81,6 +84,11 @@ export function DateTimeField({
     if (!value && !localRef.current.date) setDate(initialDate);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialDate]);
+
+  const timeMissing = Boolean(date) && !time;
+  useEffect(() => {
+    onTimeMissing?.(timeMissing);
+  }, [timeMissing, onTimeMissing]);
 
   function changeDate(next: string) {
     setDate(next);

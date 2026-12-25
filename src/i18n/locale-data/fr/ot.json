@@ -124,6 +124,7 @@
     "breakdownAt": {
       "save": "Enregistrer",
       "edit": "Corriger la date de constat",
+      "time": "Heure de la panne",
       "label": "Panne constatée à",
       "required": "Saisissez la date et l'heure de constat de la panne.",
       "future": "La panne ne peut pas être constatée dans le futur."
