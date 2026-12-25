@@ -133,16 +133,31 @@ export function SettlementWorklist({
   const catchUpLateCosts = useCallback(async () => {
     setCatchingUp(true);
     try {
-      const { work_orders_booked: booked, work_orders_refreshed: refreshed } =
-        await postLateWoCosts();
+      const {
+        work_orders_booked: booked,
+        work_orders_refreshed: refreshed,
+        not_booked: notBooked,
+      } = await postLateWoCosts();
+      const outcome: string[] = [];
+      if (booked > 0) outcome.push(t("settlements.lateBooked", { count: booked }));
+      // Late costs left waiting are never answered by "none": the reason, then what to do.
+      if (notBooked) {
+        const values = { count: notBooked.work_orders, year: notBooked.fiscal_year };
+        outcome.push(
+          t(`settlements.lateNotBooked.${notBooked.reason}`, values),
+          t(`settlements.lateNotBookedFix.${notBooked.reason}`, values),
+        );
+      }
+      if (outcome.length === 0) outcome.push(t("settlements.lateNone"));
+      // Told apart from what was booked: these totals also change in the reports.
+      if (refreshed > 0) outcome.push(t("settlements.lateRefreshed", { count: refreshed }));
+      const [title = "", ...details] = outcome;
       pushAppToast({
-        title:
-          booked > 0 ? t("settlements.lateBooked", { count: booked }) : t("settlements.lateNone"),
-        // Told apart from what was booked: these totals also change in the reports.
-        ...(refreshed > 0
-          ? { description: t("settlements.lateRefreshed", { count: refreshed }) }
-          : {}),
-        variant: booked > 0 || refreshed > 0 ? "success" : "default",
+        title,
+        ...(details.length > 0 ? { description: details.join(" ") } : {}),
+        variant: !notBooked && (booked > 0 || refreshed > 0) ? "success" : "default",
+        // What to do takes longer to read than a confirmation: it stays until dismissed.
+        ...(notBooked ? { persistent: true } : {}),
       });
       onChanged?.();
       await load();

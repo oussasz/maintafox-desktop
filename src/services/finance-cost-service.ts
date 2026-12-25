@@ -210,6 +210,14 @@ const LateWoCostCatchUpSchema = z.object({
   work_orders_booked: z.number(),
   /** OTs with a pending settlement whose total was brought up to date, nothing booked. */
   work_orders_refreshed: z.number(),
+  /** Settled OTs whose late costs still wait: the budget of `fiscal_year` cannot take them now. */
+  not_booked: z
+    .object({
+      work_orders: z.number(),
+      reason: z.enum(["no_budget_version", "currency_mismatch", "period_closed"]),
+      fiscal_year: z.number(),
+    })
+    .nullable(),
 });
 export type LateWoCostCatchUp = z.infer<typeof LateWoCostCatchUpSchema>;
 

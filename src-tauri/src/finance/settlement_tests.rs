@@ -20,7 +20,8 @@
 //!   catch-up books it, in the name of the person who runs it; S19 the catch-up waits until this PC
 //!   has synchronised since it started and applied what it received, and the worklist counts the
 //!   settled OTs whose costs wait for it; S20 a cost that arrives after the close while the
-//!   settlement is pending leaves one total on every screen, print and PC.
+//!   settlement is pending leaves one total on every screen, print and PC; S21 the catch-up says how
+//!   many settled OTs still wait when the budget cannot take their late costs, and why.
 
 use chrono::{Datelike, Local};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
@@ -2403,6 +2404,7 @@ async fn s20_an_issue_synced_after_the_close_on_a_pending_settlement_leaves_one_
         settlement::LateCostCatchUp {
             work_orders_booked: 0,
             work_orders_refreshed: 1,
+            not_booked: None,
         }
     );
     assert_one_total(&db, wo_id, 485.0, "after the issue made offline arrived").await;
@@ -2521,4 +2523,89 @@ async fn s20_a_second_pc_ends_with_the_same_total() {
     sync_changes(&office, &workshop, "s20-late-receipt").await;
     assert_one_total(&office, wo_id, 580.0, "the PC that received").await;
     assert_one_total(&workshop, wo_id, 580.0, "the second PC").await;
+}
+
+// ── S21: the catch-up says why late costs still wait ────────────────────────────────────────
+
+/// A settled OT (460.00) with a late issue (25.00) that `budget_change` keeps out of the budget: the
+/// catch-up books nothing, leaves the OT's total alone and gives `reason`. Once `budget_repair` is
+/// done, the same catch-up books the issue and nothing waits any more.
+async fn assert_late_costs_wait_for(budget_change: &str, reason: &'static str, budget_repair: &str) {
+    let db = setup().await;
+    seed_plant(&db, Some(CC_CODE)).await;
+    let wo_id = wo_in_progress(&db).await;
+    add_costs(&db, wo_id).await;
+    complete_and_close(&db, wo_id).await;
+    let finance = admin_id(&db).await;
+    let rows = actual_rows(&db, wo_id).await;
+    let year = this_year();
+
+    exec(&db, budget_change, vec![year.into()]).await;
+    assert_eq!(
+        settlement::post_all_late_costs(&db, finance).await.expect("catch-up"),
+        settlement::LateCostCatchUp::default(),
+        "no late cost yet: nothing waits"
+    );
+    offline_issue(&db, wo_id).await;
+    let version = wo_row_version(&db, wo_id).await;
+    assert_eq!(
+        settlement::post_all_late_costs(&db, finance).await.expect("catch-up"),
+        settlement::LateCostCatchUp {
+            work_orders_booked: 0,
+            work_orders_refreshed: 0,
+            not_booked: Some(settlement::LateCostsNotBooked {
+                work_orders: 1,
+                reason,
+                fiscal_year: year,
+            }),
+        }
+    );
+    assert_eq!(actual_rows(&db, wo_id).await, rows, "nothing booked");
+    assert_eq!(wo_row_version(&db, wo_id).await, version, "the work order is untouched");
+
+    exec(&db, budget_repair, vec![year.into()]).await;
+    assert_eq!(
+        settlement::post_all_late_costs(&db, finance).await.expect("catch-up"),
+        settlement::LateCostCatchUp {
+            work_orders_booked: 1,
+            work_orders_refreshed: 0,
+            not_booked: None,
+        }
+    );
+    assert!(close_to(late_parts(&db, wo_id).await, 25.0));
+}
+
+/// As on 1 January: the only approved budget is last year's.
+#[tokio::test]
+async fn s21_late_costs_wait_for_the_approved_budget_of_the_year() {
+    assert_late_costs_wait_for(
+        "UPDATE budget_versions SET fiscal_year = ? - 1 WHERE entity_sync_id = 'fin-bv'",
+        settlement::PENDING_NO_BUDGET_VERSION,
+        "UPDATE budget_versions SET fiscal_year = ? WHERE entity_sync_id = 'fin-bv'",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn s21_late_costs_wait_for_a_budget_in_the_company_currency() {
+    assert_late_costs_wait_for(
+        "UPDATE budget_versions SET currency_code = 'XTS' WHERE fiscal_year = ?",
+        settlement::PENDING_CURRENCY_MISMATCH,
+        "UPDATE budget_versions SET currency_code = (SELECT currency_code FROM wo_cost_settlements LIMIT 1)
+         WHERE fiscal_year = ?",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn s21_late_costs_wait_for_an_open_month() {
+    assert_late_costs_wait_for(
+        "INSERT INTO budget_periods (entity_sync_id, fiscal_year, period_month, status, row_version, created_at,
+             updated_at)
+         WITH RECURSIVE m(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM m WHERE n < 12)
+         SELECT 's21-period-' || n, ?, n, 'closed', 1, datetime('now'), datetime('now') FROM m",
+        settlement::PENDING_PERIOD_CLOSED,
+        "UPDATE budget_periods SET status = 'open' WHERE fiscal_year = ?",
+    )
+    .await;
 }

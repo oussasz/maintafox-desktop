@@ -712,7 +712,8 @@ pub async fn get_late_wo_cost_summary(
 /// Refused until this PC has completed a sync since it started and applied what it received
 /// (`finance::settlement::ensure_complete_copy_for_late_costs`); the OTs whose received cost
 /// documents still wait here are left for a later catch-up. A pending settlement books nothing: its
-/// OT's stored total is brought up to date. Returns how many OTs were booked, and how many updated.
+/// OT's stored total is brought up to date. Returns how many OTs were booked, how many updated, and
+/// how many settled OTs still wait because the budget of the year cannot take their late costs.
 #[tauri::command]
 pub async fn post_late_wo_costs(state: State<'_, AppState>) -> AppResult<crate::finance::settlement::LateCostCatchUp> {
     let user = require_session!(state);
