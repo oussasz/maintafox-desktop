@@ -2392,6 +2392,67 @@ async fn wo_close_without_findings_on_the_ot_completes_without_findings() {
     assert_eq!(completed, 1);
 }
 
+#[tokio::test]
+async fn a_pm_is_judged_on_the_actual_end_of_its_work_order() {
+    let db = setup_db().await;
+    seed_execution_asset(&db).await;
+    for (code, typed_end, expected, shown) in [
+        // Ended on the due day, recorded today, long after the window.
+        ("PM-END-IN-TIME", None, "on_time", true),
+        // An end after the recording is not believed: judged on the recording.
+        ("PM-END-AHEAD", Some("2100-01-01T12:00:00Z"), "late", false),
+    ] {
+        let (plan_id, _) =
+            create_plan_with_published_version(&db, code, "fixed", r#"{"interval_unit":"day","interval_value":1}"#)
+                .await;
+        let occ = occurrence_in_progress(&db, plan_id).await;
+        let due_day = occ.due_at.as_deref().expect("due")[..10].to_string();
+        let actual_end = typed_end.map_or_else(|| format!("{due_day}T12:00:00Z"), str::to_string);
+        let wo_code = format!("WO-{code}");
+        db.execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "INSERT INTO work_orders (entity_sync_id, code, type_id, status_id, title, actual_end, row_version, \
+             created_at, updated_at) SELECT ?, ?, (SELECT v.id FROM reference_values v JOIN reference_sets s \
+             ON s.id = v.set_id JOIN reference_domains d ON d.id = s.domain_id WHERE d.code = 'WORK.ORDER_TYPES' \
+             AND v.code = 'preventive'), (SELECT id FROM work_order_statuses WHERE code = 'completed'), ?, ?, 1, \
+             strftime('%Y-%m-%dT%H:%M:%SZ','now'), strftime('%Y-%m-%dT%H:%M:%SZ','now')",
+            [
+                crate::sync::identity::new_entity_sync_id().into(),
+                wo_code.clone().into(),
+                code.into(),
+                actual_end.clone().into(),
+            ],
+        ))
+        .await
+        .expect("insert work order");
+        let wo_id: i64 = db
+            .query_one(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                "SELECT id FROM work_orders WHERE code = ?",
+                [wo_code.into()],
+            ))
+            .await
+            .expect("work order")
+            .expect("row")
+            .try_get("", "id")
+            .expect("id");
+
+        let mut input = execute_input(&occ, vec![]);
+        input.execution_result = "completed_no_findings".to_string();
+        input.findings = None;
+        input.work_order_id = Some(wo_id);
+        let done = queries::execute_pm_occurrence(&db, input).await.expect("execute");
+
+        assert_eq!(done.execution.timing_status.as_deref(), Some(expected), "{code}");
+        assert_eq!(done.execution.work_ended_at, shown.then_some(actual_end), "{code}");
+        assert_ne!(
+            done.execution.executed_at[..10],
+            due_day,
+            "the recording date stays as it is"
+        );
+    }
+}
+
 #[test]
 fn meter_threshold_counts_from_start_reading_without_replaying_missed_intervals() {
     // Not reached yet: next threshold ahead.

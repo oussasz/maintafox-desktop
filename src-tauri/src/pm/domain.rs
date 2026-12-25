@@ -404,6 +404,10 @@ pub struct PmExecution {
     /// `on_time` | `early` | `late` against the occurrence window.
     #[serde(default)]
     pub timing_status: Option<String>,
+    /// The linked order's actual end, when the work is judged and shown on it instead of
+    /// `executed_at` (when the execution was recorded).
+    #[serde(default)]
+    pub work_ended_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
