@@ -31,16 +31,16 @@ import {
   type AvailabilityViewMode,
 } from "@/components/personnel/availability-model";
 import { usePersonnelLists } from "@/components/personnel/use-personnel-lists";
+import { PeriodNotice } from "@/components/timeline/PeriodNotice";
 import {
   ResourceTimeline,
   type ResourceTimelineGroup,
   type ResourceTimelineItem,
 } from "@/components/timeline/ResourceTimeline";
+import { useTimelinePeriod } from "@/components/timeline/use-timeline-period";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/data-state";
-import { PeriodNotice } from "@/components/timeline/PeriodNotice";
-import { useTimelinePeriod } from "@/components/timeline/use-timeline-period";
 import { DateField } from "@/components/ui/date-field";
 import {
   RESOURCE_TIMELINE_BLOCK_LEGEND_STATES,

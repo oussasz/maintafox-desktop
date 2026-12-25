@@ -56,10 +56,10 @@ import {
   writeStoredPageView,
 } from "@/components/planning/planning-model";
 import { useAssigneeCapacity } from "@/components/planning/use-assignee-capacity";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { PeriodNotice } from "@/components/timeline/PeriodNotice";
 import { useTimelinePeriod } from "@/components/timeline/use-timeline-period";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import {
   DropdownMenu,
