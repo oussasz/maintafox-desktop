@@ -67,6 +67,8 @@ describe("WoCalendarView", () => {
 
   // A planning board drop saves the instant; the calendar reads its day on this PC.
   it("places a planned start on the day this PC sees, also around midnight", () => {
+    // Pinned east of UTC: on a UTC machine the UTC day and the PC's day are the same.
+    vi.stubEnv("TZ", "Africa/Algiers");
     render(
       <WoCalendarView
         items={[
@@ -83,5 +85,6 @@ describe("WoCalendarView", () => {
     expect(dayOf(/OT-NIGHT/)).toBe("12");
     expect(dayOf(/OT-EVENING/)).toBe("13");
     expect(dayOf(/OT-DAY-ONLY/)).toBe("16");
+    vi.unstubAllEnvs();
   });
 });
