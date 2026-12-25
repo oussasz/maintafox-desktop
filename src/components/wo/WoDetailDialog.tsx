@@ -355,6 +355,8 @@ export function WoDetailDialog({
                 />
                 {/* L1-33: the lifecycle badge only when it says more than the status. */}
                 {isWoLifecycleState(wo.lifecycle_state) &&
+                // "Terminé" and "Terminé mécaniquement" are one state.
+                !(statusKey === "completed" && wo.lifecycle_state === "mechanically_complete") &&
                 t(`lifecycle.${wo.lifecycle_state}`) !== t(`status.${statusKey}` as const) ? (
                   <StatusChip
                     label={t(`lifecycle.${wo.lifecycle_state}`)}

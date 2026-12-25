@@ -261,7 +261,7 @@
     "create.passwordNeedLower": "Une minuscule requise",
     "create.passwordNeedDigit": "Un chiffre requis",
     "create.passwordMismatch": "Les mots de passe ne correspondent pas",
-    "create.forceChange": "Forcer le changement au premier login",
+    "create.forceChange": "Forcer le changement à la première connexion",
     "create.confirm": "Créer",
     "create.success": "Utilisateur créé",
     "create.error": "Erreur lors de la création",

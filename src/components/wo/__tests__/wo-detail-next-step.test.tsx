@@ -56,6 +56,7 @@ const WO = {
   status_code: "completed",
   row_version: 3,
   technically_verified_at: null,
+  lifecycle_state: "mechanically_complete",
 } as unknown as WorkOrder;
 
 beforeEach(async () => {
@@ -110,4 +111,11 @@ it("opens the new check, not only the place where it is", async () => {
   show();
   fireEvent.click(await screen.findByRole("button", { name: i18n.t("ot:footer.verifyAgain") }));
   expect(await screen.findByText("new check asked")).toBeInTheDocument();
+});
+
+it("says the state once in the header", async () => {
+  audit.listWoChangeEvents.mockResolvedValue([]);
+  show();
+  expect(await screen.findByText(i18n.t("ot:status.completed"))).toBeInTheDocument();
+  expect(screen.queryByText(i18n.t("ot:lifecycle.mechanically_complete"))).toBeNull();
 });
