@@ -278,6 +278,14 @@ if ($Upgrade) {
   Stop-App
   $first = Applied "upgraded"
   if (-not $TrialSha -and $first -eq 0) { Fail "upgraded : no migration line read" }
+  if ($TrialSha) {
+    # Over the trial, candidate 2 adds one migration and only that one.
+    $added = "Applying migration 'm20261225_000313_pm_occurrence_order_index'"
+    if ($first -ne 1 -or -not (Select-String -Path "$Out/upgraded.log" -SimpleMatch -Pattern $added -Quiet)) {
+      Fail "upgraded : expected only migration 313 over the trial, $first applied"
+    }
+    Note "OK: upgraded : exactly one migration over the trial (313)"
+  }
   if ($Seed) {
     $null = Watched "upgraded"
     Still-There $before "upgraded"
