@@ -7,7 +7,8 @@
 //! - **Due in the period**: due date in `[from, to)`, never later than `now`, not cancelled
 //!   (a cancelled PM is a planning decision, not work owed).
 //! - **Outcome known**: the work was done, or its window has closed (end of window, else the end
-//!   of the due day) by `now`. Work still inside its window is `pending` and left out: it cannot
+//!   of the due day) by `now`, both as calendar days of this PC (`pm::due_day`). Work still
+//!   inside its window is `pending` and left out: it cannot
 //!   be judged yet.
 //! - **Within the window**: the completion is `on_time` (`pm::schedule`). Work done before the
 //!   window opens (`early`) or after it closes (`late`) is not compliant; an occurrence whose
@@ -24,7 +25,8 @@ use serde::Serialize;
 
 use crate::errors::{AppError, AppResult};
 use crate::pm::domain::{PmComplianceInput, PmComplianceReport};
-use crate::pm::schedule::{classify_timing, compliance_pct, rfc3339, time_window, OccurrenceWindow};
+use crate::pm::due_day::{timing_days, PmDays};
+use crate::pm::schedule::{classify_timing, compliance_pct, rfc3339};
 use crate::wo::access::ScopeSql;
 
 fn parse(ts: &str, field: &str) -> AppResult<DateTime<Utc>> {
@@ -80,7 +82,16 @@ pub async fn compliance_between_visible(
     criticality_code: Option<&str>,
     visible: &ScopeSql,
 ) -> AppResult<PmComplianceReport> {
-    let rows = judged_occurrences(db, from, to, now, scope, criticality_code, visible).await?;
+    let rows = judged_occurrences(
+        db,
+        from,
+        to.min(now),
+        &PmDays::at(now),
+        scope,
+        criticality_code,
+        visible,
+    )
+    .await?;
     let (mut on_time, mut early, mut late, mut not_done, mut pending) = (0_i64, 0_i64, 0_i64, 0_i64, 0_i64);
     for row in &rows {
         match row.outcome {
@@ -127,26 +138,26 @@ struct JudgedOccurrence {
     team_name: Option<String>,
 }
 
-/// The occurrences due in `[from, to)` matching the filters, each judged at `now`.
+/// The occurrences due in `[from, until)` matching the filters, each judged on the days of
+/// `calendar`: work done keeps the judgement recorded with it; without one, and for work not done,
+/// the window closes at the end of its last day.
 async fn judged_occurrences(
     db: &impl ConnectionTrait,
     from: DateTime<Utc>,
-    to: DateTime<Utc>,
-    now: DateTime<Utc>,
+    until: DateTime<Utc>,
+    calendar: &PmDays,
     scope: ComplianceScope,
     criticality_code: Option<&str>,
     visible: &ScopeSql,
 ) -> AppResult<Vec<JudgedOccurrence>> {
-    let upper = to.min(now);
-    // Timestamps are normalised to RFC3339 in SQL (rows written by SQLite defaults use another form).
-    let mut sql = String::from(
-        "SELECT strftime('%Y-%m-%dT%H:%M:%SZ', po.due_at) AS due_at, po.window_start_at, po.window_end_at,
-                po.window_start_meter, po.window_end_meter,
-                strftime('%Y-%m-%dT%H:%M:%SZ', COALESCE(done.executed_at,
+    // The day the work was done: the execution's, else the completion's.
+    let done_at = "COALESCE(done.executed_at,
                     CASE WHEN po.status = 'completed' THEN COALESCE(
                         (SELECT MIN(t.transitioned_at) FROM pm_occurrence_transitions t
                          WHERE t.pm_occurrence_id = po.id AND t.to_status = 'completed'),
-                        po.updated_at) END)) AS done_at,
+                        po.updated_at) END)";
+    let mut sql = format!(
+        "SELECT po.window_start_meter, po.window_end_meter, {days}, ({closed}) AS window_closed,
                 done.timing_status, done.meter_reading,
                 eq.installed_at_node_id AS node_id, pp.assigned_team_id AS team_id, tm.name AS team_name
          FROM pm_occurrences po
@@ -162,8 +173,10 @@ async fn judged_occurrences(
              ORDER BY pe.executed_at DESC, pe.id DESC LIMIT 1)
          WHERE po.due_at IS NOT NULL AND po.status <> 'cancelled'
            AND datetime(po.due_at) >= datetime(?) AND datetime(po.due_at) < datetime(?)",
+        days = calendar.timing_columns_sql(done_at),
+        closed = calendar.late_sql(),
     );
-    let mut binds: Vec<sea_orm::Value> = vec![rfc3339(from).into(), rfc3339(upper).into()];
+    let mut binds: Vec<sea_orm::Value> = vec![rfc3339(from).into(), rfc3339(until).into()];
     sql.push_str(" AND ");
     sql.push_str(&visible.predicate);
     binds.extend(visible.binds.iter().cloned());
@@ -188,40 +201,31 @@ async fn judged_occurrences(
         let node_id: Option<i64> = row.try_get("", "node_id")?;
         let team_id: Option<i64> = row.try_get("", "team_id")?;
         let team_name: Option<String> = row.try_get("", "team_name")?;
-        let due_at: String = row.try_get("", "due_at")?;
-        let mut window = OccurrenceWindow {
-            start_at: row.try_get("", "window_start_at")?,
-            end_at: row.try_get("", "window_end_at")?,
-            start_meter: row.try_get("", "window_start_meter")?,
-            end_meter: row.try_get("", "window_end_meter")?,
-        };
-        if window.end_at.is_none() {
-            let (start, end) = time_window(parse(&due_at, "due_at")?, None, None);
-            window.start_at = start.map(rfc3339);
-            window.end_at = Some(rfc3339(end));
-        }
-        let done_at: Option<String> = row.try_get("", "done_at")?;
-        let Some(done_at) = done_at else {
-            let closed = window
-                .end_at
-                .as_deref()
-                .map(|e| parse(e, "window_end_at"))
-                .transpose()?
-                .is_some_and(|end| end <= now);
+        let done_day: Option<String> = row.try_get("", "done_day")?;
+        if done_day.is_none() {
+            let closed: i64 = row.try_get("", "window_closed")?;
             out.push(JudgedOccurrence {
-                outcome: if closed { Outcome::NotDone } else { Outcome::Pending },
+                outcome: if closed == 1 {
+                    Outcome::NotDone
+                } else {
+                    Outcome::Pending
+                },
                 node_id,
                 team_id,
                 team_name,
             });
             continue;
-        };
+        }
         let stored: Option<String> = row.try_get("", "timing_status")?;
         let timing = match stored {
             Some(t) => Some(t),
             None => {
+                let meter = (
+                    row.try_get("", "window_start_meter")?,
+                    row.try_get("", "window_end_meter")?,
+                );
                 let reading: Option<f64> = row.try_get("", "meter_reading")?;
-                classify_timing(&window, parse(&done_at, "done_at")?, reading).map(str::to_string)
+                classify_timing(meter, reading, timing_days(row)?).map(str::to_string)
             }
         };
         let outcome = match timing.as_deref() {
@@ -296,7 +300,8 @@ pub async fn compliance_breakdown(
     now: DateTime<Utc>,
     scope: ComplianceScope,
 ) -> AppResult<PmComplianceBreakdown> {
-    let rows = judged_occurrences(db, from, to, now, scope, None, &ScopeSql::everywhere()).await?;
+    let everywhere = ScopeSql::everywhere();
+    let rows = judged_occurrences(db, from, to.min(now), &PmDays::at(now), scope, None, &everywhere).await?;
     let mut site_of_node: BTreeMap<i64, Option<(i64, String)>> = BTreeMap::new();
     for node in rows.iter().filter_map(|r| r.node_id) {
         if site_of_node.contains_key(&node) {
@@ -369,4 +374,63 @@ pub async fn get_pm_compliance_visible(
         visible,
     )
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::FixedOffset;
+
+    use super::*;
+
+    /// (on time, late, not done, pending) of the fixture at 00:30 on 21 December one hour ahead
+    /// of UTC, judged on the days of `seconds` from UTC.
+    async fn judged(db: &sea_orm::DatabaseConnection, seconds: i32) -> [usize; 4] {
+        let now = parse("2026-12-20T23:30:00Z", "now").expect("now");
+        let from = parse("2026-12-01T00:00:00Z", "from").expect("from");
+        let calendar = PmDays::at_offset(now, FixedOffset::east_opt(seconds).expect("offset"));
+        let rows = judged_occurrences(
+            db,
+            from,
+            now,
+            &calendar,
+            ComplianceScope::default(),
+            None,
+            &ScopeSql::everywhere(),
+        )
+        .await
+        .expect("judged");
+        [Outcome::OnTime, Outcome::Late, Outcome::NotDone, Outcome::Pending]
+            .map(|outcome| rows.iter().filter(|r| r.outcome == outcome).count())
+    }
+
+    #[tokio::test]
+    async fn a_recorded_result_is_kept_and_the_rest_is_judged_on_the_pcs_days() {
+        let db = crate::db::test_db::seeded().await;
+        for sql in [
+            "PRAGMA foreign_keys = OFF",
+            "INSERT INTO pm_plans (code, title, asset_scope_type, asset_scope_id, strategy_type, lifecycle_status, \
+             is_active, row_version, created_at, updated_at) VALUES ('PM-DAY', 'PM', 'equipment', 1, 'fixed', \
+             'active', 1, 1, datetime('now'), datetime('now'))",
+            // Not done, due the 20th; two done at 00:30 on the 20th, one already judged elsewhere.
+            "INSERT INTO pm_occurrences (pm_plan_id, plan_version_id, due_basis, due_at, status) \
+             SELECT id, 1, 'open', '2026-12-20T00:00:00Z', 'forecasted' FROM pm_plans WHERE code = 'PM-DAY'",
+            "INSERT INTO pm_occurrences (pm_plan_id, plan_version_id, due_basis, due_at, status) \
+             SELECT id, 1, 'unjudged', '2026-12-19T00:00:00Z', 'completed' FROM pm_plans WHERE code = 'PM-DAY'",
+            "INSERT INTO pm_occurrences (pm_plan_id, plan_version_id, due_basis, due_at, status) \
+             SELECT id, 1, 'recorded', '2026-12-19T00:00:00Z', 'completed' FROM pm_plans WHERE code = 'PM-DAY'",
+            "INSERT INTO pm_executions (pm_occurrence_id, execution_result, executed_at, timing_status, created_at) \
+             SELECT id, 'completed_no_findings', '2026-12-19T23:30:00Z', NULL, '2026-12-19T23:30:00Z' \
+             FROM pm_occurrences WHERE due_basis = 'unjudged'",
+            "INSERT INTO pm_executions (pm_occurrence_id, execution_result, executed_at, timing_status, created_at) \
+             SELECT id, 'completed_no_findings', '2026-12-19T23:30:00Z', 'on_time', '2026-12-19T23:30:00Z' \
+             FROM pm_occurrences WHERE due_basis = 'recorded'",
+        ] {
+            db.execute_unprepared(sql)
+                .await
+                .unwrap_or_else(|e| panic!("{sql}: {e}"));
+        }
+
+        assert_eq!(judged(&db, 3600).await, [1, 1, 1, 0]);
+        assert_eq!(judged(&db, 0).await, [2, 0, 0, 1]);
+    }
 }

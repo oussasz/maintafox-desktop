@@ -12,9 +12,9 @@
 //!   `[threshold − early % × interval, threshold + late % × interval]` in meter units.
 //! - **Timing** of the completed work: `early` before the window, `late` after it, `on_time`
 //!   inside. A meter window, when the execution reading is known, decides; otherwise the time
-//!   window does.
+//!   window does, by calendar day on the PC's days (`pm::due_day`), never by the minute.
 
-use chrono::{DateTime, Duration, Months, NaiveTime, Utc};
+use chrono::{DateTime, Duration, Months, NaiveDate, NaiveTime, Utc};
 use serde_json::{Map, Value};
 
 use crate::errors::{AppError, AppResult};
@@ -193,35 +193,39 @@ pub fn rfc3339(ts: DateTime<Utc>) -> String {
     ts.format("%Y-%m-%dT%H:%M:%SZ").to_string()
 }
 
-/// `on_time` | `early` | `late` of work recorded at `executed_at` (meter `reading` when known).
+/// The calendar days completed work is judged on (`pm::due_day`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TimingDays {
+    /// Day the work was recorded as done.
+    pub done: NaiveDate,
+    /// First day on time; `None`: no early bound.
+    pub first: Option<NaiveDate>,
+    /// Last day on time.
+    pub last: NaiveDate,
+}
+
+/// `on_time` | `early` | `late` of completed work. A meter window (`meter`, start and end) with a
+/// known `reading` decides; otherwise the `days` do, `None` when there is no time window.
 pub fn classify_timing(
-    window: &OccurrenceWindow,
-    executed_at: DateTime<Utc>,
+    meter: (Option<f64>, Option<f64>),
     reading: Option<f64>,
+    days: Option<TimingDays>,
 ) -> Option<&'static str> {
-    if let (Some(reading), true) = (reading, window.start_meter.is_some() || window.end_meter.is_some()) {
-        if window.start_meter.is_some_and(|s| reading < s) {
+    let (start, end) = meter;
+    if let (Some(reading), true) = (reading, start.is_some() || end.is_some()) {
+        if start.is_some_and(|s| reading < s) {
             return Some("early");
         }
-        if window.end_meter.is_some_and(|e| reading > e) {
+        if end.is_some_and(|e| reading > e) {
             return Some("late");
         }
         return Some("on_time");
     }
-    let end = window
-        .end_at
-        .as_deref()
-        .and_then(|e| DateTime::parse_from_rfc3339(e).ok())?
-        .with_timezone(&Utc);
-    let start = window
-        .start_at
-        .as_deref()
-        .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
-        .map(|s| s.with_timezone(&Utc));
-    if start.is_some_and(|s| executed_at < s) {
+    let days = days?;
+    if days.first.is_some_and(|first| days.done < first) {
         return Some("early");
     }
-    if executed_at > end {
+    if days.done > days.last {
         return Some("late");
     }
     Some("on_time")
@@ -312,25 +316,22 @@ mod tests {
 
     #[test]
     fn timing_uses_the_meter_window_when_the_reading_is_known() {
-        let window = OccurrenceWindow {
-            start_at: Some("2026-03-07T00:00:00Z".into()),
-            end_at: Some("2026-03-13T23:59:59Z".into()),
-            start_meter: Some(975.0),
-            end_meter: Some(1025.0),
+        let meter = (Some(975.0), Some(1025.0));
+        let day = |d: u32| NaiveDate::from_ymd_opt(2026, 3, d).expect("day");
+        let done = |d: u32| {
+            Some(TimingDays {
+                done: day(d),
+                first: Some(day(7)),
+                last: day(13),
+            })
         };
-        assert_eq!(
-            classify_timing(&window, ts("2026-03-20T00:00:00Z"), Some(1010.0)),
-            Some("on_time")
-        );
-        assert_eq!(
-            classify_timing(&window, ts("2026-03-10T00:00:00Z"), Some(1100.0)),
-            Some("late")
-        );
-        assert_eq!(
-            classify_timing(&window, ts("2026-03-06T10:00:00Z"), None),
-            Some("early")
-        );
-        assert_eq!(classify_timing(&window, ts("2026-03-14T00:00:00Z"), None), Some("late"));
+        assert_eq!(classify_timing(meter, Some(1010.0), done(20)), Some("on_time"));
+        assert_eq!(classify_timing(meter, Some(1100.0), done(10)), Some("late"));
+        assert_eq!(classify_timing(meter, None, done(6)), Some("early"));
+        assert_eq!(classify_timing(meter, None, done(7)), Some("on_time"));
+        assert_eq!(classify_timing(meter, None, done(13)), Some("on_time"));
+        assert_eq!(classify_timing(meter, None, done(14)), Some("late"));
+        assert_eq!(classify_timing((None, None), Some(1010.0), None), None);
         assert_eq!(compliance_pct(3, 4), Some(75.0));
         assert_eq!(compliance_pct(0, 0), None);
     }

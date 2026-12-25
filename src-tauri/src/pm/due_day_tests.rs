@@ -6,8 +6,8 @@
 use chrono::{DateTime, FixedOffset, SecondsFormat, Utc};
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement};
 
-use super::due_day::PmDays;
-use super::schedule::{time_window, Tolerance, ToleranceUnit};
+use super::due_day::{timing_days, PmDays};
+use super::schedule::{classify_timing, time_window, Tolerance, ToleranceUnit};
 
 const TODAY: &str = "today";
 const NEXT: &str = "next 7 days";
@@ -157,4 +157,85 @@ async fn closed_occurrences_are_never_overdue() {
             .expect("row");
         assert_eq!(row.try_get::<i64>("", "late").expect("late"), 0, "{status}");
     }
+}
+
+/// The timing recorded for work done at `done` on a PC `seconds` from UTC, the plan date being
+/// due at `due` with `tolerance`.
+async fn timing(
+    db: &DatabaseConnection,
+    seconds: i32,
+    due: &str,
+    tolerance: Option<&Tolerance>,
+    done: &str,
+) -> Option<&'static str> {
+    let (start, end) = time_window(utc(due), None, tolerance);
+    let stored = |at: DateTime<Utc>| at.to_rfc3339_opts(SecondsFormat::Secs, true);
+    let days = PmDays::at_offset(utc(done), FixedOffset::east_opt(seconds).expect("offset"));
+    let sql = format!(
+        "SELECT {} FROM (SELECT ? AS due_at, ? AS window_start_at, ? AS window_end_at) po",
+        days.timing_columns_sql("?")
+    );
+    let row = db
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            sql,
+            [done.into(), due.into(), start.map(stored).into(), stored(end).into()],
+        ))
+        .await
+        .expect("query")
+        .expect("row");
+    classify_timing((None, None), None, timing_days(&row).expect("days"))
+}
+
+#[tokio::test]
+async fn work_is_on_time_up_to_local_midnight_of_the_last_day() {
+    let db = memory().await;
+    let due = "2026-12-20T00:00:00Z";
+    // One hour ahead of UTC, then five hours behind: 23:30 on the 20th, then 00:30 on the 21st.
+    for (seconds, done, expected) in [
+        (3600, "2026-12-20T22:30:00Z", "on_time"),
+        (3600, "2026-12-20T23:30:00Z", "late"),
+        (-18000, "2026-12-21T04:30:00Z", "on_time"),
+        (-18000, "2026-12-21T05:30:00Z", "late"),
+    ] {
+        assert_eq!(timing(&db, seconds, due, None, done).await, Some(expected), "{done}");
+    }
+}
+
+#[tokio::test]
+async fn a_tolerance_window_opens_and_closes_at_local_midnight() {
+    let db = memory().await;
+    let due = "2026-12-20T00:00:00Z";
+    // From the 18th to the 21st.
+    let tolerance = Tolerance {
+        unit: ToleranceUnit::Days,
+        early: 2.0,
+        late: 1.0,
+    };
+    for (seconds, done, expected) in [
+        (3600, "2026-12-17T22:30:00Z", "early"),
+        (3600, "2026-12-17T23:30:00Z", "on_time"),
+        (3600, "2026-12-21T22:30:00Z", "on_time"),
+        (3600, "2026-12-21T23:30:00Z", "late"),
+        (-18000, "2026-12-18T04:30:00Z", "early"),
+        (-18000, "2026-12-18T05:30:00Z", "on_time"),
+        (-18000, "2026-12-22T04:30:00Z", "on_time"),
+        (-18000, "2026-12-22T05:30:00Z", "late"),
+    ] {
+        assert_eq!(
+            timing(&db, seconds, due, Some(&tolerance), done).await,
+            Some(expected),
+            "{done}"
+        );
+    }
+    // A due date with a real time: 00:30 on the 21st one hour ahead, so the 21st is the last day.
+    let floating = "2026-12-20T23:30:00Z";
+    assert_eq!(
+        timing(&db, 3600, floating, None, "2026-12-21T22:30:00Z").await,
+        Some("on_time")
+    );
+    assert_eq!(
+        timing(&db, 3600, floating, None, "2026-12-21T23:30:00Z").await,
+        Some("late")
+    );
 }

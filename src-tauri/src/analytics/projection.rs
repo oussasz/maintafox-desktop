@@ -1,5 +1,7 @@
 //! Named analytics projections for Executive Dashboards (shared by widgets; no formula recompute in TS).
 
+use std::collections::BTreeMap;
+
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use serde::{Deserialize, Serialize};
 
@@ -8,6 +10,7 @@ use crate::analytics::smrp::{build_smrp_kpis, SmrpKpis, SmrpWindow};
 use crate::errors::{AppError, AppResult};
 use crate::finance::settlement;
 use crate::kpi_definitions;
+use crate::pm::due_day::PmDays;
 use crate::reliability::fleet::{pooled_fleet_kpis, FleetWindow};
 use crate::reliability::readiness::DQ_GREEN_THRESHOLD;
 use crate::reliability::study::domain::FleetKpis;
@@ -175,6 +178,110 @@ fn float_kpi(key: &str, value: Option<f64>, previous: Option<f64>, catalog_id: O
         },
         catalog_id: catalog_id.map(str::to_string),
     }
+}
+
+/// The workload chart: one row per day of the horizon up to today, on the PC's days
+/// (`pm::due_day`), with the series the person may see (one query per series).
+pub(crate) async fn activity_days(
+    db: &DatabaseConnection,
+    calendar: &PmDays,
+    horizon: i64,
+    org: Option<i64>,
+    can_di: bool,
+    can_ot: bool,
+    can_pm: bool,
+) -> AppResult<Vec<AnalyticsWorkloadDay>> {
+    let org_bind: sea_orm::Value = org.into();
+    let mut by_date: BTreeMap<String, AnalyticsWorkloadDay> = BTreeMap::new();
+    for offset in (0..horizon).rev() {
+        let date = (calendar.today() - chrono::Duration::days(offset)).to_string();
+        by_date.insert(
+            date.clone(),
+            AnalyticsWorkloadDay {
+                date,
+                di_created: 0,
+                wo_completed: 0,
+                pm_due: 0,
+            },
+        );
+    }
+    let first = (calendar.today() - chrono::Duration::days(horizon - 1)).to_string();
+
+    if can_di {
+        let day = calendar.day_sql("ir.created_at");
+        let rows = db
+            .query_all(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                format!(
+                    "SELECT {day} AS d, COUNT(*) AS cnt
+                     FROM intervention_requests ir
+                     WHERE {day} >= ?
+                       AND (? IS NULL OR ir.org_node_id IN (SELECT d.id FROM org_nodes d JOIN org_nodes a ON d.ancestor_path LIKE a.ancestor_path || '%' WHERE a.id = ?))
+                     GROUP BY {day}"
+                ),
+                [first.clone().into(), org_bind.clone(), org_bind.clone()],
+            ))
+            .await?;
+        for r in rows {
+            let d: String = r.try_get("", "d").unwrap_or_default();
+            let cnt: i64 = r.try_get("", "cnt").unwrap_or(0);
+            if let Some(day) = by_date.get_mut(&d) {
+                day.di_created = cnt;
+            }
+        }
+    }
+    if can_ot {
+        let day = calendar.day_sql("wo.closed_at");
+        let rows = db
+            .query_all(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                format!(
+                    "SELECT {day} AS d, COUNT(*) AS cnt
+                     FROM work_orders wo
+                     JOIN work_order_statuses s ON s.id = wo.status_id
+                     WHERE s.code = 'closed' AND wo.closed_at IS NOT NULL
+                       AND {day} >= ?
+                       AND (? IS NULL OR wo.entity_id IN (SELECT d.id FROM org_nodes d JOIN org_nodes a ON d.ancestor_path LIKE a.ancestor_path || '%' WHERE a.id = ?))
+                     GROUP BY {day}"
+                ),
+                [first.clone().into(), org_bind.clone(), org_bind.clone()],
+            ))
+            .await?;
+        for r in rows {
+            let d: String = r.try_get("", "d").unwrap_or_default();
+            let cnt: i64 = r.try_get("", "cnt").unwrap_or(0);
+            if let Some(day) = by_date.get_mut(&d) {
+                day.wo_completed = cnt;
+            }
+        }
+    }
+    if can_pm {
+        let day = calendar.due_day_sql();
+        let rows = db
+            .query_all(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                format!(
+                    "SELECT {day} AS d, COUNT(*) AS cnt
+                     FROM pm_occurrences po
+                     JOIN pm_plans pp ON pp.id = po.pm_plan_id
+                     LEFT JOIN equipment e ON e.id = pp.asset_scope_id AND pp.asset_scope_type = 'equipment'
+                     WHERE po.due_at IS NOT NULL
+                       AND {day} >= ?
+                       AND (? IS NULL OR e.installed_at_node_id IN (SELECT d.id FROM org_nodes d JOIN org_nodes a ON d.ancestor_path LIKE a.ancestor_path || '%' WHERE a.id = ?))
+                     GROUP BY {day}"
+                ),
+                [first.into(), org_bind.clone(), org_bind],
+            ))
+            .await?;
+        for r in rows {
+            let d: String = r.try_get("", "d").unwrap_or_default();
+            let cnt: i64 = r.try_get("", "cnt").unwrap_or(0);
+            if let Some(day) = by_date.get_mut(&d) {
+                day.pm_due = cnt;
+            }
+        }
+    }
+    Ok(by_date.into_values().collect())
 }
 
 /// Build executive dashboard projection for the given filter + permission flags.
@@ -417,100 +524,11 @@ pub async fn build_executive_dashboard(
         )
     };
 
-    // ── Workload chart (grouped; one query per series) ─────────────────────
+    // ── Workload chart ─────────────────────────────────────────────────────
     let mut workload_days = Vec::new();
     let mut workload_quality_badge = None;
     if can_di || can_ot || can_pm {
-        use std::collections::BTreeMap;
-        let mut by_date: BTreeMap<String, AnalyticsWorkloadDay> = BTreeMap::new();
-        let shift = format!("-{horizon} days");
-
-        // Seed continuous axis in Rust (avoid N round-trips for calendar labels).
-        {
-            use chrono::Duration;
-            let today = crate::clock::now().date_naive();
-            for offset in (0..horizon).rev() {
-                let d = today - Duration::days(offset);
-                let date = d.format("%Y-%m-%d").to_string();
-                by_date.insert(
-                    date.clone(),
-                    AnalyticsWorkloadDay {
-                        date,
-                        di_created: 0,
-                        wo_completed: 0,
-                        pm_due: 0,
-                    },
-                );
-            }
-        }
-
-        if can_di {
-            let rows = db
-                .query_all(Statement::from_sql_and_values(
-                    DbBackend::Sqlite,
-                    "SELECT date(ir.created_at) AS d, COUNT(*) AS cnt
-                     FROM intervention_requests ir
-                     WHERE date(ir.created_at) >= date('now', ?)
-                       AND (? IS NULL OR ir.org_node_id IN (SELECT d.id FROM org_nodes d JOIN org_nodes a ON d.ancestor_path LIKE a.ancestor_path || '%' WHERE a.id = ?))
-                     GROUP BY date(ir.created_at)",
-                    [shift.clone().into(), org_bind.clone(), org_bind.clone()],
-                ))
-                .await?;
-            for r in rows {
-                let d: String = r.try_get("", "d").unwrap_or_default();
-                let cnt: i64 = r.try_get("", "cnt").unwrap_or(0);
-                if let Some(day) = by_date.get_mut(&d) {
-                    day.di_created = cnt;
-                }
-            }
-        }
-        if can_ot {
-            let rows = db
-                .query_all(Statement::from_sql_and_values(
-                    DbBackend::Sqlite,
-                    "SELECT date(wo.closed_at) AS d, COUNT(*) AS cnt
-                     FROM work_orders wo
-                     JOIN work_order_statuses s ON s.id = wo.status_id
-                     WHERE s.code = 'closed' AND wo.closed_at IS NOT NULL
-                       AND date(wo.closed_at) >= date('now', ?)
-                       AND (? IS NULL OR wo.entity_id IN (SELECT d.id FROM org_nodes d JOIN org_nodes a ON d.ancestor_path LIKE a.ancestor_path || '%' WHERE a.id = ?))
-                     GROUP BY date(wo.closed_at)",
-                    [shift.clone().into(), org_bind.clone(), org_bind.clone()],
-                ))
-                .await?;
-            for r in rows {
-                let d: String = r.try_get("", "d").unwrap_or_default();
-                let cnt: i64 = r.try_get("", "cnt").unwrap_or(0);
-                if let Some(day) = by_date.get_mut(&d) {
-                    day.wo_completed = cnt;
-                }
-            }
-        }
-        if can_pm {
-            let rows = db
-                .query_all(Statement::from_sql_and_values(
-                    DbBackend::Sqlite,
-                    "SELECT date(po.due_at) AS d, COUNT(*) AS cnt
-                     FROM pm_occurrences po
-                     JOIN pm_plans pp ON pp.id = po.pm_plan_id
-                     LEFT JOIN equipment e ON e.id = pp.asset_scope_id AND pp.asset_scope_type = 'equipment'
-                     WHERE po.due_at IS NOT NULL
-                       AND date(po.due_at) >= date('now', ?)
-                       AND (? IS NULL OR e.installed_at_node_id IN (SELECT d.id FROM org_nodes d JOIN org_nodes a ON d.ancestor_path LIKE a.ancestor_path || '%' WHERE a.id = ?))
-                     GROUP BY date(po.due_at)",
-                    [shift.into(), org_bind.clone(), org_bind.clone()],
-                ))
-                .await?;
-            for r in rows {
-                let d: String = r.try_get("", "d").unwrap_or_default();
-                let cnt: i64 = r.try_get("", "cnt").unwrap_or(0);
-                if let Some(day) = by_date.get_mut(&d) {
-                    day.pm_due = cnt;
-                }
-            }
-        }
-
-        workload_days = by_date.into_values().collect();
+        workload_days = activity_days(db, &PmDays::at(now), horizon, org, can_di, can_ot, can_pm).await?;
         let all_zero = workload_days
             .iter()
             .all(|d| d.di_created == 0 && d.wo_completed == 0 && d.pm_due == 0);

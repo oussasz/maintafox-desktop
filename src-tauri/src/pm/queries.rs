@@ -2944,15 +2944,18 @@ pub async fn execute_pm_occurrence(
         "completed_no_findings" | "completed_with_findings"
     ) {
         let reading = occurrence_meter_reading(db, &occurrence).await?;
-        let window = crate::pm::schedule::OccurrenceWindow {
-            start_at: occurrence.window_start_at.clone(),
-            end_at: occurrence.window_end_at.clone(),
-            start_meter: occurrence.window_start_meter,
-            end_meter: occurrence.window_end_meter,
+        // The day it is recorded as done, against the window's days, on this PC's days. Stored
+        // with the execution: a PC that receives it keeps this judgement.
+        let days = match occurrence.window_end_at {
+            Some(_) => {
+                crate::pm::due_day::PmDays::at(crate::clock::now())
+                    .timing_days_of(db, occurrence.id, &executed_at)
+                    .await?
+            }
+            None => None,
         };
-        let timing = parse_as_of_or_now(Some(&executed_at))
-            .ok()
-            .and_then(|at| crate::pm::schedule::classify_timing(&window, at, reading));
+        let meter = (occurrence.window_start_meter, occurrence.window_end_meter);
+        let timing = crate::pm::schedule::classify_timing(meter, reading, days);
         (reading, timing.map(str::to_string))
     } else {
         (None, None)

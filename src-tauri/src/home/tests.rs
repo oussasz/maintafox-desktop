@@ -959,6 +959,81 @@ async fn activity_chart_is_one_row_per_day_and_hides_forbidden_series() {
     assert!(build_workload_chart(&db, 14, WorkloadSeries::default()).await.is_err());
 }
 
+#[tokio::test]
+async fn activity_charts_count_each_event_on_the_pcs_day() {
+    let db = setup().await;
+    let me = admin_id(&db).await;
+    // 23:30 UTC on the 20th is 00:30 on the 21st on a PC one hour ahead.
+    let at = "2026-12-20T23:30:00Z";
+    request(&db, "DI-NIGHT", "submitted", me, false).await;
+    exec(
+        &db,
+        &format!("UPDATE intervention_requests SET submitted_at = '{at}', created_at = '{at}' WHERE code = 'DI-NIGHT'"),
+    )
+    .await;
+    work_order(&db, "WO-NIGHT", "corrective", "closed", me, None, "NULL", "NULL").await;
+    exec(
+        &db,
+        &format!("UPDATE work_orders SET closed_at = '{at}' WHERE code = 'WO-NIGHT'"),
+    )
+    .await;
+    let eq = equipment(&db, "PM-NIGHT").await;
+    let plan_id = pm_plan(&db, eq).await;
+    // A due date with a real hour takes the PC's day; a calendar date (00:00 UTC) stays as written.
+    for due in [at, "2026-12-20T00:00:00Z"] {
+        exec(
+            &db,
+            &format!(
+                "INSERT INTO pm_occurrences (pm_plan_id, plan_version_id, due_basis, due_at, status) VALUES \
+                 ({plan_id}, (SELECT id FROM pm_plan_versions WHERE pm_plan_id = {plan_id} ORDER BY id LIMIT 1), \
+                 'calendar', '{due}', 'forecasted')"
+            ),
+        )
+        .await;
+    }
+
+    let now: chrono::DateTime<Utc> = "2026-12-21T08:00:00Z".parse().expect("now");
+    let days = |seconds: i32| {
+        crate::pm::due_day::PmDays::at_offset(now, chrono::FixedOffset::east_opt(seconds).expect("offset"))
+    };
+    let series = WorkloadSeries {
+        di: true,
+        wo: true,
+        pm: true,
+    };
+    // (date, requests, closed orders, PM due) of the last two days, at one hour ahead and at UTC.
+    for (seconds, expected) in [
+        (3600, [("2026-12-20", 0_i64, 0_i64, 1_i64), ("2026-12-21", 1, 1, 1)]),
+        (0, [("2026-12-20", 1, 1, 2), ("2026-12-21", 0, 0, 0)]),
+    ] {
+        let home = crate::commands::dashboard::build_workload_chart_on(&db, 7, series, &days(seconds))
+            .await
+            .expect("home chart");
+        let listed: Vec<(&str, i64, i64, i64)> = home.days[5..]
+            .iter()
+            .map(|d| {
+                (
+                    d.date.as_str(),
+                    d.di_created.expect("di"),
+                    d.wo_completed.expect("wo"),
+                    d.pm_due.expect("pm"),
+                )
+            })
+            .collect();
+        assert_eq!(listed, expected, "home chart at {seconds} s");
+
+        let analytics = crate::analytics::projection::activity_days(&db, &days(seconds), 7, None, true, true, true)
+            .await
+            .expect("analytics chart");
+        assert_eq!(analytics.len(), 7);
+        let listed: Vec<(&str, i64, i64, i64)> = analytics[5..]
+            .iter()
+            .map(|d| (d.date.as_str(), d.di_created, d.wo_completed, d.pm_due))
+            .collect();
+        assert_eq!(listed, expected, "analytics chart at {seconds} s");
+    }
+}
+
 #[test]
 fn the_overdue_rule_stays_inside_the_open_statuses() {
     let open = crate::wo::backlog::OPEN_STATUS_SQL;
