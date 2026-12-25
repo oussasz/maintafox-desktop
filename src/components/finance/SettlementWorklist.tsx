@@ -156,6 +156,8 @@ export function SettlementWorklist({
         title,
         ...(details.length > 0 ? { description: details.join(" ") } : {}),
         variant: !notBooked && (booked > 0 || refreshed > 0) ? "success" : "default",
+        // What to do takes longer to read than a confirmation: it stays until dismissed.
+        ...(notBooked ? { persistent: true } : {}),
       });
       onChanged?.();
       await load();

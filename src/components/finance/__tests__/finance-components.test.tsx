@@ -613,7 +613,7 @@ describe("SettlementWorklist", () => {
     [
       "currency_mismatch",
       "3 work orders are waiting: the 2027 budget is not in the company currency.",
-      'Have a version of the 2027 budget approved in the company currency (Budget tab), then run "Settle late costs" again.',
+      'Budget tab: create the 2027 budget in the company currency with "New version", using the same scenario as the current one, have it approved, then run "Settle late costs" again.',
     ],
     [
       "period_closed",
@@ -641,6 +641,7 @@ describe("SettlementWorklist", () => {
           title,
           description: `${fix} 1 work order with a pending settlement: total updated, nothing settled. Reports show the new total.`,
           variant: "default",
+          persistent: true,
         }),
       ),
     );
