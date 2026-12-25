@@ -2750,6 +2750,34 @@ async fn the_mtbf_before_a_new_decision_follows_the_observed_period() {
     close(mtbf.expect("mtbf"), 419.0 * 24.0, 1e-6);
 }
 
+/// The pooled repair time of a study needs one equipment observed for 90 days; then every repair
+/// counts.
+#[tokio::test]
+async fn the_repair_time_of_a_study_needs_an_equipment_observed_long_enough() {
+    let f = setup().await;
+    let m = Some(f.mode_id);
+    entered(&f, f.p101, "2025-11-01T00:00:00+00:00").await;
+    // Active repair time = half the downtime in these records.
+    failure(&f.db, "a", f.p101, "2025-11-20T00:00:00Z", None, m, None, 8.0).await;
+    let pooled = |id: i64| {
+        let db = f.db.clone();
+        async move {
+            let study = crate::reliability::study::store::get_study(&db, id)
+                .await
+                .expect("study");
+            crate::reliability::study::system_model::load_source_data(&db, &study)
+                .await
+                .expect("sources")
+                .0
+                .study_mttr_hours
+        }
+    };
+    let alone = study_2025(&f, vec![f.p101]).await;
+    assert_eq!(pooled(alone).await, None);
+    let both = study_2025(&f, vec![f.p101, f.p102]).await;
+    close(pooled(both).await.expect("pooled"), 4.0, 1e-9);
+}
+
 /// Dates that cannot be a trace do not move the start: an event in the future, or before the
 /// commissioning date. The date used is when the event happened, not when it was typed in.
 #[tokio::test]
