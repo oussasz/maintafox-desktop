@@ -235,6 +235,12 @@ jobs:
           ( while true; do echo "[mon] $(date +%H:%M:%S) mem_used_mb=$(free -m | awk 'NR==2{print $3}') swap_used_mb=$(free -m | awk 'NR==3{print $3}') disk_free=$(df -h / | awk 'NR==2{print $4}')"; sleep 30; done ) &
           MON=$!
           trap 'kill "$MON" 2>/dev/null || true' EXIT
+          # The build of the large test program peaks near the runner's 16 GB and can freeze the machine (the
+          # job is then lost, without a log). This shell and the build are held to 14 GB, the rest goes to swap:
+          # the runner itself keeps its memory. The readings above stay outside the limit.
+          if sudo mkdir -p /sys/fs/cgroup/build && echo 14G | sudo tee /sys/fs/cgroup/build/memory.max >/dev/null \
+             && echo $$ | sudo tee /sys/fs/cgroup/build/cgroup.procs >/dev/null; then echo "Build held to 14 GB."
+          else echo "::warning::The build memory could not be limited."; fi
           # Build once, list every test, then run only this shard's tests (exact names). The built program is
           # run directly: a second `cargo test` compiled the crate again (5 more minutes at the memory peak).
           cargo test --lib --no-run --message-format=json-render-diagnostics > "$RUNNER_TEMP/lib-build.json"
@@ -401,6 +407,12 @@ jobs:
           ( while true; do echo "[mon] $(date +%H:%M:%S) mem_used_mb=$(free -m | awk 'NR==2{print $3}') swap_used_mb=$(free -m | awk 'NR==3{print $3}') disk_free=$(df -h / | awk 'NR==2{print $4}')"; sleep 30; done ) &
           MON=$!
           trap 'kill "$MON" 2>/dev/null || true' EXIT
+          # The build of the large test program peaks near the runner's 16 GB and can freeze the machine (the
+          # job is then lost, without a log). This shell and the build are held to 14 GB, the rest goes to swap:
+          # the runner itself keeps its memory. The readings above stay outside the limit.
+          if sudo mkdir -p /sys/fs/cgroup/build && echo 14G | sudo tee /sys/fs/cgroup/build/memory.max >/dev/null \
+             && echo $$ | sudo tee /sys/fs/cgroup/build/cgroup.procs >/dev/null; then echo "Build held to 14 GB."
+          else echo "::warning::The build memory could not be limited."; fi
           cargo clippy --features demo-company --example demo-company -- -D warnings
           cargo test --features demo-company --lib demo_company::
 
